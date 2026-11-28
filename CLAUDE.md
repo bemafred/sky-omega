@@ -94,6 +94,7 @@ dotnet tool install -g SkyOmega.Mercury.Mcp --add-source ./nupkg
 |---------|-------------|
 | `mercury` | SPARQL CLI with persistent store at `<stores>/cli/` |
 | `mercury-mcp` | MCP server for Claude with persistent store at `<stores>/mcp/` |
+| `mercuryd` | One store served until it is stopped, as a service: SPARQL over HTTP on port 3032 and the REPL at the store's attach socket ([ADR-065](docs/adrs/mercury/ADR-065-mercuryd.md)); `mercury --attach --store <name>` attaches to it. On Linux it runs as a systemd unit ([runbook](docs/operations/runbook-mercuryd-linux.md)) |
 | `mercury-sparql` | SPARQL query engine demo |
 | `mercury-turtle` | Turtle parser demo |
 | `drhook-mcp` | MCP server for .NET runtime inspection (EventPipe + ICorDebug via `DrHook.Engine`, BCL + P/Invoke + per-RID `libdbgshim`); each session runs in a debugger worker, `drhook-worker`, carried in `worker/` beside it |

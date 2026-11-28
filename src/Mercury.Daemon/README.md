@@ -8,3 +8,6 @@ attach socket. `mercuryd --help` lists the options.
 ```bash
 mercuryd --store shared --profile Graph --listen 100.67.254.98 --port 3032
 ```
+
+On Linux it runs as a systemd unit, [`Service/mercuryd.service`](Service/mercuryd.service), which the
+[Linux runbook](../../docs/operations/runbook-mercuryd-linux.md) installs.

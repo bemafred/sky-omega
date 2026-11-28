@@ -42,12 +42,13 @@ On macOS or Linux, run the install script from the repository root:
 ```
 
 This packs and installs all Mercury global tools. After installation you
-have four commands available from any directory:
+have five commands available from any directory:
 
 | Command | Description |
 |---------|-------------|
 | `mercury` | SPARQL CLI with persistent store |
 | `mercury-mcp` | MCP server for Claude |
+| `mercuryd` | One store served until it is stopped, as a service |
 | `mercury-sparql` | SPARQL query engine demo |
 | `mercury-turtle` | Turtle parser demo |
 

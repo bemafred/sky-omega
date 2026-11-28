@@ -12,16 +12,17 @@ locations, port conventions, and troubleshooting.
 
 ## What Gets Installed
 
-Mercury ships four .NET global tools:
+Mercury ships five .NET global tools:
 
 | Command | Package ID | Description |
 |---------|------------|-------------|
 | `mercury` | `SkyOmega.Mercury.Cli` | Interactive SPARQL REPL with persistent store and HTTP endpoint |
 | `mercury-mcp` | `SkyOmega.Mercury.Mcp` | MCP server for Claude with persistent store |
+| `mercuryd` | `SkyOmega.Mercury.Daemon` | One store served until it is stopped, as a service ([runbook](../operations/runbook-mercuryd-linux.md)) |
 | `mercury-sparql` | `SkyOmega.Mercury.Cli.Sparql` | Batch SPARQL query tool for scripting |
 | `mercury-turtle` | `SkyOmega.Mercury.Cli.Turtle` | Turtle validation, conversion, benchmarking |
 
-All four are installed as .NET global tools via `dotnet tool install -g`.
+All five are installed as .NET global tools via `dotnet tool install -g`.
 
 ---
 
@@ -135,6 +136,7 @@ Tools that expose HTTP endpoints use these default ports:
 |------|-------------|----------|
 | `mercury-mcp` | 3030 | `http://localhost:3030/sparql` |
 | `mercury` | 3031 | `http://localhost:3031/sparql` |
+| `mercuryd` | 3032 | `http://localhost:3032/sparql`, or each `--listen` address |
 
 Override the port with `--port` (or `-p`):
 
@@ -142,12 +144,12 @@ Override the port with `--port` (or `-p`):
 mercury -p 8080
 ```
 
-Named pipes for inter-process communication:
+What `mercury --attach` attaches to:
 
-| Tool | Pipe name |
+| Tool | Pipe or socket |
 |------|-----------|
 | `mercury-mcp` | `mercury-mcp` |
-| `mercury` | `mercury-cli` |
+| `mercuryd` | `<store>/mercuryd.sock` on Linux and macOS, `mercury-<store name>` on Windows: `mercury --attach --store <name>` |
 
 ---
 
@@ -160,6 +162,7 @@ mercury --version
 mercury-sparql --version
 mercury-turtle --version
 mercury-mcp --version
+mercuryd --version
 ```
 
 Each command prints its version and exits.

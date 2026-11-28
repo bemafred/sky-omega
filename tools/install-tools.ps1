@@ -24,6 +24,7 @@ $packages = @(
     "SkyOmega.Mercury.Cli.Sparql",
     "SkyOmega.Mercury.Cli.Turtle",
     "SkyOmega.Mercury.Mcp",
+    "SkyOmega.Mercury.Daemon",
     "SkyOmega.DrHook.Mcp",
     "SkyOmega.DrHook.Viz.Tui",
     "SkyOmega.DrHook.Viz.Console"
@@ -44,6 +45,7 @@ Write-Host "  mercury         - SPARQL CLI with persistent store"
 Write-Host "  mercury-sparql  - SPARQL query engine demo"
 Write-Host "  mercury-turtle  - Turtle parser demo"
 Write-Host "  mercury-mcp     - MCP server for Claude"
+Write-Host "  mercuryd        - One store served until it is stopped, as a service"
 Write-Host "  drhook-mcp      - MCP server for .NET runtime inspection"
 Write-Host "  drhook-viz-tui  - Full-screen dashboard of the live debug session"
 Write-Host "  drhook-viz-console - Tail of the live debug session as text"

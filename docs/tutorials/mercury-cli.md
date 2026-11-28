@@ -57,7 +57,8 @@ Options:
   -d, --data <path>        Path to data directory
   -p, --port <port>        HTTP port (default: 3031)
   --no-http                Disable HTTP endpoint
-  -a, --attach [target]    Attach to running instance (default: mcp)
+  -a, --attach [pipe]      Attach to a running instance: mcp (the default) or a pipe, or with
+                           --store or -d the mercuryd that serves that store
 ```
 
 ---
@@ -465,6 +466,16 @@ You can pass any pipe name directly:
 
 ```bash
 mercury -a my-custom-pipe
+```
+
+### Attach to a store's mercuryd
+
+With a store given, `--attach` attaches to the mercuryd that serves it, at the store's attach socket
+([ADR-065](../adrs/mercury/ADR-065-mercuryd.md) D7). The store is not opened:
+
+```bash
+mercury --attach --store shared
+ssh -t elite mercury --attach --store shared   # from another machine, over the tailnet
 ```
 
 ### What you can do in attach mode

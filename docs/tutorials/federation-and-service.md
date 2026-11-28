@@ -17,8 +17,9 @@ Mercury can run multiple instances simultaneously, each with its own store:
 
 | Instance | Default port | Store path | Pipe name |
 |----------|-------------|------------|-----------|
-| `mercury` (CLI) | 3031 | `<stores>/cli/` | `mercury-cli` |
+| `mercury` (CLI) | 3031 | `<stores>/cli/` | none |
 | `mercury-mcp` (MCP) | 3030 | `<stores>/mcp/` | `mercury-mcp` |
+| `mercuryd` | 3032 | the store it is given | `<store>/mercuryd.sock` (`mercury-<store name>` on Windows) |
 
 Each instance exposes a SPARQL HTTP endpoint. This means any instance can
 query any other instance using the SPARQL SERVICE clause.

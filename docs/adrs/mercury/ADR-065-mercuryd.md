@@ -462,12 +462,27 @@ The order follows the dependencies (ADR-064's rule).
    within the connect timeout, or not answered within 100 s.
 7. **Linux:** the unit file and the runbook; mercuryd on elite with the store of Q4, installed by Martin; queried and
    written from zbook and macbook over the tailnet.
+   The unit file and the runbook done on zbook, 2026-11-28: [`src/Mercury.Daemon/Service/mercuryd.service`](../../../src/Mercury.Daemon/Service/mercuryd.service)
+   and [the Linux runbook](../../operations/runbook-mercuryd-linux.md). The unit is elite's: `User=`, `DOTNET_ROOT`
+   for Microsoft's .NET, `--store shared --profile Graph` and the tailnet's address and name, `Type=simple` (Q6),
+   `Restart=on-failure` with 5 seconds between starts, and `TimeoutStopSec=120`, beyond a SERVICE call's 105
+   seconds. Measured with its settings on a transient user unit on zbook: the start, a SIGKILL and the restart with
+   the store's log replayed, a stop that closed the store, and a start that fails started again every 5 seconds
+   (the runbook's "What it looks like"). elite, checked the same day: Microsoft's .NET in `~/.dotnet`, the tools
+   at 1.8.44, no mercuryd yet, `ufw` installed (whether it is on needs root). The install on elite waits for the
+   release that carries mercuryd (Q5).
 8. **macOS** on macbook: the plist; the listener and the socket measured there, and whether the macOS firewall lets a
    LaunchDaemon take connections.
 9. **Windows** on omega-windows, when omega is back: the service, the URL reservation, the firewall rule, the pipe's
    access list.
 10. **Documents:** MERCURY.md, CLAUDE.md's tool table and solution structure, README, the CLI tutorial,
     `install-tools.sh` and `install-tools.ps1`.
+    Done on zbook, 2026-11-28, for the release that carries mercuryd: `install-tools.sh` and `install-tools.ps1`
+    install `SkyOmega.Mercury.Daemon`; CLAUDE.md's tool table and README's components name mercuryd (the solution
+    structure did already); the tutorials' tables of tools, ports and attach targets (`installation-and-tools`,
+    `getting-started`, `federation-and-service`) list it, and no longer name the CLI's pipe `mercury-cli`, which D7
+    dropped; the CLI tutorial says how to attach to a store's mercuryd. MERCURY.md is not changed: the store of Q4
+    is not a memory store. The macOS and Windows parts come with Steps 8 and 9.
 
 ## Not in this ADR
 

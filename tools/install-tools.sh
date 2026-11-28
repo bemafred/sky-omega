@@ -22,6 +22,7 @@ echo "Installing tools..."
 
 for pkg in SkyOmega.Mercury.Cli SkyOmega.Mercury.Cli.Sparql \
            SkyOmega.Mercury.Cli.Turtle SkyOmega.Mercury.Mcp \
+           SkyOmega.Mercury.Daemon \
            SkyOmega.DrHook.Mcp SkyOmega.DrHook.Viz.Tui \
            SkyOmega.DrHook.Viz.Console; do
     echo "  $pkg"
@@ -35,6 +36,7 @@ echo "  mercury         - SPARQL CLI with persistent store"
 echo "  mercury-sparql  - SPARQL query engine demo"
 echo "  mercury-turtle  - Turtle parser demo"
 echo "  mercury-mcp     - MCP server for Claude"
+echo "  mercuryd        - One store served until it is stopped, as a service"
 echo "  drhook-mcp      - MCP server for .NET runtime inspection"
 echo "  drhook-viz-tui  - Full-screen dashboard of the live debug session"
 echo "  drhook-viz-console - Tail of the live debug session as text"
