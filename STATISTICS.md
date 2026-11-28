@@ -4,8 +4,9 @@ Codebase metrics: line counts, test counts, W3C conformance and benchmark measur
 is in [CHANGELOG.md](CHANGELOG.md) and [docs/releases/](docs/releases/); scale-validation runs are in
 [docs/validations/](docs/validations/).
 
-**Last measured:** 2026-11-20, Sky Omega 1.8.44 (its release commit). Line counts are of `.cs` files with `bin/` and `obj/`
-left out; test counts are from one `dotnet test` run on omega (macOS arm64), read from its TRX reports.
+**Last measured:** 2026-11-28, Sky Omega 1.9.0 (its release commit). Line counts are of `.cs` files with `bin/` and `obj/`
+left out; test counts are from `dotnet test` runs on omega (macOS arm64), read from their TRX reports, but for the DrHook
+integration tests, whose count is CI's (see [Tests](#tests)).
 
 ## Line Counts
 
@@ -13,10 +14,10 @@ left out; test counts are from one `dotnet test` run on omega (macOS arm64), rea
 
 | Component | Lines | Description |
 |-----------|------:|-------------|
-| **Mercury (total)** | **68,160** | Knowledge substrate: RDF storage and SPARQL, BCL only |
-| ├─ Sparql | 24,657 | SPARQL parser, query and update execution, protocol |
-| ├─ Storage | 16,747 | B+Tree indexes, atom stores, WAL, bulk load and index rebuild, external sort, MPHF |
-| ├─ JsonLd | 6,976 | JSON-LD parser and writer |
+| **Mercury (total)** | **68,590** | Knowledge substrate: RDF storage and SPARQL, BCL only |
+| ├─ Sparql | 24,927 | SPARQL parser, query and update execution, protocol |
+| ├─ Storage | 16,830 | B+Tree indexes, atom stores, WAL, bulk load and index rebuild, external sort, MPHF |
+| ├─ JsonLd | 7,031 | JSON-LD parser and writer |
 | ├─ Turtle | 3,988 | Turtle parser and writer |
 | ├─ Diagnostics | 3,367 | Metrics and observability events |
 | ├─ RdfXml | 2,975 | RDF/XML parser and writer |
@@ -26,16 +27,20 @@ left out; test counts are from one `dotnet test` run on omega (macOS arm64), rea
 | ├─ Rdf | 1,701 | Core RDF types and the shared escape, IRI, numeric, literal-form and name-character rules |
 | ├─ Owl | 566 | OWL/RDFS reasoner |
 | ├─ NTriples | 178 | N-Triples parser and writer, over the N-Quads ones |
-| └─ (top-level files) | 1,025 | `RdfEngine` and `SparqlEngine` facades, `RdfDocumentWriter` |
-| **Mercury.Abstractions** | **1,504** | Store profiles and schema, `IAtomStore`, metric event types, exceptions |
-| **Mercury.Runtime** | **4,128** | `BTreeFile`, buffers, cross-process gate, disk-space guard, memory probe, temp paths, sparse files |
-| **Mercury.Solid** | **4,235** | W3C Solid Protocol: WAC/ACP, N3 Patch, HTTP handlers |
+| └─ (top-level files) | 1,047 | `RdfEngine` and `SparqlEngine` facades, `RdfDocumentWriter` |
+| **Mercury.Abstractions** | **1,505** | Store profiles and schema, `IAtomStore`, metric event types, exceptions |
+| **Mercury.Runtime** | **4,246** | `BTreeFile`, buffers, cross-process gate, disk-space guard, memory probe, temp paths, sparse files |
+| **Mercury.Solid** | **4,083** | W3C Solid Protocol: WAC/ACP, N3 Patch, HTTP handlers |
 | **Mercury.Pruning** | **1,021** | Copy-and-switch pruning |
-| **Mercury.Mcp** | **513** | MCP server, 6 tools (query, update, stats, graphs, store, version) |
+| **Mercury.Mcp** | **357** | MCP server, 6 tools (query, update, stats, graphs, store, version) |
+| **Mercury.Serving** | **494** | What a process that holds one store does, BCL only: opening it with its log, the shared options, the REPL, attaching |
+| **Mercury.Hosting** | **362** | A store served until it is stopped, on the Generic Host: the HTTP and attach-pipe services, the stop signals |
+| **Mercury.Daemon** | **139** | `mercuryd`, one store served until it is stopped, as a service |
 | **Mercury tool libraries** | **1,139** | `Mercury.Sparql.Tool` 579, `Mercury.Turtle.Tool` 560 |
-| **Mercury CLIs** | **1,196** | `mercury` 786, `mercury-sparql` 213, `mercury-turtle` 197 |
-| **DrHook.Engine** | **11,607** | Runtime observation: ICorDebug through per-RID `libdbgshim`, EventPipe, BCL + P/Invoke + source-generated COM |
-| **DrHook.Mcp** | **2,097** | MCP server, 25 tools |
+| **Mercury CLIs** | **1,044** | `mercury` 640, `mercury-sparql` 210, `mercury-turtle` 194 |
+| **DrHook.Engine** | **12,360** | Runtime observation: ICorDebug through per-RID `libdbgshim`, EventPipe, BCL + P/Invoke + source-generated COM |
+| **DrHook.Mcp** | **1,447** | MCP server, 25 tools; the supervisor of the debugger workers |
+| **DrHook.Worker** | **1,919** | `drhook-worker`, the debugger in a process of its own, one per session |
 | **DrHook.Wire** | **113** | NDJSON protocol for the debug-state transport |
 | **DrHook.Viz** | **851** | BCL-only client library for debug-state views |
 | **DrHook.Viz.Console** | **88** | `drhook-viz-console`, the console view |
@@ -48,23 +53,27 @@ left out; test counts are from one `dotnet test` run on omega (macOS arm64), rea
 
 | Project | Lines | Tests | Skipped on omega |
 |---------|------:|------:|-----------------:|
-| Mercury.Tests | 75,023 | 6,641 | 156 |
-| Mercury.CrashTarget | 224 | — | — |
+| Mercury.Tests | 77,849 | 6,801 | 157 |
+| Mercury.CrashTarget | 236 | — | — |
+| Mercury.Hosting.Tests | 1,267 | 41 | — |
 | Mercury.Mcp.Tests | 196 | 4 | — |
 | Mercury.Solid.Tests | 626 | 39 | — |
 | SkyOmega.Bcl.Tests | 140 | 12 | — |
-| DrHook.Engine.Tests | 3,635 | 230 | 3 |
-| DrHook.Engine.IntegrationTests | 2,721 | 25 | 1 |
-| DrHook.Engine.IntegrationTargets (Mtp, Snapshot, Vstest) | 277 | 2 | — |
-| DrHook.Viz.Tests | 1,210 | 74 | — |
+| DrHook.Engine.Tests | 4,076 | 249 | 3 |
+| DrHook.Engine.IntegrationTests | 3,600 | 37 | not run |
+| DrHook.Engine.IntegrationTargets (Mtp, Snapshot, Vstest) | 306 | 3 | — |
+| DrHook.Viz.Tests | 1,212 | 74 | — |
 | DrHook.Wire.Tests | 130 | 7 | — |
 | DrHook.Capture.Tests | 85 | 1 | — |
-| **Total** | **84,267** | **7,035** | **160** |
+| **Total** | **89,723** | **7,268** | **160** |
 
 The integration targets are debuggees for the DrHook integration tests; only the Mtp target has tests of its own.
 `Mercury.CrashTarget` is the process the recovery tests kill. On omega the 160 skips are 149 W3C known failures (143
-RDF 1.2, 6 SPARQL 1.0), 6 JSON-LD tests that do not apply to a JSON-LD 1.1 processor, 4 Windows-only DrHook tests, and
-1 storage test that needs a disk with less than 1 TB free.
+RDF 1.2, 6 SPARQL 1.0), 6 JSON-LD tests that do not apply to a JSON-LD 1.1 processor, 3 Windows-only DrHook engine
+tests, 1 Windows-only Mercury test (mercuryd's attach pipe), and 1 storage test that needs a disk with less than 1 TB
+free. DrHook.Engine.IntegrationTests was not run on omega at 1.9.0: its build goes into `src/DrHook.Mcp`'s output, which
+the drhook-mcp running from source there uses. Its 37 tests are CI's macOS arm64 total at `f5c6bc8` (run 46167022557,
+7,268) less the other projects' counts above: derived, not counted.
 Other platforms skip a different set: see [Test Runs by Platform](#test-runs-by-platform).
 
 ### Benchmarks
@@ -80,32 +89,45 @@ Other platforms skip a different set: see [Test Runs by Platform](#test-runs-by-
 | Mercury.Examples | 532 |
 | examples/drhook-target.cs | 155 |
 | examples/drhook-verify.cs | 38 |
-| Probes and proofs of concept (`poc/`) | 29,712 |
-| Probes (`tools/probes/`) | 998 |
+| Probes and proofs of concept (`poc/`) | 33,214 |
+| Probes (`tools/probes/`) | 1,780 |
 
 ### Documentation
 
 | Category | Lines |
 |----------|------:|
-| `docs/` (385 `.md` and `.ttl` files) | 62,205 |
-| Root documents (README, CLAUDE, AI, MERCURY, DRHOOK, CONTRIBUTING, CHANGELOG) | 4,562 |
+| `docs/` (393 `.md` and `.ttl` files) | 64,818 |
+| Root documents (README, CLAUDE, AI, MERCURY, DRHOOK, CONTRIBUTING, CHANGELOG) | 4,582 |
 
 ## Totals
 
 | Category | Lines |
 |----------|------:|
-| Source code | 97,890 |
-| Tests | 84,267 |
+| Source code | 100,996 |
+| Tests | 89,723 |
 | Benchmarks | 3,990 |
 | Examples | 725 |
-| Probes | 30,710 |
-| Documentation | 66,767 |
-| **Grand total** | **284,349** |
+| Probes | 34,994 |
+| Documentation | 69,400 |
+| **Grand total** | **299,828** |
 
 ## Test Runs by Platform
 
-**At 1.8.44**, 2026-11-20, omega (macOS 27.0.1, arm64, .NET 10.0.9) ran the whole solution's `dotnet test`: 7,035
-tests, 0 failed, 160 skipped; Mercury.Tests took 3 m 31 s. The other machines are not measured at 1.8.44.
+**At 1.9.0**, 2026-11-28, omega (macOS 27.0.1, arm64, .NET 10.0.9) ran every test project but the DrHook
+integration tests: 7,231 tests, 0 failed, 160 skipped; Mercury.Tests took 2 m 06 s, its tests now run in parallel. The
+whole solution ran in CI at `f5c6bc8`, the commit 1.9.0 is cut from (run 46167022557), every job green:
+
+| Runner | Tests | Failed | Skipped | Mercury.Tests |
+|--------|------:|-------:|--------:|--------------:|
+| macOS arm64 | 7,268 | 0 | 160 | 1 m 31 s |
+| macOS x64 | 7,268 | 0 | 160 | 6 m 24 s |
+| Linux x64 | 7,268 | 0 | 160 | 1 m 51 s |
+| Linux arm64 | 7,268 | 0 | 160 | 2 m 08 s |
+| Windows x64 | 7,268 | 0 | 194 | 6 m 31 s |
+| Windows arm64 | 7,268 | 0 | 194 | 6 m 40 s |
+
+The other machines are not measured at 1.9.0. At 1.8.44, omega ran the whole solution: 7,035 tests, 0 failed, 160
+skipped; Mercury.Tests took 3 m 31 s, one test at a time.
 
 The whole solution's `dotnet test` at 1.8.37 (`a57e1f8`), 2026-10-30, on the machines Sky Omega is tested on.
 omega-ubuntu and omega-windows are virtual machines on omega; they ran at the same time, after omega's run.
