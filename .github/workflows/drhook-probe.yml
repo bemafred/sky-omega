@@ -17,7 +17,17 @@
 #   119-detach-closes-a-handle Step 6.6 (finding 119), Windows only: 40 borrowed detaches, each of a fresh target that
 #                       makes 64 handles the moment the debugger has gone; whether one of them is closed by the detach,
 #                       the one with the value of the debugger's process handle mscordbi put into the target.
-# Each runner uploads the probe's facts as JSON (probe 100: its output as text). A Windows-only probe's step is skipped
+#   106-worker-process  Step 5 (finding 106): the debugger in a worker process and a supervisor that recovers from
+#                       losing it; a target held at a stop, or running, when its worker dies (6.5). 10 runs per mode,
+#                       every mode. A hang stays in a worker, which the supervisor ends.
+#   113-worker-startup  6.7 (finding 113): what a worker per session costs at its start, a Debug and a Release worker,
+#                       10 runs of 5 sessions each.
+#   117-ctrl-break      6.4 (finding 117), Windows only: CTRL+BREAK sent to a target started with no console, through a
+#                       sender process of DrHook's, 20 sessions.
+#   120-freeze          6.7, 6.8: a target frozen from outside the debugger (SIGSTOP; NtSuspendProcess) at a stop while
+#                       DrHook sets a breakpoint; held 40 s and thawed (10 sessions per read path), then held 420 s
+#                       (2 per read path), to see what ends the call.
+# Each runner uploads the probe's facts as JSON (probes 100, 106, 113 and 117: their output as text). A Windows-only probe's step is skipped
 # on macOS and Linux. Its own concurrency group, so a push never cancels it and it never cancels a test run.
 name: DrHook probe
 
@@ -35,6 +45,10 @@ on:
           - 112-cancellation
           - 118-held-after-detach
           - 119-detach-closes-a-handle
+          - 106-worker-process
+          - 113-worker-startup
+          - 117-ctrl-break
+          - 120-freeze
 
 permissions:
   contents: read
@@ -47,7 +61,7 @@ jobs:
   probe:
     name: ${{ inputs.probe }} on ${{ matrix.platform }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: ${{ inputs.probe == '100-crash-boundary' && 120 || 30 }}
+    timeout-minutes: ${{ (inputs.probe == '100-crash-boundary' || inputs.probe == '106-worker-process') && 120 || inputs.probe == '120-freeze' && 75 || 30 }}
     strategy:
       fail-fast: false
       matrix:
@@ -72,8 +86,8 @@ jobs:
 
       - name: Probe
         if: >-
-          inputs.probe != '100-crash-boundary' && (runner.os == 'Windows' ||
-          (inputs.probe != '118-held-after-detach' && inputs.probe != '119-detach-closes-a-handle'))
+          contains(fromJSON('["101-platform-facts", "102-natural-end", "112-cancellation", "120-freeze"]'), inputs.probe) ||
+          (runner.os == 'Windows' && contains(fromJSON('["118-held-after-detach", "119-detach-closes-a-handle"]'), inputs.probe))
         working-directory: poc/drhook-engine
         shell: bash
         run: dotnet run --no-cache "$PROBE-smoke.cs" --out "probe-$PROBE-$FILE.json"
@@ -87,6 +101,21 @@ jobs:
           modes="flood-sync-kill flood-crash-kill flood-crash-detach flood-stackoverflow-kill flood-stackoverflow-detach"
           modes="$modes measure-crash measure-stackoverflow measure-segv measure-abort"
           dotnet run --no-cache 100-orphaned-read-smoke.cs 10 $modes 2>&1 | tee "probe-$PROBE-$FILE.txt"
+
+      - name: Probe 106, 113 or 117, its output as text
+        if: >-
+          inputs.probe == '106-worker-process' || inputs.probe == '113-worker-startup' ||
+          (inputs.probe == '117-ctrl-break' && runner.os == 'Windows')
+        working-directory: poc/drhook-engine
+        shell: bash
+        run: |
+          set -o pipefail
+          case "$PROBE" in
+            106-worker-process) probe="106-supervisor.cs 10" ;;
+            113-worker-startup) probe="113-worker-startup.cs" ;;
+            117-ctrl-break) probe="117-ctrl-break.cs" ;;
+          esac
+          dotnet run --no-cache $probe 2>&1 | tee "probe-$PROBE-$FILE.txt"
 
       - name: Upload the facts
         if: always()
