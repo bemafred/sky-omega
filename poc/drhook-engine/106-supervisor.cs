@@ -44,13 +44,19 @@
 //             held-*. Predicted on Windows: it dies with its worker every run, as read for kill on exit (finding 118)
 //             and for the runtime's own end when its debugger's process handle is signalled (finding 119). On Linux and
 //             macOS not predicted: the target's runtime may block at its next debug event, with nobody to continue it.
+//   Since 2635eb6 (2026-11-21) the engine calls its debugger lost itself when the target has ended and no ProcessExited
+//             came within 2 s (ADR-016 6.8), and the worker then reports debugger-lost, where the probe's own bound said
+//             no-exited and debugger-stuck before. Both are the worker's verdict here, and its facts below. The runners
+//             at 64f58e7 (2026-11-28) ran the probe from before this: 6 to 26 of 80 attempts per Unix runner were lost
+//             and counted as usable, and every suspicion was taken to disagree with facts it did not record.
 //   supervisor-detects — Hypothesis: the supervisor detects a lost debugger from outside, with no verdict from the
 //             worker: a command not answered within its bound. Construction: as induce-and-recover, but the worker
 //             reports only facts (target gone, ProcessExited or not) and the supervisor ignores them for its decision;
 //             after each crash it asks the same worker to attach to a fresh target, bounded at 30 s. No answer:
 //             suspected unresponsive; it discards the worker and runs a fresh session. Afterwards the decision is
 //             compared with the worker's facts. Predicted: on Unix, a suspected
-//             worker in at least one run, every suspicion agreeing with the facts (no ProcessExited), the fresh session
+//             worker in at least one run, every suspicion agreeing with the facts (no ProcessExited: no-exited, or
+//             debugger-lost from the engine's own bound), the fresh session
 //             succeeding every run; on Windows, no suspicion and the fresh session succeeding every run.
 //
 // Result codes: induce-and-recover: induced-fresh-ok, not-induced-fresh-ok, or …-fresh-failed-<step>; held-*:
@@ -164,7 +170,7 @@ static string InduceAndRecover(Run run, string workerDll, string crashTarget, st
         {
             string ev = e["ev"]!.ToString();
             if (ev == "target-gone") goneAt = run.Ms;
-            if (ev == "debugger-stuck") stuck = true;
+            if (ev is "debugger-stuck" or "debugger-lost") stuck = true; // the probe's verdict, or the engine's (6.8)
             if (ev is "target-gone" or "exited" or "no-exited" or "debugger-lost" or "anomaly") run.Say($"worker: {e.ToJsonString()}");
         });
         if (end is null) { run.Say("the worker did not answer run-to-end within 60 s"); stuck = true; }
@@ -175,7 +181,7 @@ static string InduceAndRecover(Run run, string workerDll, string crashTarget, st
             continue;
         }
         induced = true;
-        run.Say($"the worker reports its debugger stuck, {(goneAt >= 0 ? $"{run.Ms - goneAt} ms after it saw the target gone" : "the target's end not reported")}");
+        run.Say($"the worker reports its debugger stuck or lost, {(goneAt >= 0 ? $"{run.Ms - goneAt} ms after it saw the target gone" : "the target's end not reported")}");
         var lastKnown = new JsonObject
         {
             ["pid"] = pid, ["state"] = "crashed: gone", ["observedBy"] = "worker",
@@ -371,7 +377,7 @@ static string SupervisorDetects(Run run, string workerDll, string crashTarget, s
         JsonObject? end = worker.Await(["end"], TimeSpan.FromSeconds(60), seen: e =>
         {
             string ev = e["ev"]!.ToString();
-            if (ev is "exited" or "no-exited") facts = ev;
+            if (ev is "exited" or "no-exited" or "debugger-lost") facts = ev;
         });
         run.Say($"crash target {crashPid}: the worker's facts: {facts}{(end is null ? " (run-to-end not answered within 60 s)" : "")}");
 
@@ -388,7 +394,7 @@ static string SupervisorDetects(Run run, string workerDll, string crashTarget, s
         }
         if (answer is not null)
         {
-            run.Say($"the worker answered the next attach in {asking.ElapsedMilliseconds} ms: {answer["ev"]}{(facts == "no-exited" ? " (although no ProcessExited came)" : "")}");
+            run.Say($"the worker answered the next attach in {asking.ElapsedMilliseconds} ms: {answer["ev"]}{(facts is "no-exited" or "debugger-lost" ? " (although no ProcessExited came)" : "")}");
             worker.CloseOrDiscard(journal);
             WaitForOwnTargetEnd(run, next, nextIdentity, journal);
             try { File.Delete(beat); } catch (IOException) { }
@@ -396,7 +402,7 @@ static string SupervisorDetects(Run run, string workerDll, string crashTarget, s
         }
         long suspectedAt = run.Ms;
         run.Say($"suspected unresponsive: {(end is null ? "run-to-end" : "the next attach")} not answered within its bound");
-        verdict = facts == "no-exited" ? "agrees" : "disagrees";
+        verdict = facts is "no-exited" or "debugger-lost" ? "agrees" : "disagrees";
         long discardMs = worker.Discard(journal, "suspected unresponsive: a command not answered within its bound",
             new JsonObject { ["pid"] = crashPid, ["state"] = "crashed: gone (the worker's report)", ["observedBy"] = "worker", ["certainty"] = "reported by a worker later suspected" });
         discardedAt = run.Ms;
