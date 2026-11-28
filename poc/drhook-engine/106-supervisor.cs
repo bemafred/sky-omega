@@ -563,11 +563,19 @@ sealed class Journal(string path)
     }
 }
 
+// The supervisor's read must never fail the target's write: on Windows File.ReadAllText shares the file for reading
+// only, and a write by the target that meets it fails with a sharing violation, an exception the debugger stops at.
 static class Beat
 {
     public static string Read(string path)
     {
-        try { return File.Exists(path) ? File.ReadAllText(path).Trim() : "none"; }
+        try
+        {
+            if (!File.Exists(path)) return "none";
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var reader = new StreamReader(stream);
+            return reader.ReadToEnd().Trim();
+        }
         catch (IOException) { return "unreadable"; }
     }
 }
