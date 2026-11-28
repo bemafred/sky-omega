@@ -15,6 +15,7 @@
 //   {"cmd":"attach","pid":N}         DebugSession.Attach (borrowed)         -> started {pid, how:"attached"}
 //   {"cmd":"wait-break","ms":N}      resume every stop until a Break stop, and hold it   -> stop {reason} or no-stop
 //   {"cmd":"locals"}                 GetLocals at the current stop          -> locals {values}
+//   {"cmd":"continue"}               resume the held stop, if any, and wait for nothing   -> continued
 //   {"cmd":"run-to-end","detect":b,"exitedMs":N}
 //         resume the held stop, if any, and every later one, until the target is gone (the engine's TargetHasExited,
 //         read from the OS, not from mscordbi). Facts: target-gone {at}, then exited {afterGoneMs} when a
@@ -102,6 +103,12 @@ while ((line = Console.In.ReadLine()) is not null)
                 Emit(new JsonObject { ["ev"] = "locals", ["values"] = values });
                 break;
             }
+            case "continue":
+            {
+                if (atStop) { session!.Resume(); atStop = false; }
+                Emit(new JsonObject { ["ev"] = "continued" });
+                break;
+            }
             case "run-to-end":
             {
                 bool detect = (bool)command["detect"]!;
@@ -171,7 +178,7 @@ while ((line = Console.In.ReadLine()) is not null)
     }
     catch (DebuggerLostException e)
     {
-        Emit(new JsonObject { ["ev"] = "debugger-lost", ["cmd"] = name, ["errorHR"] = e.Error.ErrorHResult, ["errorCode"] = e.Error.ErrorCode });
+        Emit(new JsonObject { ["ev"] = "debugger-lost", ["cmd"] = name, ["errorHR"] = e.Error?.ErrorHResult, ["errorCode"] = e.Error?.ErrorCode }); // null: the exit was not delivered (6.8)
     }
     catch (Exception e)
     {
