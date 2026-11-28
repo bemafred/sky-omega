@@ -82,11 +82,13 @@ internal ref partial struct QueryResults
 
     /// <summary>
     /// Evaluate non-aggregate SELECT expressions (e.g., (HOURS(?date) AS ?x)).
-    /// These are stored with AggregateFunction.None and should be evaluated per row.
+    /// These are stored with AggregateFunction.None and should be evaluated per row, each row's for one solution: a
+    /// BNODE(label) in two of them is one node (W3C bnode01).
     /// </summary>
     private void EvaluateSelectExpressions()
     {
         if (_selectClause.AggregateCount == 0) return;
+        var solution = FilterEvaluator.NewSolution();
 
         for (int i = 0; i < _selectClause.AggregateCount; i++)
         {
@@ -109,7 +111,7 @@ internal ref partial struct QueryResults
 
             // Evaluate the expression via the unified EvaluateToValue. Prefixes come from the outer buffer (main path) or,
             // when there is none, from the materialized prefixes the sub-SELECT path lends (C2).
-            var evaluator = new FilterEvaluator(expr, _now);
+            var evaluator = new FilterEvaluator(expr, _now, solution);
             var value = evaluator.EvaluateToValue(
                 _bindingTable.GetBindings(),
                 _bindingTable.Count,

@@ -38,6 +38,12 @@ internal ref partial struct FilterEvaluator
     // form); NOW() is then an error.
     private readonly DateTimeOffset? _now;
 
+    // The solution the expression is evaluated for, by its number, which no other solution in the process has:
+    // BNODE(label) names its node by it and the label (§17.4.2.9). 0 until BNODE(label) numbers it, when the caller
+    // gave none.
+    private long _solution;
+
+    /// <summary>An expression evaluated for a solution of its own.</summary>
     /// <param name="expression">The expression's text.</param>
     /// <param name="now">The time of the query execution the expression is part of, read once when it started; null
     /// when it is not part of one.</param>
@@ -54,7 +60,21 @@ internal ref partial struct FilterEvaluator
         _baseIri = ReadOnlySpan<char>.Empty;
         _literalScratch = null;
         _filterScopeDepth = -1; // Disabled by default
+        _solution = 0; // numbered when BNODE(label) needs it
     }
+
+    /// <summary>
+    /// An expression evaluated for <paramref name="solution"/>, which other expressions are evaluated for too: a
+    /// SELECT clause's expressions, of one row or one group.
+    /// </summary>
+    /// <param name="solution">The solution's number, from <see cref="NewSolution"/>.</param>
+    public FilterEvaluator(ReadOnlySpan<char> expression, DateTimeOffset? now, long solution) : this(expression, now)
+    {
+        _solution = solution;
+    }
+
+    /// <summary>A new solution's number, which no other solution in the process has.</summary>
+    public static long NewSolution() => System.Threading.Interlocked.Increment(ref s_solutions);
 
     /// <summary>
     /// Evaluate FILTER expression against current bindings: true when its effective boolean value is true (an error
@@ -507,13 +527,16 @@ internal ref partial struct FilterEvaluator
             if (labelArg.Type != ValueType.String) // a simple literal or xsd:string (§17.4.2.9)
                 return Value.Error;
 
-            // Per-row seed: same label -> same bnode within a row, distinct across rows (SPARQL §17.4.2.9).
-            // The string's 64-bit FNV-1a hash names the node: any string is a valid label this way
+            // The solution's number and the label name the node: the same node within the solution, another in every
+            // other (SPARQL §17.4.2.9). A BIND is evaluated for the solution it extends, so two BINDs in a group are
+            // two solutions. The string's 64-bit FNV-1a hash names the label: any string is a valid label this way
+            if (_solution == 0)
+                _solution = NewSolution();
             ulong hash = 14695981039346656037UL;
             foreach (var ch in labelArg.StringValue)
                 hash = (hash ^ ch) * 1099511628211UL;
             return Value.FromBlankNode(Rdf.BlankNodeScope.Process.Label(
-                $"r{s_bnodeRowSeed}h{hash.ToString("x16", CultureInfo.InvariantCulture)}"));
+                $"r{_solution}h{hash.ToString("x16", CultureInfo.InvariantCulture)}"));
         }
 
         // UUID - a fresh IRI with a UUID v7
@@ -760,13 +783,8 @@ internal ref partial struct FilterEvaluator
     // BNODE() mints in the process's blank-node scope (Rdf.BlankNodeScope.Process): the counters restart in every
     // process, and its token does not, so a stored label is never minted again
 
-    // Per-row seed so BNODE(label) yields the same blank node within a row but a
-    // distinct one across rows (SPARQL §17.4.2.9). Bumped per result row by the
-    // BIND consumer via IncrementBnodeRowSeed().
-    private static int s_bnodeRowSeed = 0;
-
-    /// <summary>Advance the per-row BNODE seed (called once per result row by the BIND pipeline).</summary>
-    public static void IncrementBnodeRowSeed() => System.Threading.Interlocked.Increment(ref s_bnodeRowSeed);
+    // The solutions numbered in this process (NewSolution)
+    private static long s_solutions = 0;
 
     /// <summary>
     /// A timezone as an xsd:dayTimeDuration: "Z" → "PT0S", "+05:30" → "PT5H30M", "-08:00" → "-PT8H".

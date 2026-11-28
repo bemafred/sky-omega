@@ -72,9 +72,6 @@ internal ref partial struct QueryResults
                 for (int i = 0; i < row.BindingCount; i++)
                     _bindingTable.BindWithHash(row.GetHash(i), row.GetValue(i));
 
-                // Per-row bnode seed so BNODE(str) yields a fresh blank node per row (same str → same bnode WITHIN a
-                // row, different across rows), matching the collection path (W3C bnode01)
-                FilterEvaluator.IncrementBnodeRowSeed();
                 EvaluateSelectExpressions();
                 rows[r] = new MaterializedRow(_bindingTable);
             }
@@ -161,9 +158,6 @@ internal ref partial struct QueryResults
             {
                 _bindingTable.BindWithHash(row.GetHash(i), row.GetValue(i));
             }
-
-            // Increment bnode row seed for this new row so BNODE(str) yields a fresh blank node per row.
-            FilterEvaluator.IncrementBnodeRowSeed();
 
             EvaluateSelectExpressions();
 
@@ -514,6 +508,8 @@ internal ref partial struct QueryResults
     /// </summary>
     private void EvaluateGroupedSelectExpressions(GroupedRow group)
     {
+        // The group's expressions are for one solution, the group's
+        var solution = FilterEvaluator.NewSolution();
         for (int i = 0; i < _selectClause.AggregateCount; i++)
         {
             var agg = _selectClause.GetAggregate(i);
@@ -531,7 +527,7 @@ internal ref partial struct QueryResults
                 continue;
 
             // Evaluate the expression
-            var evaluator = new FilterEvaluator(substitutedExpr.AsSpan(), _now);
+            var evaluator = new FilterEvaluator(substitutedExpr.AsSpan(), _now, solution);
             var value = evaluator.EvaluateToValue(
                 _bindingTable.GetBindings(),
                 _bindingTable.Count,
