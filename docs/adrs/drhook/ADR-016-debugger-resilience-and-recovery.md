@@ -1049,6 +1049,12 @@ measurement, that measurement comes first.
   - the lost path through a worker, which needs probe 106's induced loss, which is not deterministic;
   - the 30 s debugger-work bound, which no construction yet holds a native call for;
   - Windows, where the SIGSTOP construction has no equivalent.
+
+  *A construction for all three, measured 2026-11-28*
+  ([finding 120](../../../poc/drhook-engine/findings/120-freeze.md)): the target frozen from outside the debugger at a
+  stop (SIGSTOP; on Windows `NtSuspendProcess`) while DrHook sets a breakpoint. The call was held as long as the
+  target stayed frozen, on omega, omega-ubuntu and omega-windows and on every read path, and a thaw released it with
+  the session usable, 50 of 50. Not yet run through drhook-mcp's worker, nor on the runners.
 - **The 5 s health bound is kept** (probe 116, [finding 116](../../../poc/drhook-engine/findings/116-health-round-trip.md)).
   A health request every 20 ms, 150 or more per phase, idle, during launches and while a continue waited: every one
   answered, the longest round trip 3.32 ms, on omega-windows. omega and omega-ubuntu agree. In the runs after the fix
@@ -1389,6 +1395,11 @@ not the default.
   - From outside, a 30 s bound on the next command found 53 of 53 losses, and suspected no worker that had not lost
     its debugger (finding 106).
   - An attach took 13 to 14 ms at the median, and 7.8 s at worst, on the macOS x64 runner (finding 102).
+  - *Measured 2026-11-28* (finding 120). mscordbi bounds a request to the target's runtime itself, at 360 s
+    (`CORDB_WAIT_TIMEOUT`). With the target frozen, Windows then sent `DebuggerError` `CORDBG_E_TIMEOUT` at 360,015 ms,
+    2 of 2. Linux with direct reads sent it only once the target was thawed, since mscordbi writes the error into the
+    target over the transport. Over the transport nothing ended the call: it waited for the thaw. So a hung target
+    alone gives DrHook no `DebuggerError` within 6.8's 30 s, on any platform.
 - **Decided.**
   - **Lost.** The worker calls its debugger lost when the target is gone, read from the operating system, and no
     `ProcessExited` has come within 2 s, or when a `DebuggerError` arrives. It reports the cause and makes no
@@ -1437,8 +1448,9 @@ not the default.
 - What a worker's copy of the build costs (6.7's design, above). Measured 2026-11-21 on omega, omega-ubuntu and
   omega-windows ([finding 114](../../../poc/drhook-engine/findings/114-worker-copy.md)); not on x64 or the runners. The
   copy was then dropped (2026-11-21).
-- A real `DebuggerError` (6.8).
-- Probes 106 and 112 on the six runners.
+- A real `DebuggerError` (6.8). Made on demand 2026-11-28 on omega-windows and omega-ubuntu: a target frozen at a stop
+  for 360 s (finding 120). Not through a worker.
+- Probe 106 on the six runners (probe 112 ran there on 2026-11-23); and probes 113, 117 and 120.
 
 6.2 and 6.3 replace ADR-008's Decisions 1 and 3. ADR-007, ADR-008, DRHOOK.md and the MCP tools'
 descriptions change together in Step 7.
