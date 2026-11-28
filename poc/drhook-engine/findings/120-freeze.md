@@ -4,8 +4,9 @@
 **Status:** **RECORDED** on omega (macOS 27.0.1 arm64, SIP enabled, .NET 10.0.9), omega-windows (Windows 11 26200
 arm64, .NET 10.0.15) and omega-ubuntu (Ubuntu 26.04.1 arm64, Microsoft's .NET 10.0.14 in `~/.dotnet`): one run of probe
 120 at `4e631fb` on each, every mode and read path, 24 sessions each on omega and omega-ubuntu and 12 on omega-windows,
-RESULT(0) on all three. Trials before it at `80a3405` (below). Not run: the six runners,
-so Linux x64, macOS x64 and Windows x64 are not covered, and no macOS run had direct reads.
+RESULT(0) on all three. Trials before it at `80a3405` (below). On 2026-11-28 also on the six GitHub runners at
+`64f58e7` (CI run 46164474760), the same modes and sessions, every job exiting 0
+([On the runners](#on-the-runners-2026-11-28)): Linux x64, macOS x64 and Windows x64 too, and macOS with direct reads.
 
 ## Why
 
@@ -70,6 +71,39 @@ macOS a dotnet-hosted target and an apphost one, both over the transport on omeg
 Records: [omega](120-freeze/omega.json), [omega-windows](120-freeze/omega-windows.json),
 [omega-ubuntu](120-freeze/omega-ubuntu.json).
 
+## On the runners (2026-11-28)
+
+Probe 120 at `64f58e7` on GitHub's six runners (CI run 46164474760), 24 sessions each on the macOS and Linux runners
+and 12 on the Windows ones. The macOS runners read a `dotnet`-hosted target directly, since `task_for_pid` succeeds
+there (finding 101), and an apphost target over the transport; on Linux the descendant reads directly and the
+reparented target over the transport.
+
+| Runner, read path | thaw: released, breakpoint set, natural exit | frozen 420 s: what ended the call |
+|---|---|---|
+| Windows x64, direct | 10 of 10, 0–1 ms after the thaw | 2 of 2: `DebuggerError` `0x80131C08` at 360,011 and 360,013 ms, the target still frozen |
+| Windows arm64, direct | 10 of 10, 0–1 ms | 2 of 2: `DebuggerError` at 360,004 and 360,009 ms, the target still frozen |
+| Linux x64, descendant (direct) | 10 of 10, 0–1 ms | 2 of 2: `DebuggerError` 7 ms after the thaw |
+| Linux arm64, descendant (direct) | 10 of 10, 0–1 ms | 2 of 2: `DebuggerError` 9 and 10 ms after the thaw |
+| macOS x64, `dotnet` (direct) | 10 of 10, 0–1 ms | 2 of 2: `DebuggerError` 12 and 22 ms after the thaw |
+| macOS arm64, `dotnet` (direct) | 10 of 10, 0–3 ms | 2 of 2: `DebuggerError` 7 and 28 ms after the thaw |
+| Linux x64, reparented (transport) | 10 of 10, 1–3 ms | 2 of 2: nothing; released 2 ms after the thaw, breakpoint set, natural exit |
+| Linux arm64, reparented (transport) | 10 of 10, 2–3 ms | 2 of 2: as Linux x64 |
+| macOS x64, apphost (transport) | 10 of 10, 6–7 ms | 2 of 2: as Linux x64, released 7 ms after the thaw |
+| macOS arm64, apphost (transport) | 10 of 10, 5–11 ms | 2 of 2: as Linux x64, released 3 and 9 ms after the thaw |
+
+- **The three ways hold on all six runners:** a thaw releases the held call usable (100 of 100 thaw sessions, and the 8
+  frozen transport sessions); mscordbi ends it at 360 s on Windows while the target stays frozen; with direct reads on
+  Linux and macOS the `DebuggerError` comes only at the thaw; over the transport nothing ends it.
+- **macOS with direct reads behaves as Linux with direct reads.** omega reads every target over the transport, so this
+  is the first macOS run of that path.
+- **After a `DebuggerError`** the target was held, alive 2 s after its debugger's process ended, and the parent ended
+  it on every macOS and Linux runner (8 of 8); on Windows it ended with the debugger's process (4 of 4).
+- **The only anomalies** are those 12 `DebuggerError`s.
+
+Records: [Linux x64](120-freeze/runner-linux-x64.json), [Linux arm64](120-freeze/runner-linux-arm64.json),
+[macOS x64](120-freeze/runner-macos-x64.json), [macOS arm64](120-freeze/runner-macos-arm64.json),
+[Windows x64](120-freeze/runner-windows-x64.json), [Windows arm64](120-freeze/runner-windows-arm64.json).
+
 ## The trials before the record (`80a3405`)
 
 - **The first breakpoint was set on a running target.** DrHook does not do that: `drhook_attach` pauses a target that
@@ -112,14 +146,13 @@ Records: [omega](120-freeze/omega.json), [omega-windows](120-freeze/omega-window
 
 ## Not established
 
-- **The runners**, so Linux x64, macOS x64 and Windows x64, and macOS with direct reads (the runners' SIP is disabled,
-  finding 101).
+- ~~**The runners**~~ (2026-11-28, above).
 - **Where a transport-path call waits.** Read from the source as a transport request; no stack was recorded.
 - **A target frozen while running** rather than at a stop; and requests other than setting a breakpoint.
 - **Through drhook-mcp and its worker.** The probe drives `DebugSession` in its own process.
 
 ## Next (proposed, not decided)
 
-1. Run probe 120 on the six runners (`drhook-probe.yml`, `120-freeze`, `3c27876`, a workflow change for review).
+1. ~~Run probe 120 on the six runners.~~ Run 2026-11-28 (above).
 2. A `WorkerTest` case: a frozen target at a stop and `drhook_break_function`, the worker suspected and discarded
    past 30 s, then a fresh session; on every platform, Windows included.

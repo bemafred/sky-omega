@@ -1058,7 +1058,8 @@ measurement, that measurement comes first.
   ([finding 120](../../../poc/drhook-engine/findings/120-freeze.md)): the target frozen from outside the debugger at a
   stop (SIGSTOP; on Windows `NtSuspendProcess`) while DrHook sets a breakpoint. The call was held as long as the
   target stayed frozen, on omega, omega-ubuntu and omega-windows and on every read path, and a thaw released it with
-  the session usable, 50 of 50. Not yet run through drhook-mcp's worker, nor on the runners.
+  the session usable, 50 of 50. *On the six runners, 2026-11-28* (CI run 46164474760): the same three ways, and macOS
+  with direct reads behaving as Linux with direct reads. Not yet run through drhook-mcp's worker.
 - **The 5 s health bound is kept** (probe 116, [finding 116](../../../poc/drhook-engine/findings/116-health-round-trip.md)).
   A health request every 20 ms, 150 or more per phase, idle, during launches and while a continue waited: every one
   answered, the longest round trip 3.32 ms, on omega-windows. omega and omega-ubuntu agree. In the runs after the fix
@@ -1281,6 +1282,9 @@ not the default.
     modes): on Linux and macOS it ran on for about 7 s and was then held, about 8 s after its start, and a fresh
     attach failed with `CORDBG_E_TIMEOUT`, 40 of 40 on omega and omega-ubuntu; on Windows it died with its worker,
     0 to 2 ms after the discard, 20 of 20 on omega-windows.
+    *On the six runners, 2026-11-28* (CI run 46164438575): held on the Linux runners, 6.3 to 7.5 s after the discard,
+    40 of 40; on the macOS runners 38 of 40 still ran 10 s after the discard; a fresh attach failed for every surviving
+    target, held or running, on every Unix runner; on the Windows runners every target died with its worker.
 - **Decided.**
   - A healthy worker is never discarded while a target is attached. The supervisor first ends the session by its
     scenario's end (6.1). So the gate holds for every ordinary end: the end of a worker's life, a change of runtime
@@ -1442,24 +1446,31 @@ not the default.
   ([finding 112](../../../poc/drhook-engine/findings/112-cancellation.md#windows-with-drhook-answering-s_false-2026-11-23)),
   and on both Windows runners, 20 of 20 each (run 45252424492).
 - A CTRL+BREAK sender for a target launched with `CREATE_NO_WINDOW` (6.4). Measured 2026-11-22 on omega-windows
-  ([finding 117](../../../poc/drhook-engine/findings/117-ctrl-break.md)); not on x64 or the runners. Built the same day;
+  ([finding 117](../../../poc/drhook-engine/findings/117-ctrl-break.md)), and on 2026-11-28 on both Windows runners,
+  80 of 80 each (CI run 46164032422). Built 2026-11-22;
   its tests passed on omega-windows and on both Windows runners, x64 included (CI run 45028119039).
 - A target running when its worker dies, and `DebugSetProcessKillOnExit` (6.5). Read 2026-11-24: mscordbi never passes its
   `FALSE` on, so kill on exit holds (finding 118). Read 2026-11-28: the target's runtime also ends the target when the
-  debugger's process dies while attached (finding 119). Measured 2026-11-28 for a running target: on Unix it is held
-  within seconds, on Windows it dies (finding 106).
+  debugger's process dies while attached (finding 119). Measured 2026-11-28 for a running target: on Linux it is held
+  within seconds, on Windows it dies (finding 106). On the macOS runners 38 of 40 running targets ran on past 10 s, and
+  no target whose worker died could be attached again on any Unix runner, held or running (CI run 46164438575).
 - What holds a Windows target after a detach (6.6). Measured 2026-11-24 on omega-windows (findings 118 and 119): not the
   dropped callback, but a handle mscordbi closes in the target at every detach. mscordbi's close was observed in a handle
   trace on 2026-11-28 (finding 119). On both Windows runners on 2026-11-28: probe 119 lost the handle in 13 of 40
   detaches on x64 and in 31 of 40 on arm64 (CI run 46128837183).
 - A worker's own start-up time (6.7). Measured 2026-11-21 on omega, omega-ubuntu and omega-windows
-  ([finding 113](../../../poc/drhook-engine/findings/113-worker-startup.md)); not on x64 or the runners.
+  ([finding 113](../../../poc/drhook-engine/findings/113-worker-startup.md)), and on 2026-11-28 on the six runners:
+  70 to 165 ms at the median on Linux and Windows; on the macOS runners a launch varies by more than the start-up, so it
+  is not measured there (CI run 46163998643).
 - What a worker's copy of the build costs (6.7's design, above). Measured 2026-11-21 on omega, omega-ubuntu and
   omega-windows ([finding 114](../../../poc/drhook-engine/findings/114-worker-copy.md)); not on x64 or the runners. The
   copy was then dropped (2026-11-21).
 - A real `DebuggerError` (6.8). Made on demand 2026-11-28 on omega-windows and omega-ubuntu: a target frozen at a stop
-  for 360 s (finding 120). Not through a worker.
-- Probe 106 on the six runners (probe 112 ran there on 2026-11-23); and probes 113, 117 and 120.
+  for 360 s (finding 120), and on all six runners the same day. Not through a worker.
+- ~~Probe 106 on the six runners; and probes 113, 117 and 120.~~ Run 2026-11-28 at `64f58e7`. Probe 106's RESULT(1)
+  on the four macOS and Linux runners is its classifier's, which predated the engine's own verdict (`2635eb6`): the
+  debugger was lost and recovered from in every Unix mode that induces it (finding 106). The fixed classifier on the
+  runners is next.
 
 6.2 and 6.3 replace ADR-008's Decisions 1 and 3. ADR-007, ADR-008, DRHOOK.md and the MCP tools'
 descriptions change together in Step 7.

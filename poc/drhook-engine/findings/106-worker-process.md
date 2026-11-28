@@ -4,14 +4,13 @@
 **Status:** **RECORDED** on zbook (Linux x64), macbook (macOS arm64), omega-windows (Windows 11 arm64) and
 omega-ubuntu (Linux arm64). Probe 106 ran at `81859423`, 20 runs per mode on each machine. Every machine gave
 RESULT(0): each mode's prediction held. On 2026-11-28 its two running modes (below), 10 runs each, on omega (macOS
-arm64) and omega-ubuntu at `b02d55a` and on omega-windows at `12574de`, RESULT(0) on all three.
+arm64) and omega-ubuntu at `b02d55a` and on omega-windows at `12574de`, RESULT(0) on all three. Also on 2026-11-28,
+every mode on the six GitHub runners at `64f58e7`, 10 runs each (CI run 46164438575): RESULT(0) on both Windows
+runners, RESULT(1) on the four others from the probe's classifier, which predated the engine's own verdict
+([On the runners](#on-the-runners-2026-11-28)); the fixed classifier on omega, RESULT(0).
 
 The machines are those Martin approved for Step 5 on 2026-11-17 (ADR-016 Step 0), plus zbook, where Step 4's probes
-also ran. Not run yet:
-
-- the six runners, which need a `drhook-probe.yml` option;
-- so macOS x64 and Windows x64 are not covered, and Linux arm64 only on a VM;
-- Ubuntu's own .NET build on omega-ubuntu (finding 102 ran both builds there).
+also ran, and the runners. Not run yet: Ubuntu's own .NET build on omega-ubuntu (finding 102 ran both builds there).
 
 ## What was run
 
@@ -164,6 +163,53 @@ Records: [omega](106-worker-process/running-omega.txt), [omega-ubuntu](106-worke
 [omega-windows](106-worker-process/running-omega-windows.txt), and the earlier Windows run
 [at `b02d55a`](106-worker-process/running-omega-windows-b02d55a.txt).
 
+## On the runners (2026-11-28)
+
+Probe 106 at `64f58e7`, every mode, 10 runs each, on GitHub's six runners (CI run 46164438575, `drhook-probe.yml`),
+.NET 10.0.15 in the supervisor:
+
+| | Linux x64 | Linux arm64 | macOS x64 | macOS arm64 | Windows x64 | Windows arm64 |
+|---|---|---|---|---|---|---|
+| induce-and-recover: debugger lost | 6 of 80 attempts | 26 of 80 | 22 of 80 | 22 of 80 | 0 of 80 | 0 of 80 |
+| supervisor-detects: worker suspected | 6 of 10 runs | 10 of 10 | 10 of 10 | 7 of 10 | 0 of 10 | 0 of 10 |
+| held at a stop when its worker died | held, 20 of 20 | held, 20 | held, 20 | held, 20 | died, 20 | died, 20 |
+| running when its worker died | held, 20 of 20 | held, 20 | ran on, 20 | ran on 18, held 2 | died, 20 | died, 20 |
+| a fresh attach to a surviving target | `CORDBG_E_TIMEOUT`, 40 of 40 | 40 of 40 | 40 of 40 | 40 of 40 | — | — |
+
+The fresh session succeeded in every run of every mode, on every runner: launch, Break stop, locals, natural end.
+
+**RESULT(1) on the four macOS and Linux runners is the probe's, not DrHook's.** Since `2635eb6` (2026-11-21) the engine
+calls its debugger lost itself when the target has ended and no `ProcessExited` came within 2 s (ADR-016 6.8), and the
+worker then reports `debugger-lost`. The probe still looked only for its own bound's `no-exited` and `debugger-stuck`.
+So induce-and-recover took a lost debugger for a usable one ("not induced", 10 of 10 runs on each), and
+supervisor-detects recorded no fact for it ("none") and took each suspicion to disagree with the facts.
+- In induce-and-recover the worker printed `debugger-lost` in the attempts the table counts; every other attempt's
+  `ProcessExited` came, 0 to 25 ms after the target's end in the Linux x64 record; no attempt reported `no-exited`.
+- In supervisor-detects every suspicion followed an attempt whose facts the probe recorded as none, and each such
+  attempt ended 3.2 to 6.0 s after it began. So its outcome was `debugger-lost`: it was neither `exited` nor
+  `no-exited`, and a target still running would have taken the worker's 30 s. Inferred: the probe did not print the
+  outcome.
+- The classifier now takes `debugger-lost` as the worker's verdict in induce-and-recover, and as a fact that agrees with
+  a suspicion in supervisor-detects. On omega, 3 runs of each: lost in 3 of 3, the engine's verdict 2,011 to 2,029 ms
+  after the worker saw the target gone; suspected in 3 of 3, each agreeing with `debugger-lost`; RESULT(0)
+  ([record](106-worker-process/omega-classifier-fixed.txt)).
+
+**A running target on the macOS runners mostly ran on.** On Linux it was held 6.3 to 7.5 s after the discard, as on
+omega and omega-ubuntu. On the macOS runners 38 of 40 targets were still advancing 10 s after the discard, their beat
+at 59 to 93 against 143 to 147 on Linux (each round sleeps 50 ms, and the macOS runners' rounds were slower); the 2 that
+were held stopped 6.9 and 7.2 s after the discard. A fresh attach failed with `CORDBG_E_TIMEOUT` for every surviving
+target on every Unix runner, held or running. So a target whose worker is lost cannot be debugged again even when it
+runs on. Not established: what holds a running target, and what makes the macOS runners differ.
+
+**Windows** lost no debugger in 160 attempts per runner, as finding 104 predicts, and every target died with its worker.
+
+Records: [Linux x64](106-worker-process/runner-linux-x64-64f58e7.txt),
+[Linux arm64](106-worker-process/runner-linux-arm64-64f58e7.txt),
+[macOS x64](106-worker-process/runner-macos-x64-64f58e7.txt),
+[macOS arm64](106-worker-process/runner-macos-arm64-64f58e7.txt),
+[Windows x64](106-worker-process/runner-windows-x64-64f58e7.txt),
+[Windows arm64](106-worker-process/runner-windows-arm64-64f58e7.txt).
+
 ## What the supervisor reported
 
 Before every discard, the journal recorded:
@@ -198,11 +244,13 @@ Something observed the target in every case, so no entry needed `unknown`.
 
 ## Not established
 
-- The runners, and Ubuntu's own .NET build on omega-ubuntu.
+- ~~The runners~~ (run 2026-11-28, above). Ubuntu's own .NET build on omega-ubuntu.
+- The fixed classifier on the runners.
 - Why omega-ubuntu lost its debugger less often than zbook and macbook.
 - ~~A target that is running, not stopped, when its worker dies.~~ Run 2026-11-28 (above). Still not established: what
   holds it on Unix, and why about 8 s after it started.
-- Why a held Unix target cannot be attached again. The runtime may still consider a debugger attached; not read.
+- Why a Unix target whose worker died cannot be attached again, held or running (the runners). The runtime may still
+  consider a debugger attached; not read.
 - Whether mscordbi on Windows leaves kill-on-exit at its default. *Read 2026-11-24 ([finding 118](118-held-after-detach.md)):
   it does. It asks for `DebugSetProcessKillOnExit(FALSE)`, but its Windows pipeline only stores the value.*
 - DrHook's real shape, with `drhook-mcp` as the supervisor. The supervisor here is a probe.
@@ -210,8 +258,8 @@ Something observed the target in every case, so no entry needed `unknown`.
 ## Next (proposed, not decided)
 
 1. ~~Run on omega-ubuntu once zbook can reach it.~~ Run on 2026-11-17, Microsoft's .NET build; RESULT(0).
-2. Add probe 106 to `drhook-probe.yml` for the six runners. That is a workflow change, reviewed when proposed.
-   Proposed 2026-11-28 (`3c27876`, every mode, 10 runs each).
+2. ~~Add probe 106 to `drhook-probe.yml` for the six runners.~~ Added 2026-11-28 (`3c27876`, every mode, 10 runs
+   each) and run (above). Next: the fixed classifier on the runners.
 3. ~~Run a target that is running when its worker dies (a held-mode variant that continues the target before the
    discard).~~ Run 2026-11-28 (above).
 4. Take the rest to Step 6: the worker's lifetime and protocol, and what DrHook does with a target at a stop when its
