@@ -1,0 +1,131 @@
+platform: Microsoft Windows 10.0.26200 Arm64, supervisor .NET 10.0.15
+journal: C:\Users\bemafred\AppData\Local\Temp\probe106-journal-27988.ndjson
+    target 28444 (launched) held at a Break stop, round=1, beat '1', is alive [325 ms]
+    target 28444 continued: running under the debugger, beat '2' [421 ms]
+    discarded the worker in 3 ms [426 ms]
+    2 ms after the discard: target gone [428 ms]
+    the target's fate without its worker: died [428 ms]
+    the target ended by itself; beat '2' [428 ms]
+running-launched run 1: launched-died-no-reattach-ended
+    target 37104 (launched) held at a Break stop, round=1, beat '1', is alive [253 ms]
+    target 37104 continued: running under the debugger, beat '2' [400 ms]
+    discarded the worker in 8 ms [409 ms]
+    0 ms after the discard: target gone [409 ms]
+    the target's fate without its worker: died [409 ms]
+    the target ended by itself; beat '2' [409 ms]
+running-launched run 2: launched-died-no-reattach-ended
+    target 50060 (launched) held at a Break stop, round=1, beat '1', is alive [302 ms]
+    target 50060 continued: running under the debugger, beat '2' [416 ms]
+    discarded the worker in 7 ms [424 ms]
+    1 ms after the discard: target gone [425 ms]
+    the target's fate without its worker: died [425 ms]
+    the target ended by itself; beat '2' [425 ms]
+running-launched run 3: launched-died-no-reattach-ended
+    target 36792 (launched) held at a Break stop, round=1, beat '1', is alive [218 ms]
+    target 36792 continued: running under the debugger, beat '3' [376 ms]
+    discarded the worker in 3 ms [380 ms]
+    0 ms after the discard: target gone [380 ms]
+    the target's fate without its worker: died [380 ms]
+    the target ended by itself; beat '3' [380 ms]
+running-launched run 4: launched-died-no-reattach-ended
+    target 27860 (launched) held at a Break stop, round=1, beat '1', is alive [204 ms]
+    target 27860 continued: running under the debugger, beat '2' [511 ms]
+    discarded the worker in 3 ms [515 ms]
+    0 ms after the discard: target gone [515 ms]
+    the target's fate without its worker: died [515 ms]
+    the target ended by itself; beat '2' [515 ms]
+running-launched run 5: launched-died-no-reattach-ended
+    target 31300 (launched) held at a Break stop, round=1, beat '1', is alive [234 ms]
+running-launched run 6: setup-failed-not-running
+    target 34036 (launched) held at a Break stop, round=1, beat '1', is alive [232 ms]
+    target 34036 continued: running under the debugger, beat 'unreadable' [419 ms]
+    discarded the worker in 27 ms [448 ms]
+    0 ms after the discard: target gone [448 ms]
+    the target's fate without its worker: died [448 ms]
+    the target ended by itself; beat '3' [448 ms]
+running-launched run 7: launched-died-no-reattach-ended
+    target 2272 (launched) held at a Break stop, round=1, beat '1', is alive [211 ms]
+    target 2272 continued: running under the debugger, beat '2' [355 ms]
+    discarded the worker in 5 ms [362 ms]
+    0 ms after the discard: target gone [362 ms]
+    the target's fate without its worker: died [362 ms]
+    the target ended by itself; beat '2' [362 ms]
+running-launched run 8: launched-died-no-reattach-ended
+    target 33760 (launched) held at a Break stop, round=1, beat '1', is alive [351 ms]
+running-launched run 9: setup-failed-not-running
+    target 28644 (launched) held at a Break stop, round=1, beat '1', is alive [249 ms]
+    target 28644 continued: running under the debugger, beat '2' [397 ms]
+    discarded the worker in 18 ms [416 ms]
+    0 ms after the discard: target gone [416 ms]
+    the target's fate without its worker: died [416 ms]
+    the target ended by itself; beat '2' [417 ms]
+running-launched run 10: launched-died-no-reattach-ended
+    target 49516 (attached) held at a Break stop, round=14, beat '14', is alive [1188 ms]
+running-attached run 1: setup-failed-not-running
+    target 39532 (attached) held at a Break stop, round=13, beat '13', is alive [1246 ms]
+    target 39532 continued: running under the debugger, beat '14' [1352 ms]
+    discarded the worker in 4 ms [1357 ms]
+    0 ms after the discard: target gone [1357 ms]
+    the target's fate without its worker: died [1357 ms]
+    the target ended by itself; beat '14' [1357 ms]
+running-attached run 2: attached-died-no-reattach-ended
+    target 20412 (attached) held at a Break stop, round=13, beat '13', is alive [1130 ms]
+    target 20412 continued: running under the debugger, beat '14' [1216 ms]
+    discarded the worker in 5 ms [1222 ms]
+    1 ms after the discard: target gone [1223 ms]
+    the target's fate without its worker: died [1223 ms]
+    the target ended by itself; beat '14' [1223 ms]
+running-attached run 3: attached-died-no-reattach-ended
+    target 23944 (attached) held at a Break stop, round=14, beat '14', is alive [1221 ms]
+    target 23944 continued: running under the debugger, beat '15' [1339 ms]
+    discarded the worker in 9 ms [1352 ms]
+    0 ms after the discard: target gone [1352 ms]
+    the target's fate without its worker: died [1352 ms]
+    the target ended by itself; beat '15' [1352 ms]
+running-attached run 4: attached-died-no-reattach-ended
+    target 19344 (attached) held at a Break stop, round=15, beat '15', is alive [1273 ms]
+    target 19344 continued: running under the debugger, beat '16' [1426 ms]
+    discarded the worker in 10 ms [1438 ms]
+    1 ms after the discard: target gone [1439 ms]
+    the target's fate without its worker: died [1439 ms]
+    the target ended by itself; beat '16' [1439 ms]
+running-attached run 5: attached-died-no-reattach-ended
+    target 12340 (attached) held at a Break stop, round=15, beat '15', is alive [1175 ms]
+    target 12340 continued: running under the debugger, beat '16' [1229 ms]
+    discarded the worker in 22 ms [1252 ms]
+    0 ms after the discard: target gone [1252 ms]
+    the target's fate without its worker: died [1252 ms]
+    the target ended by itself; beat '16' [1252 ms]
+running-attached run 6: attached-died-no-reattach-ended
+    target 36352 (attached) held at a Break stop, round=15, beat '15', is alive [1150 ms]
+    target 36352 continued: running under the debugger, beat '16' [1261 ms]
+    discarded the worker in 22 ms [1285 ms]
+    0 ms after the discard: target gone [1285 ms]
+    the target's fate without its worker: died [1285 ms]
+    the target ended by itself; beat '16' [1285 ms]
+running-attached run 7: attached-died-no-reattach-ended
+    target 17180 (attached) held at a Break stop, round=13, beat '13', is alive [1159 ms]
+    target 17180 continued: running under the debugger, beat '14' [1278 ms]
+    discarded the worker in 29 ms [1309 ms]
+    0 ms after the discard: target gone [1309 ms]
+    the target's fate without its worker: died [1309 ms]
+    the target ended by itself; beat '14' [1309 ms]
+running-attached run 8: attached-died-no-reattach-ended
+    target 31808 (attached) held at a Break stop, round=14, beat '14', is alive [1174 ms]
+    target 31808 continued: running under the debugger, beat '16' [1317 ms]
+    discarded the worker in 9 ms [1328 ms]
+    1 ms after the discard: target gone [1329 ms]
+    the target's fate without its worker: died [1329 ms]
+    the target ended by itself; beat '16' [1329 ms]
+running-attached run 9: attached-died-no-reattach-ended
+    target 22688 (attached) held at a Break stop, round=10, beat '10', is alive [1199 ms]
+    target 22688 continued: running under the debugger, beat '12' [1336 ms]
+    discarded the worker in 11 ms [1349 ms]
+    0 ms after the discard: target gone [1349 ms]
+    the target's fate without its worker: died [1349 ms]
+    the target ended by itself; beat '12' [1349 ms]
+running-attached run 10: attached-died-no-reattach-ended
+running-launched launched-died-no-reattach-ended: 8; running-launched setup-failed-not-running: 2; running-attached setup-failed-not-running: 1; running-attached attached-died-no-reattach-ended: 9
+running-launched: predicted the target died with its worker every run: does not hold over 10 runs
+running-attached: predicted the target died with its worker every run: does not hold over 10 runs
+RESULT(1): not confirmed as stated (see the outcomes above)

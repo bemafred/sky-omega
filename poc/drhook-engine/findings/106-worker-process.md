@@ -3,7 +3,8 @@
 **Date:** runs and record 2026-11-17
 **Status:** **RECORDED** on zbook (Linux x64), macbook (macOS arm64), omega-windows (Windows 11 arm64) and
 omega-ubuntu (Linux arm64). Probe 106 ran at `81859423`, 20 runs per mode on each machine. Every machine gave
-RESULT(0): each mode's prediction held.
+RESULT(0): each mode's prediction held. On 2026-11-28 its two running modes (below), 10 runs each, on omega (macOS
+arm64) and omega-ubuntu at `b02d55a` and on omega-windows at `12574de`, RESULT(0) on all three.
 
 The machines are those Martin approved for Step 5 on 2026-11-17 (ADR-016 Step 0), plus zbook, where Step 4's probes
 also ran. Not run yet:
@@ -122,6 +123,47 @@ makes that call was not read.
 So on these platforms, no worker loss preserves a target that is held at a stop. On Unix the target is left
 suspended and cannot be debugged again; on Windows it is killed. That bears on ADR-016's Target preservation gate.
 
+## A target running when its worker dies (2026-11-28)
+
+The running modes: as the held modes, but the target breaks only once; the worker continues it from that stop, the
+supervisor sees its beat advance under the debugger, and then discards the healthy worker. The target is watched for
+10 s: died, ran on (its beat still advancing in the last 2 s of the watch), or held. Launched and attached targets
+behaved the same.
+
+**Linux and macOS: the target runs on for about 7 s, then is held, and no debugger can take it over.** This held in
+40 of 40 runs, 20 on each machine:
+
+| Machine | The beat last advanced, after the discard | The round it stopped at | Reattach |
+|---|---|---|---|
+| omega (macOS 27.0.1 arm64, .NET 10.0.9) | 6,394 to 7,742 ms | 134 to 136 | failed, `CORDBG_E_TIMEOUT`, 20 of 20 |
+| omega-ubuntu (Ubuntu 26.04.1 arm64, Microsoft's .NET 10.0.14) | 6,578 to 7,906 ms | 139 to 141 (18); twice the beat file was empty | failed, `CORDBG_E_TIMEOUT`, 20 of 20 |
+
+- The target was seen running when the worker was discarded: at round 2 when launched, at round 20 to 22 when
+  attached (started a second earlier). It stopped near the same round either way, so the hold came about 8 s after the target
+  started, not at a fixed time after the discard.
+- An empty beat file means the target was held between the truncation and the write of `File.WriteAllText`.
+- Every target was still held 60 s later, and the probe ended it.
+- Not recorded: what held it. Read as: the target's runtime raised a debug event, and with no debugger to continue it,
+  it waited.
+
+**Windows: the target dies with its worker, as predicted.** 20 of 20 runs at `12574de`: gone 0 to 2 ms after the
+discard. That is what the held modes showed (40 of 40), read as kill on exit (finding 118) and the runtime's own end
+when its debugger's process handle is signalled (finding 119).
+
+At `b02d55a` 3 of 20 Windows runs failed their setup: the continued target's beat did not advance within 5 s. Every
+one of the other 17 died 0 to 2 ms after the discard. On Windows `File.ReadAllText` shares a file for reading only, so
+a write by the target that meets the supervisor's read fails with a sharing violation, an exception the debugger stops
+at with nobody to continue it. That fits; it was not shown. At `12574de` the supervisor reads sharing read, write and
+delete, and no run failed its setup. Linux and macOS do not lock a file a reader has open, so the Unix runs at `b02d55a`
+stand.
+
+So a worker's loss preserves no target, whether it is at a stop or running: on Unix a running target is held within
+seconds, at its next debug event as read, and on Windows it is killed.
+
+Records: [omega](106-worker-process/running-omega.txt), [omega-ubuntu](106-worker-process/running-omega-ubuntu.txt),
+[omega-windows](106-worker-process/running-omega-windows.txt), and the earlier Windows run
+[at `b02d55a`](106-worker-process/running-omega-windows-b02d55a.txt).
+
 ## What the supervisor reported
 
 Before every discard, the journal recorded:
@@ -151,12 +193,15 @@ Something observed the target in every case, so no entry needed `unknown`.
   - It discards the worker in milliseconds, and a fresh worker's session succeeds.
   - It recovered 104 of 104 losses on Linux and macOS. On Windows the debugger was never lost.
 - **Losing a worker costs a target held at a stop**, on every platform here, in opposite ways.
+- **It costs a running target too** (2026-11-28): held about 8 s after its start on Linux and macOS, 40 of 40; dead
+  at once on Windows, 20 of 20.
 
 ## Not established
 
 - The runners, and Ubuntu's own .NET build on omega-ubuntu.
 - Why omega-ubuntu lost its debugger less often than zbook and macbook.
-- A target that is running, not stopped, when its worker dies. Probe 106 holds every target at a stop first.
+- ~~A target that is running, not stopped, when its worker dies.~~ Run 2026-11-28 (above). Still not established: what
+  holds it on Unix, and why about 8 s after it started.
 - Why a held Unix target cannot be attached again. The runtime may still consider a debugger attached; not read.
 - Whether mscordbi on Windows leaves kill-on-exit at its default. *Read 2026-11-24 ([finding 118](118-held-after-detach.md)):
   it does. It asks for `DebugSetProcessKillOnExit(FALSE)`, but its Windows pipeline only stores the value.*
@@ -166,7 +211,8 @@ Something observed the target in every case, so no entry needed `unknown`.
 
 1. ~~Run on omega-ubuntu once zbook can reach it.~~ Run on 2026-11-17, Microsoft's .NET build; RESULT(0).
 2. Add probe 106 to `drhook-probe.yml` for the six runners. That is a workflow change, reviewed when proposed.
-3. Run a target that is running when its worker dies (a held-mode variant that continues the target before the
-   discard).
+   Proposed 2026-11-28 (`3c27876`, every mode, 10 runs each).
+3. ~~Run a target that is running when its worker dies (a held-mode variant that continues the target before the
+   discard).~~ Run 2026-11-28 (above).
 4. Take the rest to Step 6: the worker's lifetime and protocol, and what DrHook does with a target at a stop when its
    worker must go. That last choice is the Target preservation gate.

@@ -1273,7 +1273,10 @@ not the default.
   - On Windows it died with the worker, 40 of 40. Windows documents that a process debugged through the Win32 API
     ends with its debugger unless `DebugSetProcessKillOnExit(FALSE)` was called; whether mscordbi calls it was not
     read.
-  - A target that is running when its worker dies is not measured.
+  - A target that is running when its worker dies is not measured. *Measured 2026-11-28* (finding 106, its running
+    modes): on Linux and macOS it ran on for about 7 s and was then held, about 8 s after its start, and a fresh
+    attach failed with `CORDBG_E_TIMEOUT`, 40 of 40 on omega and omega-ubuntu; on Windows it died with its worker,
+    0 to 2 ms after the discard, 20 of 20 on omega-windows.
 - **Decided.**
   - A healthy worker is never discarded while a target is attached. The supervisor first ends the session by its
     scenario's end (6.1). So the gate holds for every ordinary end: the end of a worker's life, a change of runtime
@@ -1297,7 +1300,8 @@ not the default.
       debugger's process that mscordbi put into it. When that handle is signalled, because the debugger's process died
       while attached, the target ends itself (`DebuggerRCThread::MainLoop`, `EEPOLICY_HANDLE_FATAL_ERROR(0)`). So even
       kill on exit turned off would not keep a borrowed Windows target alive through its worker's loss. Not measured.
-  - A target running when its worker dies (finding 106, next 3).
+  - A target running when its worker dies (finding 106, next 3). *Measured 2026-11-28*, above: no worker loss leaves
+    a target running, on any platform run.
 
 **6.6 — No callback is left un-continued at a detach.**
 
@@ -1438,7 +1442,8 @@ not the default.
   its tests passed on omega-windows and on both Windows runners, x64 included (CI run 45028119039).
 - A target running when its worker dies, and `DebugSetProcessKillOnExit` (6.5). Read 2026-11-24: mscordbi never passes its
   `FALSE` on, so kill on exit holds (finding 118). Read 2026-11-28: the target's runtime also ends the target when the
-  debugger's process dies while attached (finding 119).
+  debugger's process dies while attached (finding 119). Measured 2026-11-28 for a running target: on Unix it is held
+  within seconds, on Windows it dies (finding 106).
 - What holds a Windows target after a detach (6.6). Measured 2026-11-24 on omega-windows (findings 118 and 119): not the
   dropped callback, but a handle mscordbi closes in the target at every detach. mscordbi's close was observed in a handle
   trace on 2026-11-28 (finding 119). On both Windows runners on 2026-11-28: probe 119 lost the handle in 13 of 40
