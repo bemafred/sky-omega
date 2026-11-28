@@ -530,6 +530,32 @@ public sealed class CallbackPumpTests
     }
 
     [Fact]
+    public void AStallOfTheWaitingThread_IsNotCountedTowardTheBound()
+    {
+        // CI 46166330861 (macOS x64): the thread that waited did not run for about 2 s within a 500 ms wait, and the wait
+        // called the debugger lost before the exit it was then given could come. The stall is made here in the second
+        // read of the operating system, which runs on the waiting thread, within the wait's second slice.
+        var sink = new RecordingSink();
+        using var pump = new CallbackPump(sink);
+        int reads = 0;
+        pump.Start((_, _) => 0, () => { }, targetEnded: () =>
+        {
+            if (Interlocked.Increment(ref reads) == 2) Thread.Sleep(CallbackPump.ExitDeliveryBound + TimeSpan.FromMilliseconds(500));
+            return true;
+        });
+
+        StopInfo? stalled = pump.WaitForStop(TimeSpan.FromMilliseconds(500), TestContext.Current.CancellationToken);
+        pump.OnCallback(CallbackKind.Informational, "ExitProcess", 0, 0, 0);
+        StopInfo? exited = pump.WaitForStop(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
+
+        Assert.True(Volatile.Read(ref reads) >= 3, $"the wait read the operating system {reads} times"); // a read came after the stall
+        Assert.Null(stalled);         // the stall was not counted, so the end was seen for less than the bound
+        Assert.Equal(StopReason.ProcessExited, exited?.Reason);
+        Assert.Null(pump.LostStop);
+        Assert.Empty(sink.Anomalies);
+    }
+
+    [Fact]
     public void ATargetHeldAtAStop_IsNotCalledLost_ThoughItHasEnded()
     {
         // mscordbi delivers the exit of a target held at a stop only after the stop's Continue, so a wait meanwhile

@@ -165,7 +165,8 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
     /// <summary>How long mscordbi is given to deliver <c>ExitProcess</c> once the target has ended, as the operating
     /// system shows it, while the pump dispatches callbacks (ADR-016 6.8). Once the target was gone, <c>ProcessExited</c>
     /// came within 175 ms or not within 30 s (findings 104, 105); within 0 to 138 ms in finding 106, whose worker called
-    /// every loss at 2 s and no false one.</summary>
+    /// every loss at 2 s and no false one. It is counted in the time the wait ran: a stall of the waiting thread is not
+    /// counted (<see cref="LossByUndeliveredExit"/>).</summary>
     internal static readonly TimeSpan ExitDeliveryBound = TimeSpan.FromSeconds(2);
 
     // How often a wait reads the operating system for the target's end.
@@ -181,16 +182,26 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
     // The debugger is then lost as surely as after DebuggerError, and its teardown would wait in the same request
     // (finding 103), so the loss is recorded the same way and the session makes no further native call. A worker held at
     // a stop is not dispatching: mscordbi waits for its Continue before it delivers the exit, so no verdict is made then.
-    // Read on the caller's thread, between waits.
-    private StopInfo? LossByUndeliveredExit()
+    // Read on the caller's thread, between waits, after the slice of the wait that began at sliceStarted.
+    // A check that comes more than EndPoll after its slice should have ended says that this thread did not run in that
+    // time, and the process it is in may not have either, mscordbi's threads with it. That time is not counted toward the
+    // bound, so the pump has time to publish an exit that was on its way before a verdict. CI 46166330861 (macOS x64): a
+    // stall of about 2 s within a 500 ms wait called the debugger lost before the exit it was then given could come.
+    private StopInfo? LossByUndeliveredExit(long sliceStarted, TimeSpan slice)
     {
         if (_targetEnded is not { } ended || IsParked || Volatile.Read(ref _exitPublished) == 1 || !ended())
         {
             _endSeenAt = 0;
             return null;
         }
-        if (_endSeenAt == 0) { _endSeenAt = System.Diagnostics.Stopwatch.GetTimestamp(); return null; }
-        TimeSpan waited = System.Diagnostics.Stopwatch.GetElapsedTime(_endSeenAt);
+        long now = System.Diagnostics.Stopwatch.GetTimestamp();
+        if (_endSeenAt == 0) { _endSeenAt = now; return null; }
+        if (System.Diagnostics.Stopwatch.GetElapsedTime(sliceStarted, now) > slice + EndPoll)
+        {
+            _endSeenAt += now - sliceStarted; // the stalled slice is not counted
+            return null;
+        }
+        TimeSpan waited = System.Diagnostics.Stopwatch.GetElapsedTime(_endSeenAt, now);
         if (waited < ExitDeliveryBound) return null;
 
         if (Interlocked.CompareExchange(ref _lostStop, new StopInfo(StopReason.DebuggerLost, ExitNotDelivered: true), null) is not null)
@@ -281,6 +292,7 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
             TimeSpan remaining = timeout - System.Diagnostics.Stopwatch.GetElapsedTime(started);
             if (remaining < TimeSpan.Zero) remaining = TimeSpan.Zero;
             TimeSpan slice = remaining < EndPoll ? remaining : EndPoll;
+            long sliceStarted = System.Diagnostics.Stopwatch.GetTimestamp();
             try
             {
                 if (_stops.TryTake(out StopInfo? stop, (int)slice.TotalMilliseconds))
@@ -290,7 +302,7 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
             {
                 return Volatile.Read(ref _lostStop); // session torn down; null unless the debugger was lost
             }
-            if (LossByUndeliveredExit() is { } undelivered) return undelivered;
+            if (LossByUndeliveredExit(sliceStarted, slice) is { } undelivered) return undelivered;
             if (cancel.IsCancellationRequested) throw new OperationCanceledException("The wait for a stop was cancelled before one came.", cancel);
             if (remaining == TimeSpan.Zero) return null;
         }

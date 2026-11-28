@@ -945,6 +945,10 @@ measurement, that measurement comes first.
   `ExitNotDelivered` anomaly.
 - **Not while the target is held at a stop.** mscordbi delivers a held target's exit only after the stop's `Continue`,
   so a wait then proves nothing about the debugger.
+- **Counted in the time the wait ran** (2026-11-28). A check that comes more than 100 ms after its slice of the wait
+  should have ended says that the waiting thread did not run, and mscordbi's threads in the same process may not have
+  either; that slice is not counted toward the 2 s. CI run 46166330861 (macOS x64) called a loss within a 500 ms wait
+  after a stall of about 2 s, before the exit the test then gave could come.
 - **The same loss as `DebuggerError`.** The pump records the first loss of either kind and keeps it. From then on the
   session refuses every native call, and its teardown makes none. The teardown would otherwise wait in the request
   that never returns (finding 103).
