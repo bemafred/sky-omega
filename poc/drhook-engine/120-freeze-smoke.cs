@@ -30,7 +30,8 @@
 //     target's exit, with no timeout (DbgTransportSession::SendRequestMessageAndWait, INFINITE).
 //
 // Construction, one session per debugger process, as drhook-mcp gives each session a worker of its own: the child
-// starts the target and attaches, sets a breakpoint on Probe120.Beat and waits for that stop. It then freezes the
+// starts the target and attaches, pauses it, sets a breakpoint on Probe120.Beat at that stop (drhook_attach sets its
+// breakpoint while the target is stopped), and runs to the breakpoint. It then freezes the
 // target (Linux and macOS: SIGSTOP to the target alone; Windows: NtSuspendProcess on its handle, an ntdll export that
 // Microsoft does not document) and, on a thread of its own, sets a second breakpoint, on Probe120.Mark, which is what
 // drhook_break_function does at a stop, and debugger work under drhook-mcp's 30 s bound. After the hold it thaws the
@@ -43,9 +44,15 @@
 //        returned when the target is thawed, returns within 30 s after it with the breakpoint set, and the session
 //        ends with the target's natural exit and no DebuggerError, since 40 s is well inside mscordbi's 360 s.
 //   frozen (hold 420 s): on Windows, DebuggerError with CORDBG_E_TIMEOUT 350 to 420 s after the freeze, while the target
-//        is still frozen, and the call returns before the thaw. On Linux and macOS, on every read path, no DebuggerError
-//        while the target is frozen, because at 360 s the error is written into the target over the transport and the
-//        write waits for it; then DebuggerError with CORDBG_E_TIMEOUT within 30 s after the thaw.
+//        is still frozen, and the call returns before the thaw. On Linux and macOS where reads are direct, no
+//        DebuggerError while the target is frozen, because at 360 s the error is written into the target over the
+//        transport and the write waits for it; then DebuggerError with CORDBG_E_TIMEOUT within 30 s after the thaw.
+//        Where reads go over the transport, as in thaw mode: the call held for the whole 420 s, released by the thaw
+//        with the breakpoint set, no DebuggerError, and the target's natural exit. That prediction is revised from the
+//        first one (DebuggerError after the thaw on every Unix path) by a trial on omega at 80a3405, where both read
+//        paths go over the transport: the call was held 420 s and released 4 ms after the thaw with the breakpoint set,
+//        and no DebuggerError came. Read as: the call waits in a transport request, which has no timeout, before it
+//        reaches the IPC wait that has one. Where exactly it waits is not recorded.
 //   Not predicted: what a lost session's target does afterwards (held, running, ended), and on Windows when the
 //   debugger's process ends.
 //
@@ -141,7 +148,7 @@ foreach (var (launcher, path) in paths)
             long? releasedMs = s["releasedAfterThawMs"]?.GetValue<long>();
             string result = s["callResult"]?.GetValue<string>() ?? "(no result)";
             bool holds;
-            if (mode == "thaw")
+            if (mode == "thaw" || (!OperatingSystem.IsWindows() && s["reads"]?.GetValue<string>() == "transport"))
                 holds = !returnedBeforeThaw && releasedMs is not null && result.StartsWith("id ", StringComparison.Ordinal) && result != "id 0"
                     && errorMs is null && s["naturalEnd"]?.GetValue<bool>() == true;
             else if (OperatingSystem.IsWindows())
@@ -280,12 +287,23 @@ static int Child(string mode, string launcher, string path, string host, string 
     }
     s["reads"] = MemoryOpen(pid)["reads"]!.GetValue<string>();
 
+    // A breakpoint is set while the target is stopped, as drhook_attach does: it pauses a target that does not stop by
+    // itself (EngineSteppingSession). Set on the running target, it was not set in 4 of 10 sessions on omega-windows.
     Console.WriteLine("child: stage=first-stop");
-    int beat = session.SetBreakpoint(Module, "Probe120", "Beat");
-    StopInfo? first = beat > 0 ? session.WaitForStop(TimeSpan.FromSeconds(30)) : null;
+    session.Pause();
+    StopInfo? paused = session.WaitForStop(TimeSpan.FromSeconds(10));
+    int beat = paused is not null ? session.SetBreakpoint(Module, "Probe120", "Beat") : 0;
+    StopInfo? first = null;
+    if (beat > 0)
+    {
+        session.Resume();
+        first = session.WaitForStop(TimeSpan.FromSeconds(30));
+    }
     if (first?.Reason != StopReason.Breakpoint)
     {
-        s["setup"] = beat > 0 ? $"no Breakpoint stop within 30 s (got {first?.Reason.ToString() ?? "none"})" : "the breakpoint on Probe120.Beat was not set";
+        s["setup"] = paused is null ? "no stop within 10 s of the Pause"
+            : beat == 0 ? $"the breakpoint on Probe120.Beat was not set at the {paused.Reason} stop"
+            : $"no Breakpoint stop within 30 s (got {first?.Reason.ToString() ?? "none"})";
         session.Dispose();
         File.WriteAllText(stopFile, "stop");
         Console.WriteLine($"child: session={s.ToJsonString()}");
