@@ -491,7 +491,7 @@ accepted risk (Step 0), never on omega or zbook, and within enforced limits ther
 |----------|--------------|---------------|-------|
 | macOS arm64 | omega (metal, macOS 27, Developer Mode on, SIP enabled) | `macos-latest` (VM, macOS 26.6, SIP disabled) | where finding 100 was found and reproduced; `task_for_pid` fails on omega for every target, and on the runners succeeds for a `dotnet`-hosted target and fails for an ad hoc signed apphost (finding 101) |
 | macOS x64 | — | `macos-26-intel` (VM, macOS 26.6) | runner only |
-| Linux x64 | zbook (Microsoft .NET 10.0.14, `ptrace_scope=1`, dash) | `ubuntu-24.04` | elite (Microsoft 10.0.13) is excluded: it hung on 2026-10-31 and cannot be reset for now; its kernel log suggested failing RAM before that |
+| Linux x64 | zbook (Microsoft .NET 10.0.14, `ptrace_scope=1`, dash); elite (Microsoft .NET 10.0.13, `ptrace_scope=1`, dash, 4 cores, 15 GiB) | `ubuntu-24.04` | elite was excluded from 2026-10-31, when it hung out of reach of a reset, its kernel log having suggested failing RAM; back since 2026-11-29 (Martin: "elite's memory issues have been fixed, it now has 16GB of verified functioning memory") |
 | Linux arm64 | omega-ubuntu (VM, Ubuntu's .NET 10.0.14 by default, Microsoft's 10.0.13 and 10.0.14 in `~/.dotnet`, `ptrace_scope=1`, dash) | `ubuntu-24.04-arm` | the one machine where the two builds can be compared, at 10.0.14 from one source commit (finding 101) |
 | Windows x64 | — | `windows-latest` | runner only; no debugger transport |
 | Windows arm64 | omega-windows (VM, 10.0.14) | `windows-11-arm` | no debugger transport |
@@ -520,7 +520,9 @@ what succeeds and where the failure boundary is before any new infrastructure is
 
 **Step 0 — Preconditions (Martin's decisions, 2026-10-31).**
 - elite: excluded. It hung on 2026-10-31 and is out of reach for a hard reset; no result from it counts until it is
-  reset and memtest86+ has run.
+  reset and memtest86+ has run. *Back 2026-11-29:* Martin, "elite's memory issues have been fixed, it now has 16GB of
+  verified functioning memory", and elite is one of DrHook's machines again (Martin, "Yes", asked whether it comes
+  back). The machines for the extraordinary probes of Steps 4 and 5, below, are unchanged by it.
 - Linux arm64: Microsoft's .NET beside Ubuntu's on omega-ubuntu, so the debugger code of the two builds can be
   compared on one machine. Done 2026-10-31: Microsoft's SDK 10.0.113 (runtime 10.0.13) in `~/.dotnet`, the same
   versions Ubuntu builds from source. Both runtimes name source commit `4099f83`, and neither links the system
