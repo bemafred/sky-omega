@@ -71,8 +71,16 @@ If the machine has a firewall that is on (`sudo ufw status`), let the tailnet re
 
 ```bash
 sudo systemctl stop mercuryd                  # SIGTERM: the store is closed, and the stop is in mercury.log
-sudo systemctl restart mercuryd               # after install-tools, to run the new version
 sudo systemctl disable --now mercuryd && sudo rm /etc/systemd/system/mercuryd.service && sudo systemctl daemon-reload
+```
+
+An upgrade stops it first: `install-tools.sh` refuses while a Sky Omega tool runs, mercuryd too, and names each one
+with how to stop it.
+
+```bash
+sudo systemctl stop mercuryd
+./tools/install-tools.sh                      # as the user that runs it, in the checkout, at the new release
+sudo systemctl start mercuryd
 ```
 
 Stop it before `mercury` opens the store to load, rebuild or convert: a store has one process.
