@@ -43,9 +43,13 @@ The install script builds the solution, packs NuGet packages, and installs
 
 ### What the script does
 
-1. Runs `dotnet pack SkyOmega.sln -c Release -o ./nupkg` to build and package
+1. Refuses, and changes nothing, while a Sky Omega tool runs: an installed tool, or a program
+   from this repository's `bin/`. It names each process and says how to stop it. An install would
+   replace a running tool's files under it, and the running tool keeps its old version until it
+   restarts, failing when it next loads a file that is gone.
+2. Runs `dotnet pack SkyOmega.sln -c Release -o ./nupkg` to build and package
    all tool projects
-2. For each of the four tool packages, runs `dotnet tool install -g` (or
+3. For each of the four tool packages, runs `dotnet tool install -g` (or
    `dotnet tool update -g` if already installed) using the local `nupkg/`
    directory as the package source
 
@@ -67,12 +71,17 @@ Replace `SkyOmega.Mercury.Cli` with any of the four package IDs listed above.
 
 ## Updating Tools
 
-After pulling new code from the repository, re-run the install script:
+After pulling new code from the repository, stop the tools, then re-run the install script:
 
 ```bash
 git pull
 ./tools/install-tools.sh
 ```
+
+Stop every Sky Omega tool first: disable `mercury` and `drhook` in Claude Code's `/mcp` (in every
+session that runs them), stop `mercuryd`, and end any `mercury` or `drhook-viz-*` you started.
+The script refuses while one runs and names it. Enable the MCP servers again after the install;
+they start on the new version.
 
 The script handles updates automatically -- it tries `install` first, falls
 back to `update` if the tool is already installed.
