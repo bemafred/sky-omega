@@ -534,23 +534,27 @@ public sealed class CallbackPumpTests
     {
         // CI 46166330861 (macOS x64): the thread that waited did not run for about 2 s within a 500 ms wait, and the wait
         // called the debugger lost before the exit it was then given could come. The stall is made here in the second
-        // read of the operating system, which runs on the waiting thread, within the wait's second slice.
+        // read of the operating system, which runs on the waiting thread, and the exit is given at the third, the first
+        // read after the stall, as mscordbi's thread gives ExitProcess. The wait has time for every read and ends only
+        // with the exit or a loss, so nothing depends on how soon the waiting thread runs. (A 500 ms wait did: on a
+        // loaded elite, 2026-11-29, it was used up before the stall and ended without a read after it.)
         var sink = new RecordingSink();
         using var pump = new CallbackPump(sink);
         int reads = 0;
         pump.Start((_, _) => 0, () => { }, targetEnded: () =>
         {
-            if (Interlocked.Increment(ref reads) == 2) Thread.Sleep(CallbackPump.ExitDeliveryBound + TimeSpan.FromMilliseconds(500));
+            int read = Interlocked.Increment(ref reads);
+            if (read == 2) Thread.Sleep(CallbackPump.ExitDeliveryBound + TimeSpan.FromMilliseconds(500));
+            if (read == 3) pump.OnCallback(CallbackKind.Informational, "ExitProcess", 0, 0, 0);
             return true;
         });
 
-        StopInfo? stalled = pump.WaitForStop(TimeSpan.FromMilliseconds(500), TestContext.Current.CancellationToken);
-        pump.OnCallback(CallbackKind.Informational, "ExitProcess", 0, 0, 0);
-        StopInfo? exited = pump.WaitForStop(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
+        StopInfo? stop = pump.WaitForStop(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
 
-        Assert.True(Volatile.Read(ref reads) >= 3, $"the wait read the operating system {reads} times"); // a read came after the stall
-        Assert.Null(stalled);         // the stall was not counted, so the end was seen for less than the bound
-        Assert.Equal(StopReason.ProcessExited, exited?.Reason);
+        // Neither the stalled read nor the read after it called the debugger lost: the stall was not counted, so the
+        // end had been seen for less than the bound when the exit came.
+        Assert.Equal(StopReason.ProcessExited, stop?.Reason);
+        Assert.True(Volatile.Read(ref reads) >= 3, $"the wait read the operating system {reads} times");
         Assert.Null(pump.LostStop);
         Assert.Empty(sink.Anomalies);
     }
