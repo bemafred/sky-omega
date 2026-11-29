@@ -1287,6 +1287,11 @@ not the default.
     *On the six runners, 2026-11-28* (CI run 46164438575): held on the Linux runners, 6.3 to 7.5 s after the discard,
     40 of 40; on the macOS runners 38 of 40 still ran 10 s after the discard; a fresh attach failed for every surviving
     target, held or running, on every Unix runner; on the Windows runners every target died with its worker.
+    *Again at `61ba4b2`, 2026-11-29* (CI run 46300130654):
+    - Linux runners: held, 40 of 40, 6.3 to 7.5 s after the discard.
+    - macOS runners: 36 of 40 still ran 10 s after the discard, and 4 were held.
+    - No surviving target on a Unix runner could be attached again.
+    - Windows runners: every target died with its worker.
 - **Decided.**
   - A healthy worker is never discarded while a target is attached. The supervisor first ends the session by its
     scenario's end (6.1). So the gate holds for every ordinary end: the end of a worker's life, a change of runtime
@@ -1414,6 +1419,17 @@ not the default.
     2 of 2. Linux with direct reads sent it only once the target was thawed, since mscordbi writes the error into the
     target over the transport. Over the transport nothing ended the call: it waited for the thaw. So a hung target
     alone gives DrHook no `DebuggerError` within 6.8's 30 s, on any platform.
+  - *On the six runners at `61ba4b2`, 2026-11-29* (finding 106, CI run 46300130654). Probe 106's worker waits 2 s for
+    `ProcessExited` after it sees the target gone. It then reports the engine's own verdict, if the engine has one,
+    and its own `no-exited` if not.
+    - Linux runners: the engine had called the debugger lost in all 19 lost attempts, 2,004 to 2,010 ms after the
+      worker saw the target gone.
+    - macOS runners: the engine had in 5 of 18. In the other 13 the worker's own check reported the loss, at 2,009
+      to 2,108 ms.
+    - At `64f58e7`, before `b1f5175` added a stall of the waiting thread to the engine's 2 s, the engine gave every
+      verdict the records show.
+    - Not established: why the engine's verdict came later on the macOS runners.
+    - Every loss was recovered from on every runner.
 - **Decided.**
   - **Lost.** The worker calls its debugger lost when the target is gone, read from the operating system, and no
     `ProcessExited` has come within 2 s, or when a `DebuggerError` arrives. It reports the cause and makes no
@@ -1455,7 +1471,8 @@ not the default.
   `FALSE` on, so kill on exit holds (finding 118). Read 2026-11-28: the target's runtime also ends the target when the
   debugger's process dies while attached (finding 119). Measured 2026-11-28 for a running target: on Linux it is held
   within seconds, on Windows it dies (finding 106). On the macOS runners 38 of 40 running targets ran on past 10 s, and
-  no target whose worker died could be attached again on any Unix runner, held or running (CI run 46164438575).
+  no target whose worker died could be attached again on any Unix runner, held or running (CI run 46164438575). At
+  `61ba4b2`, 36 of 40 ran on there, and again none could be attached (CI run 46300130654).
 - What holds a Windows target after a detach (6.6). Measured 2026-11-24 on omega-windows (findings 118 and 119): not the
   dropped callback, but a handle mscordbi closes in the target at every detach. mscordbi's close was observed in a handle
   trace on 2026-11-28 (finding 119). On both Windows runners on 2026-11-28: probe 119 lost the handle in 13 of 40
@@ -1471,8 +1488,8 @@ not the default.
   for 360 s (finding 120), and on all six runners the same day. Not through a worker.
 - ~~Probe 106 on the six runners; and probes 113, 117 and 120.~~ Run 2026-11-28 at `64f58e7`. Probe 106's RESULT(1)
   on the four macOS and Linux runners is its classifier's, which predated the engine's own verdict (`2635eb6`): the
-  debugger was lost and recovered from in every Unix mode that induces it (finding 106). The fixed classifier on the
-  runners is next.
+  debugger was lost and recovered from in every Unix mode that induces it (finding 106). The fixed classifier ran
+  there on 2026-11-29 at `61ba4b2`: RESULT(0) on all six (CI run 46300130654).
 
 6.2 and 6.3 replace ADR-008's Decisions 1 and 3. ADR-007, ADR-008, DRHOOK.md and the MCP tools'
 descriptions change together in Step 7.
