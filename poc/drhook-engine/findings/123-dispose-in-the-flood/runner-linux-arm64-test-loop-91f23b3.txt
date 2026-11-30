@@ -1,0 +1,225 @@
+91f23b3d90b2527a3f665a7ad9afc9864a92a1a8
+Linux runnervmu7lcj 7.0.0-1020-azure #21~24.04.2-Ubuntu SMP PREEMPT Tue Nov 10 01:19:17 UTC 2026 aarch64 aarch64 aarch64 GNU/Linux
+4
+               total        used        free      shared  buff/cache   available
+Mem:            15Gi       1.8Gi        11Gi       207Mi       2.7Gi        13Gi
+Swap:          3.0Gi          0B       3.0Gi
+Microsoft.AspNetCore.App 8.0.6 [/usr/share/dotnet/shared/Microsoft.AspNetCore.App]
+Microsoft.AspNetCore.App 8.0.22 [/usr/share/dotnet/shared/Microsoft.AspNetCore.App]
+Microsoft.AspNetCore.App 8.0.34 [/usr/share/dotnet/shared/Microsoft.AspNetCore.App]
+Microsoft.AspNetCore.App 9.0.6 [/usr/share/dotnet/shared/Microsoft.AspNetCore.App]
+Microsoft.AspNetCore.App 9.0.23 [/usr/share/dotnet/shared/Microsoft.AspNetCore.App]
+Microsoft.AspNetCore.App 10.0.8 [/usr/share/dotnet/shared/Microsoft.AspNetCore.App]
+Microsoft.AspNetCore.App 10.0.11 [/usr/share/dotnet/shared/Microsoft.AspNetCore.App]
+Microsoft.AspNetCore.App 10.0.15 [/usr/share/dotnet/shared/Microsoft.AspNetCore.App]
+Microsoft.AspNetCore.App 11.0.0 [/usr/share/dotnet/shared/Microsoft.AspNetCore.App]
+Microsoft.NETCore.App 8.0.6 [/usr/share/dotnet/shared/Microsoft.NETCore.App]
+Microsoft.NETCore.App 8.0.22 [/usr/share/dotnet/shared/Microsoft.NETCore.App]
+Microsoft.NETCore.App 8.0.34 [/usr/share/dotnet/shared/Microsoft.NETCore.App]
+Microsoft.NETCore.App 9.0.6 [/usr/share/dotnet/shared/Microsoft.NETCore.App]
+Microsoft.NETCore.App 9.0.23 [/usr/share/dotnet/shared/Microsoft.NETCore.App]
+Microsoft.NETCore.App 10.0.8 [/usr/share/dotnet/shared/Microsoft.NETCore.App]
+Microsoft.NETCore.App 10.0.11 [/usr/share/dotnet/shared/Microsoft.NETCore.App]
+Microsoft.NETCore.App 10.0.15 [/usr/share/dotnet/shared/Microsoft.NETCore.App]
+Microsoft.NETCore.App 11.0.0 [/usr/share/dotnet/shared/Microsoft.NETCore.App]
+run 1 exit 0 2454 ms 10:22:09
+run 2 exit 0 2344 ms 10:22:11
+run 3 exit 0 2450 ms 10:22:14
+run 4 exit 0 2340 ms 10:22:16
+run 5 exit 0 2312 ms 10:22:18
+run 6 exit 0 2300 ms 10:22:21
+run 7 exit 0 2316 ms 10:22:23
+run 8 exit 0 2294 ms 10:22:25
+run 9 exit 0 2289 ms 10:22:28
+run 10 exit 0 2302 ms 10:22:30
+run 11 exit 0 2314 ms 10:22:32
+run 12 exit 0 2335 ms 10:22:35
+run 13 exit 0 2315 ms 10:22:37
+run 14 exit 0 2344 ms 10:22:39
+run 15 exit 0 2319 ms 10:22:42
+run 16 exit 0 2285 ms 10:22:44
+run 17 exit 0 2367 ms 10:22:46
+run 18 exit 0 2303 ms 10:22:49
+run 19 exit 0 2326 ms 10:22:51
+run 20 exit 0 2317 ms 10:22:53
+run 21 exit 0 2333 ms 10:22:56
+run 22 exit 0 2315 ms 10:22:58
+run 23 exit 0 2294 ms 10:23:00
+run 24 exit 0 2265 ms 10:23:02
+run 25 exit 0 2312 ms 10:23:05
+run 26 exit 0 2296 ms 10:23:07
+run 27 exit 0 2317 ms 10:23:09
+run 28 exit 0 2314 ms 10:23:12
+run 29 exit 0 2311 ms 10:23:14
+run 30 exit 0 2341 ms 10:23:16
+run 31 exit 0 2328 ms 10:23:19
+run 32 exit 0 2312 ms 10:23:21
+run 33 exit 0 2344 ms 10:23:23
+run 34 exit 0 2306 ms 10:23:26
+run 35 exit 0 2346 ms 10:23:28
+run 36 exit 0 2343 ms 10:23:30
+run 37 exit 0 2305 ms 10:23:33
+run 38 exit 0 2328 ms 10:23:35
+run 39 exit 0 2269 ms 10:23:37
+run 40 exit 0 2328 ms 10:23:40
+run 41 exit 0 2339 ms 10:23:42
+run 42 exit 0 2306 ms 10:23:44
+run 43 exit 0 2289 ms 10:23:47
+run 44 exit 0 2272 ms 10:23:49
+run 45 exit 0 2314 ms 10:23:51
+run 46 exit 0 2320 ms 10:23:53
+run 47 exit 0 2321 ms 10:23:56
+run 48 exit 0 2301 ms 10:23:58
+run 49 exit 0 2300 ms 10:24:00
+run 50 exit 0 2305 ms 10:24:03
+run 51 exit 0 2306 ms 10:24:05
+run 52 exit 0 2324 ms 10:24:07
+run 53 exit 0 2303 ms 10:24:10
+run 54 exit 0 2308 ms 10:24:12
+run 55 exit 0 2329 ms 10:24:14
+run 56 exit 0 2303 ms 10:24:17
+run 57 exit 0 2305 ms 10:24:19
+run 58 exit 0 2246 ms 10:24:21
+run 59 exit 0 2338 ms 10:24:23
+run 60 exit 0 2307 ms 10:24:26
+run 61 exit 0 2267 ms 10:24:28
+run 62 exit 0 2282 ms 10:24:30
+run 63 exit 0 2291 ms 10:24:33
+run 64 exit 0 2276 ms 10:24:35
+run 65 exit 0 2316 ms 10:24:37
+run 66 exit 0 2286 ms 10:24:40
+run 67 exit 0 2286 ms 10:24:42
+run 68 exit 0 2286 ms 10:24:44
+run 69 exit 0 2282 ms 10:24:46
+run 70 exit 0 2322 ms 10:24:49
+run 71 exit 0 2302 ms 10:24:51
+run 72 exit 0 2353 ms 10:24:53
+run 73 exit 0 2326 ms 10:24:56
+run 74 exit 0 2280 ms 10:24:58
+run 75 exit 0 2295 ms 10:25:00
+run 76 exit 0 2318 ms 10:25:03
+run 77 exit 0 2280 ms 10:25:05
+run 78 exit 0 2320 ms 10:25:07
+run 79 exit 0 2261 ms 10:25:09
+run 80 exit 0 2268 ms 10:25:12
+run 81 exit 0 2309 ms 10:25:14
+run 82 exit 0 2271 ms 10:25:16
+run 83 exit 0 2336 ms 10:25:19
+run 84 exit 0 2297 ms 10:25:21
+run 85 exit 0 2303 ms 10:25:23
+run 86 exit 0 2314 ms 10:25:26
+run 87 exit 0 2325 ms 10:25:28
+run 88 exit 0 2326 ms 10:25:30
+run 89 exit 0 2324 ms 10:25:33
+run 90 exit 0 2353 ms 10:25:35
+run 91 exit 0 2324 ms 10:25:37
+run 92 exit 0 2318 ms 10:25:40
+run 93 exit 0 2345 ms 10:25:42
+run 94 exit 0 2348 ms 10:25:44
+run 95 exit 0 2333 ms 10:25:47
+run 96 exit 0 2329 ms 10:25:49
+run 97 exit 0 2313 ms 10:25:51
+run 98 exit 0 2321 ms 10:25:54
+run 99 exit 0 2333 ms 10:25:56
+run 100 exit 0 2321 ms 10:25:58
+run 101 exit 0 2307 ms 10:26:01
+run 102 exit 0 2365 ms 10:26:03
+run 103 exit 0 2331 ms 10:26:05
+run 104 exit 0 2292 ms 10:26:08
+run 105 exit 0 2296 ms 10:26:10
+run 106 exit 0 2368 ms 10:26:12
+run 107 exit 0 2348 ms 10:26:15
+run 108 exit 0 2349 ms 10:26:17
+run 109 exit 0 2327 ms 10:26:19
+run 110 exit 0 2337 ms 10:26:22
+run 111 exit 0 2342 ms 10:26:24
+run 112 exit 0 2372 ms 10:26:26
+run 113 exit 0 2385 ms 10:26:29
+run 114 exit 0 2547 ms 10:26:31
+run 115 exit 0 2422 ms 10:26:34
+run 116 exit 0 2358 ms 10:26:36
+run 117 exit 0 2335 ms 10:26:38
+run 118 exit 0 2350 ms 10:26:41
+run 119 exit 0 2384 ms 10:26:43
+run 120 exit 0 2336 ms 10:26:45
+run 121 exit 0 2344 ms 10:26:48
+run 122 exit 0 2364 ms 10:26:50
+run 123 exit 0 2328 ms 10:26:52
+run 124 exit 0 2396 ms 10:26:55
+run 125 exit 0 2320 ms 10:26:57
+run 126 exit 0 2311 ms 10:27:00
+run 127 exit 0 2322 ms 10:27:02
+run 128 exit 0 2336 ms 10:27:04
+run 129 exit 0 2357 ms 10:27:07
+run 130 exit 0 2340 ms 10:27:09
+run 131 exit 0 2341 ms 10:27:11
+run 132 exit 0 2341 ms 10:27:14
+run 133 exit 0 2333 ms 10:27:16
+run 134 exit 0 2355 ms 10:27:18
+run 135 exit 0 2329 ms 10:27:21
+run 136 exit 0 2356 ms 10:27:23
+run 137 exit 0 2369 ms 10:27:25
+run 138 exit 0 2294 ms 10:27:28
+run 139 exit 0 2329 ms 10:27:30
+run 140 exit 0 2373 ms 10:27:32
+run 141 exit 0 2365 ms 10:27:35
+run 142 exit 0 2322 ms 10:27:37
+run 143 exit 0 2371 ms 10:27:39
+run 144 exit 0 2345 ms 10:27:42
+run 145 exit 0 2316 ms 10:27:44
+run 146 exit 0 2342 ms 10:27:46
+run 147 exit 0 2386 ms 10:27:49
+run 148 exit 0 2326 ms 10:27:51
+run 149 exit 0 2376 ms 10:27:54
+run 150 exit 0 2377 ms 10:27:56
+run 151 exit 0 2331 ms 10:27:58
+run 152 exit 0 2310 ms 10:28:01
+run 153 exit 0 2305 ms 10:28:03
+run 154 exit 0 2323 ms 10:28:05
+run 155 exit 0 2330 ms 10:28:08
+run 156 exit 0 2334 ms 10:28:10
+run 157 exit 0 2311 ms 10:28:12
+run 158 exit 0 2357 ms 10:28:15
+run 159 exit 0 2373 ms 10:28:17
+run 160 exit 0 2281 ms 10:28:19
+run 161 exit 0 2324 ms 10:28:22
+run 162 exit 0 2321 ms 10:28:24
+run 163 exit 0 2441 ms 10:28:26
+run 164 exit 0 2327 ms 10:28:29
+run 165 exit 0 2522 ms 10:28:31
+run 166 exit 0 2323 ms 10:28:33
+run 167 exit 0 2366 ms 10:28:36
+run 168 exit 0 2393 ms 10:28:38
+run 169 exit 0 2315 ms 10:28:41
+run 170 exit 0 2314 ms 10:28:43
+run 171 exit 0 2298 ms 10:28:45
+run 172 exit 0 2341 ms 10:28:48
+run 173 exit 0 2285 ms 10:28:50
+run 174 exit 0 2328 ms 10:28:52
+run 175 exit 0 2325 ms 10:28:54
+run 176 exit 0 2379 ms 10:28:57
+run 177 exit 0 2334 ms 10:28:59
+run 178 exit 0 2326 ms 10:29:01
+run 179 exit 0 2349 ms 10:29:04
+run 180 exit 0 2348 ms 10:29:06
+run 181 exit 0 2342 ms 10:29:09
+run 182 exit 0 2315 ms 10:29:11
+run 183 exit 0 2320 ms 10:29:13
+run 184 exit 0 2377 ms 10:29:16
+run 185 exit 0 2330 ms 10:29:18
+run 186 exit 0 2303 ms 10:29:20
+run 187 exit 0 2347 ms 10:29:23
+run 188 exit 0 2308 ms 10:29:25
+run 189 exit 0 2353 ms 10:29:27
+run 190 exit 0 2330 ms 10:29:30
+run 191 exit 0 2293 ms 10:29:32
+run 192 exit 0 2333 ms 10:29:34
+run 193 exit 0 2370 ms 10:29:37
+run 194 exit 0 2323 ms 10:29:39
+run 195 exit 0 2375 ms 10:29:41
+run 196 exit 0 2313 ms 10:29:44
+run 197 exit 0 2340 ms 10:29:46
+run 198 exit 0 2271 ms 10:29:48
+run 199 exit 0 2331 ms 10:29:51
+run 200 exit 0 2323 ms 10:29:53
+0 of 200 runs failed
