@@ -1,5 +1,6 @@
 #!/usr/bin/env -S dotnet
 #:property TargetFramework=net10.0
+#:property PublishAot=false
 //
 // DrHook probe 121 — a test run's end (ADR-016 Step 2, decision 6.1) ===============================================
 //
