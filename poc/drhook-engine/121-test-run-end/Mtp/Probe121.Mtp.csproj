@@ -1,0 +1,12 @@
+<Project Sdk="MSTest.Sdk/4.5.1">
+
+  <!-- Probe 121's MTP target (ADR-016 Step 2): a test run with one passing and one failing test, as a
+       Microsoft.Testing.Platform executable. The same SDK and version as DrHook's own MTP integration target. Not part
+       of the solution. -->
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+</Project>
