@@ -1,6 +1,7 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
+using System.Diagnostics;
 using System.Net;
 using SkyOmega.Mercury.Abstractions;
 using SkyOmega.Mercury.Runtime;
@@ -110,12 +111,43 @@ public sealed class ServiceForwardProgressTests : IDisposable
         store.AddCurrent("<urn:s>", "<urn:p>", "\"held\"");
         var endpoint = Serve(store);
         using var gate = new GatedSparqlEndpoint();
-        var query = Task.Run(() => SparqlEngine.Query(store,
-            $"SELECT * WHERE {{ SERVICE <{gate.Url}> {{ ?gate ?gp ?go }} SERVICE <{endpoint}> {{ ?s ?p ?o }} }}"), ct);
+        var clock = Stopwatch.StartNew();
+        var began = new TaskCompletionSource<TimeSpan>();
+        var query = Task.Run(() =>
+        {
+            began.SetResult(clock.Elapsed);
+            return SparqlEngine.Query(store,
+                $"SELECT * WHERE {{ SERVICE <{gate.Url}> {{ ?gate ?gp ?go }} SERVICE <{endpoint}> {{ ?s ?p ?o }} }}");
+        }, ct);
         Task<UpdateResult>? write = null;
         try
         {
-            await gate.Asked.WaitAsync(Progress, ct);
+            try
+            {
+                await gate.Asked.WaitAsync(Progress, ct);
+            }
+            catch (TimeoutException)
+            {
+                // It timed out here once, on CI's macOS x64 (run 46300747338), before any write began, and the query
+                // took 33 s more to end. The query runs on a pool thread, its SERVICE call blocks that thread, and the
+                // HTTP client and the gate answer on others: so this says when the query began, how the pool stood,
+                // and when the gate was asked and the query ended, if they did. Each time is when this test saw it.
+                var timedOut = clock.Elapsed.TotalMilliseconds;
+                var start = began.Task.IsCompleted ? $"began at {(await began.Task).TotalMilliseconds:F0} ms" : "had not begun";
+                var pool = $"{ThreadPool.ThreadCount} pool threads for {Environment.ProcessorCount} processors, " +
+                           $"{ThreadPool.PendingWorkItemCount} work items queued";
+                await Task.WhenAny(gate.Asked, query, Task.Delay(Unwound, ct));
+                var asked = gate.Asked.IsCompleted ? $"asked by {clock.Elapsed.TotalMilliseconds:F0} ms" : "not asked";
+                gate.Open();
+                await Task.WhenAny(query, Task.Delay(Unwound, ct));
+                var end = clock.Elapsed.TotalMilliseconds;
+                var ended = !query.IsCompleted ? "had not ended"
+                    : !query.IsCompletedSuccessfully ? $"ended by {end:F0} ms, {query.Status}"
+                    : await query is { Success: false } failed ? $"ended by {end:F0} ms, failing: {failed.ErrorMessage}"
+                    : $"ended by {end:F0} ms, with its rows";
+                Assert.Fail($"The gate was not asked in {Progress.TotalSeconds} s. The query {start}; at {timedOut:F0} ms, " +
+                            $"{pool}; the gate was {asked}, and the query {ended}.");
+            }
             write = Task.Run(() => SparqlEngine.Update(store, "INSERT DATA { <urn:s> <urn:p> \"written\" }"), ct);
             await Task.WhenAny(write, Task.Delay(TimeSpan.FromSeconds(1), ct)); // queued behind the query, or done
             gate.Open();
