@@ -1180,7 +1180,7 @@ Where an item names a measurement, that measurement comes before the part it bea
 | Scenario | The end | Evidence |
 |----------|--------------|----------|
 | Inspecting code being designed (launched) | it runs to its end; ended early, detach first, then the exit request (6.2) | a natural end left the debugger usable 760 of 760 (finding 102); detaching first, the integration suite hung 0 of 40 against 15 of 40 (finding 110) |
-| A failing test, under MTP or VSTest | remove the breakpoints and continue to the end of the run | the run ended by itself and reported, through drhook-mcp, 240 of 240 sessions on four machines, MTP launched and VSTest's testhost attached, and DrHook's own test host too (finding 121, 2026-11-30). With no exception filter armed, every phase of every exception stops the session, so the end took 9 continues or more |
+| A failing test, under MTP or VSTest | remove the breakpoints and continue to the end of the run | the run ended by itself and reported, through drhook-mcp, 240 of 240 sessions on four machines, MTP launched and VSTest's testhost attached, and DrHook's own test host too (finding 121, 2026-11-30). With no exception filter armed, every phase of every exception stopped the session, so the end took 9 continues or more; since `2fbadde` (Martin's decision) only an unhandled one does, and the end takes one continue, 180 of 180 on three machines |
 | Attaching to a running program | detach and leave it running | after a detach the target ran on, 759 of 760 (finding 102) and 240 of 240 (finding 112); on Windows it stayed held 4 times (6.6). On Windows every detach closes one handle value in the target twice, and a handle the target made in between is lost (finding 119, 2026-11-24; observed in a handle trace 2026-11-28). Accepted (6.6) |
 | Diagnosing a hang | a snapshot first, then pause and inspect, then detach; a kill only as in 6.3 | — |
 | Catching a crash | end the session at the `Exception(Unhandled)` stop by default: detach, or for an owned target a kill while stopped. Continuing is the operator's choice, with its cost stated at the stop | ending at the stop was clean: 60 of 60 for FailFast, 80 of 80 for a stack overflow on our machines, 239 of 239 runs with a stop on CI (finding 104). Continued, the debugger hung on Unix in 26 of 120 launched and 32 of 120 attached runs, and in none of 80 on Windows |
@@ -1471,8 +1471,10 @@ not the default.
   ([finding 121](../../../poc/drhook-engine/findings/121-test-run-end.md)), through drhook-mcp, on omega, omega-ubuntu,
   omega-windows and elite, 60 of 60 sessions each: every run ended by itself and reported, and the next session
   started. Also found: with no exception filter armed, every phase of every exception stops the session, caught or
-  not, so "continue to the end" stopped 8 to 16 times per run. Nothing tells the operator; the default is for
-  Martin to decide. Not yet on the runners.
+  not, so "continue to the end" stopped 8 to 16 times per run. Martin decided 2026-11-30 ("As you recommended"):
+  since `2fbadde` only an unhandled exception stops a session with no exception breakpoint, and DRHOOK.md and the
+  tool's description say so. On the six runners, 2026-11-30: RESULT(0) on five; on macOS x64 no session could start
+  after one that hung (finding 121, open).
 - Probe 112's owned path, and `drhook_kill` itself (6.2, 6.3). *Measured 2026-11-30*
   ([finding 122](../../../poc/drhook-engine/findings/122-owned-end.md)), through drhook-mcp, on omega, omega-ubuntu,
   omega-windows and elite, 90 of 90 sessions each. `drhook_stop` of a launched target, running or held at a

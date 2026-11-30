@@ -1,4 +1,4 @@
-# Finding 121 — a test run debugged through drhook-mcp ends by itself and reports, and DrHook stays usable; with no exception filter armed, every phase of every exception stops the session
+# Finding 121 — a test run debugged through drhook-mcp ends by itself and reports, and DrHook stays usable; with no exception filter armed, every phase of every exception stopped the session, and now only an unhandled one does
 
 **Date:** runs and record 2026-11-30
 **Status:** **RECORDED** on omega (macOS 27.0.1 arm64, .NET 10.0.9), omega-ubuntu (Ubuntu 26.04.1 arm64, Microsoft's
@@ -8,6 +8,9 @@
 commit, whose DrHook source is `17737f9`'s. On the six runners at `39abbda`, 10 rounds (CI run 46345472604,
 2026-11-30): RESULT(0) on five, 30 of 30 each; on macOS x64, after round 1's own-host session hung inside its own test,
 no later session could launch or attach within drhook-mcp's 30 s bound ([On the runners](#on-the-runners-2026-11-30)).
+Martin then decided the exception default (2026-11-30): with no exception breakpoint armed, only an unhandled exception
+stops a session (`2fbadde`). Probe 121 at `ee538c0` on omega, omega-ubuntu and omega-windows: RESULT(0), 60 of 60
+each, and no exception stop after the clear ([The default since `2fbadde`](#the-default-since-2fbadde)).
 
 ## Why
 
@@ -155,14 +158,38 @@ Probe 121 at `39abbda`, 10 rounds of the three scenarios, on the six GitHub runn
   - drhook-mcp's stderr has only its request log.
 - The other runners, Linux x64 and Windows x64 among them, did not show it.
 
+## The default since `2fbadde`
+
+Martin, asked about the default this finding proposed, 2026-11-30: "As you recommended."
+- `DebugSession.WaitForStop`, with no exception filter armed, now returns only `Exception(Unhandled)`. Every phase of a
+  caught exception is resumed inside the wait, as a stop that matches no armed filter already was.
+- An exception breakpoint asks for the others. `typeName="*"` with `phase="first-chance"` stops at every throw.
+- `drhook_break_clear` returns the session to the default.
+- DRHOOK.md and `drhook_break_exception`'s description say so.
+
+`ExceptionStopDefaultTest`, two integration tests against the MTP target's 50 caught exceptions:
+- With no breakpoint, they do not stop the session.
+- With `*` at first-chance, it stops at the first throw (`System.InvalidOperationException`), and after the breakpoint's
+  removal it runs to the target's end.
+- With the old default put back, both fail. The integration suite passes on omega in a clone at `2fbadde`, 38 of 39
+  (1 Windows-only skip).
+
+Probe 121 at `ee538c0` expects no exception stop after the clear. On omega, omega-ubuntu and omega-windows:
+- RESULT(0), 60 of 60 each;
+- 0 exception stops after the clear in every session;
+- the continue after the clear reported each run's end;
+- everything else as at `deb6bda`.
+
 ## What this establishes
 
 - On macOS arm64, Linux arm64, Windows arm64 and Linux x64 (elite), 6.1's end for a test run ends the run by itself and
   leaves DrHook usable, 60 of 60 sessions on each. That holds through drhook-mcp, a worker per session, for MTP, for
   VSTest's attached testhost, and for DrHook's own test host debugging a target of its own.
-- With today's tools, a test run's end costs one continue per exception phase in the run, caught or not. A failing
-  test always throws at least once, so the case is the ordinary one, not an edge.
-- The default is not documented, and it does not match what the exception tool's description implies.
+- Until `2fbadde`, a test run's end cost one continue per exception phase in the run, caught or not. A failing test
+  always throws at least once, so the case was the ordinary one, not an edge.
+- That default was not documented, and it did not match what the exception tool's description implied. Since `2fbadde`
+  only an unhandled exception stops a session with no exception breakpoint, and the end takes one continue, 180 of 180
+  on three machines.
 
 ## Not established
 
@@ -180,10 +207,7 @@ Probe 121 at `39abbda`, 10 rounds of the three scenarios, on the six GitHub runn
 
 ## Next (proposed, not decided)
 
-1. Martin's decision on the default exception stops. The candidate: stop only at an unhandled exception unless an
-   exception breakpoint is armed, and say so in DRHOOK.md and in the tools' descriptions. A crash's
-   `Exception(Unhandled)` stop, which 6.1's crash row and finding 104 rely on, would stay. It changes what the tools do,
-   so ADR-016 Step 7's update of DRHOOK.md and the descriptions would carry it.
+1. ~~Martin's decision on the default exception stops.~~ Decided 2026-11-30 and built in `2fbadde` (above).
 2. ~~The runners.~~ Run 2026-11-30 (above). On macOS x64, next: the probe lists the processes left after each
    session and the debugger's files in the temp directory, and takes the scenarios one at a time, so that a run without
    the own-host session shows whether it is the trigger.
@@ -194,4 +218,6 @@ Records: [omega](121-test-run-end/omega-deb6bda.txt), [omega-ubuntu](121-test-ru
 [Linux x64](121-test-run-end/runner-linux-x64-39abbda.txt), [Linux arm64](121-test-run-end/runner-linux-arm64-39abbda.txt),
 [macOS x64](121-test-run-end/runner-macos-x64-39abbda.txt), [macOS arm64](121-test-run-end/runner-macos-arm64-39abbda.txt),
 [Windows x64](121-test-run-end/runner-windows-x64-39abbda.txt),
-[Windows arm64](121-test-run-end/runner-windows-arm64-39abbda.txt).
+[Windows arm64](121-test-run-end/runner-windows-arm64-39abbda.txt); with the new default:
+[omega](121-test-run-end/omega-ee538c0.txt), [omega-ubuntu](121-test-run-end/omega-ubuntu-ee538c0.txt),
+[omega-windows](121-test-run-end/omega-windows-ee538c0.txt).
