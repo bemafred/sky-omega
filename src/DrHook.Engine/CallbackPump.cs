@@ -52,7 +52,9 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
     // Publish a stop and park at it until the caller's command arrives. The debuggee is held from the moment its callback
     // came, so the flag is raised before the stop is visible: a caller that has taken the stop never reads the worker as
     // not parked. Take throws InvalidOperationException once Dispose completes the queue; the callers handle that as
-    // before.
+    // before. They report the stop as lost (WorkerSilentBreak) only while the target lives: a dead target's session
+    // disposes the pump without continuing the stop it is parked at, on purpose (finding 105; Abandon kills a target at
+    // such a stop), and nothing is lost then (finding 122).
     private ResumeKind ParkAt(StopInfo stop)
     {
         Volatile.Write(ref _parked, 1);
@@ -432,11 +434,12 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
                             try { kind = ParkAt(new StopInfo(StopReason.EntryModuleLoaded)); }
                             catch (InvalidOperationException)
                             {
-                                _userSink.OnAnomaly(new EngineAnomaly(
-                                    DateTimeOffset.UtcNow, AnomalyKind.WorkerSilentBreak, "pump-worker",
-                                    "Pump (entry-module hold)",
-                                    Observed: "_resume.Take threw with an EntryModuleLoaded hold pending",
-                                    Expected: "caller arms the launch breakpoint and resumes"));
+                                if (_targetEnded?.Invoke() != true) // a stop parked when its target ended is not lost (ParkAt)
+                                    _userSink.OnAnomaly(new EngineAnomaly(
+                                        DateTimeOffset.UtcNow, AnomalyKind.WorkerSilentBreak, "pump-worker",
+                                        "Pump (entry-module hold)",
+                                        Observed: "_resume.Take threw with an EntryModuleLoaded hold pending",
+                                        Expected: "caller arms the launch breakpoint and resumes"));
                                 break;
                             }
                             if (Volatile.Read(ref _lostStop) is not null) break;
@@ -471,11 +474,12 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
                     {
                         // EA capture (WorkerSilentBreak): a Pause stop was published but the
                         // caller disposed before consuming it. The stop is lost.
-                        _userSink.OnAnomaly(new EngineAnomaly(
-                            DateTimeOffset.UtcNow, AnomalyKind.WorkerSilentBreak, "pump-worker",
-                            "Pump (PauseRequest branch)",
-                            Observed: "_resume.Take threw InvalidOperationException with Pause stop pending",
-                            Expected: "caller consumes Pause stop and Resumes"));
+                        if (_targetEnded?.Invoke() != true) // a stop parked when its target ended is not lost (ParkAt)
+                            _userSink.OnAnomaly(new EngineAnomaly(
+                                DateTimeOffset.UtcNow, AnomalyKind.WorkerSilentBreak, "pump-worker",
+                                "Pump (PauseRequest branch)",
+                                Observed: "_resume.Take threw InvalidOperationException with Pause stop pending",
+                                Expected: "caller consumes Pause stop and Resumes"));
                         break;
                     }
                     if (Volatile.Read(ref _lostStop) is not null) break;
@@ -510,12 +514,13 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
                     {
                         // EA capture (WorkerSilentBreak): a STOPPING stop was published but the
                         // caller disposed before consuming it. The stop is lost.
-                        _userSink.OnAnomaly(new EngineAnomaly(
-                            DateTimeOffset.UtcNow, AnomalyKind.WorkerSilentBreak, "pump-worker",
-                            "Pump (STOPPING branch)",
-                            Observed: "_resume.Take threw InvalidOperationException with stop pending",
-                            Expected: "caller consumes stop and Resumes",
-                            Context: new Dictionary<string, string> { ["stopReason"] = toPublish.Reason.ToString() }));
+                        if (_targetEnded?.Invoke() != true) // a stop parked when its target ended is not lost (ParkAt)
+                            _userSink.OnAnomaly(new EngineAnomaly(
+                                DateTimeOffset.UtcNow, AnomalyKind.WorkerSilentBreak, "pump-worker",
+                                "Pump (STOPPING branch)",
+                                Observed: "_resume.Take threw InvalidOperationException with stop pending",
+                                Expected: "caller consumes stop and Resumes",
+                                Context: new Dictionary<string, string> { ["stopReason"] = toPublish.Reason.ToString() }));
                         break;
                     }
                     // For a step, the handler creates the stepper on _stopThread before Continuing;

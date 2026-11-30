@@ -604,4 +604,60 @@ public sealed class CallbackPumpTests
 
         Assert.DoesNotContain("ExitProcess", sink.Events);
     }
+
+    [Fact]
+    public void AStopParkedWhenItsTargetHasEnded_IsNotReportedLost_AtDispose()
+    {
+        // Finding 122: Abandon kills a target held at a stop, and the session then disposes the pump without continuing
+        // that stop, since a Continue would send the gone target a request that waits for an answer (finding 105). The
+        // parked worker's wait for a command then ends with the queue's completion. Nothing was lost, so nothing is
+        // reported; every drhook_kill reported a WorkerSilentBreak before.
+        var sink = new RecordingSink();
+        using var pump = new CallbackPump(sink);
+        bool ended = false;
+        pump.Start((_, _) => 0, () => { }, targetEnded: () => Volatile.Read(ref ended));
+
+        pump.OnCallback(CallbackKind.BreakpointHit, "Breakpoint", 0, 0x1234, 0);
+        StopInfo? stop = pump.WaitForStop(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
+        Volatile.Write(ref ended, true); // the target is killed while it is held at the stop
+        pump.Dispose();
+
+        Assert.Equal(StopReason.Breakpoint, stop?.Reason);
+        Assert.Empty(sink.Anomalies);
+    }
+
+    [Fact]
+    public void APauseStopParkedWhenItsTargetHasEnded_IsNotReportedLost_AtDispose()
+    {
+        // The same for the Pause stop that Abandon asks for when the target is running (finding 122, kill-running).
+        var sink = new RecordingSink();
+        using var pump = new CallbackPump(sink);
+        bool ended = false;
+        pump.Start((_, _) => 0, () => { }, targetEnded: () => Volatile.Read(ref ended));
+
+        pump.RequestPause();
+        StopInfo? stop = pump.WaitForStop(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
+        Volatile.Write(ref ended, true); // the target is killed while it is held at the Pause stop
+        pump.Dispose();
+
+        Assert.Equal(StopReason.Pause, stop?.Reason);
+        Assert.Empty(sink.Anomalies);
+    }
+
+    [Fact]
+    public void AStopParkedWhileItsTargetLives_IsReportedLost_AtDispose()
+    {
+        // The pump closed under a stop whose target is alive: the stop is lost, and the pump says so.
+        var sink = new RecordingSink();
+        using var pump = new CallbackPump(sink);
+        pump.Start((_, _) => 0, () => { }, targetEnded: () => false);
+
+        pump.OnCallback(CallbackKind.BreakpointHit, "Breakpoint", 0, 0x1234, 0);
+        StopInfo? stop = pump.WaitForStop(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
+        pump.Dispose();
+
+        Assert.Equal(StopReason.Breakpoint, stop?.Reason);
+        EngineAnomaly anomaly = Assert.Single(sink.Anomalies);
+        Assert.Equal(AnomalyKind.WorkerSilentBreak, anomaly.Kind);
+    }
 }
