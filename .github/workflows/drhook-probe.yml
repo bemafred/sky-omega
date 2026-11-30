@@ -27,7 +27,12 @@
 #   120-freeze          6.7, 6.8: a target frozen from outside the debugger (SIGSTOP; NtSuspendProcess) at a stop while
 #                       DrHook sets a breakpoint; held 40 s and thawed (10 sessions per read path), then held 420 s
 #                       (2 per read path), to see what ends the call.
-# Each runner uploads the probe's facts as JSON (probes 100, 106, 113 and 117: their output as text). A Windows-only probe's step is skipped
+#   121-test-run-end    Step 2, 6.1 (finding 121): a test run debugged through drhook-mcp, a worker per session: a
+#                       failing test under MTP (launched) and under VSTest (the testhost attached), and DrHook's own
+#                       integration-test host; each stopped in its test, its breakpoints cleared, and continued to the
+#                       end of the run. 10 rounds of the three.
+# Each runner uploads the probe's facts as JSON (probes 100, 106, 113, 117 and 121: their output as text; 121 also
+# drhook-mcp's stderr). A Windows-only probe's step is skipped
 # on macOS and Linux. Its own concurrency group, so a push never cancels it and it never cancels a test run.
 name: DrHook probe
 
@@ -49,6 +54,7 @@ on:
           - 113-worker-startup
           - 117-ctrl-break
           - 120-freeze
+          - 121-test-run-end
 
 permissions:
   contents: read
@@ -117,6 +123,21 @@ jobs:
           esac
           dotnet run --no-cache $probe 2>&1 | tee "probe-$PROBE-$FILE.txt"
 
+      - name: Probe 121, a test run's end through drhook-mcp
+        if: inputs.probe == '121-test-run-end'
+        working-directory: poc/drhook-engine
+        shell: bash
+        # Relative paths: on the Windows runners bash's $PWD is /d/a/..., which .NET would not read as D:\a\...
+        run: |
+          set -o pipefail
+          dotnet build ../../src/DrHook.Mcp/DrHook.Mcp.csproj -v quiet -nologo
+          dotnet build ../../tests/DrHook.Engine.IntegrationTests/DrHook.Engine.IntegrationTests.csproj -v quiet -nologo
+          (cd 121-test-run-end/Mtp && dotnet build -v quiet -nologo)
+          (cd 121-test-run-end/Vstest && dotnet build -v quiet -nologo)
+          dotnet run --no-cache 121-test-run-end.cs -- ../../src/DrHook.Mcp/bin/Debug/net10.0/drhook-mcp.dll 121-test-run-end \
+            ../../tests/DrHook.Engine.IntegrationTests/bin/Debug/net10.0 10 "probe-$PROBE-$FILE.stderr.log" 2>&1 |
+            tee "probe-$PROBE-$FILE.txt"
+
       - name: Upload the facts
         if: always()
         uses: actions/upload-artifact@v4
@@ -125,4 +146,5 @@ jobs:
           path: |
             poc/drhook-engine/probe-${{ inputs.probe }}-${{ matrix.file }}.json
             poc/drhook-engine/probe-${{ inputs.probe }}-${{ matrix.file }}.txt
+            poc/drhook-engine/probe-${{ inputs.probe }}-${{ matrix.file }}.stderr.log
           if-no-files-found: warn
