@@ -6,7 +6,8 @@
 Microsoft's .NET 10.0.13): probe 122 at `cc2052f`, 10 rounds of nine sessions on each, 90 sessions; RESULT(0) on all
 four. drhook-mcp was built at the probe's commit, whose DrHook source is `39abbda`'s. After the fix for the false
 `WorkerSilentBreak` (`05b7503`), probe 122 at `7986124` on omega, omega-ubuntu and omega-windows: RESULT(0), 90 of 90
-each, and no anomaly on a kill ([After the fix](#after-the-fix-7986124)). Not run on the runners.
+each, and no anomaly on a kill ([After the fix](#after-the-fix-7986124)). On the six GitHub runners at `91f23b3` (CI run
+46399245038, .NET 10.0.15): RESULT(0), 90 of 90 each, and no anomaly on a kill ([On the runners](#on-the-runners-2026-11-30)).
 
 ## Why
 
@@ -119,6 +120,34 @@ Probe 122 at `7986124` expects no anomaly on a kill. On omega, omega-ubuntu and 
 no `WorkerSilentBreak` in any session, and every other fact as at `cc2052f`. elite was not run again; Martin was
 upgrading it to 1.9.1.
 
+## On the runners (2026-11-30)
+
+Probe 122 at `91f23b3`, whose DrHook source is `7986124`'s, 10 rounds of nine sessions on the six GitHub runners (CI run
+46399245038, `drhook-probe.yml`, .NET 10.0.15):
+
+| | Linux x64 | Linux arm64 | macOS x64 | macOS arm64 | Windows x64 | Windows arm64 |
+|---|---|---|---|---|---|---|
+| result | RESULT(0) | RESULT(0) | RESULT(0) | RESULT(0) | RESULT(0) | RESULT(0) |
+| sessions as predicted | 90 of 90 | 90 of 90 | 90 of 90 | 90 of 90 | 90 of 90 | 90 of 90 |
+| `drhook_stop`'s time, `handler`, `default`, `host` | 30–97 ms | 36–74 ms | 36–765 ms | 55–386 ms | 24–74 ms | 31–71 ms |
+| stop, `refuses`: left running at | 2,053–2,065 ms | 2,047–2,068 ms | 2,139–2,307 ms | 2,064–2,212 ms | 2,023–2,040 ms | 2,014–2,051 ms |
+| then `drhook_kill` without a session | 60–96 ms | 61–72 ms | 52–211 ms | 32–389 ms | 34–52 ms | 31–64 ms |
+| `drhook_kill`, running or stopped | 364–386 ms | 364–371 ms | 408–822 ms | 393–598 ms | 333–360 ms | 348–412 ms |
+| the probe, in all | 199 s | 101 s | 240 s | 102 s | 109 s | 117 s |
+
+Every fact the machines showed held on each runner:
+- `handler` exited 0 with "signal cancelled", and `host` exited 0 with "stopping service-stopped host-stopped".
+- `default` was killed by SIGTERM on Linux and macOS, and exited `0xC000013A` on Windows.
+- Every kill was `killedWhile: stopped`, 120 of 120. It read as SIGKILL on Linux and macOS, and as exit code −1 on
+  Windows.
+- The only anomalies were the ten `TargetStuckAtDispose` of `refuses` on each runner. No kill reported a
+  `WorkerSilentBreak`.
+- Every target was gone within 5 s of its session's end, and every next session started.
+
+macOS x64 started all 90 of its sessions. On the same runner, probe 121 could start no session after its first round's
+own-host session ([finding 121](121-test-run-end.md#on-the-runners-2026-11-30)). Probe 122 has no such session, so this
+neither confirms nor rules out that session as the cause.
+
 ## What this establishes
 
 - On macOS arm64, Linux arm64, Windows arm64 and Linux x64, 6.2's ordinary end of a launched target works as decided,
@@ -129,10 +158,11 @@ upgrading it to 1.9.1.
 - 6.3's `drhook_kill` stops a flooding target before it kills it, 80 of 80 on the four machines, in 0.33 to 0.61 s.
 - Each kill also reported a `WorkerSilentBreak` that did not mean what it said. Since `05b7503` it reports none, on the
   three machines run again.
+- On the six GitHub runners, macOS x64 and Windows x64 among them, the same at `91f23b3`: 540 of 540 sessions, 120 kills
+  all `killedWhile: stopped` in 0.33 to 0.83 s, and no anomaly on a kill.
 
 ## Not established
 
-- The runners, Linux x64 and macOS x64 among them.
 - A target that does not stop within 6.3's 2 s bound, so `killedWhile: running`. No target here failed to pause.
 - `drhook-mcp` exiting with a target left running (6.2 leaves that open).
 - Attached targets ended by `drhook_kill`. Every target here was launched.
@@ -140,10 +170,14 @@ upgrading it to 1.9.1.
 ## Next (proposed, not decided)
 
 1. ~~Report no `WorkerSilentBreak` when the pump's parked stop ends with its target.~~ Done in `05b7503` (above).
-2. The runners, through `drhook-probe.yml`.
+2. ~~The runners, through `drhook-probe.yml`.~~ Done (above).
 3. ADR-016: 6.2 and 6.3's "not measured", from this finding.
 
 Records: [omega](122-owned-end/omega-cc2052f.txt), [omega-ubuntu](122-owned-end/omega-ubuntu-cc2052f.txt),
 [omega-windows](122-owned-end/omega-windows-cc2052f.txt), [elite](122-owned-end/elite-cc2052f.txt); after the fix:
 [omega](122-owned-end/omega-7986124.txt), [omega-ubuntu](122-owned-end/omega-ubuntu-7986124.txt),
-[omega-windows](122-owned-end/omega-windows-7986124.txt).
+[omega-windows](122-owned-end/omega-windows-7986124.txt); the runners at `91f23b3`:
+[Linux x64](122-owned-end/runner-linux-x64-91f23b3.txt), [Linux arm64](122-owned-end/runner-linux-arm64-91f23b3.txt),
+[macOS x64](122-owned-end/runner-macos-x64-91f23b3.txt), [macOS arm64](122-owned-end/runner-macos-arm64-91f23b3.txt),
+[Windows x64](122-owned-end/runner-windows-x64-91f23b3.txt),
+[Windows arm64](122-owned-end/runner-windows-arm64-91f23b3.txt).

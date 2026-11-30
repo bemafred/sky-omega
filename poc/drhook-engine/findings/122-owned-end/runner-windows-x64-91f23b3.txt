@@ -1,0 +1,687 @@
+platform: Microsoft Windows 10.0.26100 X64, probe .NET 10.0.15
+drhook-mcp: dotnet exec D:\a\sky-omega\sky-omega\src\DrHook.Mcp\bin\Debug\net10.0\drhook-mcp.dll
+target: D:\a\sky-omega\sky-omega\poc\drhook-engine\122-owned-end\Target\bin\Debug\net10.0\Probe122.Target.dll, breakpoint D:\a\sky-omega\sky-omega\poc\drhook-engine\122-owned-end\Target\Program.cs:115
+drhook-mcp pid 9184, serverInfo {"name":"drhook-mcp","version":"1.9.1\u002B91f23b3d90b2527a3f665a7ad9afc9864a92a1a8"}
+stop-running handler round 1: as-predicted [1690 ms, at 1.7 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 8088
+    continue without waiting: running
+    stop [37 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":0,"description":"exited with code 0"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: signal cancelled
+    target gone
+stop-running default round 1: as-predicted [1403 ms, at 3.1 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 14724
+    continue without waiting: running
+    stop [35 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":-1073741510,"description":"exited with code -1073741510 (0xC000013A)"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: (none)
+    target gone
+stop-running host round 1: as-predicted [1549 ms, at 4.6 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 14408
+    continue without waiting: running
+    stop [64 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":0,"description":"exited with code 0"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: stopping service-stopped host-stopped
+    target gone
+stop-running refuses round 1: as-predicted [3352 ms, at 8.0 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 13028
+    continue without waiting: running
+    stop [2040 ms]: status stopped, mode owned, targetExit none, targetLeftRunning True
+        disposition: Owned: detached, then asked to exit (CTRL+BREAK); still running 2 s later, so left running, not killed (ADR-016 6.2). End it with drhook_kill, or let it finish.
+    anomaly TargetStuckAtDispose: target 13028 was still running 2000ms after CTRL+BREAK, sent after the detach; left running, not killed (ADR-016 6.2)
+    kill without a session [52 ms]: status killed, killedWhile detached, targetExit {"kind":"exited","code":-1,"description":"exited with code -1 (0xFFFFFFFF)"}
+    marker: signal
+    target gone
+stop-stopped handler round 1: as-predicted [347 ms, at 8.3 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 46864
+    stop [34 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":0,"description":"exited with code 0"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: signal cancelled
+    target gone
+stop-stopped default round 1: as-predicted [333 ms, at 8.7 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 47200
+    stop [28 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":-1073741510,"description":"exited with code -1073741510 (0xC000013A)"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: (none)
+    target gone
+stop-stopped host round 1: as-predicted [500 ms, at 9.2 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 47444
+    stop [41 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":0,"description":"exited with code 0"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: stopping service-stopped host-stopped
+    target gone
+kill-running handler round 1: as-predicted [1700 ms, at 10.9 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 47832
+    continue without waiting: running
+    kill [348 ms]: status killed, mode owned, killedWhile stopped, targetExit {"kind":"exited","code":-1,"description":"exited with code -1 (0xFFFFFFFF)"}
+    anomalies: none
+    marker: (none)
+    target gone
+kill-stopped handler round 1: as-predicted [657 ms, at 11.5 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 10100
+    kill [347 ms]: status killed, mode owned, killedWhile stopped, targetExit {"kind":"exited","code":-1,"description":"exited with code -1 (0xFFFFFFFF)"}
+    anomalies: none
+    marker: (none)
+    target gone
+stop-running handler round 2: as-predicted [1352 ms, at 12.9 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 10364
+    continue without waiting: running
+    stop [35 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":0,"description":"exited with code 0"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: signal cancelled
+    target gone
+stop-running default round 2: as-predicted [1361 ms, at 14.2 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 18964
+    continue without waiting: running
+    stop [33 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":-1073741510,"description":"exited with code -1073741510 (0xC000013A)"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: (none)
+    target gone
+stop-running host round 2: as-predicted [1530 ms, at 15.8 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 25044
+    continue without waiting: running
+    stop [43 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":0,"description":"exited with code 0"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: stopping service-stopped host-stopped
+    target gone
+stop-running refuses round 2: as-predicted [3376 ms, at 19.2 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 42264
+    continue without waiting: running
+    stop [2027 ms]: status stopped, mode owned, targetExit none, targetLeftRunning True
+        disposition: Owned: detached, then asked to exit (CTRL+BREAK); still running 2 s later, so left running, not killed (ADR-016 6.2). End it with drhook_kill, or let it finish.
+    anomaly TargetStuckAtDispose: target 42264 was still running 2000ms after CTRL+BREAK, sent after the detach; left running, not killed (ADR-016 6.2)
+    kill without a session [34 ms]: status killed, killedWhile detached, targetExit {"kind":"exited","code":-1,"description":"exited with code -1 (0xFFFFFFFF)"}
+    marker: signal
+    target gone
+stop-stopped handler round 2: as-predicted [323 ms, at 19.5 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 41024
+    stop [33 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":0,"description":"exited with code 0"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: signal cancelled
+    target gone
+stop-stopped default round 2: as-predicted [328 ms, at 19.8 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 41296
+    stop [29 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":-1073741510,"description":"exited with code -1073741510 (0xC000013A)"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: (none)
+    target gone
+stop-stopped host round 2: as-predicted [467 ms, at 20.3 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 41568
+    stop [38 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":0,"description":"exited with code 0"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: stopping service-stopped host-stopped
+    target gone
+kill-running handler round 2: as-predicted [1650 ms, at 21.9 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 41960
+    continue without waiting: running
+    kill [344 ms]: status killed, mode owned, killedWhile stopped, targetExit {"kind":"exited","code":-1,"description":"exited with code -1 (0xFFFFFFFF)"}
+    anomalies: none
+    marker: (none)
+    target gone
+kill-stopped handler round 2: as-predicted [626 ms, at 22.6 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 50084
+    kill [349 ms]: status killed, mode owned, killedWhile stopped, targetExit {"kind":"exited","code":-1,"description":"exited with code -1 (0xFFFFFFFF)"}
+    anomalies: none
+    marker: (none)
+    target gone
+stop-running handler round 3: as-predicted [1316 ms, at 23.9 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 13240
+    continue without waiting: running
+    stop [33 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":0,"description":"exited with code 0"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: signal cancelled
+    target gone
+stop-running default round 3: as-predicted [1373 ms, at 25.2 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 12932
+    continue without waiting: running
+    stop [28 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":-1073741510,"description":"exited with code -1073741510 (0xC000013A)"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: (none)
+    target gone
+stop-running host round 3: as-predicted [1451 ms, at 26.7 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 21656
+    continue without waiting: running
+    stop [41 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":0,"description":"exited with code 0"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: stopping service-stopped host-stopped
+    target gone
+stop-running refuses round 3: as-predicted [3366 ms, at 30.1 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 27472
+    continue without waiting: running
+    stop [2031 ms]: status stopped, mode owned, targetExit none, targetLeftRunning True
+        disposition: Owned: detached, then asked to exit (CTRL+BREAK); still running 2 s later, so left running, not killed (ADR-016 6.2). End it with drhook_kill, or let it finish.
+    anomaly TargetStuckAtDispose: target 27472 was still running 2000ms after CTRL+BREAK, sent after the detach; left running, not killed (ADR-016 6.2)
+    kill without a session [37 ms]: status killed, killedWhile detached, targetExit {"kind":"exited","code":-1,"description":"exited with code -1 (0xFFFFFFFF)"}
+    marker: signal
+    target gone
+stop-stopped handler round 3: as-predicted [316 ms, at 30.4 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 33400
+    stop [28 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":0,"description":"exited with code 0"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: signal cancelled
+    target gone
+stop-stopped default round 3: as-predicted [307 ms, at 30.7 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 34012
+    stop [25 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":-1073741510,"description":"exited with code -1073741510 (0xC000013A)"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: (none)
+    target gone
+stop-stopped host round 3: as-predicted [409 ms, at 31.1 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 34268
+    stop [37 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":0,"description":"exited with code 0"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: stopping service-stopped host-stopped
+    target gone
+kill-running handler round 3: as-predicted [1653 ms, at 32.7 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 34836
+    continue without waiting: running
+    kill [343 ms]: status killed, mode owned, killedWhile stopped, targetExit {"kind":"exited","code":-1,"description":"exited with code -1 (0xFFFFFFFF)"}
+    anomalies: none
+    marker: (none)
+    target gone
+kill-stopped handler round 3: as-predicted [628 ms, at 33.4 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 44044
+    kill [336 ms]: status killed, mode owned, killedWhile stopped, targetExit {"kind":"exited","code":-1,"description":"exited with code -1 (0xFFFFFFFF)"}
+    anomalies: none
+    marker: (none)
+    target gone
+stop-running handler round 4: as-predicted [1321 ms, at 34.7 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 44776
+    continue without waiting: running
+    stop [32 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":0,"description":"exited with code 0"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: signal cancelled
+    target gone
+stop-running default round 4: as-predicted [1343 ms, at 36.0 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 1108
+    continue without waiting: running
+    stop [54 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":-1073741510,"description":"exited with code -1073741510 (0xC000013A)"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: (none)
+    target gone
+stop-running host round 4: as-predicted [1427 ms, at 37.5 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 16172
+    continue without waiting: running
+    stop [40 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":0,"description":"exited with code 0"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: stopping service-stopped host-stopped
+    target gone
+stop-running refuses round 4: as-predicted [3367 ms, at 40.8 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 22108
+    continue without waiting: running
+    stop [2026 ms]: status stopped, mode owned, targetExit none, targetLeftRunning True
+        disposition: Owned: detached, then asked to exit (CTRL+BREAK); still running 2 s later, so left running, not killed (ADR-016 6.2). End it with drhook_kill, or let it finish.
+    anomaly TargetStuckAtDispose: target 22108 was still running 2000ms after CTRL+BREAK, sent after the detach; left running, not killed (ADR-016 6.2)
+    kill without a session [37 ms]: status killed, killedWhile detached, targetExit {"kind":"exited","code":-1,"description":"exited with code -1 (0xFFFFFFFF)"}
+    marker: signal
+    target gone
+stop-stopped handler round 4: as-predicted [323 ms, at 41.2 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 30600
+    stop [29 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":0,"description":"exited with code 0"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: signal cancelled
+    target gone
+stop-stopped default round 4: as-predicted [324 ms, at 41.5 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 29508
+    stop [26 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":-1073741510,"description":"exited with code -1073741510 (0xC000013A)"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: (none)
+    target gone
+stop-stopped host round 4: as-predicted [455 ms, at 41.9 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 29968
+    stop [37 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":0,"description":"exited with code 0"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: stopping service-stopped host-stopped
+    target gone
+kill-running handler round 4: as-predicted [1644 ms, at 43.6 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 25132
+    continue without waiting: running
+    kill [340 ms]: status killed, mode owned, killedWhile stopped, targetExit {"kind":"exited","code":-1,"description":"exited with code -1 (0xFFFFFFFF)"}
+    anomalies: none
+    marker: (none)
+    target gone
+kill-stopped handler round 4: as-predicted [649 ms, at 44.2 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 38504
+    kill [338 ms]: status killed, mode owned, killedWhile stopped, targetExit {"kind":"exited","code":-1,"description":"exited with code -1 (0xFFFFFFFF)"}
+    anomalies: none
+    marker: (none)
+    target gone
+stop-running handler round 5: as-predicted [1352 ms, at 45.6 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 38700
+    continue without waiting: running
+    stop [56 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":0,"description":"exited with code 0"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: signal cancelled
+    target gone
+stop-running default round 5: as-predicted [1331 ms, at 46.9 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 46548
+    continue without waiting: running
+    stop [30 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":-1073741510,"description":"exited with code -1073741510 (0xC000013A)"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: (none)
+    target gone
+stop-running host round 5: as-predicted [1436 ms, at 48.4 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 15260
+    continue without waiting: running
+    stop [41 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":0,"description":"exited with code 0"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: stopping service-stopped host-stopped
+    target gone
+stop-running refuses round 5: as-predicted [3367 ms, at 51.7 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 16728
+    continue without waiting: running
+    stop [2025 ms]: status stopped, mode owned, targetExit none, targetLeftRunning True
+        disposition: Owned: detached, then asked to exit (CTRL+BREAK); still running 2 s later, so left running, not killed (ADR-016 6.2). End it with drhook_kill, or let it finish.
+    anomaly TargetStuckAtDispose: target 16728 was still running 2000ms after CTRL+BREAK, sent after the detach; left running, not killed (ADR-016 6.2)
+    kill without a session [40 ms]: status killed, killedWhile detached, targetExit {"kind":"exited","code":-1,"description":"exited with code -1 (0xFFFFFFFF)"}
+    marker: signal
+    target gone
+stop-stopped handler round 5: as-predicted [311 ms, at 52.0 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 21152
+    stop [26 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":0,"description":"exited with code 0"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: signal cancelled
+    target gone
+stop-stopped default round 5: as-predicted [221 ms, at 52.3 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 21376
+    stop [25 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":-1073741510,"description":"exited with code -1073741510 (0xC000013A)"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: (none)
+    target gone
+stop-stopped host round 5: as-predicted [416 ms, at 52.7 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 12916
+    stop [37 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":0,"description":"exited with code 0"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: stopping service-stopped host-stopped
+    target gone
+kill-running handler round 5: as-predicted [1639 ms, at 54.3 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 22456
+    continue without waiting: running
+    kill [343 ms]: status killed, mode owned, killedWhile stopped, targetExit {"kind":"exited","code":-1,"description":"exited with code -1 (0xFFFFFFFF)"}
+    anomalies: none
+    marker: (none)
+    target gone
+kill-stopped handler round 5: as-predicted [629 ms, at 54.9 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 25016
+    kill [348 ms]: status killed, mode owned, killedWhile stopped, targetExit {"kind":"exited","code":-1,"description":"exited with code -1 (0xFFFFFFFF)"}
+    anomalies: none
+    marker: (none)
+    target gone
+stop-running handler round 6: as-predicted [1310 ms, at 56.3 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 28592
+    continue without waiting: running
+    stop [31 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":0,"description":"exited with code 0"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: signal cancelled
+    target gone
+stop-running default round 6: as-predicted [1325 ms, at 57.6 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 35372
+    continue without waiting: running
+    stop [29 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":-1073741510,"description":"exited with code -1073741510 (0xC000013A)"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: (none)
+    target gone
+stop-running host round 6: as-predicted [1448 ms, at 59.0 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 48728
+    continue without waiting: running
+    stop [40 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":0,"description":"exited with code 0"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: stopping service-stopped host-stopped
+    target gone
+stop-running refuses round 6: as-predicted [3347 ms, at 62.4 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 10412
+    continue without waiting: running
+    stop [2025 ms]: status stopped, mode owned, targetExit none, targetLeftRunning True
+        disposition: Owned: detached, then asked to exit (CTRL+BREAK); still running 2 s later, so left running, not killed (ADR-016 6.2). End it with drhook_kill, or let it finish.
+    anomaly TargetStuckAtDispose: target 10412 was still running 2000ms after CTRL+BREAK, sent after the detach; left running, not killed (ADR-016 6.2)
+    kill without a session [36 ms]: status killed, killedWhile detached, targetExit {"kind":"exited","code":-1,"description":"exited with code -1 (0xFFFFFFFF)"}
+    marker: signal
+    target gone
+stop-stopped handler round 6: as-predicted [320 ms, at 62.7 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 17848
+    stop [27 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":0,"description":"exited with code 0"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: signal cancelled
+    target gone
+stop-stopped default round 6: as-predicted [309 ms, at 63.0 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 17092
+    stop [24 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":-1073741510,"description":"exited with code -1073741510 (0xC000013A)"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: (none)
+    target gone
+stop-stopped host round 6: as-predicted [415 ms, at 63.4 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 9064
+    stop [35 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":0,"description":"exited with code 0"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: stopping service-stopped host-stopped
+    target gone
+kill-running handler round 6: as-predicted [1638 ms, at 65.1 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 16464
+    continue without waiting: running
+    kill [344 ms]: status killed, mode owned, killedWhile stopped, targetExit {"kind":"exited","code":-1,"description":"exited with code -1 (0xFFFFFFFF)"}
+    anomalies: none
+    marker: (none)
+    target gone
+kill-stopped handler round 6: as-predicted [626 ms, at 65.7 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 42936
+    kill [343 ms]: status killed, mode owned, killedWhile stopped, targetExit {"kind":"exited","code":-1,"description":"exited with code -1 (0xFFFFFFFF)"}
+    anomalies: none
+    marker: (none)
+    target gone
+stop-running handler round 7: as-predicted [1333 ms, at 67.0 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 43124
+    continue without waiting: running
+    stop [33 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":0,"description":"exited with code 0"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: signal cancelled
+    target gone
+stop-running default round 7: as-predicted [1311 ms, at 68.3 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 40496
+    continue without waiting: running
+    stop [29 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":-1073741510,"description":"exited with code -1073741510 (0xC000013A)"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: (none)
+    target gone
+stop-running host round 7: as-predicted [1476 ms, at 69.8 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 47240
+    continue without waiting: running
+    stop [40 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":0,"description":"exited with code 0"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: stopping service-stopped host-stopped
+    target gone
+stop-running refuses round 7: as-predicted [3354 ms, at 73.2 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 9304
+    continue without waiting: running
+    stop [2023 ms]: status stopped, mode owned, targetExit none, targetLeftRunning True
+        disposition: Owned: detached, then asked to exit (CTRL+BREAK); still running 2 s later, so left running, not killed (ADR-016 6.2). End it with drhook_kill, or let it finish.
+    anomaly TargetStuckAtDispose: target 9304 was still running 2000ms after CTRL+BREAK, sent after the detach; left running, not killed (ADR-016 6.2)
+    kill without a session [38 ms]: status killed, killedWhile detached, targetExit {"kind":"exited","code":-1,"description":"exited with code -1 (0xFFFFFFFF)"}
+    marker: signal
+    target gone
+stop-stopped handler round 7: as-predicted [316 ms, at 73.5 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 15524
+    stop [27 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":0,"description":"exited with code 0"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: signal cancelled
+    target gone
+stop-stopped default round 7: as-predicted [323 ms, at 73.8 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 24380
+    stop [27 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":-1073741510,"description":"exited with code -1073741510 (0xC000013A)"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: (none)
+    target gone
+stop-stopped host round 7: as-predicted [491 ms, at 74.3 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 25388
+    stop [36 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":0,"description":"exited with code 0"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: stopping service-stopped host-stopped
+    target gone
+kill-running handler round 7: as-predicted [1664 ms, at 76.0 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 29272
+    continue without waiting: running
+    kill [360 ms]: status killed, mode owned, killedWhile stopped, targetExit {"kind":"exited","code":-1,"description":"exited with code -1 (0xFFFFFFFF)"}
+    anomalies: none
+    marker: (none)
+    target gone
+kill-stopped handler round 7: as-predicted [625 ms, at 76.6 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 24828
+    kill [339 ms]: status killed, mode owned, killedWhile stopped, targetExit {"kind":"exited","code":-1,"description":"exited with code -1 (0xFFFFFFFF)"}
+    anomalies: none
+    marker: (none)
+    target gone
+stop-running handler round 8: as-predicted [1325 ms, at 77.9 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 19036
+    continue without waiting: running
+    stop [32 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":0,"description":"exited with code 0"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: signal cancelled
+    target gone
+stop-running default round 8: as-predicted [1332 ms, at 79.2 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 34396
+    continue without waiting: running
+    stop [29 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":-1073741510,"description":"exited with code -1073741510 (0xC000013A)"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: (none)
+    target gone
+stop-running host round 8: as-predicted [1469 ms, at 80.7 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 43756
+    continue without waiting: running
+    stop [74 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":0,"description":"exited with code 0"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: stopping service-stopped host-stopped
+    target gone
+stop-running refuses round 8: as-predicted [3348 ms, at 84.1 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 13168
+    continue without waiting: running
+    stop [2023 ms]: status stopped, mode owned, targetExit none, targetLeftRunning True
+        disposition: Owned: detached, then asked to exit (CTRL+BREAK); still running 2 s later, so left running, not killed (ADR-016 6.2). End it with drhook_kill, or let it finish.
+    anomaly TargetStuckAtDispose: target 13168 was still running 2000ms after CTRL+BREAK, sent after the detach; left running, not killed (ADR-016 6.2)
+    kill without a session [38 ms]: status killed, killedWhile detached, targetExit {"kind":"exited","code":-1,"description":"exited with code -1 (0xFFFFFFFF)"}
+    marker: signal
+    target gone
+stop-stopped handler round 8: as-predicted [317 ms, at 84.4 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 25232
+    stop [28 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":0,"description":"exited with code 0"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: signal cancelled
+    target gone
+stop-stopped default round 8: as-predicted [315 ms, at 84.7 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 26440
+    stop [24 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":-1073741510,"description":"exited with code -1073741510 (0xC000013A)"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: (none)
+    target gone
+stop-stopped host round 8: as-predicted [428 ms, at 85.1 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 30968
+    stop [37 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":0,"description":"exited with code 0"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: stopping service-stopped host-stopped
+    target gone
+kill-running handler round 8: as-predicted [1667 ms, at 86.8 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 35216
+    continue without waiting: running
+    kill [357 ms]: status killed, mode owned, killedWhile stopped, targetExit {"kind":"exited","code":-1,"description":"exited with code -1 (0xFFFFFFFF)"}
+    anomalies: none
+    marker: (none)
+    target gone
+kill-stopped handler round 8: as-predicted [612 ms, at 87.4 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 25560
+    kill [333 ms]: status killed, mode owned, killedWhile stopped, targetExit {"kind":"exited","code":-1,"description":"exited with code -1 (0xFFFFFFFF)"}
+    anomalies: none
+    marker: (none)
+    target gone
+stop-running handler round 9: as-predicted [1330 ms, at 88.7 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 25776
+    continue without waiting: running
+    stop [31 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":0,"description":"exited with code 0"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: signal cancelled
+    target gone
+stop-running default round 9: as-predicted [1324 ms, at 90.1 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 34232
+    continue without waiting: running
+    stop [29 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":-1073741510,"description":"exited with code -1073741510 (0xC000013A)"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: (none)
+    target gone
+stop-running host round 9: as-predicted [1433 ms, at 91.5 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 44704
+    continue without waiting: running
+    stop [39 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":0,"description":"exited with code 0"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: stopping service-stopped host-stopped
+    target gone
+stop-running refuses round 9: as-predicted [3373 ms, at 94.9 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 20232
+    continue without waiting: running
+    stop [2028 ms]: status stopped, mode owned, targetExit none, targetLeftRunning True
+        disposition: Owned: detached, then asked to exit (CTRL+BREAK); still running 2 s later, so left running, not killed (ADR-016 6.2). End it with drhook_kill, or let it finish.
+    anomaly TargetStuckAtDispose: target 20232 was still running 2000ms after CTRL+BREAK, sent after the detach; left running, not killed (ADR-016 6.2)
+    kill without a session [38 ms]: status killed, killedWhile detached, targetExit {"kind":"exited","code":-1,"description":"exited with code -1 (0xFFFFFFFF)"}
+    marker: signal
+    target gone
+stop-stopped handler round 9: as-predicted [318 ms, at 95.2 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 14284
+    stop [28 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":0,"description":"exited with code 0"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: signal cancelled
+    target gone
+stop-stopped default round 9: as-predicted [305 ms, at 95.5 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 13948
+    stop [25 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":-1073741510,"description":"exited with code -1073741510 (0xC000013A)"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: (none)
+    target gone
+stop-stopped host round 9: as-predicted [419 ms, at 95.9 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 13708
+    stop [36 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":0,"description":"exited with code 0"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: stopping service-stopped host-stopped
+    target gone
+kill-running handler round 9: as-predicted [1643 ms, at 97.6 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 43816
+    continue without waiting: running
+    kill [345 ms]: status killed, mode owned, killedWhile stopped, targetExit {"kind":"exited","code":-1,"description":"exited with code -1 (0xFFFFFFFF)"}
+    anomalies: none
+    marker: (none)
+    target gone
+kill-stopped handler round 9: as-predicted [636 ms, at 98.2 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 21496
+    kill [335 ms]: status killed, mode owned, killedWhile stopped, targetExit {"kind":"exited","code":-1,"description":"exited with code -1 (0xFFFFFFFF)"}
+    anomalies: none
+    marker: (none)
+    target gone
+stop-running handler round 10: as-predicted [1332 ms, at 99.5 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 21492
+    continue without waiting: running
+    stop [31 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":0,"description":"exited with code 0"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: signal cancelled
+    target gone
+stop-running default round 10: as-predicted [1325 ms, at 100.8 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 29084
+    continue without waiting: running
+    stop [31 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":-1073741510,"description":"exited with code -1073741510 (0xC000013A)"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: (none)
+    target gone
+stop-running host round 10: as-predicted [1432 ms, at 102.3 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 38872
+    continue without waiting: running
+    stop [41 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":0,"description":"exited with code 0"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: stopping service-stopped host-stopped
+    target gone
+stop-running refuses round 10: as-predicted [3369 ms, at 105.7 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 4916
+    continue without waiting: running
+    stop [2027 ms]: status stopped, mode owned, targetExit none, targetLeftRunning True
+        disposition: Owned: detached, then asked to exit (CTRL+BREAK); still running 2 s later, so left running, not killed (ADR-016 6.2). End it with drhook_kill, or let it finish.
+    anomaly TargetStuckAtDispose: target 4916 was still running 2000ms after CTRL+BREAK, sent after the detach; left running, not killed (ADR-016 6.2)
+    kill without a session [36 ms]: status killed, killedWhile detached, targetExit {"kind":"exited","code":-1,"description":"exited with code -1 (0xFFFFFFFF)"}
+    marker: signal
+    target gone
+stop-stopped handler round 10: as-predicted [312 ms, at 106.0 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 16048
+    stop [27 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":0,"description":"exited with code 0"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: signal cancelled
+    target gone
+stop-stopped default round 10: as-predicted [311 ms, at 106.3 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 31120
+    stop [26 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":-1073741510,"description":"exited with code -1073741510 (0xC000013A)"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: (none)
+    target gone
+stop-stopped host round 10: as-predicted [434 ms, at 106.7 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 26936
+    stop [36 ms]: status stopped, mode owned, targetExit {"kind":"exited","code":0,"description":"exited with code 0"}, targetLeftRunning False
+        disposition: Owned: detached, then the target asked to exit (CTRL+BREAK, after the detach, ADR-016 6.2)
+    anomalies: none
+    marker: stopping service-stopped host-stopped
+    target gone
+kill-running handler round 10: as-predicted [1659 ms, at 108.4 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 20560
+    continue without waiting: running
+    kill [345 ms]: status killed, mode owned, killedWhile stopped, targetExit {"kind":"exited","code":-1,"description":"exited with code -1 (0xFFFFFFFF)"}
+    anomalies: none
+    marker: (none)
+    target gone
+kill-stopped handler round 10: as-predicted [625 ms, at 109.0 s]
+    launch: breakpoint at <>c__DisplayClass0_2.<<Main>$>b__10 @ Program.cs:115, pid 33728
+    kill [338 ms]: status killed, mode owned, killedWhile stopped, targetExit {"kind":"exited","code":-1,"description":"exited with code -1 (0xFFFFFFFF)"}
+    anomalies: none
+    marker: (none)
+    target gone
+drhook-mcp exited, code 0
+stop-running handler: as-predicted 10
+stop-running default: as-predicted 10
+stop-running host: as-predicted 10
+stop-running refuses: as-predicted 10
+stop-stopped handler: as-predicted 10
+stop-stopped default: as-predicted 10
+stop-stopped host: as-predicted 10
+kill-running handler: as-predicted 10
+kill-stopped handler: as-predicted 10
+the default kind's ends: stop-running exited -1073741510 x10; stop-stopped exited -1073741510 x10
+109 s in all
+RESULT(0): confirmed — every session as predicted (see the header)

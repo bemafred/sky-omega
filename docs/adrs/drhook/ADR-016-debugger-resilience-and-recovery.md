@@ -1238,7 +1238,8 @@ not the default.
   on omega, omega-ubuntu, omega-windows and elite, in 0.33 to 0.61 s, and no handler of the target ran. Each kill
   also reported a `WorkerSilentBreak`, which is not a fault: `Dispose` closes the pump of a dead target without
   continuing its parked stop (finding 105), and the parked worker reported the stop as lost. Since `05b7503` the pump
-  reports it only while the target lives; probe 122 then saw none, 90 of 90 on omega, omega-ubuntu and omega-windows.
+  reports it only while the target lives; probe 122 then saw none, 90 of 90 on omega, omega-ubuntu and omega-windows,
+  and on the six runners at `91f23b3`, where all 120 kills were `killedWhile: stopped`, in 0.33 to 0.83 s.
 
 **6.4 — Windows: the exit request, and the answer to `ControlCTrap`.**
 
@@ -1481,7 +1482,7 @@ not the default.
   breakpoint, detached and then asked it to exit; a handler's clean exit, the default's abrupt one and a Generic
   Host's stop were each reported as they happened. A target that refused was left running at 2.0 to 2.1 s, with
   `TargetStuckAtDispose`, and `drhook_kill` without a session ended it. `drhook_kill` stopped the target before the
-  kill every time (6.3, above). Not yet on the runners.
+  kill every time (6.3, above). On the six runners at `91f23b3` the same, 90 of 90 each, macOS x64 among them.
 - `S_FALSE` for `ControlCTrap` (6.4). Measured 2026-11-23 on omega-windows, 40 of 40 clean
   ([finding 112](../../../poc/drhook-engine/findings/112-cancellation.md#windows-with-drhook-answering-s_false-2026-11-23)),
   and on both Windows runners, 20 of 20 each (run 45252424492).
