@@ -107,6 +107,7 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "ADRs", "ADRs", "{1E5C8B91-3
 		docs\adrs\ADR-007-sealed-substrate-immutability.md = docs\adrs\ADR-007-sealed-substrate-immutability.md
 		docs\adrs\ADR-008-workload-profiles-and-validation-attribution.md = docs\adrs\ADR-008-workload-profiles-and-validation-attribution.md
 		docs\adrs\ADR-009-substrate-dependency-policy.md = docs\adrs\ADR-009-substrate-dependency-policy.md
+		docs\adrs\ADR-010-shared-semantic-environment.md = docs\adrs\ADR-010-shared-semantic-environment.md
 		docs\adrs\README.md = docs\adrs\README.md
 	EndProjectSection
 EndProject
