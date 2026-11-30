@@ -34,8 +34,14 @@
 #   122-owned-end       6.2, 6.3 (finding 122): drhook_stop and drhook_kill of a launched flooding target through
 #                       drhook-mcp: with a handler, without one, as a Generic Host, or refusing its exit request, running
 #                       or held at a breakpoint. 10 rounds of nine sessions.
-# Each runner uploads the probe's facts as JSON (probes 100, 106, 113, 117, 121 and 122: their output as text; 121 and
-# 122 also drhook-mcp's stderr). A Windows-only probe's step is skipped
+#   pause-flood-loop    Not a probe, Linux only: DrHook's integration test
+#                       AttachAndOwn_MtpTarget_PauseDuringStoppingFlood_PauseStopSurfaces, which hung in its session's
+#                       Dispose on the Linux x64 test runner (CI runs 45120151564 and 46346200592, 2 of about 29) and not
+#                       on elite in 130 runs, run alone 200 times, each in a test host of its own. Outcomes only (ADR-016
+#                       Step 0): each run's exit code and time, a failed run's output with the test's own timeline, and
+#                       the processes left after it.
+# Each runner uploads the probe's facts as JSON (probes 100, 106, 113, 117, 121 and 122, and the loop: their output as
+# text; 121 and 122 also drhook-mcp's stderr). A Windows-only probe's step is skipped
 # on macOS and Linux. Its own concurrency group, so a push never cancels it and it never cancels a test run.
 name: DrHook probe
 
@@ -59,6 +65,7 @@ on:
           - 120-freeze
           - 121-test-run-end
           - 122-owned-end
+          - pause-flood-loop
 
 permissions:
   contents: read
@@ -71,7 +78,7 @@ jobs:
   probe:
     name: ${{ inputs.probe }} on ${{ matrix.platform }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: ${{ (inputs.probe == '100-crash-boundary' || inputs.probe == '106-worker-process') && 120 || inputs.probe == '120-freeze' && 75 || 30 }}
+    timeout-minutes: ${{ (inputs.probe == '100-crash-boundary' || inputs.probe == '106-worker-process') && 120 || (inputs.probe == '120-freeze' || inputs.probe == 'pause-flood-loop') && 75 || 30 }}
     strategy:
       fail-fast: false
       matrix:
@@ -156,6 +163,37 @@ jobs:
             122-owned-end/Target/bin/Debug/net10.0 10 "probe-$PROBE-$FILE-work" 2>&1 | tee "probe-$PROBE-$FILE.txt" || status=$?
           cp "probe-$PROBE-$FILE-work/drhook-mcp.stderr.log" "probe-$PROBE-$FILE.stderr.log" || true
           exit $status
+
+      # Each run's test host has the suite's 120 s limit per test (testconfig.json); the outer 300 s bound is for a host
+      # that does not end after it. A target left after a failed run is recorded, then ended, so the next run starts
+      # alone.
+      - name: The PauseDuringStoppingFlood test, alone, 200 times
+        if: inputs.probe == 'pause-flood-loop' && runner.os == 'Linux'
+        working-directory: tests/DrHook.Engine.IntegrationTests
+        shell: bash
+        run: |
+          set -u
+          out="$GITHUB_WORKSPACE/poc/drhook-engine/probe-$PROBE-$FILE.txt"
+          test=AttachAndOwn_MtpTarget_PauseDuringStoppingFlood_PauseStopSurfaces
+          dotnet build -v quiet -nologo
+          { git rev-parse HEAD; uname -a; nproc; free -h; dotnet --list-runtimes; } > "$out"
+          cd bin/Debug/net10.0
+          set +e # a run that fails is counted, not the end of the loop
+          failed=0
+          for i in $(seq 1 200); do
+            s=$(date +%s%N)
+            timeout -k 10 300 dotnet exec DrHook.Engine.IntegrationTests.dll --filter "FullyQualifiedName~$test" > run.txt 2>&1
+            code=$?
+            echo "run $i exit $code $(( ($(date +%s%N) - s) / 1000000 )) ms $(date -u +%T)" >> "$out"
+            if [ $code -ne 0 ]; then
+              failed=$((failed + 1))
+              cat run.txt >> "$out"
+              ps -eo pid,ppid,etimes,args | grep -E "IntegrationTargets|IntegrationTests.dll" | grep -v grep >> "$out"
+              pkill -KILL -f "IntegrationTargets|IntegrationTests.dll" || true
+            fi
+          done
+          echo "$failed of 200 runs failed" | tee -a "$out"
+          [ $failed -eq 0 ]
 
       - name: Upload the facts
         if: always()
