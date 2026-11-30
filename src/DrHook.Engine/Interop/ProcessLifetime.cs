@@ -75,6 +75,10 @@ internal static unsafe class ProcessLifetime
             try { stat = File.ReadAllText($"/proc/{pid.ToString(CultureInfo.InvariantCulture)}/stat"); }
             catch (FileNotFoundException) { return new Record(false, false, 0); }
             catch (DirectoryNotFoundException) { return new Record(false, false, 0); }
+            // A process reaped between the open and the read: the read fails with ESRCH, which .NET reports as an
+            // IOException whose HResult is that errno (measured on elite, 2026-11-30, 3 of 3). It has ended. Read as
+            // unknown, it failed WorkerTest's check of a target DrHook had just ended (elite, under load, 1 of 30 runs).
+            catch (IOException ex) when (ex.HResult == ESRCH) { return new Record(false, false, 0); }
             catch (IOException) { return null; }
             catch (UnauthorizedAccessException) { return null; }
             // "pid (comm) state ppid ...": comm may contain spaces and ')', so the fields start after the last ')'.
