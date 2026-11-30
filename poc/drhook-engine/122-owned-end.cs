@@ -19,8 +19,9 @@
 // ("_resume.Take threw InvalidOperationException with stop pending"). Read in DebugSession: Abandon kills a parked
 // target while stopped, then Dispose, which for a dead target closes the callback pump first and never continues the
 // stop it is parked at, since that would send the gone target a request that waits (finding 105). The pump's worker,
-// parked at the stop, then throws, and the pump reports it. So the hypothesis below expects that one anomaly on each
-// kill; whether it should be reported there is a separate question.
+// parked at the stop, then throws, and the pump reports it. So the record at cc2052f expected that one anomaly on each
+// kill (finding 122). Since the fix that followed (the pump reports it only while the target lives), a kill is expected
+// to report no anomaly; the hypothesis below is that one.
 //
 // Construction: the real drhook-mcp, over MCP stdio as Claude Code speaks to it, started as `dotnet exec
 // <drhook-mcp.dll>` from a build at a named commit (args[0]), a worker per session (6.7). Probe 122's target
@@ -48,7 +49,8 @@
 //   stop, refuses  status stopped, owned, targetLeftRunning with its pid; marker "signal"; the one anomaly
 //                  TargetStuckAtDispose; then drhook_kill without a session ends it (status killed).
 //   kill           status killed, owned, killedWhile stopped; on Linux and macOS targetExit killed by signal 9 (on
-//                  Windows recorded, not predicted); marker: no signal; the one anomaly WorkerSilentBreak.
+//                  Windows recorded, not predicted); marker: no signal; no anomaly (at cc2052f, before the fix: the
+//                  one anomaly WorkerSilentBreak).
 //   the target is gone; every session after the first starts and succeeds.
 //
 // Bounds: each MCP request is answered within 180 s or the probe stops there, records it, and ends drhook-mcp
@@ -183,7 +185,7 @@ for (int round = 1; round <= rounds && !unanswered; round++)
         }
 
         List<string> anomalyKinds = DrainedAnomalies(facts);
-        string expectedKinds = mode.StartsWith("kill-") ? "WorkerSilentBreak" : kind == "refuses" ? "TargetStuckAtDispose" : "";
+        string expectedKinds = kind == "refuses" && mode.StartsWith("stop-") ? "TargetStuckAtDispose" : "";
         ok &= string.Join(" ", anomalyKinds) == expectedKinds;
 
         if (kind == "refuses" && (bool?)end?["targetLeftRunning"] == true)
