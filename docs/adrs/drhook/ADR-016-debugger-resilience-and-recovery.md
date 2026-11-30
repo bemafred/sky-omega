@@ -1237,7 +1237,8 @@ not the default.
   `drhook_kill` of a launched flooding target, running or held at a breakpoint, was `killedWhile: stopped`, 80 of 80
   on omega, omega-ubuntu, omega-windows and elite, in 0.33 to 0.61 s, and no handler of the target ran. Each kill
   also reported a `WorkerSilentBreak`, which is not a fault: `Dispose` closes the pump of a dead target without
-  continuing its parked stop (finding 105), and the parked worker reports the stop as lost.
+  continuing its parked stop (finding 105), and the parked worker reported the stop as lost. Since `05b7503` the pump
+  reports it only while the target lives; probe 122 then saw none, 90 of 90 on omega, omega-ubuntu and omega-windows.
 
 **6.4 — Windows: the exit request, and the answer to `ControlCTrap`.**
 

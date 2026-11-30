@@ -1,10 +1,12 @@
-# Finding 122 — drhook_stop and drhook_kill end a launched target as ADR-016 6.2 and 6.3 decided, and DrHook stays usable; each kill reports a WorkerSilentBreak that is not a fault
+# Finding 122 — drhook_stop and drhook_kill end a launched target as ADR-016 6.2 and 6.3 decided, and DrHook stays usable; each kill reported a WorkerSilentBreak that was not a fault, fixed
 
 **Date:** runs and record 2026-11-30
 **Status:** **RECORDED** on omega (macOS 27.0.1 arm64, .NET 10.0.9), omega-ubuntu (Ubuntu 26.04.1 arm64, Microsoft's
 .NET 10.0.14 in `~/.dotnet`), omega-windows (Windows 11 26200 arm64, .NET 10.0.15) and elite (Ubuntu 26.04.1 x64,
 Microsoft's .NET 10.0.13): probe 122 at `cc2052f`, 10 rounds of nine sessions on each, 90 sessions; RESULT(0) on all
-four. drhook-mcp was built at the probe's commit, whose DrHook source is `39abbda`'s. Not run on the runners.
+four. drhook-mcp was built at the probe's commit, whose DrHook source is `39abbda`'s. After the fix for the false
+`WorkerSilentBreak` (`05b7503`), probe 122 at `7986124` on omega, omega-ubuntu and omega-windows: RESULT(0), 90 of 90
+each, and no anomaly on a kill ([After the fix](#after-the-fix-7986124)). Not run on the runners.
 
 ## Why
 
@@ -102,6 +104,21 @@ fault where there is none, on the path the operator takes when something is alre
 not name this. The same false report would follow any end of a target while the pump is parked at its stop, whoever
 ends it.
 
+## After the fix (`7986124`)
+
+`05b7503` reports `WorkerSilentBreak` only while the target lives: at the three places that report it, the pump asks
+`_targetEnded`, the operating system's answer, first. Three new pump tests check it:
+- a breakpoint stop parked when the target has ended reports nothing at `Dispose`;
+- so does a Pause stop;
+- a stop parked while the target lives still reports one `WorkerSilentBreak`.
+
+With the check undone, the first two fail. All 253 engine tests pass (3 skipped), and DrHook's integration suite passes
+on omega in a clone at `7986124`, 36 of 37 (1 Windows-only skip).
+
+Probe 122 at `7986124` expects no anomaly on a kill. On omega, omega-ubuntu and omega-windows: RESULT(0), 90 of 90 each,
+no `WorkerSilentBreak` in any session, and every other fact as at `cc2052f`. elite was not run again; Martin was
+upgrading it to 1.9.1.
+
 ## What this establishes
 
 - On macOS arm64, Linux arm64, Windows arm64 and Linux x64, 6.2's ordinary end of a launched target works as decided,
@@ -110,7 +127,8 @@ ends it.
   - the end read from the operating system;
   - a target that refuses is left running at the 2 s bound and reported, and `drhook_kill` without a session ends it.
 - 6.3's `drhook_kill` stops a flooding target before it kills it, 80 of 80 on the four machines, in 0.33 to 0.61 s.
-- Each kill also reports a `WorkerSilentBreak` that does not mean what it says.
+- Each kill also reported a `WorkerSilentBreak` that did not mean what it said. Since `05b7503` it reports none, on the
+  three machines run again.
 
 ## Not established
 
@@ -121,11 +139,11 @@ ends it.
 
 ## Next (proposed, not decided)
 
-1. Report no `WorkerSilentBreak` when the pump's parked stop ends with its target. The pump already holds
-   `_targetEnded`, the operating system's answer; at the three places that report it, ask that first. Then a unit test,
-   and probe 122 again, expecting no anomaly on a kill.
+1. ~~Report no `WorkerSilentBreak` when the pump's parked stop ends with its target.~~ Done in `05b7503` (above).
 2. The runners, through `drhook-probe.yml`.
 3. ADR-016: 6.2 and 6.3's "not measured", from this finding.
 
 Records: [omega](122-owned-end/omega-cc2052f.txt), [omega-ubuntu](122-owned-end/omega-ubuntu-cc2052f.txt),
-[omega-windows](122-owned-end/omega-windows-cc2052f.txt), [elite](122-owned-end/elite-cc2052f.txt).
+[omega-windows](122-owned-end/omega-windows-cc2052f.txt), [elite](122-owned-end/elite-cc2052f.txt); after the fix:
+[omega](122-owned-end/omega-7986124.txt), [omega-ubuntu](122-owned-end/omega-ubuntu-7986124.txt),
+[omega-windows](122-owned-end/omega-windows-7986124.txt).
