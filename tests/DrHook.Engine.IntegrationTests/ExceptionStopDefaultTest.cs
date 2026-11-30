@@ -1,0 +1,117 @@
+// Layer 1 — INTEGRATION TEST: which exceptions stop a session (Martin's decision 2026-11-30, finding 121).
+//
+// With no exception filter armed, only an unhandled exception stops the session; every phase of a caught one is
+// resumed inside the wait. Until then every exception stopped it, at every phase: a test run's failing assertion, and
+// the runtime's own caught exceptions, stopped a session 8 times or more before its end (probe 121), and a caught
+// exception stopped this suite's TheWork before its breakpoint (CI run 46144451709, Windows arm64). An exception
+// breakpoint (ArmExceptionFilter) asks for the other stops; removing it returns the session to the default.
+//
+// The target is the MTP integration target's RunThrowCatchLoop: 50 exceptions thrown and caught by the target itself,
+// about 10 ms apart, then the test method returns and the MTP executable ends. MTP's --debug hold breaks into the
+// debugger once it sees one (finding 91), so the first resumes pass a Pause and a Break.
+
+using System;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using SkyOmega.DrHook.Engine;
+
+namespace DrHook.Engine.IntegrationTests;
+
+[TestClass]
+public sealed class ExceptionStopDefaultTest
+{
+    private sealed class NullSink : IDebugEventSink
+    {
+        public void OnEvent(string name) { }
+    }
+
+    [TestMethod]
+    public void AttachAndOwn_MtpTarget_CaughtExceptions_DoNotStopASessionWithNoExceptionBreakpoint()
+    {
+        string targetExe = IntegrationTargetPaths.MtpTargetExe();
+        Assert.IsTrue(File.Exists(targetExe), $"MTP target exe not found at {targetExe}.");
+
+        using Process bootstrap = TargetSpawn.Mtp(targetExe, methodFilter: "RunThrowCatchLoop");
+        Console.WriteLine($"{DateTime.UtcNow.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture)}  MTP target started");
+        try
+        {
+            int pid = TargetSpawn.ExtractPid(bootstrap, TimeSpan.FromSeconds(30));
+            using (DebugSession session = DebugSession.AttachAndOwn(pid, new NullSink()))
+            {
+                session.Pause();
+                StopInfo? stop = session.WaitForStop(TimeSpan.FromSeconds(5));
+                Console.WriteLine($"{DateTime.UtcNow.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture)}  first stop: {stop?.Reason.ToString() ?? "none"}");
+                Assert.IsNotNull(stop, "No stop within 5s of Pause.");
+
+                // Resume past the Pause and MTP's Break; the 50 caught exceptions must not stop it, so the next stop
+                // that is neither is the target's end.
+                do
+                {
+                    session.Resume();
+                    stop = session.WaitForStop(TimeSpan.FromSeconds(30));
+                    Console.WriteLine($"{DateTime.UtcNow.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture)}  resumed; stop: {stop?.Reason.ToString() ?? "none"} {stop?.ExceptionKind}");
+                    Assert.IsNotNull(stop, "Neither a stop nor the target's end within 30s.");
+                }
+                while (stop!.Reason is StopReason.Break or StopReason.Pause);
+
+                Assert.AreEqual(StopReason.ProcessExited, stop.Reason, stop.Reason == StopReason.Exception
+                    ? $"an exception stopped the session: {session.GetCurrentExceptionTypeName() ?? "(its type was not read)"}, phase {stop.ExceptionKind}"
+                    : "");
+            }
+            Assert.IsTrue(bootstrap.WaitForExit(5000), "The MTP target had not exited 5 s after its session ended.");
+        }
+        finally
+        {
+            try { if (!bootstrap.HasExited) bootstrap.Kill(entireProcessTree: true); } catch { }
+        }
+    }
+
+    [TestMethod]
+    public void AttachAndOwn_MtpTarget_AFirstChanceExceptionBreakpoint_StopsAtTheThrow_AndItsRemovalRestoresTheDefault()
+    {
+        string targetExe = IntegrationTargetPaths.MtpTargetExe();
+        Assert.IsTrue(File.Exists(targetExe), $"MTP target exe not found at {targetExe}.");
+
+        using Process bootstrap = TargetSpawn.Mtp(targetExe, methodFilter: "RunThrowCatchLoop");
+        Console.WriteLine($"{DateTime.UtcNow.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture)}  MTP target started");
+        try
+        {
+            int pid = TargetSpawn.ExtractPid(bootstrap, TimeSpan.FromSeconds(30));
+            using (DebugSession session = DebugSession.AttachAndOwn(pid, new NullSink()))
+            {
+                int filter = session.ArmExceptionFilter("*", ExceptionStopKind.FirstChance);
+                session.Pause();
+                StopInfo? stop = session.WaitForStop(TimeSpan.FromSeconds(5));
+                Console.WriteLine($"{DateTime.UtcNow.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture)}  first stop: {stop?.Reason.ToString() ?? "none"}");
+                Assert.IsNotNull(stop, "No stop within 5s of Pause.");
+
+                do
+                {
+                    session.Resume();
+                    stop = session.WaitForStop(TimeSpan.FromSeconds(30));
+                    Console.WriteLine($"{DateTime.UtcNow.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture)}  resumed; stop: {stop?.Reason.ToString() ?? "none"} {stop?.ExceptionKind}");
+                    Assert.IsNotNull(stop, "Neither a stop nor the target's end within 30s.");
+                }
+                while (stop!.Reason is StopReason.Break or StopReason.Pause);
+
+                Assert.AreEqual(StopReason.Exception, stop.Reason);
+                Assert.AreEqual(ExceptionStopKind.FirstChance, stop.ExceptionKind);
+                Assert.AreEqual("System.InvalidOperationException", session.GetCurrentExceptionTypeName());
+
+                // With the breakpoint removed, the rest of the loop's caught exceptions do not stop the session.
+                Assert.IsTrue(session.RemoveExceptionFilter(filter), "Could not remove the exception breakpoint.");
+                session.Resume();
+                stop = session.WaitForStop(TimeSpan.FromSeconds(30));
+                Console.WriteLine($"{DateTime.UtcNow.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture)}  after the removal: {stop?.Reason.ToString() ?? "none"} {stop?.ExceptionKind}");
+                Assert.AreEqual(StopReason.ProcessExited, stop?.Reason);
+            }
+            Assert.IsTrue(bootstrap.WaitForExit(5000), "The MTP target had not exited 5 s after its session ended.");
+        }
+        finally
+        {
+            try { if (!bootstrap.HasExited) bootstrap.Kill(entireProcessTree: true); } catch { }
+        }
+    }
+}

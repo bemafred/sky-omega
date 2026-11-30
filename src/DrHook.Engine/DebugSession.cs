@@ -712,8 +712,9 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     ///
     /// When at least one exception filter has been armed via <see cref="ArmExceptionFilter"/>,
     /// non-matching <see cref="StopReason.Exception"/> stops are auto-resumed inside the wait
-    /// (the deadline budget is preserved across resumes). With no filters armed every stop surfaces
-    /// — the legacy behavior probes 26/27 rely on.</summary>
+    /// (the deadline budget is preserved across resumes). With no filter armed, only an unhandled
+    /// exception surfaces; every phase of a caught one is resumed the same way (Martin's decision,
+    /// 2026-11-30, finding 121). Until then every exception stop surfaced, which probes 26/27 recorded.</summary>
     public StopInfo? WaitForStop(TimeSpan timeout) => WaitForStop(timeout, CancellationToken.None);
 
     /// <summary>As <see cref="WaitForStop(TimeSpan)"/>, and <paramref name="cancel"/> ends the wait with
@@ -751,10 +752,17 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
             }
 
             // Exception stops: type filter + per-filter policy. Same structure as the breakpoint path
-            // above. With no filters armed, every exception stop surfaces.
+            // above. With no filter armed, only an unhandled exception surfaces (finding 121): a test run's
+            // failing assertion, or the runtime's own caught exceptions, stopped a session once per phase, so
+            // "continue to the end" took 9 continues or more, and an exception breakpoint asks for those stops.
             if (stop.Reason == StopReason.Exception)
             {
-                if (_exceptionFilters.Count == 0) return stop;
+                if (_exceptionFilters.Count == 0)
+                {
+                    if (stop.ExceptionKind == ExceptionStopKind.Unhandled) return stop;
+                    _pump.Resume();
+                    continue;
+                }
                 ExceptionFilterInfo? match = FindMatchingExceptionFilter(stop.ExceptionKind);
                 if (match is null) { _pump.Resume(); continue; }
 

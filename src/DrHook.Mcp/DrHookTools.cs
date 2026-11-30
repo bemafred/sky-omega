@@ -232,11 +232,12 @@ public sealed class DrHookTools
 
     [McpServerTool(Name = "drhook_break_exception"), Description(
         "Set an exception breakpoint that stops execution when an exception of the specified type is " +
-        "thrown. Matching is SUBCLASS-AWARE: a filter on a base type (e.g. 'System.IOException' or " +
+        "thrown. Without one, only an unhandled exception stops the session; a caught one never does, at any phase, " +
+        "and drhook_break_clear returns the session to that. Matching is SUBCLASS-AWARE: a filter on a base type (e.g. 'System.IOException' or " +
         "'MyApp.DomainException') matches every subclass — including types defined in the target's own " +
         "module. Multiple filters compose with OR semantics; arm one per type you want covered. " +
         "Common idioms: typeName='*' phase='first-chance' = break on every throw (DAP 'all'); " +
-        "typeName='*' phase='unhandled' = break only on unhandled exceptions (DAP 'user-unhandled'). " +
+        "typeName='*' phase='unhandled' = break only on unhandled exceptions, as with none armed (DAP 'user-unhandled'). " +
         "The optional condition is a C# expression evaluated at each matching exception; pair with " +
         "suspend='none' and logMessage for a non-stopping exception logpoint. " +
         "Returns the substrate-assigned id; pass it to drhook_break_remove to disarm, or " +
