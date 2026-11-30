@@ -17,7 +17,11 @@
 // one the run catches itself. The probe therefore does what an operator can do with today's tools: it continues through
 // each exception stop, counts them by phase and frame, and then reads the end. A second run (one round, the lines
 // right) stopped 8 times after the clear in each scenario, the first at FirstChance in the failing assertion for the
-// two targets, and read the attached testhost's end as unknown on macOS; the hypothesis below says so.
+// two targets, and read the attached testhost's end as unknown on macOS; the record runs' hypothesis said so.
+//
+// Since 2fbadde (2026-11-30, Martin's decision, finding 121) only an unhandled exception stops a session with no
+// exception breakpoint armed, so the hypothesis below is that no exception stop comes after the clear, in any scenario:
+// the continue after it reports the end. The records at deb6bda, 7c91d6d and 39abbda stand for the old default.
 //
 // Construction: the real drhook-mcp, spoken to over MCP stdio as Claude Code speaks to it, started as
 // `dotnet exec <drhook-mcp.dll>` from a build at a named commit (args[0]). Each session runs in its own debugger worker,
@@ -38,16 +42,16 @@
 // the end. After each session: drhook_drain_console, drhook_drain_anomalies, and a check that the target is gone.
 //
 // Hypothesis, for every session of every round:
-//   mtp      stops at BREAK_HERE in Fails; expected = 3; after the clear, at least one exception stop, the first at
-//            FirstChance in a frame of MSTest's Assert; then the target's end, exited with code 2 (MTP: a test
-//            failed); its console has "failed: 1" and "succeeded: 1"; no anomaly; the target is gone.
-//   vstest   stops at BREAK_HERE in Fails; expected = 3; after the clear, at least one exception stop, the first at
-//            FirstChance in a frame of xunit's Assert; then the testhost's end: on Linux and macOS its kind is unknown
+//   mtp      stops at BREAK_HERE in Fails; expected = 3; after the clear, no exception stop; the target's end, exited
+//            with code 2 (MTP: a test failed); its console has "failed: 1" and "succeeded: 1"; no anomaly; the target
+//            is gone.
+//   vstest   stops at BREAK_HERE in Fails; expected = 3; after the clear, no exception stop; the testhost's end: on
+//            Linux and macOS its kind is unknown
 //            (not DrHook's child, so DrHook cannot read its exit status; ProcessLifetime), on Windows exited (its code
 //            recorded, not predicted); `dotnet test` exits by itself within 60 s with code 1 and "Failed: 1, Passed:
 //            1"; no anomaly; the testhost is gone.
-//   own      stops at the test method's first statement; its locals include targetExe; after the clear, exception
-//            stops are counted, not predicted; then the host's end, exited with code 0; its console has "failed: 0"
+//   own      stops at the test method's first statement; its locals include targetExe; after the clear, no exception
+//            stop; the host's end, exited with code 0; its console has "failed: 0"
 //            and "succeeded: 1", so the inner session worked under the outer debugger; no anomaly; the host is gone.
 // Every session after the first starts and succeeds: DrHook is still usable after each end.
 //
@@ -135,7 +139,7 @@ for (int round = 1; round <= rounds && !unanswered; round++)
         if (ok)
         {
             ok &= LocalsHold("expected", "3", facts);
-            ok &= ToTheEnd("mtp", "exited", 2, "Assert", facts);
+            ok &= ToTheEnd("mtp", "exited", 2, facts);
         }
         string console = DrainedConsole();
         bool report = console.Contains("failed: 1") && console.Contains("succeeded: 1");
@@ -193,7 +197,7 @@ for (int round = 1; round <= rounds && !unanswered; round++)
             if (ok)
             {
                 ok &= LocalsHold("expected", "3", facts);
-                ok &= ToTheEnd("vstest", OperatingSystem.IsWindows() ? "exited" : "unknown", null, "Assert", facts);
+                ok &= ToTheEnd("vstest", OperatingSystem.IsWindows() ? "exited" : "unknown", null, facts);
             }
         }
         if (dotnetTest.WaitForExit(60_000))
@@ -243,7 +247,7 @@ for (int round = 1; round <= rounds && !unanswered; round++)
         if (ok)
         {
             ok &= LocalsHold("targetExe", null, facts);
-            ok &= ToTheEnd("own", "exited", 0, null, facts);
+            ok &= ToTheEnd("own", "exited", 0, facts);
         }
         string console = DrainedConsole();
         bool report = console.Contains("failed: 0") && console.Contains("succeeded: 1");
@@ -314,15 +318,14 @@ bool LocalsHold(string name, string? value, List<string> facts)
 }
 
 // Clear every breakpoint and continue to the end, continuing again after each exception stop, at most 2,000. True
-// when the end is the target's exit, of the kind given (and with the code given, unless null), and, when firstFrame
-// is given, the first exception stop was FirstChance in a frame containing it.
-bool ToTheEnd(string scenario, string exitKind, int? code, string? firstFrame, List<string> facts)
+// when no exception stop came and the end is the target's exit, of the kind given (and with the code given, unless
+// null).
+bool ToTheEnd(string scenario, string exitKind, int? code, List<string> facts)
 {
     Call("drhook_break_clear", new JsonObject());
     JsonNode? end = Call("drhook_continue", new JsonObject { ["hypothesis"] = "an exception stop, or the end of the run" });
     string? reason = (string?)end?["stoppedReason"];
     string? top = (string?)end?["currentState"]?["topFrame"];
-    string? first = reason?.StartsWith("exception:") == true ? $"{reason} at {top}" : null;
     var passed = new Dictionary<string, int>(); // in the order each kind and frame first came
     int passes = 0;
     while ((reason?.StartsWith("exception:") ?? false) && passes < 2000)
@@ -340,11 +343,9 @@ bool ToTheEnd(string scenario, string exitKind, int? code, string? firstFrame, L
     int? exitCode = (int?)end?["targetExit"]?["code"];
     facts.Add($"the end: {reason ?? (string?)end?["message"]}, {kind} {exitCode}");
     bool ended = reason == "processExited" && kind == exitKind && (code is null || exitCode == code);
-    bool firstHolds = firstFrame is null || (first is not null && first.StartsWith("exception:FirstChance at") && first.Contains(firstFrame));
-    if (!firstHolds) facts.Add($"the first exception stop was not FirstChance in {firstFrame}: {first ?? "none"}");
     if (!ended)
         facts.Add($"stop: {Call("drhook_stop", new JsonObject { ["hypothesis"] = "the deviating session ends" })?.ToJsonString()}");
-    return ended && firstHolds;
+    return ended && passes == 0;
 }
 
 void Record(string scenario, int round, bool ok, Stopwatch watch, List<string> facts)
