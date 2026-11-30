@@ -37,12 +37,18 @@ public sealed class StoreEndpointOptions
 public static class StoreHost
 {
     /// <summary>
-    /// A host builder for <paramref name="store"/>: the host's own log lines on standard error, and the store and
-    /// its pool as services. A tool adds its own services, then the endpoints (<see cref="AddStoreEndpoints"/>).
+    /// A host builder for <paramref name="store"/>: no configuration, since a tool's options are its arguments; the
+    /// host's own log lines on standard error; and the store and its pool as services. A tool adds its own services,
+    /// then the endpoints (<see cref="AddStoreEndpoints"/>).
     /// </summary>
+    /// <remarks>
+    /// The host's defaults read appsettings.json from the working directory and watch that directory, and every one
+    /// below it, for a change of the file. A service's working directory is / under systemd: on elite, 2026-11-30,
+    /// mercuryd held 65,118 of its user's 65,536 inotify watches, and listened 80 s after its store was open.
+    /// </remarks>
     public static HostApplicationBuilder CreateBuilder(StoreSession store)
     {
-        var builder = Host.CreateApplicationBuilder();
+        var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { DisableDefaults = true });
         // Standard output may be a protocol (MCP's), so every log line goes to standard error.
         builder.Logging.AddConsole(options => options.LogToStandardErrorThreshold = LogLevel.Trace);
         builder.Services.AddSingleton(store);
