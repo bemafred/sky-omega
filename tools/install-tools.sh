@@ -4,8 +4,44 @@ set -euo pipefail
 # Install Sky Omega tools as .NET global tools from local source.
 # Usage: ./tools/install-tools.sh
 
-SCRIPT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "$0")/.." && pwd -P)"
 NUPKG_DIR="$SCRIPT_DIR/nupkg"
+TOOLS_STORE="$HOME/.dotnet/tools/.store/skyomega."
+
+# The install replaces the files of the tools it installs, and the clean below deletes this repository's build output
+# (bin/). A process running from either keeps its old version until it restarts, and fails when it next loads a file
+# that is gone. So the install refuses while one runs, and names each: by the files each process has open, read from
+# /proc/<pid>/maps on Linux and from lsof on macOS.
+if [ -d /proc/self ]; then
+    running=$(for maps in /proc/[0-9]*/maps; do
+        if awk -v store="$TOOLS_STORE" -v repo="$SCRIPT_DIR/" '
+            index($0, "/") { n = substr($0, index($0, "/"))
+                             if (index(n, store) == 1 || (index(n, repo) == 1 && index(n, "/bin/"))) { found = 1; exit } }
+            END { exit !found }' "$maps" 2>/dev/null; then
+            pid=${maps#/proc/}; echo "${pid%/maps}"
+        fi
+    done)
+else
+    running=$(lsof -n -P -F pfn 2>/dev/null | awk -v store="$TOOLS_STORE" -v repo="$SCRIPT_DIR/" '
+        /^p/ { pid = substr($0, 2) }
+        /^f/ { fd = substr($0, 2) }
+        /^n/ && fd != "cwd" { n = substr($0, 2)
+                              if (index(n, store) == 1 || (index(n, repo) == 1 && index(n, "/bin/"))) print pid }' | sort -u)
+fi
+if [ -n "$running" ]; then
+    echo "Sky Omega tools are running. The install would replace their files, or its clean delete them, under them:"
+    for pid in $running; do echo "  $pid  $(ps -o command= -p "$pid")"; done
+    cat <<'EOF'
+A running tool keeps its old version until it restarts, and fails when it next loads a file that is gone.
+Stop each one, then run the install again:
+  mercury-mcp, drhook-mcp and its drhook-worker: disable the server in Claude Code's /mcp, in every session that
+    runs it, and enable it after the install.
+  mercuryd: stop it (as a service, sudo systemctl stop mercuryd), and start it after the install.
+  mercury, mercury-sparql, mercury-turtle, drhook-viz-tui, drhook-viz-console, a test run: end it.
+Nothing was cleaned, built or installed.
+EOF
+    exit 1
+fi
 
 echo "Building and packing Sky Omega tools..."
 # Clean both configurations: out-of-solution ProjectReferences (the legacy VSTest
@@ -22,6 +58,7 @@ echo "Installing tools..."
 
 for pkg in SkyOmega.Mercury.Cli SkyOmega.Mercury.Cli.Sparql \
            SkyOmega.Mercury.Cli.Turtle SkyOmega.Mercury.Mcp \
+           SkyOmega.Mercury.Daemon \
            SkyOmega.DrHook.Mcp SkyOmega.DrHook.Viz.Tui \
            SkyOmega.DrHook.Viz.Console; do
     echo "  $pkg"
@@ -35,6 +72,7 @@ echo "  mercury         - SPARQL CLI with persistent store"
 echo "  mercury-sparql  - SPARQL query engine demo"
 echo "  mercury-turtle  - Turtle parser demo"
 echo "  mercury-mcp     - MCP server for Claude"
+echo "  mercuryd        - One store served until it is stopped, as a service"
 echo "  drhook-mcp      - MCP server for .NET runtime inspection"
 echo "  drhook-viz-tui  - Full-screen dashboard of the live debug session"
 echo "  drhook-viz-console - Tail of the live debug session as text"

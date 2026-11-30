@@ -36,13 +36,27 @@
 //             advances), or held (alive, no progress). Then a fresh worker attaches to it if it is alive (bounded at
 //             30 s), detaches, and the target is given 60 s to finish by itself. Predicted only: the supervisor starts
 //             a fresh worker every run.
+//   running-launched, running-attached — Question (ADR-016 6.5, finding 106 next 3): what happens to a target that is
+//             running, not at a stop, when its worker dies? Construction: as held-*, but the target breaks only once
+//             (its third argument); after its locals the worker continues it, the supervisor sees its beat advance
+//             under the debugger, and then discards the healthy worker. The target is watched for 10 s: died, ran on
+//             (its beat still advancing in the last 2 s), or held (alive, its beat still for 2 s or more). Then as
+//             held-*. Predicted on Windows: it dies with its worker every run, as read for kill on exit (finding 118)
+//             and for the runtime's own end when its debugger's process handle is signalled (finding 119). On Linux and
+//             macOS not predicted: the target's runtime may block at its next debug event, with nobody to continue it.
+//   Since 2635eb6 (2026-11-21) the engine calls its debugger lost itself when the target has ended and no ProcessExited
+//             came within 2 s (ADR-016 6.8), and the worker then reports debugger-lost, where the probe's own bound said
+//             no-exited and debugger-stuck before. Both are the worker's verdict here, and its facts below. The runners
+//             at 64f58e7 (2026-11-28) ran the probe from before this: 6 to 26 of 80 attempts per Unix runner were lost
+//             and counted as usable, and every suspicion was taken to disagree with facts it did not record.
 //   supervisor-detects — Hypothesis: the supervisor detects a lost debugger from outside, with no verdict from the
 //             worker: a command not answered within its bound. Construction: as induce-and-recover, but the worker
 //             reports only facts (target gone, ProcessExited or not) and the supervisor ignores them for its decision;
 //             after each crash it asks the same worker to attach to a fresh target, bounded at 30 s. No answer:
 //             suspected unresponsive; it discards the worker and runs a fresh session. Afterwards the decision is
 //             compared with the worker's facts. Predicted: on Unix, a suspected
-//             worker in at least one run, every suspicion agreeing with the facts (no ProcessExited), the fresh session
+//             worker in at least one run, every suspicion agreeing with the facts (no ProcessExited: no-exited, or
+//             debugger-lost from the engine's own bound), the fresh session
 //             succeeding every run; on Windows, no suspicion and the fresh session succeeding every run.
 //
 // Result codes: induce-and-recover: induced-fresh-ok, not-induced-fresh-ok, or …-fresh-failed-<step>; held-*:
@@ -65,7 +79,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using System.Threading;
 
-string[] allModes = ["induce-and-recover", "held-launched", "held-attached", "supervisor-detects"];
+string[] allModes = ["induce-and-recover", "held-launched", "held-attached", "supervisor-detects", "running-launched", "running-attached"];
 int runs = args.Length > 0 ? int.Parse(args[0], CultureInfo.InvariantCulture) : 1;
 string[] modes = args.Length > 1 ? args[1..] : allModes;
 foreach (string m in modes)
@@ -89,8 +103,10 @@ foreach (string mode in modes)
         string result = mode switch
         {
             "induce-and-recover" => InduceAndRecover(run, workerDll, crashTarget, workTarget, journal),
-            "held-launched" => HeldTarget(run, workerDll, workTarget, journal, launched: true),
-            "held-attached" => HeldTarget(run, workerDll, workTarget, journal, launched: false),
+            "held-launched" => HeldTarget(run, workerDll, workTarget, journal, launched: true, running: false),
+            "held-attached" => HeldTarget(run, workerDll, workTarget, journal, launched: false, running: false),
+            "running-launched" => HeldTarget(run, workerDll, workTarget, journal, launched: true, running: true),
+            "running-attached" => HeldTarget(run, workerDll, workTarget, journal, launched: false, running: true),
             _ => SupervisorDetects(run, workerDll, crashTarget, workTarget, journal),
         };
         Console.WriteLine($"{mode} run {i}: {result}");
@@ -110,6 +126,8 @@ foreach ((string mode, List<string> outcomes) in results)
             freshEveryRun && outcomes.All(r => r.StartsWith("not-induced-", StringComparison.Ordinal))),
         "induce-and-recover" => ("a stuck attempt in at least one run, the fresh session succeeding every run",
             freshEveryRun && outcomes.Any(r => r.StartsWith("induced-", StringComparison.Ordinal))),
+        "running-launched" or "running-attached" when windows => ("the target died with its worker every run",
+            outcomes.All(r => r.Contains("-died-", StringComparison.Ordinal))),
         "supervisor-detects" when windows => ("no suspicion, the fresh session succeeding every run",
             freshEveryRun && outcomes.All(r => r.StartsWith("not-suspected-", StringComparison.Ordinal))),
         "supervisor-detects" => ("a suspicion in at least one run, every one agreeing with the worker's facts, the fresh session succeeding every run",
@@ -152,7 +170,7 @@ static string InduceAndRecover(Run run, string workerDll, string crashTarget, st
         {
             string ev = e["ev"]!.ToString();
             if (ev == "target-gone") goneAt = run.Ms;
-            if (ev == "debugger-stuck") stuck = true;
+            if (ev is "debugger-stuck" or "debugger-lost") stuck = true; // the probe's verdict, or the engine's (6.8)
             if (ev is "target-gone" or "exited" or "no-exited" or "debugger-lost" or "anomaly") run.Say($"worker: {e.ToJsonString()}");
         });
         if (end is null) { run.Say("the worker did not answer run-to-end within 60 s"); stuck = true; }
@@ -163,7 +181,7 @@ static string InduceAndRecover(Run run, string workerDll, string crashTarget, st
             continue;
         }
         induced = true;
-        run.Say($"the worker reports its debugger stuck, {(goneAt >= 0 ? $"{run.Ms - goneAt} ms after it saw the target gone" : "the target's end not reported")}");
+        run.Say($"the worker reports its debugger stuck or lost, {(goneAt >= 0 ? $"{run.Ms - goneAt} ms after it saw the target gone" : "the target's end not reported")}");
         var lastKnown = new JsonObject
         {
             ["pid"] = pid, ["state"] = "crashed: gone", ["observedBy"] = "worker",
@@ -208,7 +226,7 @@ static string FreshSession(Run run, string workerDll, string workTarget)
 }
 
 // ---- held-launched, held-attached ----------------------------------------------------------------------------------
-static string HeldTarget(Run run, string workerDll, string workTarget, Journal journal, bool launched)
+static string HeldTarget(Run run, string workerDll, string workTarget, Journal journal, bool launched, bool running)
 {
     string variant = launched ? "launched" : "attached";
     string beat = Path.Combine(Path.GetTempPath(), $"probe106-beat-{Guid.NewGuid():N}");
@@ -219,10 +237,10 @@ static string HeldTarget(Run run, string workerDll, string workTarget, Journal j
         if (worker.Await(["ready"], TimeSpan.FromSeconds(30)) is null) { worker.Discard(journal, "worker-not-ready", null); return "setup-failed-worker-not-ready"; }
         int pid;
         if (launched)
-            worker.Send(new JsonObject { ["cmd"] = "launch", ["args"] = new JsonArray(workTarget, beat, "600") });
+            worker.Send(new JsonObject { ["cmd"] = "launch", ["args"] = running ? new JsonArray(workTarget, beat, "600", "1") : new JsonArray(workTarget, beat, "600") });
         else
         {
-            ownTarget = StartOwnTarget(workTarget, beat, 600);
+            ownTarget = StartOwnTarget(workTarget, beat, 600, running ? 1 : null);
             worker.Send(new JsonObject { ["cmd"] = "attach", ["pid"] = ownTarget.Id });
         }
         JsonObject? started = worker.Await(["started", "error"], TimeSpan.FromSeconds(30));
@@ -237,27 +255,49 @@ static string HeldTarget(Run run, string workerDll, string workTarget, Journal j
         string beatAtStop = Beat.Read(beat);
         run.Say($"target {pid} ({variant}) held at a Break stop, round={round ?? "not read"}, beat '{beatAtStop}', {ProcessFacts.Describe(pid, identity)}");
 
+        string state = "held at a Break stop";
+        if (running)
+        {
+            // The target is continued and seen running under the debugger before its worker goes.
+            worker.Send(new JsonObject { ["cmd"] = "continue" });
+            if (worker.Await(["continued", "error"], TimeSpan.FromSeconds(10))?["ev"]?.ToString() != "continued") { worker.Discard(journal, "continue failed", null); return "setup-failed-continue"; }
+            var seeing = Stopwatch.StartNew();
+            while (Beat.Read(beat) == beatAtStop && seeing.Elapsed < TimeSpan.FromSeconds(5)) Thread.Sleep(20);
+            if (Beat.Read(beat) == beatAtStop) { worker.Discard(journal, "the continued target's beat did not advance within 5 s", null); return "setup-failed-not-running"; }
+            state = $"running under the debugger, beat '{Beat.Read(beat)}'";
+            run.Say($"target {pid} continued: {state}");
+        }
         var lastKnown = new JsonObject
         {
-            ["pid"] = pid, ["state"] = "held at a Break stop", ["round"] = round, ["observedBy"] = "worker",
+            ["pid"] = pid, ["state"] = state, ["round"] = round, ["observedBy"] = running ? "supervisor (beat file)" : "worker",
             ["observedAtRunMs"] = run.Ms, ["certainty"] = "observed",
         };
-        long discardMs = worker.Discard(journal, "held-target: the healthy worker is ended with its target at a stop", lastKnown);
+        long discardMs = worker.Discard(journal, running
+            ? "running-target: the healthy worker is ended while its target runs"
+            : "held-target: the healthy worker is ended with its target at a stop", lastKnown);
         long killedAt = run.Ms;
         run.Say($"discarded the worker in {discardMs} ms");
 
         // Watch the target for 10 s without a debugger.
         string fate = "held";
         string lastSeen = "";
+        string lastBeat = Beat.Read(beat);
+        long lastBeatChangeAt = killedAt;
         while (run.Ms - killedAt < 10_000)
         {
             ProcessFacts.Snapshot? facts = ProcessFacts.Read(pid);
             string b = Beat.Read(beat);
             string seen = facts is null || facts.Value.Start != identity ? "gone" : $"{facts.Value.State}, beat '{b}'";
-            if (seen != lastSeen) { run.Say($"{run.Ms - killedAt} ms after the discard: target {seen}"); lastSeen = seen; }
-            if (facts is null || facts.Value.Start != identity || facts.Value.State == "zombie") { fate = "died"; break; }
-            if (b != beatAtStop) fate = "resumed";
+            if (seen != lastSeen && !running) { run.Say($"{run.Ms - killedAt} ms after the discard: target {seen}"); lastSeen = seen; }
+            if (facts is null || facts.Value.Start != identity || facts.Value.State == "zombie") { fate = "died"; if (running) run.Say($"{run.Ms - killedAt} ms after the discard: target gone"); break; }
+            if (b != lastBeat) { lastBeat = b; lastBeatChangeAt = run.Ms; }
+            if (!running && b != beatAtStop) fate = "resumed";
             Thread.Sleep(250);
+        }
+        if (running && fate != "died")
+        {
+            fate = run.Ms - lastBeatChangeAt < 2000 ? "ran-on" : "held";
+            run.Say($"10 s after the discard: beat '{lastBeat}', last advanced {lastBeatChangeAt - killedAt} ms after the discard");
         }
         run.Say($"the target's fate without its worker: {fate}");
 
@@ -337,7 +377,7 @@ static string SupervisorDetects(Run run, string workerDll, string crashTarget, s
         JsonObject? end = worker.Await(["end"], TimeSpan.FromSeconds(60), seen: e =>
         {
             string ev = e["ev"]!.ToString();
-            if (ev is "exited" or "no-exited") facts = ev;
+            if (ev is "exited" or "no-exited" or "debugger-lost") facts = ev;
         });
         run.Say($"crash target {crashPid}: the worker's facts: {facts}{(end is null ? " (run-to-end not answered within 60 s)" : "")}");
 
@@ -354,7 +394,7 @@ static string SupervisorDetects(Run run, string workerDll, string crashTarget, s
         }
         if (answer is not null)
         {
-            run.Say($"the worker answered the next attach in {asking.ElapsedMilliseconds} ms: {answer["ev"]}{(facts == "no-exited" ? " (although no ProcessExited came)" : "")}");
+            run.Say($"the worker answered the next attach in {asking.ElapsedMilliseconds} ms: {answer["ev"]}{(facts is "no-exited" or "debugger-lost" ? " (although no ProcessExited came)" : "")}");
             worker.CloseOrDiscard(journal);
             WaitForOwnTargetEnd(run, next, nextIdentity, journal);
             try { File.Delete(beat); } catch (IOException) { }
@@ -362,7 +402,7 @@ static string SupervisorDetects(Run run, string workerDll, string crashTarget, s
         }
         long suspectedAt = run.Ms;
         run.Say($"suspected unresponsive: {(end is null ? "run-to-end" : "the next attach")} not answered within its bound");
-        verdict = facts == "no-exited" ? "agrees" : "disagrees";
+        verdict = facts is "no-exited" or "debugger-lost" ? "agrees" : "disagrees";
         long discardMs = worker.Discard(journal, "suspected unresponsive: a command not answered within its bound",
             new JsonObject { ["pid"] = crashPid, ["state"] = "crashed: gone (the worker's report)", ["observedBy"] = "worker", ["certainty"] = "reported by a worker later suspected" });
         discardedAt = run.Ms;
@@ -376,12 +416,13 @@ static string SupervisorDetects(Run run, string workerDll, string crashTarget, s
 }
 
 // A target the supervisor started itself (the attach variants): its own child, read and dropped output.
-static Process StartOwnTarget(string workTarget, string beat, int rounds)
+static Process StartOwnTarget(string workTarget, string beat, int rounds, int? breaks = null)
 {
     var psi = new ProcessStartInfo("dotnet") { UseShellExecute = false, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true };
     psi.ArgumentList.Add(workTarget);
     psi.ArgumentList.Add(beat);
     psi.ArgumentList.Add(rounds.ToString(CultureInfo.InvariantCulture));
+    if (breaks is not null) psi.ArgumentList.Add(breaks.Value.ToString(CultureInfo.InvariantCulture));
     Process target = Process.Start(psi)!;
     target.OutputDataReceived += (_, _) => { };
     target.ErrorDataReceived += (_, _) => { };
@@ -528,11 +569,19 @@ sealed class Journal(string path)
     }
 }
 
+// The supervisor's read must never fail the target's write: on Windows File.ReadAllText shares the file for reading
+// only, and a write by the target that meets it fails with a sharing violation, an exception the debugger stops at.
 static class Beat
 {
     public static string Read(string path)
     {
-        try { return File.Exists(path) ? File.ReadAllText(path).Trim() : "none"; }
+        try
+        {
+            if (!File.Exists(path)) return "none";
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var reader = new StreamReader(stream);
+            return reader.ReadToEnd().Trim();
+        }
         catch (IOException) { return "unreadable"; }
     }
 }

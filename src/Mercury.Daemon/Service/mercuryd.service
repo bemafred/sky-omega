@@ -1,0 +1,25 @@
+# mercuryd as a systemd system unit (ADR-065 D8): it starts at boot with nobody logged in, as the user named below,
+# and is started again when it fails, as when the tailnet's address is not up yet at boot (D3). This is elite's: the
+# store `shared`, made with the Graph profile at the first start (Q4), on the tailnet's address and name (D4).
+# docs/operations/runbook-mercuryd-linux.md installs it, and says what to change for another machine or store.
+
+[Unit]
+Description=mercuryd: the Mercury store shared, over the tailnet
+Documentation=https://github.com/bemafred/sky-omega/blob/main/docs/operations/runbook-mercuryd-linux.md
+Wants=network-online.target
+After=network-online.target tailscaled.service
+
+[Service]
+Type=simple
+User=bemafred
+# The tools run on Microsoft's .NET, not the distro's (CLAUDE.md), which the tools' launcher finds by DOTNET_ROOT
+Environment=DOTNET_ROOT=/home/bemafred/.dotnet
+ExecStart=/home/bemafred/.dotnet/tools/mercuryd --store shared --profile Graph --listen 100.67.254.98 --listen elite.tail7f8646.ts.net
+Restart=on-failure
+RestartSec=5
+# A stop lets the queries in progress finish, and a query's SERVICE call is bounded at 5 s to connect and 100 s for
+# the answer (ADR-066 D5): SIGKILL only after that. A SIGKILL is safe for the store, whose next open replays its log.
+TimeoutStopSec=120
+
+[Install]
+WantedBy=multi-user.target

@@ -5,6 +5,43 @@ $ErrorActionPreference = "Stop"
 
 $ScriptDir = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 $NupkgDir = Join-Path $ScriptDir "nupkg"
+$ToolsDir = Join-Path $env:USERPROFILE ".dotnet\tools"
+$Commands = [ordered]@{
+    "mercury"            = "SPARQL CLI with persistent store"
+    "mercury-sparql"     = "SPARQL query engine demo"
+    "mercury-turtle"     = "Turtle parser demo"
+    "mercury-mcp"        = "MCP server for Claude"
+    "mercuryd"           = "One store served until it is stopped, as a service"
+    "drhook-mcp"         = "MCP server for .NET runtime inspection"
+    "drhook-viz-tui"     = "Full-screen dashboard of the live debug session"
+    "drhook-viz-console" = "Tail of the live debug session as text"
+}
+
+# The install replaces the files of the tools it installs, and the clean below deletes this repository's build output
+# (bin\). A process running from either keeps its old version until it restarts, and fails when it next loads a file
+# that is gone. So the install refuses while one runs, and names each: a tool's command in the global tools directory,
+# a program in this repository's bin\, or a command line that runs a file of an installed tool (drhook-worker).
+$running = @(Get-CimInstance Win32_Process | Where-Object {
+    $path = $_.ExecutablePath
+    ($path -and $Commands.Contains([IO.Path]::GetFileNameWithoutExtension($path)) -and
+        [IO.Path]::GetDirectoryName($path) -eq $ToolsDir) -or
+    ($path -and $path.StartsWith("$ScriptDir\", [StringComparison]::OrdinalIgnoreCase) -and $path.Contains("\bin\")) -or
+    ($_.CommandLine -and $_.CommandLine.IndexOf("$ToolsDir\.store\skyomega.", [StringComparison]::OrdinalIgnoreCase) -ge 0)
+})
+if ($running.Count -gt 0) {
+    Write-Host "Sky Omega tools are running. The install would replace their files, or its clean delete them, under them:"
+    foreach ($process in $running) { Write-Host "  $($process.ProcessId)  $($process.CommandLine)" }
+    Write-Host @"
+A running tool keeps its old version until it restarts, and fails when it next loads a file that is gone.
+Stop each one, then run the install again:
+  mercury-mcp, drhook-mcp and its drhook-worker: disable the server in Claude Code's /mcp, in every session that
+    runs it, and enable it after the install.
+  mercuryd: stop it (as a service, Stop-Service mercuryd), and start it after the install.
+  mercury, mercury-sparql, mercury-turtle, drhook-viz-tui, drhook-viz-console, a test run: end it.
+Nothing was cleaned, built or installed.
+"@
+    exit 1
+}
 
 Write-Host "Building and packing Sky Omega tools..."
 # Clean both configurations: out-of-solution ProjectReferences (the legacy VSTest
@@ -24,6 +61,7 @@ $packages = @(
     "SkyOmega.Mercury.Cli.Sparql",
     "SkyOmega.Mercury.Cli.Turtle",
     "SkyOmega.Mercury.Mcp",
+    "SkyOmega.Mercury.Daemon",
     "SkyOmega.DrHook.Mcp",
     "SkyOmega.DrHook.Viz.Tui",
     "SkyOmega.DrHook.Viz.Console"
@@ -40,10 +78,4 @@ foreach ($pkg in $packages) {
 
 Write-Host ""
 Write-Host "Done. Available commands:"
-Write-Host "  mercury         - SPARQL CLI with persistent store"
-Write-Host "  mercury-sparql  - SPARQL query engine demo"
-Write-Host "  mercury-turtle  - Turtle parser demo"
-Write-Host "  mercury-mcp     - MCP server for Claude"
-Write-Host "  drhook-mcp      - MCP server for .NET runtime inspection"
-Write-Host "  drhook-viz-tui  - Full-screen dashboard of the live debug session"
-Write-Host "  drhook-viz-console - Tail of the live debug session as text"
+foreach ($command in $Commands.Keys) { Write-Host ("  {0,-15} - {1}" -f $command, $Commands[$command]) }

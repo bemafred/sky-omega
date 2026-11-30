@@ -491,7 +491,7 @@ accepted risk (Step 0), never on omega or zbook, and within enforced limits ther
 |----------|--------------|---------------|-------|
 | macOS arm64 | omega (metal, macOS 27, Developer Mode on, SIP enabled) | `macos-latest` (VM, macOS 26.6, SIP disabled) | where finding 100 was found and reproduced; `task_for_pid` fails on omega for every target, and on the runners succeeds for a `dotnet`-hosted target and fails for an ad hoc signed apphost (finding 101) |
 | macOS x64 | — | `macos-26-intel` (VM, macOS 26.6) | runner only |
-| Linux x64 | zbook (Microsoft .NET 10.0.14, `ptrace_scope=1`, dash) | `ubuntu-24.04` | elite (Microsoft 10.0.13) is excluded: it hung on 2026-10-31 and cannot be reset for now; its kernel log suggested failing RAM before that |
+| Linux x64 | zbook (Microsoft .NET 10.0.14, `ptrace_scope=1`, dash); elite (Microsoft .NET 10.0.13, `ptrace_scope=1`, dash, 4 cores, 15 GiB) | `ubuntu-24.04` | elite was excluded from 2026-10-31, when it hung out of reach of a reset, its kernel log having suggested failing RAM; back since 2026-11-29 (Martin: "elite's memory issues have been fixed, it now has 16GB of verified functioning memory") |
 | Linux arm64 | omega-ubuntu (VM, Ubuntu's .NET 10.0.14 by default, Microsoft's 10.0.13 and 10.0.14 in `~/.dotnet`, `ptrace_scope=1`, dash) | `ubuntu-24.04-arm` | the one machine where the two builds can be compared, at 10.0.14 from one source commit (finding 101) |
 | Windows x64 | — | `windows-latest` | runner only; no debugger transport |
 | Windows arm64 | omega-windows (VM, 10.0.14) | `windows-11-arm` | no debugger transport |
@@ -520,7 +520,9 @@ what succeeds and where the failure boundary is before any new infrastructure is
 
 **Step 0 — Preconditions (Martin's decisions, 2026-10-31).**
 - elite: excluded. It hung on 2026-10-31 and is out of reach for a hard reset; no result from it counts until it is
-  reset and memtest86+ has run.
+  reset and memtest86+ has run. *Back 2026-11-29:* Martin, "elite's memory issues have been fixed, it now has 16GB of
+  verified functioning memory", and elite is one of DrHook's machines again (Martin, "Yes", asked whether it comes
+  back). The machines for the extraordinary probes of Steps 4 and 5, below, are unchanged by it.
 - Linux arm64: Microsoft's .NET beside Ubuntu's on omega-ubuntu, so the debugger code of the two builds can be
   compared on one machine. Done 2026-10-31: Microsoft's SDK 10.0.113 (runtime 10.0.13) in `~/.dotnet`, the same
   versions Ubuntu builds from source. Both runtimes name source commit `4099f83`, and neither links the system
@@ -586,6 +588,9 @@ the value `0x8013134F` (that is `OBJECT_NEUTERED`; the right value is `0x8013130
 anomaly; debug pipes left after
 exit-at-detach on the Linux x64 runner; mscordbi's transport threads do not accumulate across sessions (finding 101's
 open question). Step 2's scenarios (launched targets, MTP and VSTest runs, DrHook's own test host) are not yet run.
+*The test-run scenarios, 2026-11-30* ([finding 121](../../../poc/drhook-engine/findings/121-test-run-end.md); probe 121
+through drhook-mcp): a failing test under MTP and under VSTest, and DrHook's own test host, ended by themselves and
+reported, and every next session started, 60 of 60 on each of omega, omega-ubuntu, omega-windows and elite.
 *The owned session end, 2026-11-16* ([finding 110](../../../poc/drhook-engine/findings/110-owned-teardown-signalled-an-attached-target.md)):
 finding 100's cascade was reproduced on demand on macbook (macOS arm64, Developer Mode off) by loading every core. In
 the integration suite its trigger was DrHook's own order: `drhook_stop` resumed a launched target with its breakpoints
@@ -945,6 +950,10 @@ measurement, that measurement comes first.
   `ExitNotDelivered` anomaly.
 - **Not while the target is held at a stop.** mscordbi delivers a held target's exit only after the stop's `Continue`,
   so a wait then proves nothing about the debugger.
+- **Counted in the time the wait ran** (2026-11-28). A check that comes more than 100 ms after its slice of the wait
+  should have ended says that the waiting thread did not run, and mscordbi's threads in the same process may not have
+  either; that slice is not counted toward the 2 s. CI run 46166330861 (macOS x64) called a loss within a 500 ms wait
+  after a stall of about 2 s, before the exit the test then gave could come.
 - **The same loss as `DebuggerError`.** The pump records the first loss of either kind and keeps it. From then on the
   session refuses every native call, and its teardown makes none. The teardown would otherwise wait in the request
   that never returns (finding 103).
@@ -1049,6 +1058,13 @@ measurement, that measurement comes first.
   - the lost path through a worker, which needs probe 106's induced loss, which is not deterministic;
   - the 30 s debugger-work bound, which no construction yet holds a native call for;
   - Windows, where the SIGSTOP construction has no equivalent.
+
+  *A construction for all three, measured 2026-11-28*
+  ([finding 120](../../../poc/drhook-engine/findings/120-freeze.md)): the target frozen from outside the debugger at a
+  stop (SIGSTOP; on Windows `NtSuspendProcess`) while DrHook sets a breakpoint. The call was held as long as the
+  target stayed frozen, on omega, omega-ubuntu and omega-windows and on every read path, and a thaw released it with
+  the session usable, 50 of 50. *On the six runners, 2026-11-28* (CI run 46164474760): the same three ways, and macOS
+  with direct reads behaving as Linux with direct reads. Not yet run through drhook-mcp's worker.
 - **The 5 s health bound is kept** (probe 116, [finding 116](../../../poc/drhook-engine/findings/116-health-round-trip.md)).
   A health request every 20 ms, 150 or more per phase, idle, during launches and while a continue waited: every one
   answered, the longest round trip 3.32 ms, on omega-windows. omega and omega-ubuntu agree. In the runs after the fix
@@ -1164,8 +1180,8 @@ Where an item names a measurement, that measurement comes before the part it bea
 | Scenario | The end | Evidence |
 |----------|--------------|----------|
 | Inspecting code being designed (launched) | it runs to its end; ended early, detach first, then the exit request (6.2) | a natural end left the debugger usable 760 of 760 (finding 102); detaching first, the integration suite hung 0 of 40 against 15 of 40 (finding 110) |
-| A failing test, under MTP or VSTest | remove the breakpoints and continue to the end of the run | not measured: Step 2's scenarios have not run |
-| Attaching to a running program | detach and leave it running | after a detach the target ran on, 759 of 760 (finding 102) and 240 of 240 (finding 112); on Windows it stayed held 4 times (6.6) |
+| A failing test, under MTP or VSTest | remove the breakpoints and continue to the end of the run | the run ended by itself and reported, through drhook-mcp, 240 of 240 sessions on four machines, MTP launched and VSTest's testhost attached, and DrHook's own test host too (finding 121, 2026-11-30). With no exception filter armed, every phase of every exception stops the session, so the end took 9 continues or more |
+| Attaching to a running program | detach and leave it running | after a detach the target ran on, 759 of 760 (finding 102) and 240 of 240 (finding 112); on Windows it stayed held 4 times (6.6). On Windows every detach closes one handle value in the target twice, and a handle the target made in between is lost (finding 119, 2026-11-24; observed in a handle trace 2026-11-28). Accepted (6.6) |
 | Diagnosing a hang | a snapshot first, then pause and inspect, then detach; a kill only as in 6.3 | — |
 | Catching a crash | end the session at the `Exception(Unhandled)` stop by default: detach, or for an owned target a kill while stopped. Continuing is the operator's choice, with its cost stated at the stop | ending at the stop was clean: 60 of 60 for FailFast, 80 of 80 for a stack overflow on our machines, 239 of 239 runs with a stop on CI (finding 104). Continued, the debugger hung on Unix in 26 of 120 launched and 32 of 120 attached runs, and in none of 80 on Windows |
 | Hunting an intermittent failure (ADR-015) | each run ends by itself | as the first row |
@@ -1267,7 +1283,18 @@ not the default.
   - On Windows it died with the worker, 40 of 40. Windows documents that a process debugged through the Win32 API
     ends with its debugger unless `DebugSetProcessKillOnExit(FALSE)` was called; whether mscordbi calls it was not
     read.
-  - A target that is running when its worker dies is not measured.
+  - A target that is running when its worker dies is not measured. *Measured 2026-11-28* (finding 106, its running
+    modes): on Linux and macOS it ran on for about 7 s and was then held, about 8 s after its start, and a fresh
+    attach failed with `CORDBG_E_TIMEOUT`, 40 of 40 on omega and omega-ubuntu; on Windows it died with its worker,
+    0 to 2 ms after the discard, 20 of 20 on omega-windows.
+    *On the six runners, 2026-11-28* (CI run 46164438575): held on the Linux runners, 6.3 to 7.5 s after the discard,
+    40 of 40; on the macOS runners 38 of 40 still ran 10 s after the discard; a fresh attach failed for every surviving
+    target, held or running, on every Unix runner; on the Windows runners every target died with its worker.
+    *Again at `61ba4b2`, 2026-11-29* (CI run 46300130654):
+    - Linux runners: held, 40 of 40, 6.3 to 7.5 s after the discard.
+    - macOS runners: 36 of 40 still ran 10 s after the discard, and 4 were held.
+    - No surviving target on a Unix runner could be attached again.
+    - Windows runners: every target died with its worker.
 - **Decided.**
   - A healthy worker is never discarded while a target is attached. The supervisor first ends the session by its
     scenario's end (6.1). So the gate holds for every ordinary end: the end of a worker's life, a change of runtime
@@ -1282,7 +1309,17 @@ not the default.
 - **Open, and measurable.**
   - Whether `DebugSetProcessKillOnExit(FALSE)` in the worker would keep a borrowed Windows target alive through the
     worker's loss, and if so, whether it then runs or stays held.
-  - A target running when its worker dies (finding 106, next 3).
+    - *Read 2026-11-24* (finding 118). mscordbi's Win32 event thread asks for `FALSE`, but the Windows pipeline only stores
+      the value and never passes it on (`WindowsNativePipeline::DebugSetProcessKillOnExit`, release/10.0). So Windows'
+      default, kill on exit, holds, which is why the target died with its worker, 40 of 40 (finding 106).
+    - The documented call acts on the calling thread's debug object, here mscordbi's Win32 event thread's, so the worker
+      cannot make it for mscordbi.
+    - *Read 2026-11-28* (finding 119). Kill on exit is not the only way. The target's runtime waits on the handle to the
+      debugger's process that mscordbi put into it. When that handle is signalled, because the debugger's process died
+      while attached, the target ends itself (`DebuggerRCThread::MainLoop`, `EEPOLICY_HANDLE_FATAL_ERROR(0)`). So even
+      kill on exit turned off would not keep a borrowed Windows target alive through its worker's loss. Not measured.
+  - A target running when its worker dies (finding 106, next 3). *Measured 2026-11-28*, above: no worker loss leaves
+    a target running, on any platform run.
 
 **6.6 — No callback is left un-continued at a detach.**
 
@@ -1292,7 +1329,8 @@ not the default.
   - `Dispose` closes the callback pump before it synchronizes the target, so a callback in that window is neither
     queued nor continued. The owned detach (finding 110) also runs after the pump has closed.
   - On omega-windows the target stayed held after a detach 4 times: 2 of 80 (finding 102) and 2 of 120 (finding
-    112). On the Windows runners it never did (0 of 160).
+    112). On the Windows runners it never did (0 of 160); *then once on the Windows x64 runner, 1 of 120 (finding 112,
+    2026-11-23)*.
   - Hypothesis, not established: the held target is held at the dropped callback. Finding 42 saw a target stay held
     after a detach from a stop that was never continued.
 - **Decided.** The teardown leaves no callback un-continued. Either a callback that arrives once the pump has stopped
@@ -1300,6 +1338,49 @@ not the default.
   - Which one is decided by measurement. Probe 102's detach constructions must show no dropped callback. Many detach
     sessions on omega-windows give the held-target rate, before and after the change.
   - It is a teardown change, measured before it is accepted.
+- *Built 2026-11-24* (`53bbda6`), the second way: the target is synchronized before the pump closes.
+  - The session's own `Stop` synchronizes a live target. Then the pump continues the stop it is parked at and every
+    callback still to come, and publishes no stop (`CallbackPump.ContinueUntilDetached`). It is closed after `Detach`.
+  - With that `Stop` outstanding, each `Continue` returns at once and leaves the target synchronized
+    (`CordbProcess::ContinueInternal`).
+  - A target that has gone keeps the old order: with no `Stop` of the session's own, a `Continue` would send it a
+    request that waits for an answer (finding 105).
+- *Measured 2026-11-24* ([finding 118](../../../poc/drhook-engine/findings/118-held-after-detach.md)).
+  - No callback was dropped in 1,200 borrowed detaches on omega-windows (probe 118). Probe 102's detach sessions on omega,
+    omega-ubuntu and omega-windows dropped none either: 0 of 200, RESULT(0) on all three.
+  - Targets held: 2 of 400 before the change, 4 of 1,200 after. **The hypothesis is refuted:** the dropped callback does
+    not hold the target.
+  - The DrHook suites pass at the change on all three machines. At a mutation with the old teardown, the borrowed flood
+    test and both `PauseDisposeTest` variants fail.
+  - *On the runners, 2026-11-28* (`6b39d13`). Probe 118 dropped no callback in 400 detaches on each Windows runner, x64
+    included; it found 0 held targets on x64 and 2 on arm64 (CI run 46128839394). The suites pass on all six runners
+    (CI run 46128873899).
+  - A detach's `Dispose` on omega rose from about 65 to about 93 ms at the median. The old teardown found the target
+    held at the dropped callback, so its `Stop` returned at once. On omega-windows it fell, from 88 to 63 ms.
+- *What holds it, read and measured 2026-11-24* (findings 118 and
+  [119](../../../poc/drhook-engine/findings/119-detach-closes-a-handle.md)).
+  - One of the target's own threads, in an alertable wait of the runtime's, with no debugger state left on it.
+  - On Windows every detach closes one handle value in the target twice. The target's runtime closes the debugger's
+    process handle that mscordbi duplicated into it. mscordbi then closes the same value again at the end of `Detach`
+    (`CordbProcess::Neuter` → `LocalEventChannel::Delete` → `RemoteHANDLE::CloseInRemoteProcess`).
+  - A handle the target made in between is lost: 30 of 40 detaches in probe 119. The held targets, writes failing with
+    "the handle is invalid", and "Internal CLR error" are its effects (finding 118).
+  - *Observed 2026-11-28* in a handle trace (Windows Performance Recorder's Handle profile, probe 119 traced, 20
+    sessions). In all 15 that lost a handle, the target's runtime made the first close
+    (`coreclr!Debugger::HandleIPCEvent`). The debugger's thread made the second, on the target's new handle
+    (`ntdll!NtDuplicateObject` ← `mscordbi!LocalEventChannel::Delete` ← `CordbProcess::Neuter` ←
+    `CordbProcess::Detach`), 32 to 93 ms later.
+  - It is mscordbi's: both closes happen inside `Detach` and the target's runtime, out of reach of any ICorDebug call.
+  - *Decided 2026-11-28 (Martin): accepted, with no change to DrHook.* The one case where it matters is a detach from a
+    program that must keep running afterwards, such as a debug build in production. That is already a special debugging
+    run, and the chance of a lost handle in it is small. The 6.1 table, the Target preservation gate and the
+    descriptions of `drhook_attach` and `drhook_detach` say so. It is reported to dotnet/runtime, so that its
+    maintainers can judge whether it is worth a fix: [issue 138451](https://github.com/dotnet/runtime/issues/138451),
+    filed 2026-11-28 after Martin read its text. A Windows debugger cannot avoid it by using the transport Linux and
+    macOS use: that is chosen when the runtime is built (finding 119). Not
+    pursued: which handle a held target lost (finding 118), why
+    in 5 of 20 traced sessions the value was not reused, a build of `main`, and trying the fix. None of them changes
+    what DrHook does.
 
 **6.7 — The worker: its lifetime and protocol.**
 
@@ -1336,6 +1417,22 @@ not the default.
   - From outside, a 30 s bound on the next command found 53 of 53 losses, and suspected no worker that had not lost
     its debugger (finding 106).
   - An attach took 13 to 14 ms at the median, and 7.8 s at worst, on the macOS x64 runner (finding 102).
+  - *Measured 2026-11-28* (finding 120). mscordbi bounds a request to the target's runtime itself, at 360 s
+    (`CORDB_WAIT_TIMEOUT`). With the target frozen, Windows then sent `DebuggerError` `CORDBG_E_TIMEOUT` at 360,015 ms,
+    2 of 2. Linux with direct reads sent it only once the target was thawed, since mscordbi writes the error into the
+    target over the transport. Over the transport nothing ended the call: it waited for the thaw. So a hung target
+    alone gives DrHook no `DebuggerError` within 6.8's 30 s, on any platform.
+  - *On the six runners at `61ba4b2`, 2026-11-29* (finding 106, CI run 46300130654). Probe 106's worker waits 2 s for
+    `ProcessExited` after it sees the target gone. It then reports the engine's own verdict, if the engine has one,
+    and its own `no-exited` if not.
+    - Linux runners: the engine had called the debugger lost in all 19 lost attempts, 2,004 to 2,010 ms after the
+      worker saw the target gone.
+    - macOS runners: the engine had in 5 of 18. In the other 13 the worker's own check reported the loss, at 2,009
+      to 2,108 ms.
+    - At `64f58e7`, before `b1f5175` added a stall of the waiting thread to the engine's 2 s, the engine gave every
+      verdict the records show.
+    - Not established: why the engine's verdict came later on the macOS runners.
+    - Every loss was recovered from on every runner.
 - **Decided.**
   - **Lost.** The worker calls its debugger lost when the target is gone, read from the operating system, and no
     `ProcessExited` has come within 2 s, or when a `DebuggerError` arrives. It reports the cause and makes no
@@ -1364,23 +1461,43 @@ not the default.
 
 **What these decisions rest on that is not measured yet** (each measured before the part it bears on is built):
 
-- Step 2's scenarios: a test run under MTP and under VSTest, and DrHook's own test host (6.1).
+- Step 2's scenarios: a test run under MTP and under VSTest, and DrHook's own test host (6.1). *Measured 2026-11-30*
+  ([finding 121](../../../poc/drhook-engine/findings/121-test-run-end.md)), through drhook-mcp, on omega, omega-ubuntu,
+  omega-windows and elite, 60 of 60 sessions each: every run ended by itself and reported, and the next session
+  started. Also found: with no exception filter armed, every phase of every exception stops the session, caught or
+  not, so "continue to the end" stopped 8 to 16 times per run. Nothing tells the operator; the default is for
+  Martin to decide. Not yet on the runners.
 - Probe 112's owned path, and `drhook_kill` itself (6.2, 6.3).
 - `S_FALSE` for `ControlCTrap` (6.4). Measured 2026-11-23 on omega-windows, 40 of 40 clean
   ([finding 112](../../../poc/drhook-engine/findings/112-cancellation.md#windows-with-drhook-answering-s_false-2026-11-23)),
   and on both Windows runners, 20 of 20 each (run 45252424492).
 - A CTRL+BREAK sender for a target launched with `CREATE_NO_WINDOW` (6.4). Measured 2026-11-22 on omega-windows
-  ([finding 117](../../../poc/drhook-engine/findings/117-ctrl-break.md)); not on x64 or the runners. Built the same day;
+  ([finding 117](../../../poc/drhook-engine/findings/117-ctrl-break.md)), and on 2026-11-28 on both Windows runners,
+  80 of 80 each (CI run 46164032422). Built 2026-11-22;
   its tests passed on omega-windows and on both Windows runners, x64 included (CI run 45028119039).
-- A target running when its worker dies, and `DebugSetProcessKillOnExit` (6.5).
-- What holds a Windows target after a detach (6.6).
+- A target running when its worker dies, and `DebugSetProcessKillOnExit` (6.5). Read 2026-11-24: mscordbi never passes its
+  `FALSE` on, so kill on exit holds (finding 118). Read 2026-11-28: the target's runtime also ends the target when the
+  debugger's process dies while attached (finding 119). Measured 2026-11-28 for a running target: on Linux it is held
+  within seconds, on Windows it dies (finding 106). On the macOS runners 38 of 40 running targets ran on past 10 s, and
+  no target whose worker died could be attached again on any Unix runner, held or running (CI run 46164438575). At
+  `61ba4b2`, 36 of 40 ran on there, and again none could be attached (CI run 46300130654).
+- What holds a Windows target after a detach (6.6). Measured 2026-11-24 on omega-windows (findings 118 and 119): not the
+  dropped callback, but a handle mscordbi closes in the target at every detach. mscordbi's close was observed in a handle
+  trace on 2026-11-28 (finding 119). On both Windows runners on 2026-11-28: probe 119 lost the handle in 13 of 40
+  detaches on x64 and in 31 of 40 on arm64 (CI run 46128837183).
 - A worker's own start-up time (6.7). Measured 2026-11-21 on omega, omega-ubuntu and omega-windows
-  ([finding 113](../../../poc/drhook-engine/findings/113-worker-startup.md)); not on x64 or the runners.
+  ([finding 113](../../../poc/drhook-engine/findings/113-worker-startup.md)), and on 2026-11-28 on the six runners:
+  70 to 165 ms at the median on Linux and Windows; on the macOS runners a launch varies by more than the start-up, so it
+  is not measured there (CI run 46163998643).
 - What a worker's copy of the build costs (6.7's design, above). Measured 2026-11-21 on omega, omega-ubuntu and
   omega-windows ([finding 114](../../../poc/drhook-engine/findings/114-worker-copy.md)); not on x64 or the runners. The
   copy was then dropped (2026-11-21).
-- A real `DebuggerError` (6.8).
-- Probes 106 and 112 on the six runners.
+- A real `DebuggerError` (6.8). Made on demand 2026-11-28 on omega-windows and omega-ubuntu: a target frozen at a stop
+  for 360 s (finding 120), and on all six runners the same day. Not through a worker.
+- ~~Probe 106 on the six runners; and probes 113, 117 and 120.~~ Run 2026-11-28 at `64f58e7`. Probe 106's RESULT(1)
+  on the four macOS and Linux runners is its classifier's, which predated the engine's own verdict (`2635eb6`): the
+  debugger was lost and recovered from in every Unix mode that induces it (finding 106). The fixed classifier ran
+  there on 2026-11-29 at `61ba4b2`: RESULT(0) on all six (CI run 46300130654).
 
 6.2 and 6.3 replace ADR-008's Decisions 1 and 3. ADR-007, ADR-008, DRHOOK.md and the MCP tools'
 descriptions change together in Step 7.
@@ -1403,7 +1520,7 @@ DrHook is production-ready when each of these holds:
 | Extraordinary termination | a known, reported consequence, with bounded impact on the supervising service |
 | Native deadlock | a blocked native debugger call cannot permanently block the MCP service; every public operation returns within its bound from the client's side |
 | Worker recovery | a fresh session succeeds after a deliberately induced unrecoverable debugger failure, and the lost target is reported with its last known state, when that was observed and how certain it is |
-| Target preservation | attached programs survive ordinary session ends and debugger failures, wherever the platform permits that guarantee |
+| Target preservation | attached programs survive ordinary session ends and debugger failures, wherever the platform permits that guarantee. On Windows it does not fully: a detach can close one of a busy target's handles (mscordbi, finding 119), accepted 2026-11-28 (6.6); and a debugger lost while attached ends the target (6.5) |
 | State correctness | no successful response after an operation has invalidated the session; errors are typed and informative; reading a dead target returns a structured failure, never an internal null dereference (the `NullReferenceException` from `GetStackFrames` and `GetLocals` after a kill, probe 100) |
 | Scenarios | every scenario in the table reaches its specified lifecycle outcome on every claimed platform, with failure containment and recovery verified, and DRHOOK.md and the MCP tools' descriptions tell the operator which end fits which scenario |
 | Resource stability | long sequences of sessions stay within the thread, memory, handle and temporary-file budgets |

@@ -11,8 +11,29 @@
 #                       handler, without one, or as a Generic Host, while attached and after the detach; SIGTERM on
 #                       Linux and macOS, CTRL+BREAK to the target's own process group on Windows. 20 sessions per
 #                       construction and read path in one process each, then a final attach.
-# Each runner uploads the probe's facts as JSON (probe 100: its output as text). Its own concurrency group, so a push
-# never cancels it and it never cancels a test run.
+#   118-held-after-detach      Step 6.6 (finding 118), Windows only: 400 borrowed detaches of a flooding target, 20
+#                       child processes of 20 sessions; whether a callback is dropped at the detach, and which targets
+#                       stay held after it, with each held target's threads, a dump and a fresh attach.
+#   119-detach-closes-a-handle Step 6.6 (finding 119), Windows only: 40 borrowed detaches, each of a fresh target that
+#                       makes 64 handles the moment the debugger has gone; whether one of them is closed by the detach,
+#                       the one with the value of the debugger's process handle mscordbi put into the target.
+#   106-worker-process  Step 5 (finding 106): the debugger in a worker process and a supervisor that recovers from
+#                       losing it; a target held at a stop, or running, when its worker dies (6.5). 10 runs per mode,
+#                       every mode. A hang stays in a worker, which the supervisor ends.
+#   113-worker-startup  6.7 (finding 113): what a worker per session costs at its start, a Debug and a Release worker,
+#                       10 runs of 5 sessions each.
+#   117-ctrl-break      6.4 (finding 117), Windows only: CTRL+BREAK sent to a target started with no console, through a
+#                       sender process of DrHook's, 20 sessions.
+#   120-freeze          6.7, 6.8: a target frozen from outside the debugger (SIGSTOP; NtSuspendProcess) at a stop while
+#                       DrHook sets a breakpoint; held 40 s and thawed (10 sessions per read path), then held 420 s
+#                       (2 per read path), to see what ends the call.
+#   121-test-run-end    Step 2, 6.1 (finding 121): a test run debugged through drhook-mcp, a worker per session: a
+#                       failing test under MTP (launched) and under VSTest (the testhost attached), and DrHook's own
+#                       integration-test host; each stopped in its test, its breakpoints cleared, and continued to the
+#                       end of the run. 10 rounds of the three.
+# Each runner uploads the probe's facts as JSON (probes 100, 106, 113, 117 and 121: their output as text; 121 also
+# drhook-mcp's stderr). A Windows-only probe's step is skipped
+# on macOS and Linux. Its own concurrency group, so a push never cancels it and it never cancels a test run.
 name: DrHook probe
 
 on:
@@ -27,6 +48,13 @@ on:
           - 102-natural-end
           - 100-crash-boundary
           - 112-cancellation
+          - 118-held-after-detach
+          - 119-detach-closes-a-handle
+          - 106-worker-process
+          - 113-worker-startup
+          - 117-ctrl-break
+          - 120-freeze
+          - 121-test-run-end
 
 permissions:
   contents: read
@@ -39,7 +67,7 @@ jobs:
   probe:
     name: ${{ inputs.probe }} on ${{ matrix.platform }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: ${{ inputs.probe == '100-crash-boundary' && 120 || 30 }}
+    timeout-minutes: ${{ (inputs.probe == '100-crash-boundary' || inputs.probe == '106-worker-process') && 120 || inputs.probe == '120-freeze' && 75 || 30 }}
     strategy:
       fail-fast: false
       matrix:
@@ -63,7 +91,9 @@ jobs:
           dotnet-version: 10.0.x
 
       - name: Probe
-        if: inputs.probe != '100-crash-boundary'
+        if: >-
+          contains(fromJSON('["101-platform-facts", "102-natural-end", "112-cancellation", "120-freeze"]'), inputs.probe) ||
+          (runner.os == 'Windows' && contains(fromJSON('["118-held-after-detach", "119-detach-closes-a-handle"]'), inputs.probe))
         working-directory: poc/drhook-engine
         shell: bash
         run: dotnet run --no-cache "$PROBE-smoke.cs" --out "probe-$PROBE-$FILE.json"
@@ -78,6 +108,36 @@ jobs:
           modes="$modes measure-crash measure-stackoverflow measure-segv measure-abort"
           dotnet run --no-cache 100-orphaned-read-smoke.cs 10 $modes 2>&1 | tee "probe-$PROBE-$FILE.txt"
 
+      - name: Probe 106, 113 or 117, its output as text
+        if: >-
+          inputs.probe == '106-worker-process' || inputs.probe == '113-worker-startup' ||
+          (inputs.probe == '117-ctrl-break' && runner.os == 'Windows')
+        working-directory: poc/drhook-engine
+        shell: bash
+        run: |
+          set -o pipefail
+          case "$PROBE" in
+            106-worker-process) probe="106-supervisor.cs 10" ;;
+            113-worker-startup) probe="113-worker-startup.cs" ;;
+            117-ctrl-break) probe="117-ctrl-break.cs" ;;
+          esac
+          dotnet run --no-cache $probe 2>&1 | tee "probe-$PROBE-$FILE.txt"
+
+      - name: Probe 121, a test run's end through drhook-mcp
+        if: inputs.probe == '121-test-run-end'
+        working-directory: poc/drhook-engine
+        shell: bash
+        # Relative paths: on the Windows runners bash's $PWD is /d/a/..., which .NET would not read as D:\a\...
+        run: |
+          set -o pipefail
+          dotnet build ../../src/DrHook.Mcp/DrHook.Mcp.csproj -v quiet -nologo
+          dotnet build ../../tests/DrHook.Engine.IntegrationTests/DrHook.Engine.IntegrationTests.csproj -v quiet -nologo
+          (cd 121-test-run-end/Mtp && dotnet build -v quiet -nologo)
+          (cd 121-test-run-end/Vstest && dotnet build -v quiet -nologo)
+          dotnet run --no-cache 121-test-run-end.cs -- ../../src/DrHook.Mcp/bin/Debug/net10.0/drhook-mcp.dll 121-test-run-end \
+            ../../tests/DrHook.Engine.IntegrationTests/bin/Debug/net10.0 10 "probe-$PROBE-$FILE.stderr.log" 2>&1 |
+            tee "probe-$PROBE-$FILE.txt"
+
       - name: Upload the facts
         if: always()
         uses: actions/upload-artifact@v4
@@ -86,4 +146,5 @@ jobs:
           path: |
             poc/drhook-engine/probe-${{ inputs.probe }}-${{ matrix.file }}.json
             poc/drhook-engine/probe-${{ inputs.probe }}-${{ matrix.file }}.txt
+            poc/drhook-engine/probe-${{ inputs.probe }}-${{ matrix.file }}.stderr.log
           if-no-files-found: warn

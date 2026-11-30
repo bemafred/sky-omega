@@ -46,7 +46,12 @@ internal static class TheWork
             Assert.IsNotNull(stop, "The test method's breakpoint was not hit within 30s.");
         }
         while (stop!.Reason is StopReason.Break or StopReason.Pause);
-        Assert.AreEqual(StopReason.Breakpoint, stop.Reason);
+        // With no exception filter armed every exception stops, at every phase, so a stop here can be an exception the
+        // target throws and catches itself. It says which: CI run 46144451709 (Windows arm64) stopped here at an
+        // exception the record does not name.
+        Assert.AreEqual(StopReason.Breakpoint, stop.Reason, stop.Reason == StopReason.Exception
+            ? $"an exception stop: {session.GetCurrentExceptionTypeName() ?? "(its type was not read)"}, phase {stop.ExceptionKind}"
+            : "");
 
         Assert.IsTrue(session.RemoveBreakpoint(breakpointId), "Could not remove the test method's breakpoint.");
         log?.Invoke("breakpoint removed");

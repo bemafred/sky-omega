@@ -2,7 +2,9 @@
 
 **Date:** 2026-11-22
 **Status:** **RECORDED** on omega-windows (Windows 11 arm64), one run of probe 117 at `20b5121d`, in a clean clone at that
-commit (RESULT(0)). Nothing else ran on omega or its virtual machines meanwhile. Not run: the Windows runners, x64.
+commit (RESULT(0)). Nothing else ran on omega or its virtual machines meanwhile. On 2026-11-28 also on GitHub's two
+Windows runners, x64 and arm64, at `64f58e7` (CI run 46164032422): RESULT(0) on both, 80 of 80 each
+([On the runners](#on-the-runners-2026-11-28)).
 
 ADR-016 6.4 decided Windows' exit request: after the detach, CTRL+BREAK to the target's own process group. The event
 reaches only processes on the sender's console (`GenerateConsoleCtrlEvent`), and probe 112's sender shared the target's
@@ -70,9 +72,31 @@ no CTRL+BREAK.
   the sender looks only after the helper has exited, so its 10.1 to 12.0 ms is when the sender looked, not when the
   target ended; the `signal` lines show the two ways deliver alike.
 
+## On the runners (2026-11-28)
+
+Probe 117 at `64f58e7` on the Windows runners (CI run 46164032422), .NET 10.0.15, 20 sessions per way and target:
+
+| Runner | Way | Target | Ended as stated | Send to end, ms, median [min–max] | Sender off its console, ms, max | Helper, start to exit, ms, median [min–max] |
+|---|---|---|---|---|---|---|
+| Windows x64 | worker | break-handler | 20 of 20 | 5.60 [4.17–6.42] | 1.66 | — |
+| Windows x64 | worker | break-default | 20 of 20 | 4.29 [2.90–5.35] | 4.18 | — |
+| Windows x64 | helper | break-handler | 20 of 20 | 30.19 [28.58–35.63] | — | 73.67 [71.75–81.14] |
+| Windows x64 | helper | break-default | 20 of 20 | 29.55 [28.26–36.83] | — | 74.14 [71.19–83.09] |
+| Windows arm64 | worker | break-handler | 20 of 20 | 5.15 [4.70–17.83] | 3.52 | — |
+| Windows arm64 | worker | break-default | 20 of 20 | 3.49 [3.11–31.66] | 49.47 | — |
+| Windows arm64 | helper | break-handler | 20 of 20 | 24.97 [23.32–43.91] | — | 82.32 [79.28–103.41] |
+| Windows arm64 | helper | break-default | 20 of 20 | 24.33 [23.03–29.93] | — | 81.82 [78.49–97.60] |
+
+No session had a deviation, the sender received no signal, and the parent no CTRL+BREAK, on both. The standard handles
+were pipes throughout, as on omega-windows. The worker way was off its console for at most 4.18 ms on x64 and once
+49.47 ms on arm64, against at most 1.12 ms on omega-windows; nothing else in that session differed. Send to end is
+timed in the sender, from the send to its sight of the end; for the helper, after the helper has exited, as above.
+
+Records: [Windows x64](117-ctrl-break/runner-windows-x64.txt), [Windows arm64](117-ctrl-break/runner-windows-arm64.txt).
+
 ## Not established
 
-- The Windows runners and x64; one run on one machine.
+- ~~The Windows runners and x64~~ (2026-11-28, above).
 - A sender whose standard handles are console handles. Here every one was a pipe, as drhook-mcp's are under an MCP
   client; what `FreeConsole` does to a console handle was not tried.
 - A sender with no console, or alone on its console. The worker way returns to its parent's console, so a worker

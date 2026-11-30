@@ -94,6 +94,7 @@ dotnet tool install -g SkyOmega.Mercury.Mcp --add-source ./nupkg
 |---------|-------------|
 | `mercury` | SPARQL CLI with persistent store at `<stores>/cli/` |
 | `mercury-mcp` | MCP server for Claude with persistent store at `<stores>/mcp/` |
+| `mercuryd` | One store served until it is stopped, as a service: SPARQL over HTTP on port 3032 and the REPL at the store's attach socket ([ADR-065](docs/adrs/mercury/ADR-065-mercuryd.md)); `mercury --attach --store <name>` attaches to it. On Linux it runs as a systemd unit ([runbook](docs/operations/runbook-mercuryd-linux.md)) |
 | `mercury-sparql` | SPARQL query engine demo |
 | `mercury-turtle` | Turtle parser demo |
 | `drhook-mcp` | MCP server for .NET runtime inspection (EventPipe + ICorDebug via `DrHook.Engine`, BCL + P/Invoke + per-RID `libdbgshim`); each session runs in a debugger worker, `drhook-worker`, carried in `worker/` beside it |
@@ -118,7 +119,7 @@ All tools support `-v`/`--version`.
 
 See **[DRHOOK.md](DRHOOK.md)** for the DrHook debugging workflow (observe-before-fixing), the 25-tool MCP reference, how to run each test kind, and the probe corpus — the runtime-observation counterpart to [MERCURY.md](MERCURY.md). **Before driving DrHook, read its "Lifecycle discipline & common pitfalls" section** — DrHook is the first debugger built for an LLM operator, so there is no training corpus on using one and that section is the training surface: no `Debugger.Break()` crutch (the launch hold-gate arms breakpoints pre-main for `dotnet exec`); end sessions with `drhook_stop`, not `drhook_kill` (kill is the anomaly escape hatch); clean up orphaned targets you can see in `drhook_processes`; **one runtime version per session** — a debugger process locks to the first target's runtime version (finding 86; a mismatch fails with `0x80131C3C`, `CORDBG_E_DEBUG_COMPONENT_MISSING`, which DrHook refuses up front), and drhook-mcp runs each session in a fresh debugger worker, `drhook-worker` (ADR-016 6.7), so the next session may be on another version without a reconnect (finding 115). A host that drives `DebugSession` in its own process (a probe, the integration suite) still locks for its whole life: pin probes with `#:property TargetFramework=net10.0`.
 
-**Dev-time** (this repo): `.mcp.json` at repo root auto-configures Claude Code. After `tools/install-tools.sh` updates the Mercury global tool, restart Claude Code to spawn a fresh MCP process against the new version.
+**Dev-time** (this repo): `.mcp.json` at repo root auto-configures Claude Code. `tools/install-tools.sh` refuses while a Sky Omega tool runs, and names each: an install would replace a running tool's files under it, and its clean deletes the build output drhook-mcp runs from. Disable the Mercury and DrHook servers in `/mcp` (and stop mercuryd) before the install, and enable them after it, which starts them on the new version.
 
 **Production** (any repo):
 ```bash

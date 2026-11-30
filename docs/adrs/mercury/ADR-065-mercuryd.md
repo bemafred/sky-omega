@@ -307,6 +307,7 @@ Each was answered as it proposed, when Martin accepted this ADR on 2026-11-20.
   later, in its own ADR. ssh over the tailnet does it now (D7).
 - **Q4. elite's store.** Decided: named `shared`, Graph profile, made by mercuryd's first start.
 - **Q5. The release.** A new tool is a new version (semver). Decided: the next minor version, cut when Martin says.
+  It is 1.9.0, cut 2026-11-28.
 - **Q6. Should systemd know when mercuryd is ready?** A unit of `Type=notify`, through
   `Microsoft.Extensions.Hosting.Systemd`, is "started" only once the store is open and the listeners are up, so
   `systemctl start` waits for that and reports a failed open. A unit of `Type=simple` is "started" when the process is,
@@ -462,12 +463,36 @@ The order follows the dependencies (ADR-064's rule).
    within the connect timeout, or not answered within 100 s.
 7. **Linux:** the unit file and the runbook; mercuryd on elite with the store of Q4, installed by Martin; queried and
    written from zbook and macbook over the tailnet.
+   The unit file and the runbook done on zbook, 2026-11-28: [`src/Mercury.Daemon/Service/mercuryd.service`](../../../src/Mercury.Daemon/Service/mercuryd.service)
+   and [the Linux runbook](../../operations/runbook-mercuryd-linux.md). The unit is elite's: `User=`, `DOTNET_ROOT`
+   for Microsoft's .NET, `--store shared --profile Graph` and the tailnet's address and name, `Type=simple` (Q6),
+   `Restart=on-failure` with 5 seconds between starts, and `TimeoutStopSec=120`, beyond a SERVICE call's 105
+   seconds. Measured with its settings on a transient user unit on zbook: the start, a SIGKILL and the restart with
+   the store's log replayed, a stop that closed the store, and a start that fails started again every 5 seconds
+   (the runbook's "What it looks like"). elite, checked the same day: Microsoft's .NET in `~/.dotnet`, the tools
+   at 1.8.44, no mercuryd yet, `ufw` installed (whether it is on needs root). The install on elite waits for the
+   release that carries mercuryd (Q5).
+   Done on elite, 2026-11-30, installed by Martin: 1.9.0 first, then 1.9.1, which carries the fix the first showed
+   was needed. At 1.9.0 the unit served the tailnet, but the host took the working directory, `/`, as its content
+   root, and its defaults watched it and every directory below it for an `appsettings.json` that mercuryd does not
+   read: 65,118 of the user's 65,536 inotify watches, and 80 s between the store's open and the listeners. From 1.9.1
+   the host reads no configuration (`StoreHost.CreateBuilder`), which
+   `MercurydTests.ItWatchesNoDirectory_ForItReadsNoConfigurationFile` holds. At 1.9.1 (`13c1e00`) mercuryd said
+   `Ready.` 0.63 s after systemd started it, with no inotify watch, 55 MB resident. From zbook: a query by the tailnet's address and by its name, and an update into a graph of its own.
+   The triple was read from macbook over the tailnet, and on elite through `mercury --attach --store shared`. The
+   graph was dropped after, so `shared` holds nothing. `ufw` is inactive, so it needed no rule.
 8. **macOS** on macbook: the plist; the listener and the socket measured there, and whether the macOS firewall lets a
    LaunchDaemon take connections.
 9. **Windows** on omega-windows, when omega is back: the service, the URL reservation, the firewall rule, the pipe's
    access list.
 10. **Documents:** MERCURY.md, CLAUDE.md's tool table and solution structure, README, the CLI tutorial,
     `install-tools.sh` and `install-tools.ps1`.
+    Done on zbook, 2026-11-28, for the release that carries mercuryd: `install-tools.sh` and `install-tools.ps1`
+    install `SkyOmega.Mercury.Daemon`; CLAUDE.md's tool table and README's components name mercuryd (the solution
+    structure did already); the tutorials' tables of tools, ports and attach targets (`installation-and-tools`,
+    `getting-started`, `federation-and-service`) list it, and no longer name the CLI's pipe `mercury-cli`, which D7
+    dropped; the CLI tutorial says how to attach to a store's mercuryd. MERCURY.md is not changed: the store of Q4
+    is not a memory store. The macOS and Windows parts come with Steps 8 and 9.
 
 ## Not in this ADR
 

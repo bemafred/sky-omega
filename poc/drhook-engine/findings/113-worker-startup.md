@@ -3,10 +3,9 @@
 **Date:** runs and record 2026-11-21
 **Status:** **RECORDED** on omega (macOS arm64), omega-ubuntu (Linux arm64) and omega-windows (Windows 11 arm64).
 Probe 113 ran at `0ff69282`: 10 runs on each machine, each run a fresh Debug worker and a fresh Release worker with 5
-sessions each, 100 sessions per machine. Every session completed and every worker ended by itself (RESULT(0)). Not run:
-
-- zbook, macbook and the six runners, so Linux x64, macOS x64 and Windows x64 are not covered;
-- Ubuntu's own .NET build on omega-ubuntu.
+sessions each, 100 sessions per machine. Every session completed and every worker ended by itself (RESULT(0)). On
+2026-11-28 also on the six GitHub runners at `64f58e7`, the same runs (CI run 46163998643): RESULT(0) on each
+([On the runners](#on-the-runners-2026-11-28)). Not run: zbook, macbook, and Ubuntu's own .NET build on omega-ubuntu.
 
 ADR-016 6.7 decided a worker per session, and said its cost, "a start-up per session", "was not measured on its own,
 and is measured before Step 7 is accepted". This is that measurement.
@@ -100,9 +99,36 @@ Neither is part of the worker's start-up. The close is larger than it on every m
   `ExitWorkSettleMs` (200 ms, `DebugSession.cs`) before it detaches from a dead target, so that mscordbi's event thread
   finishes the exit work first (finding 66, probe 47).
 
+## On the runners (2026-11-28)
+
+Probe 113 at `64f58e7` on GitHub's six runners (CI run 46163998643), .NET 10.0.15: 10 runs of a Debug and a Release
+worker, 5 sessions each, as on the rigs. Every session completed and every worker ended by itself, RESULT(0) on each.
+
+**What a worker per session adds to a session**, median [min–max] ms, runs 2 to 10:
+
+| Runner | Debug | Release | of which, the worker's ready (Debug) | A warm session (Debug) |
+|--------|-------|---------|--------------------------------------|------------------------|
+| Linux x64 | 70 [65–92] | 80 [59–90] | 30 [30–38] | 310 [308–330] |
+| Linux arm64 | 86 [84–207] | 84 [76–86] | 35 [34–45] | 314 [310–319] |
+| Windows x64 | 165 [142–216] | 142 [139–179] | 55 [54–69] | 440 [347–484] |
+| Windows arm64 | 123 [87–183] | 138 [120–218] | 53 [51–62] | 443 [363–458] |
+| macOS x64 | 95 [−309–524] | −110 [−444–597] | 79 [61–169] | 1,642 [1,092–2,500] |
+| macOS arm64 | 59 [−470–481] | 249 [−338–684] | 70 [51–103] | 1,100 [941–1,844] |
+
+- **Linux and Windows agree with the rigs:** 70 to 165 ms at the median, against 43 to 141. As there, the excess is on
+  the launch (Linux x64 Debug: first 32 ms, warm 12; Windows x64: 172 and 114) and a few ms on the first locals.
+- **On the macOS runners it is not measured.** A launch took 0.5 to 1.9 s there and varied by more than a whole
+  start-up, so the difference between a first session and the warm ones came out negative for some workers. Only the
+  worker's own process start is read there: ready in 70 to 79 ms at the median, as on omega (73).
+
+Records: [Linux x64](113-worker-startup/runner-linux-x64.txt), [Linux arm64](113-worker-startup/runner-linux-arm64.txt),
+[macOS x64](113-worker-startup/runner-macos-x64.txt), [macOS arm64](113-worker-startup/runner-macos-arm64.txt),
+[Windows x64](113-worker-startup/runner-windows-x64.txt), [Windows arm64](113-worker-startup/runner-windows-arm64.txt).
+
 ## Not established
 
-- Linux x64, macOS x64 and Windows x64; Ubuntu's own .NET build.
+- ~~Linux x64, macOS x64 and Windows x64~~ (the runners, 2026-11-28, above); macOS x64's start-up, which its runner's
+  launches hide. Ubuntu's own .NET build.
 - A worker that runs from its own copy of the build, as 6.7 decides: the copy itself is not timed.
 - A worker with `drhook-mcp` as its supervisor and the debug-state publisher (ADR-012) in or beside it. The supervisor
   here is a probe.

@@ -12,16 +12,17 @@ locations, port conventions, and troubleshooting.
 
 ## What Gets Installed
 
-Mercury ships four .NET global tools:
+Mercury ships five .NET global tools:
 
 | Command | Package ID | Description |
 |---------|------------|-------------|
 | `mercury` | `SkyOmega.Mercury.Cli` | Interactive SPARQL REPL with persistent store and HTTP endpoint |
 | `mercury-mcp` | `SkyOmega.Mercury.Mcp` | MCP server for Claude with persistent store |
+| `mercuryd` | `SkyOmega.Mercury.Daemon` | One store served until it is stopped, as a service ([runbook](../operations/runbook-mercuryd-linux.md)) |
 | `mercury-sparql` | `SkyOmega.Mercury.Cli.Sparql` | Batch SPARQL query tool for scripting |
 | `mercury-turtle` | `SkyOmega.Mercury.Cli.Turtle` | Turtle validation, conversion, benchmarking |
 
-All four are installed as .NET global tools via `dotnet tool install -g`.
+All five are installed as .NET global tools via `dotnet tool install -g`.
 
 ---
 
@@ -42,9 +43,13 @@ The install script builds the solution, packs NuGet packages, and installs
 
 ### What the script does
 
-1. Runs `dotnet pack SkyOmega.sln -c Release -o ./nupkg` to build and package
+1. Refuses, and changes nothing, while a Sky Omega tool runs: an installed tool, or a program
+   from this repository's `bin/`. It names each process and says how to stop it. An install would
+   replace a running tool's files under it, and the running tool keeps its old version until it
+   restarts, failing when it next loads a file that is gone.
+2. Runs `dotnet pack SkyOmega.sln -c Release -o ./nupkg` to build and package
    all tool projects
-2. For each of the four tool packages, runs `dotnet tool install -g` (or
+3. For each of the four tool packages, runs `dotnet tool install -g` (or
    `dotnet tool update -g` if already installed) using the local `nupkg/`
    directory as the package source
 
@@ -66,12 +71,17 @@ Replace `SkyOmega.Mercury.Cli` with any of the four package IDs listed above.
 
 ## Updating Tools
 
-After pulling new code from the repository, re-run the install script:
+After pulling new code from the repository, stop the tools, then re-run the install script:
 
 ```bash
 git pull
 ./tools/install-tools.sh
 ```
+
+Stop every Sky Omega tool first: disable `mercury` and `drhook` in Claude Code's `/mcp` (in every
+session that runs them), stop `mercuryd`, and end any `mercury` or `drhook-viz-*` you started.
+The script refuses while one runs and names it. Enable the MCP servers again after the install;
+they start on the new version.
 
 The script handles updates automatically -- it tries `install` first, falls
 back to `update` if the tool is already installed.
@@ -135,6 +145,7 @@ Tools that expose HTTP endpoints use these default ports:
 |------|-------------|----------|
 | `mercury-mcp` | 3030 | `http://localhost:3030/sparql` |
 | `mercury` | 3031 | `http://localhost:3031/sparql` |
+| `mercuryd` | 3032 | `http://localhost:3032/sparql`, or each `--listen` address |
 
 Override the port with `--port` (or `-p`):
 
@@ -142,12 +153,12 @@ Override the port with `--port` (or `-p`):
 mercury -p 8080
 ```
 
-Named pipes for inter-process communication:
+What `mercury --attach` attaches to:
 
-| Tool | Pipe name |
+| Tool | Pipe or socket |
 |------|-----------|
 | `mercury-mcp` | `mercury-mcp` |
-| `mercury` | `mercury-cli` |
+| `mercuryd` | `<store>/mercuryd.sock` on Linux and macOS, `mercury-<store name>` on Windows: `mercury --attach --store <name>` |
 
 ---
 
@@ -160,6 +171,7 @@ mercury --version
 mercury-sparql --version
 mercury-turtle --version
 mercury-mcp --version
+mercuryd --version
 ```
 
 Each command prints its version and exits.

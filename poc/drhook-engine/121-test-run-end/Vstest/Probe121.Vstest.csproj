@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Probe 121's VSTest target (ADR-016 Step 2): a test run with one passing and one failing test, as a classic VSTest
+       project run by `dotnet test`. The same packages and versions as DrHook's own VSTest integration target; the
+       global.json beside it leaves out the repository's Microsoft.Testing.Platform runner, so `dotnet test` here is
+       VSTest. Not part of the solution. -->
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.13.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.0.1" />
+  </ItemGroup>
+
+</Project>
