@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Probe 122's target (ADR-016 6.2, 6.3): a flooding program launched by drhook-mcp, asked to end by drhook_stop or
+       ended by drhook_kill. A project rather than a file-based app, since drhook_launch runs `dotnet exec` of a built
+       assembly. The Generic Host package and version are probe 112's target's. Not part of the solution. -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.0" />
+  </ItemGroup>
+
+</Project>
