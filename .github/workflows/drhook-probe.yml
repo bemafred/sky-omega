@@ -31,8 +31,11 @@
 #                       failing test under MTP (launched) and under VSTest (the testhost attached), and DrHook's own
 #                       integration-test host; each stopped in its test, its breakpoints cleared, and continued to the
 #                       end of the run. 10 rounds of the three.
-# Each runner uploads the probe's facts as JSON (probes 100, 106, 113, 117 and 121: their output as text; 121 also
-# drhook-mcp's stderr). A Windows-only probe's step is skipped
+#   122-owned-end       6.2, 6.3 (finding 122): drhook_stop and drhook_kill of a launched flooding target through
+#                       drhook-mcp: with a handler, without one, as a Generic Host, or refusing its exit request, running
+#                       or held at a breakpoint. 10 rounds of nine sessions.
+# Each runner uploads the probe's facts as JSON (probes 100, 106, 113, 117, 121 and 122: their output as text; 121 and
+# 122 also drhook-mcp's stderr). A Windows-only probe's step is skipped
 # on macOS and Linux. Its own concurrency group, so a push never cancels it and it never cancels a test run.
 name: DrHook probe
 
@@ -55,6 +58,7 @@ on:
           - 117-ctrl-break
           - 120-freeze
           - 121-test-run-end
+          - 122-owned-end
 
 permissions:
   contents: read
@@ -137,6 +141,21 @@ jobs:
           dotnet run --no-cache 121-test-run-end.cs -- ../../src/DrHook.Mcp/bin/Debug/net10.0/drhook-mcp.dll 121-test-run-end \
             ../../tests/DrHook.Engine.IntegrationTests/bin/Debug/net10.0 10 "probe-$PROBE-$FILE.stderr.log" 2>&1 |
             tee "probe-$PROBE-$FILE.txt"
+
+      - name: Probe 122, drhook_stop and drhook_kill through drhook-mcp
+        if: inputs.probe == '122-owned-end'
+        working-directory: poc/drhook-engine
+        shell: bash
+        # Relative paths, as for probe 121.
+        run: |
+          set -o pipefail
+          dotnet build ../../src/DrHook.Mcp/DrHook.Mcp.csproj -v quiet -nologo
+          (cd 122-owned-end/Target && dotnet build -v quiet -nologo)
+          status=0
+          dotnet run --no-cache 122-owned-end.cs -- ../../src/DrHook.Mcp/bin/Debug/net10.0/drhook-mcp.dll \
+            122-owned-end/Target/bin/Debug/net10.0 10 "probe-$PROBE-$FILE-work" 2>&1 | tee "probe-$PROBE-$FILE.txt" || status=$?
+          cp "probe-$PROBE-$FILE-work/drhook-mcp.stderr.log" "probe-$PROBE-$FILE.stderr.log" || true
+          exit $status
 
       - name: Upload the facts
         if: always()
