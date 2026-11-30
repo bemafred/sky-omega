@@ -550,6 +550,9 @@ internal static class SortedAtomStoreExternalBuilder
         }
         using var _readAheadDispatcherDisposer = readAheadDispatcher;
         var readers = new List<ChunkReader>(chunkFiles.Count);
+        // Every reader opened, a chunk's with no record and one whose first record could not be read among them: each
+        // is disposed before its chunk is deleted.
+        var opened = new List<ChunkReader>(chunkFiles.Count);
         int chunksDeleted = 0;
         long chunkBytesReclaimed = 0;
         // ADR-041: track cleanup outcome across the merge-phase and MPHF-phase try-blocks.
@@ -570,6 +573,7 @@ internal static class SortedAtomStoreExternalBuilder
                 foreach (var path in chunkFiles)
                 {
                     var reader = new ChunkReader(path, readers.Count, streamPool, readAheadDispatcher);
+                    opened.Add(reader);
                     if (reader.MoveNext())
                         readers.Add(reader);
                     else
@@ -660,12 +664,18 @@ internal static class SortedAtomStoreExternalBuilder
             }
             finally
             {
-                foreach (var r in readers) r.Dispose();
+                foreach (var r in opened) r.Dispose();
+                // The read-ahead workers end here. Each opens a chunk of its own for a refill (FileShare.Read) and closes
+                // it after the refill has signalled its reader, and on Windows an open stream refuses the chunk's delete:
+                // a chunk whose first record could not be read was left behind (CI, Windows arm64, 2026-11-30). The using
+                // above disposes the dispatcher again, which does nothing.
+                readAheadDispatcher?.Dispose();
 
                 // ADR-041 Part 1+2: chunkFile cleanup with bulk-tmp segment assertion and
                 // diagnostic-preserve env var. Phase-transition cleanup: chunk files are no
-                // longer referenced by any active code path once readers are Disposed (each
-                // reader's Dispose calls _pool.Drop(_path) which closes the underlying FD).
+                // longer referenced by any active code path once the readers are disposed (each
+                // reader's Dispose calls _pool.Drop(_path) which closes the underlying FD) and the
+                // read-ahead workers have ended.
                 // Deleting them here — rather than waiting for the caller's end-of-run
                 // tempDir wipe — releases disk pressure immediately. At 21.3B Wikidata
                 // cycle 8, ~3.6 TB of occurrence chunks were held until run end, putting

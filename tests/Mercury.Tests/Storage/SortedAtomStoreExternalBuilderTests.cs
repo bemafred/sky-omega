@@ -325,6 +325,31 @@ public class SortedAtomStoreExternalBuilderTests : IDisposable
     }
 
     [Fact]
+    public void AChunkWhoseFirstRecordCannotBeRead_IsDeleted_OnceNoRefillReadsIt()
+    {
+        // A read-ahead worker opens a chunk for each refill, and on Windows an open stream refuses the chunk's delete.
+        // The cleanup deleted the chunks while a worker could still hold one open, and the test above failed once on
+        // Windows arm64 (CI run 46351638178). This chunk is three read-ahead buffers long, so the second refill is
+        // reading it when the first record fails. Linux and macOS delete an open file: there it is deleted either way.
+        var listener = new CapturingBulkTmpCleanupListener();
+        var bulkTempDir = Path.Combine(_testDir, "bulk-tmp", "refill_in_flight");
+        Directory.CreateDirectory(bulkTempDir);
+        var chunk = Path.Combine(bulkTempDir, "chunk-000000.bin");
+        var noRecord = new byte[3 * ChunkReadAheadBuffer.DefaultBufferSize];
+        Array.Fill(noRecord, (byte)0xFF);
+        File.WriteAllBytes(chunk, noRecord);
+
+        Assert.ThrowsAny<Exception>(() =>
+            SortedAtomStoreExternalBuilder.MergeAndWrite(
+                Path.Combine(_testDir, "refill_in_flight"), [chunk], inputCount: 1, resolveSorter: null,
+                listener: listener));
+
+        Assert.Equal("merge_exception", listener.LastCleanup!.Value.Trigger);
+        Assert.Null(listener.LastCleanup.Value.FirstFailureMessage);
+        Assert.False(File.Exists(chunk));
+    }
+
+    [Fact]
     public void BulkTmpCleanup_PreserveFlagSet_KeepsChunksOnException()
     {
         Environment.SetEnvironmentVariable("MERCURY_PRESERVE_BULK_TMP_ON_EXCEPTION", "1");
