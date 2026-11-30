@@ -1,0 +1,250 @@
+platform: Ubuntu 24.04.5 LTS Arm64, probe .NET 10.0.15
+drhook-mcp: dotnet exec /home/runner/work/sky-omega/sky-omega/src/DrHook.Mcp/bin/Debug/net10.0/drhook-mcp.dll
+breaks: mtp /home/runner/work/sky-omega/sky-omega/poc/drhook-engine/121-test-run-end/Mtp/TheRun.cs:22; vstest /home/runner/work/sky-omega/sky-omega/poc/drhook-engine/121-test-run-end/Vstest/TheRun.cs:21; own /home/runner/work/sky-omega/sky-omega/tests/DrHook.Engine.IntegrationTests/AttachDisposeTest.cs:41
+drhook-mcp pid 3349, serverInfo {"name":"drhook-mcp","version":"1.9.0\u002B39abbda76b24d9c2997accc949cb8b2617af436c"}
+mtp round 1: as-predicted [1758 ms, at 1.8 s]
+    first stop: breakpoint at Probe121.Mtp.TheRun.Fails @ TheRun.cs:22
+    locals: expected = 3
+    after the clear, 8 exception stops: exception:FirstChance at Microsoft.VisualStudio.TestTools.UnitTesting.Assert.ReportAssertFailed x1; exception:CatchHandlerFound at Microsoft.VisualStudio.TestTools.UnitTesting.Assert.ReportAssertFailed x1; exception:FirstChance at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs x1; exception:CatchHandlerFound at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs x1; exception:FirstChance at System.Runtime.CompilerServices.TaskAwaiter.ThrowForNonSuccess x1; exception:CatchHandlerFound at System.Runtime.CompilerServices.TaskAwaiter.ThrowForNonSuccess x1; exception:FirstChance at System.Threading.Tasks.Task.ThrowIfExceptional x1; exception:CatchHandlerFound at System.Threading.Tasks.Task.ThrowIfExceptional x1
+    the end: processExited, exited 2
+    report: failed 1, succeeded 1
+    anomalies: none
+    target gone
+vstest round 1: as-predicted [4367 ms, at 6.1 s]
+    first stop: breakpoint at Probe121.Vstest.TheRun.Fails @ TheRun.cs:21
+    locals: expected = 3
+    after the clear, 8 exception stops: exception:FirstChance at Xunit.Assert.Equal @ EqualityAsserts.cs:154 x1; exception:CatchHandlerFound at Xunit.Assert.Equal @ EqualityAsserts.cs:154 x1; exception:FirstChance at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs x1; exception:CatchHandlerFound at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs x1; exception:FirstChance at System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw x2; exception:CatchHandlerFound at System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw x2
+    the end: processExited, unknown 
+    dotnet test exited 1, Failed: 1, Passed: 1
+    testhost gone
+    anomalies: none
+own round 1: as-predicted [2870 ms, at 9.0 s]
+    first stop: breakpoint at DrHook.Engine.IntegrationTests.AttachDisposeTest.AttachAndOwn_MtpTarget_BriefWork_NaturalExit @ AttachDisposeTest.cs:41
+    locals: targetExe
+    after the clear, 8 exception stops: exception:FirstChance at System.Threading.CancellationToken.ThrowOperationCanceledException x1; exception:CatchHandlerFound at System.Threading.CancellationToken.ThrowOperationCanceledException x1; exception:FirstChance at System.Threading.SemaphoreSlim.WaitCore x1; exception:CatchHandlerFound at System.Threading.SemaphoreSlim.WaitCore x1; exception:FirstChance at System.Runtime.CompilerServices.TaskAwaiter.ThrowForNonSuccess x1; exception:CatchHandlerFound at System.Runtime.CompilerServices.TaskAwaiter.ThrowForNonSuccess x1; exception:FirstChance at System.Threading.Tasks.Task.ThrowIfExceptional x1; exception:CatchHandlerFound at System.Threading.Tasks.Task.ThrowIfExceptional x1
+    the end: processExited, exited 0
+    report: failed 0, succeeded 1
+    anomalies: none
+    host gone
+mtp round 2: as-predicted [1297 ms, at 10.3 s]
+    first stop: breakpoint at Probe121.Mtp.TheRun.Fails @ TheRun.cs:22
+    locals: expected = 3
+    after the clear, 8 exception stops: exception:FirstChance at Microsoft.VisualStudio.TestTools.UnitTesting.Assert.ReportAssertFailed x1; exception:CatchHandlerFound at Microsoft.VisualStudio.TestTools.UnitTesting.Assert.ReportAssertFailed x1; exception:FirstChance at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs x1; exception:CatchHandlerFound at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs x1; exception:FirstChance at System.Runtime.CompilerServices.TaskAwaiter.ThrowForNonSuccess x1; exception:CatchHandlerFound at System.Runtime.CompilerServices.TaskAwaiter.ThrowForNonSuccess x1; exception:FirstChance at System.Threading.Tasks.Task.ThrowIfExceptional x1; exception:CatchHandlerFound at System.Threading.Tasks.Task.ThrowIfExceptional x1
+    the end: processExited, exited 2
+    report: failed 1, succeeded 1
+    anomalies: none
+    target gone
+vstest round 2: as-predicted [3844 ms, at 14.1 s]
+    first stop: breakpoint at Probe121.Vstest.TheRun.Fails @ TheRun.cs:21
+    locals: expected = 3
+    after the clear, 8 exception stops: exception:FirstChance at Xunit.Assert.Equal @ EqualityAsserts.cs:154 x1; exception:CatchHandlerFound at Xunit.Assert.Equal @ EqualityAsserts.cs:154 x1; exception:FirstChance at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs x1; exception:CatchHandlerFound at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs x1; exception:FirstChance at System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw x2; exception:CatchHandlerFound at System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw x2
+    the end: processExited, unknown 
+    dotnet test exited 1, Failed: 1, Passed: 1
+    testhost gone
+    anomalies: none
+own round 2: as-predicted [2876 ms, at 17.0 s]
+    first stop: breakpoint at DrHook.Engine.IntegrationTests.AttachDisposeTest.AttachAndOwn_MtpTarget_BriefWork_NaturalExit @ AttachDisposeTest.cs:41
+    locals: targetExe
+    after the clear, 8 exception stops: exception:FirstChance at System.Threading.CancellationToken.ThrowOperationCanceledException x1; exception:CatchHandlerFound at System.Threading.CancellationToken.ThrowOperationCanceledException x1; exception:FirstChance at System.Threading.SemaphoreSlim.WaitCore x1; exception:CatchHandlerFound at System.Threading.SemaphoreSlim.WaitCore x1; exception:FirstChance at System.Runtime.CompilerServices.TaskAwaiter.ThrowForNonSuccess x1; exception:CatchHandlerFound at System.Runtime.CompilerServices.TaskAwaiter.ThrowForNonSuccess x1; exception:FirstChance at System.Threading.Tasks.Task.ThrowIfExceptional x1; exception:CatchHandlerFound at System.Threading.Tasks.Task.ThrowIfExceptional x1
+    the end: processExited, exited 0
+    report: failed 0, succeeded 1
+    anomalies: none
+    host gone
+mtp round 3: as-predicted [1331 ms, at 18.4 s]
+    first stop: breakpoint at Probe121.Mtp.TheRun.Fails @ TheRun.cs:22
+    locals: expected = 3
+    after the clear, 8 exception stops: exception:FirstChance at Microsoft.VisualStudio.TestTools.UnitTesting.Assert.ReportAssertFailed x1; exception:CatchHandlerFound at Microsoft.VisualStudio.TestTools.UnitTesting.Assert.ReportAssertFailed x1; exception:FirstChance at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs x1; exception:CatchHandlerFound at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs x1; exception:FirstChance at System.Runtime.CompilerServices.TaskAwaiter.ThrowForNonSuccess x1; exception:CatchHandlerFound at System.Runtime.CompilerServices.TaskAwaiter.ThrowForNonSuccess x1; exception:FirstChance at System.Threading.Tasks.Task.ThrowIfExceptional x1; exception:CatchHandlerFound at System.Threading.Tasks.Task.ThrowIfExceptional x1
+    the end: processExited, exited 2
+    report: failed 1, succeeded 1
+    anomalies: none
+    target gone
+vstest round 3: as-predicted [3772 ms, at 22.1 s]
+    first stop: breakpoint at Probe121.Vstest.TheRun.Fails @ TheRun.cs:21
+    locals: expected = 3
+    after the clear, 8 exception stops: exception:FirstChance at Xunit.Assert.Equal @ EqualityAsserts.cs:154 x1; exception:CatchHandlerFound at Xunit.Assert.Equal @ EqualityAsserts.cs:154 x1; exception:FirstChance at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs x1; exception:CatchHandlerFound at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs x1; exception:FirstChance at System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw x2; exception:CatchHandlerFound at System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw x2
+    the end: processExited, unknown 
+    dotnet test exited 1, Failed: 1, Passed: 1
+    testhost gone
+    anomalies: none
+own round 3: as-predicted [2849 ms, at 25.0 s]
+    first stop: breakpoint at DrHook.Engine.IntegrationTests.AttachDisposeTest.AttachAndOwn_MtpTarget_BriefWork_NaturalExit @ AttachDisposeTest.cs:41
+    locals: targetExe
+    after the clear, 8 exception stops: exception:FirstChance at System.Threading.CancellationToken.ThrowOperationCanceledException x1; exception:CatchHandlerFound at System.Threading.CancellationToken.ThrowOperationCanceledException x1; exception:FirstChance at System.Threading.SemaphoreSlim.WaitCore x1; exception:CatchHandlerFound at System.Threading.SemaphoreSlim.WaitCore x1; exception:FirstChance at System.Runtime.CompilerServices.TaskAwaiter.ThrowForNonSuccess x1; exception:CatchHandlerFound at System.Runtime.CompilerServices.TaskAwaiter.ThrowForNonSuccess x1; exception:FirstChance at System.Threading.Tasks.Task.ThrowIfExceptional x1; exception:CatchHandlerFound at System.Threading.Tasks.Task.ThrowIfExceptional x1
+    the end: processExited, exited 0
+    report: failed 0, succeeded 1
+    anomalies: none
+    host gone
+mtp round 4: as-predicted [1342 ms, at 26.3 s]
+    first stop: breakpoint at Probe121.Mtp.TheRun.Fails @ TheRun.cs:22
+    locals: expected = 3
+    after the clear, 8 exception stops: exception:FirstChance at Microsoft.VisualStudio.TestTools.UnitTesting.Assert.ReportAssertFailed x1; exception:CatchHandlerFound at Microsoft.VisualStudio.TestTools.UnitTesting.Assert.ReportAssertFailed x1; exception:FirstChance at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs x1; exception:CatchHandlerFound at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs x1; exception:FirstChance at System.Runtime.CompilerServices.TaskAwaiter.ThrowForNonSuccess x1; exception:CatchHandlerFound at System.Runtime.CompilerServices.TaskAwaiter.ThrowForNonSuccess x1; exception:FirstChance at System.Threading.Tasks.Task.ThrowIfExceptional x1; exception:CatchHandlerFound at System.Threading.Tasks.Task.ThrowIfExceptional x1
+    the end: processExited, exited 2
+    report: failed 1, succeeded 1
+    anomalies: none
+    target gone
+vstest round 4: as-predicted [3745 ms, at 30.1 s]
+    first stop: breakpoint at Probe121.Vstest.TheRun.Fails @ TheRun.cs:21
+    locals: expected = 3
+    after the clear, 8 exception stops: exception:FirstChance at Xunit.Assert.Equal @ EqualityAsserts.cs:154 x1; exception:CatchHandlerFound at Xunit.Assert.Equal @ EqualityAsserts.cs:154 x1; exception:FirstChance at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs x1; exception:CatchHandlerFound at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs x1; exception:FirstChance at System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw x2; exception:CatchHandlerFound at System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw x2
+    the end: processExited, unknown 
+    dotnet test exited 1, Failed: 1, Passed: 1
+    testhost gone
+    anomalies: none
+own round 4: as-predicted [2846 ms, at 32.9 s]
+    first stop: breakpoint at DrHook.Engine.IntegrationTests.AttachDisposeTest.AttachAndOwn_MtpTarget_BriefWork_NaturalExit @ AttachDisposeTest.cs:41
+    locals: targetExe
+    after the clear, 8 exception stops: exception:FirstChance at System.Threading.CancellationToken.ThrowOperationCanceledException x1; exception:CatchHandlerFound at System.Threading.CancellationToken.ThrowOperationCanceledException x1; exception:FirstChance at System.Threading.SemaphoreSlim.WaitCore x1; exception:CatchHandlerFound at System.Threading.SemaphoreSlim.WaitCore x1; exception:FirstChance at System.Runtime.CompilerServices.TaskAwaiter.ThrowForNonSuccess x1; exception:CatchHandlerFound at System.Runtime.CompilerServices.TaskAwaiter.ThrowForNonSuccess x1; exception:FirstChance at System.Threading.Tasks.Task.ThrowIfExceptional x1; exception:CatchHandlerFound at System.Threading.Tasks.Task.ThrowIfExceptional x1
+    the end: processExited, exited 0
+    report: failed 0, succeeded 1
+    anomalies: none
+    host gone
+mtp round 5: as-predicted [1315 ms, at 34.2 s]
+    first stop: breakpoint at Probe121.Mtp.TheRun.Fails @ TheRun.cs:22
+    locals: expected = 3
+    after the clear, 8 exception stops: exception:FirstChance at Microsoft.VisualStudio.TestTools.UnitTesting.Assert.ReportAssertFailed x1; exception:CatchHandlerFound at Microsoft.VisualStudio.TestTools.UnitTesting.Assert.ReportAssertFailed x1; exception:FirstChance at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs x1; exception:CatchHandlerFound at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs x1; exception:FirstChance at System.Runtime.CompilerServices.TaskAwaiter.ThrowForNonSuccess x1; exception:CatchHandlerFound at System.Runtime.CompilerServices.TaskAwaiter.ThrowForNonSuccess x1; exception:FirstChance at System.Threading.Tasks.Task.ThrowIfExceptional x1; exception:CatchHandlerFound at System.Threading.Tasks.Task.ThrowIfExceptional x1
+    the end: processExited, exited 2
+    report: failed 1, succeeded 1
+    anomalies: none
+    target gone
+vstest round 5: as-predicted [3782 ms, at 38.0 s]
+    first stop: breakpoint at Probe121.Vstest.TheRun.Fails @ TheRun.cs:21
+    locals: expected = 3
+    after the clear, 8 exception stops: exception:FirstChance at Xunit.Assert.Equal @ EqualityAsserts.cs:154 x1; exception:CatchHandlerFound at Xunit.Assert.Equal @ EqualityAsserts.cs:154 x1; exception:FirstChance at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs x1; exception:CatchHandlerFound at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs x1; exception:FirstChance at System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw x2; exception:CatchHandlerFound at System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw x2
+    the end: processExited, unknown 
+    dotnet test exited 1, Failed: 1, Passed: 1
+    testhost gone
+    anomalies: none
+own round 5: as-predicted [2819 ms, at 40.8 s]
+    first stop: breakpoint at DrHook.Engine.IntegrationTests.AttachDisposeTest.AttachAndOwn_MtpTarget_BriefWork_NaturalExit @ AttachDisposeTest.cs:41
+    locals: targetExe
+    after the clear, 8 exception stops: exception:FirstChance at System.Threading.CancellationToken.ThrowOperationCanceledException x1; exception:CatchHandlerFound at System.Threading.CancellationToken.ThrowOperationCanceledException x1; exception:FirstChance at System.Threading.SemaphoreSlim.WaitCore x1; exception:CatchHandlerFound at System.Threading.SemaphoreSlim.WaitCore x1; exception:FirstChance at System.Runtime.CompilerServices.TaskAwaiter.ThrowForNonSuccess x1; exception:CatchHandlerFound at System.Runtime.CompilerServices.TaskAwaiter.ThrowForNonSuccess x1; exception:FirstChance at System.Threading.Tasks.Task.ThrowIfExceptional x1; exception:CatchHandlerFound at System.Threading.Tasks.Task.ThrowIfExceptional x1
+    the end: processExited, exited 0
+    report: failed 0, succeeded 1
+    anomalies: none
+    host gone
+mtp round 6: as-predicted [1336 ms, at 42.2 s]
+    first stop: breakpoint at Probe121.Mtp.TheRun.Fails @ TheRun.cs:22
+    locals: expected = 3
+    after the clear, 8 exception stops: exception:FirstChance at Microsoft.VisualStudio.TestTools.UnitTesting.Assert.ReportAssertFailed x1; exception:CatchHandlerFound at Microsoft.VisualStudio.TestTools.UnitTesting.Assert.ReportAssertFailed x1; exception:FirstChance at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs x1; exception:CatchHandlerFound at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs x1; exception:FirstChance at System.Runtime.CompilerServices.TaskAwaiter.ThrowForNonSuccess x1; exception:CatchHandlerFound at System.Runtime.CompilerServices.TaskAwaiter.ThrowForNonSuccess x1; exception:FirstChance at System.Threading.Tasks.Task.ThrowIfExceptional x1; exception:CatchHandlerFound at System.Threading.Tasks.Task.ThrowIfExceptional x1
+    the end: processExited, exited 2
+    report: failed 1, succeeded 1
+    anomalies: none
+    target gone
+vstest round 6: as-predicted [3742 ms, at 45.9 s]
+    first stop: breakpoint at Probe121.Vstest.TheRun.Fails @ TheRun.cs:21
+    locals: expected = 3
+    after the clear, 8 exception stops: exception:FirstChance at Xunit.Assert.Equal @ EqualityAsserts.cs:154 x1; exception:CatchHandlerFound at Xunit.Assert.Equal @ EqualityAsserts.cs:154 x1; exception:FirstChance at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs x1; exception:CatchHandlerFound at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs x1; exception:FirstChance at System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw x2; exception:CatchHandlerFound at System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw x2
+    the end: processExited, unknown 
+    dotnet test exited 1, Failed: 1, Passed: 1
+    testhost gone
+    anomalies: none
+own round 6: as-predicted [2847 ms, at 48.8 s]
+    first stop: breakpoint at DrHook.Engine.IntegrationTests.AttachDisposeTest.AttachAndOwn_MtpTarget_BriefWork_NaturalExit @ AttachDisposeTest.cs:41
+    locals: targetExe
+    after the clear, 8 exception stops: exception:FirstChance at System.Threading.CancellationToken.ThrowOperationCanceledException x1; exception:CatchHandlerFound at System.Threading.CancellationToken.ThrowOperationCanceledException x1; exception:FirstChance at System.Threading.SemaphoreSlim.WaitCore x1; exception:CatchHandlerFound at System.Threading.SemaphoreSlim.WaitCore x1; exception:FirstChance at System.Runtime.CompilerServices.TaskAwaiter.ThrowForNonSuccess x1; exception:CatchHandlerFound at System.Runtime.CompilerServices.TaskAwaiter.ThrowForNonSuccess x1; exception:FirstChance at System.Threading.Tasks.Task.ThrowIfExceptional x1; exception:CatchHandlerFound at System.Threading.Tasks.Task.ThrowIfExceptional x1
+    the end: processExited, exited 0
+    report: failed 0, succeeded 1
+    anomalies: none
+    host gone
+mtp round 7: as-predicted [1334 ms, at 50.1 s]
+    first stop: breakpoint at Probe121.Mtp.TheRun.Fails @ TheRun.cs:22
+    locals: expected = 3
+    after the clear, 8 exception stops: exception:FirstChance at Microsoft.VisualStudio.TestTools.UnitTesting.Assert.ReportAssertFailed x1; exception:CatchHandlerFound at Microsoft.VisualStudio.TestTools.UnitTesting.Assert.ReportAssertFailed x1; exception:FirstChance at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs x1; exception:CatchHandlerFound at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs x1; exception:FirstChance at System.Runtime.CompilerServices.TaskAwaiter.ThrowForNonSuccess x1; exception:CatchHandlerFound at System.Runtime.CompilerServices.TaskAwaiter.ThrowForNonSuccess x1; exception:FirstChance at System.Threading.Tasks.Task.ThrowIfExceptional x1; exception:CatchHandlerFound at System.Threading.Tasks.Task.ThrowIfExceptional x1
+    the end: processExited, exited 2
+    report: failed 1, succeeded 1
+    anomalies: none
+    target gone
+vstest round 7: as-predicted [3788 ms, at 53.9 s]
+    first stop: breakpoint at Probe121.Vstest.TheRun.Fails @ TheRun.cs:21
+    locals: expected = 3
+    after the clear, 8 exception stops: exception:FirstChance at Xunit.Assert.Equal @ EqualityAsserts.cs:154 x1; exception:CatchHandlerFound at Xunit.Assert.Equal @ EqualityAsserts.cs:154 x1; exception:FirstChance at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs x1; exception:CatchHandlerFound at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs x1; exception:FirstChance at System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw x2; exception:CatchHandlerFound at System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw x2
+    the end: processExited, unknown 
+    dotnet test exited 1, Failed: 1, Passed: 1
+    testhost gone
+    anomalies: none
+own round 7: as-predicted [2853 ms, at 56.7 s]
+    first stop: breakpoint at DrHook.Engine.IntegrationTests.AttachDisposeTest.AttachAndOwn_MtpTarget_BriefWork_NaturalExit @ AttachDisposeTest.cs:41
+    locals: targetExe
+    after the clear, 8 exception stops: exception:FirstChance at System.Threading.CancellationToken.ThrowOperationCanceledException x1; exception:CatchHandlerFound at System.Threading.CancellationToken.ThrowOperationCanceledException x1; exception:FirstChance at System.Threading.SemaphoreSlim.WaitCore x1; exception:CatchHandlerFound at System.Threading.SemaphoreSlim.WaitCore x1; exception:FirstChance at System.Runtime.CompilerServices.TaskAwaiter.ThrowForNonSuccess x1; exception:CatchHandlerFound at System.Runtime.CompilerServices.TaskAwaiter.ThrowForNonSuccess x1; exception:FirstChance at System.Threading.Tasks.Task.ThrowIfExceptional x1; exception:CatchHandlerFound at System.Threading.Tasks.Task.ThrowIfExceptional x1
+    the end: processExited, exited 0
+    report: failed 0, succeeded 1
+    anomalies: none
+    host gone
+mtp round 8: as-predicted [1354 ms, at 58.1 s]
+    first stop: breakpoint at Probe121.Mtp.TheRun.Fails @ TheRun.cs:22
+    locals: expected = 3
+    after the clear, 8 exception stops: exception:FirstChance at Microsoft.VisualStudio.TestTools.UnitTesting.Assert.ReportAssertFailed x1; exception:CatchHandlerFound at Microsoft.VisualStudio.TestTools.UnitTesting.Assert.ReportAssertFailed x1; exception:FirstChance at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs x1; exception:CatchHandlerFound at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs x1; exception:FirstChance at System.Runtime.CompilerServices.TaskAwaiter.ThrowForNonSuccess x1; exception:CatchHandlerFound at System.Runtime.CompilerServices.TaskAwaiter.ThrowForNonSuccess x1; exception:FirstChance at System.Threading.Tasks.Task.ThrowIfExceptional x1; exception:CatchHandlerFound at System.Threading.Tasks.Task.ThrowIfExceptional x1
+    the end: processExited, exited 2
+    report: failed 1, succeeded 1
+    anomalies: none
+    target gone
+vstest round 8: as-predicted [3862 ms, at 61.9 s]
+    first stop: breakpoint at Probe121.Vstest.TheRun.Fails @ TheRun.cs:21
+    locals: expected = 3
+    after the clear, 8 exception stops: exception:FirstChance at Xunit.Assert.Equal @ EqualityAsserts.cs:154 x1; exception:CatchHandlerFound at Xunit.Assert.Equal @ EqualityAsserts.cs:154 x1; exception:FirstChance at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs x1; exception:CatchHandlerFound at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs x1; exception:FirstChance at System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw x2; exception:CatchHandlerFound at System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw x2
+    the end: processExited, unknown 
+    dotnet test exited 1, Failed: 1, Passed: 1
+    testhost gone
+    anomalies: none
+own round 8: as-predicted [2848 ms, at 64.8 s]
+    first stop: breakpoint at DrHook.Engine.IntegrationTests.AttachDisposeTest.AttachAndOwn_MtpTarget_BriefWork_NaturalExit @ AttachDisposeTest.cs:41
+    locals: targetExe
+    after the clear, 8 exception stops: exception:FirstChance at System.Threading.CancellationToken.ThrowOperationCanceledException x1; exception:CatchHandlerFound at System.Threading.CancellationToken.ThrowOperationCanceledException x1; exception:FirstChance at System.Threading.SemaphoreSlim.WaitCore x1; exception:CatchHandlerFound at System.Threading.SemaphoreSlim.WaitCore x1; exception:FirstChance at System.Runtime.CompilerServices.TaskAwaiter.ThrowForNonSuccess x1; exception:CatchHandlerFound at System.Runtime.CompilerServices.TaskAwaiter.ThrowForNonSuccess x1; exception:FirstChance at System.Threading.Tasks.Task.ThrowIfExceptional x1; exception:CatchHandlerFound at System.Threading.Tasks.Task.ThrowIfExceptional x1
+    the end: processExited, exited 0
+    report: failed 0, succeeded 1
+    anomalies: none
+    host gone
+mtp round 9: as-predicted [1310 ms, at 66.1 s]
+    first stop: breakpoint at Probe121.Mtp.TheRun.Fails @ TheRun.cs:22
+    locals: expected = 3
+    after the clear, 8 exception stops: exception:FirstChance at Microsoft.VisualStudio.TestTools.UnitTesting.Assert.ReportAssertFailed x1; exception:CatchHandlerFound at Microsoft.VisualStudio.TestTools.UnitTesting.Assert.ReportAssertFailed x1; exception:FirstChance at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs x1; exception:CatchHandlerFound at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs x1; exception:FirstChance at System.Runtime.CompilerServices.TaskAwaiter.ThrowForNonSuccess x1; exception:CatchHandlerFound at System.Runtime.CompilerServices.TaskAwaiter.ThrowForNonSuccess x1; exception:FirstChance at System.Threading.Tasks.Task.ThrowIfExceptional x1; exception:CatchHandlerFound at System.Threading.Tasks.Task.ThrowIfExceptional x1
+    the end: processExited, exited 2
+    report: failed 1, succeeded 1
+    anomalies: none
+    target gone
+vstest round 9: as-predicted [3860 ms, at 70.0 s]
+    first stop: breakpoint at Probe121.Vstest.TheRun.Fails @ TheRun.cs:21
+    locals: expected = 3
+    after the clear, 8 exception stops: exception:FirstChance at Xunit.Assert.Equal @ EqualityAsserts.cs:154 x1; exception:CatchHandlerFound at Xunit.Assert.Equal @ EqualityAsserts.cs:154 x1; exception:FirstChance at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs x1; exception:CatchHandlerFound at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs x1; exception:FirstChance at System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw x2; exception:CatchHandlerFound at System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw x2
+    the end: processExited, unknown 
+    dotnet test exited 1, Failed: 1, Passed: 1
+    testhost gone
+    anomalies: none
+own round 9: as-predicted [2882 ms, at 72.8 s]
+    first stop: breakpoint at DrHook.Engine.IntegrationTests.AttachDisposeTest.AttachAndOwn_MtpTarget_BriefWork_NaturalExit @ AttachDisposeTest.cs:41
+    locals: targetExe
+    after the clear, 8 exception stops: exception:FirstChance at System.Threading.CancellationToken.ThrowOperationCanceledException x1; exception:CatchHandlerFound at System.Threading.CancellationToken.ThrowOperationCanceledException x1; exception:FirstChance at System.Threading.SemaphoreSlim.WaitCore x1; exception:CatchHandlerFound at System.Threading.SemaphoreSlim.WaitCore x1; exception:FirstChance at System.Runtime.CompilerServices.TaskAwaiter.ThrowForNonSuccess x1; exception:CatchHandlerFound at System.Runtime.CompilerServices.TaskAwaiter.ThrowForNonSuccess x1; exception:FirstChance at System.Threading.Tasks.Task.ThrowIfExceptional x1; exception:CatchHandlerFound at System.Threading.Tasks.Task.ThrowIfExceptional x1
+    the end: processExited, exited 0
+    report: failed 0, succeeded 1
+    anomalies: none
+    host gone
+mtp round 10: as-predicted [1328 ms, at 74.2 s]
+    first stop: breakpoint at Probe121.Mtp.TheRun.Fails @ TheRun.cs:22
+    locals: expected = 3
+    after the clear, 8 exception stops: exception:FirstChance at Microsoft.VisualStudio.TestTools.UnitTesting.Assert.ReportAssertFailed x1; exception:CatchHandlerFound at Microsoft.VisualStudio.TestTools.UnitTesting.Assert.ReportAssertFailed x1; exception:FirstChance at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs x1; exception:CatchHandlerFound at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs x1; exception:FirstChance at System.Runtime.CompilerServices.TaskAwaiter.ThrowForNonSuccess x1; exception:CatchHandlerFound at System.Runtime.CompilerServices.TaskAwaiter.ThrowForNonSuccess x1; exception:FirstChance at System.Threading.Tasks.Task.ThrowIfExceptional x1; exception:CatchHandlerFound at System.Threading.Tasks.Task.ThrowIfExceptional x1
+    the end: processExited, exited 2
+    report: failed 1, succeeded 1
+    anomalies: none
+    target gone
+vstest round 10: as-predicted [3776 ms, at 78.0 s]
+    first stop: breakpoint at Probe121.Vstest.TheRun.Fails @ TheRun.cs:21
+    locals: expected = 3
+    after the clear, 8 exception stops: exception:FirstChance at Xunit.Assert.Equal @ EqualityAsserts.cs:154 x1; exception:CatchHandlerFound at Xunit.Assert.Equal @ EqualityAsserts.cs:154 x1; exception:FirstChance at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs x1; exception:CatchHandlerFound at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs x1; exception:FirstChance at System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw x2; exception:CatchHandlerFound at System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw x2
+    the end: processExited, unknown 
+    dotnet test exited 1, Failed: 1, Passed: 1
+    testhost gone
+    anomalies: none
+own round 10: as-predicted [2902 ms, at 80.9 s]
+    first stop: breakpoint at DrHook.Engine.IntegrationTests.AttachDisposeTest.AttachAndOwn_MtpTarget_BriefWork_NaturalExit @ AttachDisposeTest.cs:41
+    locals: targetExe
+    after the clear, 8 exception stops: exception:FirstChance at System.Threading.CancellationToken.ThrowOperationCanceledException x1; exception:CatchHandlerFound at System.Threading.CancellationToken.ThrowOperationCanceledException x1; exception:FirstChance at System.Threading.SemaphoreSlim.WaitCore x1; exception:CatchHandlerFound at System.Threading.SemaphoreSlim.WaitCore x1; exception:FirstChance at System.Runtime.CompilerServices.TaskAwaiter.ThrowForNonSuccess x1; exception:CatchHandlerFound at System.Runtime.CompilerServices.TaskAwaiter.ThrowForNonSuccess x1; exception:FirstChance at System.Threading.Tasks.Task.ThrowIfExceptional x1; exception:CatchHandlerFound at System.Threading.Tasks.Task.ThrowIfExceptional x1
+    the end: processExited, exited 0
+    report: failed 0, succeeded 1
+    anomalies: none
+    host gone
+drhook-mcp exited, code 0
+mtp: as-predicted 10; exception stops after the clear: 8 to 8 per session
+vstest: as-predicted 10; exception stops after the clear: 8 to 8 per session
+own: as-predicted 10; exception stops after the clear: 8 to 8 per session
+81 s in all
+RESULT(0): confirmed — every session of every scenario as predicted (see the header)

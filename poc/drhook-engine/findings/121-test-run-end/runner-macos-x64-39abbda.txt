@@ -1,0 +1,224 @@
+platform: macOS 26.6.1 X64, probe .NET 10.0.15
+drhook-mcp: dotnet exec /Users/runner/work/sky-omega/sky-omega/src/DrHook.Mcp/bin/Debug/net10.0/drhook-mcp.dll
+breaks: mtp /Users/runner/work/sky-omega/sky-omega/poc/drhook-engine/121-test-run-end/Mtp/TheRun.cs:22; vstest /Users/runner/work/sky-omega/sky-omega/poc/drhook-engine/121-test-run-end/Vstest/TheRun.cs:21; own /Users/runner/work/sky-omega/sky-omega/tests/DrHook.Engine.IntegrationTests/AttachDisposeTest.cs:41
+drhook-mcp pid 3629, serverInfo {"name":"drhook-mcp","version":"1.9.0\u002B39abbda76b24d9c2997accc949cb8b2617af436c"}
+mtp round 1: as-predicted [4782 ms, at 4.8 s]
+    first stop: breakpoint at Probe121.Mtp.TheRun.Fails @ TheRun.cs:22
+    locals: expected = 3
+    after the clear, 8 exception stops: exception:FirstChance at Microsoft.VisualStudio.TestTools.UnitTesting.Assert.ReportAssertFailed x1; exception:CatchHandlerFound at Microsoft.VisualStudio.TestTools.UnitTesting.Assert.ReportAssertFailed x1; exception:FirstChance at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs x1; exception:CatchHandlerFound at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs x1; exception:FirstChance at System.Runtime.CompilerServices.TaskAwaiter.ThrowForNonSuccess x1; exception:CatchHandlerFound at System.Runtime.CompilerServices.TaskAwaiter.ThrowForNonSuccess x1; exception:FirstChance at System.Threading.Tasks.Task.ThrowIfExceptional x1; exception:CatchHandlerFound at System.Threading.Tasks.Task.ThrowIfExceptional x1
+    the end: processExited, exited 2
+    report: failed 1, succeeded 1
+    anomalies: none
+    target gone
+vstest round 1: as-predicted [5930 ms, at 10.7 s]
+    first stop: breakpoint at Probe121.Vstest.TheRun.Fails @ TheRun.cs:21
+    locals: expected = 3
+    after the clear, 8 exception stops: exception:FirstChance at Xunit.Assert.Equal @ EqualityAsserts.cs:154 x1; exception:CatchHandlerFound at Xunit.Assert.Equal @ EqualityAsserts.cs:154 x1; exception:FirstChance at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs x1; exception:CatchHandlerFound at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs x1; exception:FirstChance at System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw x2; exception:CatchHandlerFound at System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw x2
+    the end: processExited, unknown 
+    dotnet test exited 1, Failed: 1, Passed: 1
+    testhost gone
+    anomalies: none
+own round 1: deviated [126617 ms, at 137.3 s]
+    first stop: breakpoint at DrHook.Engine.IntegrationTests.AttachDisposeTest.AttachAndOwn_MtpTarget_BriefWork_NaturalExit @ AttachDisposeTest.cs:41
+    locals: targetExe
+    after the clear, 12 exception stops: exception:FirstChance at AwaitableSocketAsyncEventArgs.ThrowException x1; exception:CatchHandlerFound at AwaitableSocketAsyncEventArgs.ThrowException x1; exception:FirstChance at System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw x2; exception:CatchHandlerFound at System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw x2; exception:FirstChance at <ReadAsyncInternal>d__172`1.MoveNext x1; exception:CatchHandlerFound at <ReadAsyncInternal>d__172`1.MoveNext x1; exception:FirstChance at System.Runtime.CompilerServices.TaskAwaiter.ThrowForNonSuccess x1; exception:CatchHandlerFound at System.Runtime.CompilerServices.TaskAwaiter.ThrowForNonSuccess x1; exception:FirstChance at System.Threading.Tasks.Task.ThrowIfExceptional x1; exception:CatchHandlerFound at System.Threading.Tasks.Task.ThrowIfExceptional x1
+    the end: processExited, exited 2
+    stop: {"status":"error","message":"No active stepping session."}
+    report missing: timed out after 120000ms | [m | [31mTest run summary: Failed![90m - [m/Users/runner/work/sky-omega/sky-omega/tests/DrHook.Engine.IntegrationTests/bin/Debug/net10.0/DrHook.Engine.IntegrationTests.dll (net10.0|x64) | [m  total: 1 | [31m  failed: 1 | [m  succeeded: 0 |   skipped: 0 |   duration: 2m 01s 217ms | 
+    anomalies: none
+    host gone
+mtp round 2: deviated [31322 ms, at 168.7 s]
+    first stop:  at 
+    then:  at 
+    stop: {"status":"error","message":"No active stepping session."}
+    report missing: 
+    anomalies: WorkerSuspected: the debugger worker (pid 5987) running drhook_launch: its debugger work in drhook_launch had run for 30.4 s, past 30 s, WorkerDiscarded: the debugger worker (pid 5987) running drhook_launch was discarded: suspected: its debugger work in drhook_launch had run for 30.4 s, past 30 s
+    target gone
+vstest round 2: deviated [93090 ms, at 261.8 s]
+    first stop:  at 
+    then:  at 
+    stop: {"status":"error","message":"No active stepping session."}
+    dotnet test still running 60 s after the session; ended with its process tree
+    testhost 6610 still alive; ended
+    anomalies: WorkerSuspected: the debugger worker (pid 6611) running drhook_attach: its debugger work in drhook_attach had run for 30.4 s, past 30 s, WorkerDiscarded: the debugger worker (pid 6611) running drhook_attach was discarded: suspected: its debugger work in drhook_attach had run for 30.4 s, past 30 s
+own round 2: deviated [30635 ms, at 292.4 s]
+    first stop:  at 
+    then:  at 
+    stop: {"status":"error","message":"No active stepping session."}
+    report missing: 
+    anomalies: WorkerSuspected: the debugger worker (pid 8219) running drhook_launch: its debugger work in drhook_launch had run for 30.3 s, past 30 s, WorkerDiscarded: the debugger worker (pid 8219) running drhook_launch was discarded: suspected: its debugger work in drhook_launch had run for 30.3 s, past 30 s
+    host gone
+mtp round 3: deviated [30698 ms, at 323.1 s]
+    first stop:  at 
+    then:  at 
+    stop: {"status":"error","message":"No active stepping session."}
+    report missing: 
+    anomalies: WorkerSuspected: the debugger worker (pid 8756) running drhook_launch: its debugger work in drhook_launch had run for 30.5 s, past 30 s, WorkerDiscarded: the debugger worker (pid 8756) running drhook_launch was discarded: suspected: its debugger work in drhook_launch had run for 30.5 s, past 30 s
+    target gone
+vstest round 3: deviated [91575 ms, at 414.7 s]
+    first stop:  at 
+    then:  at 
+    stop: {"status":"error","message":"No active stepping session."}
+    dotnet test still running 60 s after the session; ended with its process tree
+    testhost 9236 still alive; ended
+    anomalies: WorkerSuspected: the debugger worker (pid 9237) running drhook_attach: its debugger work in drhook_attach had run for 30.4 s, past 30 s, WorkerDiscarded: the debugger worker (pid 9237) running drhook_attach was discarded: suspected: its debugger work in drhook_attach had run for 30.4 s, past 30 s
+own round 3: deviated [30421 ms, at 445.1 s]
+    first stop:  at 
+    then:  at 
+    stop: {"status":"error","message":"No active stepping session."}
+    report missing: 
+    anomalies: WorkerSuspected: the debugger worker (pid 10627) running drhook_launch: its debugger work in drhook_launch had run for 30.2 s, past 30 s, WorkerDiscarded: the debugger worker (pid 10627) running drhook_launch was discarded: suspected: its debugger work in drhook_launch had run for 30.2 s, past 30 s
+    host gone
+mtp round 4: deviated [30684 ms, at 475.8 s]
+    first stop:  at 
+    then:  at 
+    stop: {"status":"error","message":"No active stepping session."}
+    report missing: 
+    anomalies: WorkerSuspected: the debugger worker (pid 11191) running drhook_launch: its debugger work in drhook_launch had run for 30.5 s, past 30 s, WorkerDiscarded: the debugger worker (pid 11191) running drhook_launch was discarded: suspected: its debugger work in drhook_launch had run for 30.5 s, past 30 s
+    target gone
+vstest round 4: deviated [91277 ms, at 567.0 s]
+    first stop:  at 
+    then:  at 
+    stop: {"status":"error","message":"No active stepping session."}
+    dotnet test still running 60 s after the session; ended with its process tree
+    testhost 11685 still alive; ended
+    anomalies: WorkerSuspected: the debugger worker (pid 11686) running drhook_attach: its debugger work in drhook_attach had run for 30.2 s, past 30 s, WorkerDiscarded: the debugger worker (pid 11686) running drhook_attach was discarded: suspected: its debugger work in drhook_attach had run for 30.2 s, past 30 s
+own round 4: deviated [31044 ms, at 598.1 s]
+    first stop:  at 
+    then:  at 
+    stop: {"status":"error","message":"No active stepping session."}
+    report missing: 
+    anomalies: WorkerSuspected: the debugger worker (pid 13261) running drhook_launch: its debugger work in drhook_launch had run for 30.6 s, past 30 s, WorkerDiscarded: the debugger worker (pid 13261) running drhook_launch was discarded: suspected: its debugger work in drhook_launch had run for 30.6 s, past 30 s
+    host gone
+mtp round 5: deviated [30657 ms, at 628.7 s]
+    first stop:  at 
+    then:  at 
+    stop: {"status":"error","message":"No active stepping session."}
+    report missing: 
+    anomalies: WorkerSuspected: the debugger worker (pid 13684) running drhook_launch: its debugger work in drhook_launch had run for 30.4 s, past 30 s, WorkerDiscarded: the debugger worker (pid 13684) running drhook_launch was discarded: suspected: its debugger work in drhook_launch had run for 30.4 s, past 30 s
+    target gone
+vstest round 5: deviated [92752 ms, at 721.5 s]
+    first stop:  at 
+    then:  at 
+    stop: {"status":"error","message":"No active stepping session."}
+    dotnet test still running 60 s after the session; ended with its process tree
+    testhost 14102 still alive; ended
+    anomalies: WorkerSuspected: the debugger worker (pid 14105) running drhook_attach: its debugger work in drhook_attach had run for 30.4 s, past 30 s, WorkerDiscarded: the debugger worker (pid 14105) running drhook_attach was discarded: suspected: its debugger work in drhook_attach had run for 30.4 s, past 30 s
+own round 5: deviated [30790 ms, at 752.3 s]
+    first stop:  at 
+    then:  at 
+    stop: {"status":"error","message":"No active stepping session."}
+    report missing: 
+    anomalies: WorkerSuspected: the debugger worker (pid 15608) running drhook_launch: its debugger work in drhook_launch had run for 30.5 s, past 30 s, WorkerDiscarded: the debugger worker (pid 15608) running drhook_launch was discarded: suspected: its debugger work in drhook_launch had run for 30.5 s, past 30 s
+    host gone
+mtp round 6: deviated [30434 ms, at 782.7 s]
+    first stop:  at 
+    then:  at 
+    stop: {"status":"error","message":"No active stepping session."}
+    report missing: 
+    anomalies: WorkerSuspected: the debugger worker (pid 16052) running drhook_launch: its debugger work in drhook_launch had run for 30.2 s, past 30 s, WorkerDiscarded: the debugger worker (pid 16052) running drhook_launch was discarded: suspected: its debugger work in drhook_launch had run for 30.2 s, past 30 s
+    target gone
+vstest round 6: deviated [92290 ms, at 875.0 s]
+    first stop:  at 
+    then:  at 
+    stop: {"status":"error","message":"No active stepping session."}
+    dotnet test still running 60 s after the session; ended with its process tree
+    testhost 16568 still alive; ended
+    anomalies: WorkerSuspected: the debugger worker (pid 16571) running drhook_attach: its debugger work in drhook_attach had run for 30.4 s, past 30 s, WorkerDiscarded: the debugger worker (pid 16571) running drhook_attach was discarded: suspected: its debugger work in drhook_attach had run for 30.4 s, past 30 s
+own round 6: deviated [30822 ms, at 905.8 s]
+    first stop:  at 
+    then:  at 
+    stop: {"status":"error","message":"No active stepping session."}
+    report missing: 
+    anomalies: WorkerSuspected: the debugger worker (pid 17965) running drhook_launch: its debugger work in drhook_launch had run for 30.6 s, past 30 s, WorkerDiscarded: the debugger worker (pid 17965) running drhook_launch was discarded: suspected: its debugger work in drhook_launch had run for 30.6 s, past 30 s
+    host gone
+mtp round 7: deviated [30751 ms, at 936.6 s]
+    first stop:  at 
+    then:  at 
+    stop: {"status":"error","message":"No active stepping session."}
+    report missing: 
+    anomalies: WorkerSuspected: the debugger worker (pid 18423) running drhook_launch: its debugger work in drhook_launch had run for 30.5 s, past 30 s, WorkerDiscarded: the debugger worker (pid 18423) running drhook_launch was discarded: suspected: its debugger work in drhook_launch had run for 30.5 s, past 30 s
+    target gone
+vstest round 7: deviated [92215 ms, at 1028.8 s]
+    first stop:  at 
+    then:  at 
+    stop: {"status":"error","message":"No active stepping session."}
+    dotnet test still running 60 s after the session; ended with its process tree
+    testhost 18960 still alive; ended
+    anomalies: WorkerSuspected: the debugger worker (pid 18961) running drhook_attach: its debugger work in drhook_attach had run for 30.5 s, past 30 s, WorkerDiscarded: the debugger worker (pid 18961) running drhook_attach was discarded: suspected: its debugger work in drhook_attach had run for 30.5 s, past 30 s
+own round 7: deviated [30587 ms, at 1059.4 s]
+    first stop:  at 
+    then:  at 
+    stop: {"status":"error","message":"No active stepping session."}
+    report missing: 
+    anomalies: WorkerSuspected: the debugger worker (pid 20299) running drhook_launch: its debugger work in drhook_launch had run for 30.3 s, past 30 s, WorkerDiscarded: the debugger worker (pid 20299) running drhook_launch was discarded: suspected: its debugger work in drhook_launch had run for 30.3 s, past 30 s
+    host gone
+mtp round 8: deviated [31014 ms, at 1090.4 s]
+    first stop:  at 
+    then:  at 
+    stop: {"status":"error","message":"No active stepping session."}
+    report missing: 
+    anomalies: WorkerSuspected: the debugger worker (pid 20768) running drhook_launch: its debugger work in drhook_launch had run for 30.5 s, past 30 s, WorkerDiscarded: the debugger worker (pid 20768) running drhook_launch was discarded: suspected: its debugger work in drhook_launch had run for 30.5 s, past 30 s
+    target gone
+vstest round 8: deviated [92308 ms, at 1182.7 s]
+    first stop:  at 
+    then:  at 
+    stop: {"status":"error","message":"No active stepping session."}
+    dotnet test still running 60 s after the session; ended with its process tree
+    testhost 21319 still alive; ended
+    anomalies: WorkerSuspected: the debugger worker (pid 21320) running drhook_attach: its debugger work in drhook_attach had run for 30.3 s, past 30 s, WorkerDiscarded: the debugger worker (pid 21320) running drhook_attach was discarded: suspected: its debugger work in drhook_attach had run for 30.3 s, past 30 s
+own round 8: deviated [30721 ms, at 1213.4 s]
+    first stop:  at 
+    then:  at 
+    stop: {"status":"error","message":"No active stepping session."}
+    report missing: 
+    anomalies: WorkerSuspected: the debugger worker (pid 22716) running drhook_launch: its debugger work in drhook_launch had run for 30.5 s, past 30 s, WorkerDiscarded: the debugger worker (pid 22716) running drhook_launch was discarded: suspected: its debugger work in drhook_launch had run for 30.5 s, past 30 s
+    host gone
+mtp round 9: deviated [30629 ms, at 1244.1 s]
+    first stop:  at 
+    then:  at 
+    stop: {"status":"error","message":"No active stepping session."}
+    report missing: 
+    anomalies: WorkerSuspected: the debugger worker (pid 23288) running drhook_launch: its debugger work in drhook_launch had run for 30.4 s, past 30 s, WorkerDiscarded: the debugger worker (pid 23288) running drhook_launch was discarded: suspected: its debugger work in drhook_launch had run for 30.4 s, past 30 s
+    target gone
+vstest round 9: deviated [91592 ms, at 1335.7 s]
+    first stop:  at 
+    then:  at 
+    stop: {"status":"error","message":"No active stepping session."}
+    dotnet test still running 60 s after the session; ended with its process tree
+    testhost 23798 still alive; ended
+    anomalies: WorkerSuspected: the debugger worker (pid 23799) running drhook_attach: its debugger work in drhook_attach had run for 30.4 s, past 30 s, WorkerDiscarded: the debugger worker (pid 23799) running drhook_attach was discarded: suspected: its debugger work in drhook_attach had run for 30.4 s, past 30 s
+own round 9: deviated [30771 ms, at 1366.4 s]
+    first stop:  at 
+    then:  at 
+    stop: {"status":"error","message":"No active stepping session."}
+    report missing: 
+    anomalies: WorkerSuspected: the debugger worker (pid 25270) running drhook_launch: its debugger work in drhook_launch had run for 30.6 s, past 30 s, WorkerDiscarded: the debugger worker (pid 25270) running drhook_launch was discarded: suspected: its debugger work in drhook_launch had run for 30.6 s, past 30 s
+    host gone
+mtp round 10: deviated [30745 ms, at 1397.2 s]
+    first stop:  at 
+    then:  at 
+    stop: {"status":"error","message":"No active stepping session."}
+    report missing: 
+    anomalies: WorkerSuspected: the debugger worker (pid 25852) running drhook_launch: its debugger work in drhook_launch had run for 30.6 s, past 30 s, WorkerDiscarded: the debugger worker (pid 25852) running drhook_launch was discarded: suspected: its debugger work in drhook_launch had run for 30.6 s, past 30 s
+    target gone
+vstest round 10: deviated [91445 ms, at 1488.6 s]
+    first stop:  at 
+    then:  at 
+    stop: {"status":"error","message":"No active stepping session."}
+    dotnet test still running 60 s after the session; ended with its process tree
+    testhost 26367 still alive; ended
+    anomalies: WorkerSuspected: the debugger worker (pid 26368) running drhook_attach: its debugger work in drhook_attach had run for 30.4 s, past 30 s, WorkerDiscarded: the debugger worker (pid 26368) running drhook_attach was discarded: suspected: its debugger work in drhook_attach had run for 30.4 s, past 30 s
+own round 10: deviated [30722 ms, at 1519.3 s]
+    first stop:  at 
+    then:  at 
+    stop: {"status":"error","message":"No active stepping session."}
+    report missing: 
+    anomalies: WorkerSuspected: the debugger worker (pid 27989) running drhook_launch: its debugger work in drhook_launch had run for 30.5 s, past 30 s, WorkerDiscarded: the debugger worker (pid 27989) running drhook_launch was discarded: suspected: its debugger work in drhook_launch had run for 30.5 s, past 30 s
+    host gone
+drhook-mcp exited, code 0
+mtp: as-predicted 1; deviated 9; exception stops after the clear: 8 to 8 per session
+vstest: as-predicted 1; deviated 9; exception stops after the clear: 8 to 8 per session
+own: deviated 10; exception stops after the clear: 12 to 12 per session
+1520 s in all
+RESULT(1): not confirmed as stated (see the sessions above)

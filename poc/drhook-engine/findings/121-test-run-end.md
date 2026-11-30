@@ -5,8 +5,9 @@
 .NET 10.0.14 in `~/.dotnet`) and omega-windows (Windows 11 26200 arm64, .NET 10.0.15) at `deb6bda`, and elite (Ubuntu 26.04.1 x64, Microsoft's .NET 10.0.13) at `7c91d6d`, which only adds
 `PublishAot=false` to the probe ([elite](#elite)).
 20 rounds of the three scenarios on each, 60 sessions; RESULT(0) on all four. drhook-mcp was built at the probe's
-commit, whose DrHook source is `17737f9`'s. Not run yet: the six runners (`38011ba` adds the probe to
-`drhook-probe.yml`).
+commit, whose DrHook source is `17737f9`'s. On the six runners at `39abbda`, 10 rounds (CI run 46345472604,
+2026-11-30): RESULT(0) on five, 30 of 30 each; on macOS x64, after round 1's own-host session hung inside its own test,
+no later session could launch or attach within drhook-mcp's 30 s bound ([On the runners](#on-the-runners-2026-11-30)).
 
 ## Why
 
@@ -121,6 +122,39 @@ So "continue to the end" took 9 continues in each session here, and 17 in those 
 - `drhook_break_clear` clears the exception filters too, so after it the session is back to stopping at every phase of
   every exception. Clearing the breakpoints can thus make a session stop more often, not less.
 
+## On the runners (2026-11-30)
+
+Probe 121 at `39abbda`, 10 rounds of the three scenarios, on the six GitHub runners (CI run 46345472604,
+`drhook-probe.yml`, .NET 10.0.15):
+
+| | Linux x64 | Linux arm64 | macOS x64 | macOS arm64 | Windows x64 | Windows arm64 |
+|---|---|---|---|---|---|---|
+| result | RESULT(0) | RESULT(0) | RESULT(1); the job ran to its 30 min limit | RESULT(0) | RESULT(0) | RESULT(0) |
+| sessions as predicted | 30 of 30 | 30 of 30 | 2 of 30 | 30 of 30 | 30 of 30 | 30 of 30 |
+| exception stops after the clear | 8; own 8 to 16 | 8 | 8; own 12 | 8 | 8 | 8 |
+
+**On macOS x64, nothing after round 1's own-host session could start.**
+- Round 1's mtp and vstest sessions were as predicted.
+- Its own-host session stopped at the breakpoint and read the local. After the clear, the host's run ended, exit 2, after
+  12 exception stops: among them failed socket reads in the host's test platform (`AwaitableSocketAsyncEventArgs`,
+  `ReadAsyncInternal`).
+  - The host's test had failed: "timed out after 120000ms". Its inner DrHook session, attaching to an MTP target of
+    its own under the outer debugger, did not finish in 120 s.
+  - On the four machines and the other five runners, that inner session passed 120 of 120.
+- **Every later session failed, 27 of 27, the same way.** Its worker's `drhook_launch` or `drhook_attach` had run 30.4
+  to 30.6 s when drhook-mcp suspected the worker and discarded it (`WorkerSuspected`, `WorkerDiscarded`, as 6.8
+  decides).
+  - The next session's fresh worker failed the same way, whatever the target: the MTP target, the VSTest testhost, or
+    the own host.
+  - drhook-mcp itself went on answering every request, and ended when its stdin closed.
+  - The VSTest runs then waited for a debugger. Each was ended by the probe 60 s after its session, and each testhost
+    was ended by pid.
+- So something outlived round 1 outside drhook-mcp and outside any worker, and kept every new worker from launching or
+  attaching on that runner. What it was is not in the record:
+  - neither the probe nor drhook-mcp reads the processes left on the machine or the debugger's files there;
+  - drhook-mcp's stderr has only its request log.
+- The other runners, Linux x64 and Windows x64 among them, did not show it.
+
 ## What this establishes
 
 - On macOS arm64, Linux arm64, Windows arm64 and Linux x64 (elite), 6.1's end for a test run ends the run by itself and
@@ -132,7 +166,11 @@ So "continue to the end" took 9 continues in each session here, and 17 in those 
 
 ## Not established
 
-- The runners, Linux x64 and macOS x64 among them.
+- ~~The runners, Linux x64 and macOS x64 among them.~~ Run 2026-11-30 (above): RESULT(0) on five.
+- What kept every new worker from launching or attaching on the macOS x64 runner after round 1's own-host session, and
+  whether that session's hang is its cause or another symptom. Also: what hung the inner session there, an attach of
+  DrHook.Engine under the outer debugger. Both macOS runners read a dotnet-hosted target directly (probe 102), and
+  macOS arm64 passed 30 of 30, so the read path alone does not explain it.
 - What other .NET debuggers stop at by default (Rider, Visual Studio, VS Code's C# debugger). Not read here; Rider is
   the reference for correctness (ADR-016, "DrHook as a debugger and as a debug target").
 - An MSTest or xunit timeout expiring while a test is held at a stop (ADR-016's scenario table: not established for
@@ -146,8 +184,14 @@ So "continue to the end" took 9 continues in each session here, and 17 in those 
    exception breakpoint is armed, and say so in DRHOOK.md and in the tools' descriptions. A crash's
    `Exception(Unhandled)` stop, which 6.1's crash row and finding 104 rely on, would stay. It changes what the tools do,
    so ADR-016 Step 7's update of DRHOOK.md and the descriptions would carry it.
-2. The runners: push `38011ba` and run `drhook-probe.yml` with `121-test-run-end`.
+2. ~~The runners.~~ Run 2026-11-30 (above). On macOS x64, next: the probe lists the processes left after each
+   session and the debugger's files in the temp directory, and takes the scenarios one at a time, so that a run without
+   the own-host session shows whether it is the trigger.
 3. ADR-016 6.1: the failing-test row's evidence, from this finding.
 
 Records: [omega](121-test-run-end/omega-deb6bda.txt), [omega-ubuntu](121-test-run-end/omega-ubuntu-deb6bda.txt),
-[omega-windows](121-test-run-end/omega-windows-deb6bda.txt), [elite](121-test-run-end/elite-7c91d6d.txt).
+[omega-windows](121-test-run-end/omega-windows-deb6bda.txt), [elite](121-test-run-end/elite-7c91d6d.txt); the runners:
+[Linux x64](121-test-run-end/runner-linux-x64-39abbda.txt), [Linux arm64](121-test-run-end/runner-linux-arm64-39abbda.txt),
+[macOS x64](121-test-run-end/runner-macos-x64-39abbda.txt), [macOS arm64](121-test-run-end/runner-macos-arm64-39abbda.txt),
+[Windows x64](121-test-run-end/runner-windows-x64-39abbda.txt),
+[Windows arm64](121-test-run-end/runner-windows-arm64-39abbda.txt).
