@@ -588,6 +588,9 @@ the value `0x8013134F` (that is `OBJECT_NEUTERED`; the right value is `0x8013130
 anomaly; debug pipes left after
 exit-at-detach on the Linux x64 runner; mscordbi's transport threads do not accumulate across sessions (finding 101's
 open question). Step 2's scenarios (launched targets, MTP and VSTest runs, DrHook's own test host) are not yet run.
+*The test-run scenarios, 2026-11-30* ([finding 121](../../../poc/drhook-engine/findings/121-test-run-end.md); probe 121
+through drhook-mcp): a failing test under MTP and under VSTest, and DrHook's own test host, ended by themselves and
+reported, and every next session started, 60 of 60 on each of omega, omega-ubuntu, omega-windows and elite.
 *The owned session end, 2026-11-16* ([finding 110](../../../poc/drhook-engine/findings/110-owned-teardown-signalled-an-attached-target.md)):
 finding 100's cascade was reproduced on demand on macbook (macOS arm64, Developer Mode off) by loading every core. In
 the integration suite its trigger was DrHook's own order: `drhook_stop` resumed a launched target with its breakpoints
@@ -1177,7 +1180,7 @@ Where an item names a measurement, that measurement comes before the part it bea
 | Scenario | The end | Evidence |
 |----------|--------------|----------|
 | Inspecting code being designed (launched) | it runs to its end; ended early, detach first, then the exit request (6.2) | a natural end left the debugger usable 760 of 760 (finding 102); detaching first, the integration suite hung 0 of 40 against 15 of 40 (finding 110) |
-| A failing test, under MTP or VSTest | remove the breakpoints and continue to the end of the run | not measured: Step 2's scenarios have not run |
+| A failing test, under MTP or VSTest | remove the breakpoints and continue to the end of the run | the run ended by itself and reported, through drhook-mcp, 240 of 240 sessions on four machines, MTP launched and VSTest's testhost attached, and DrHook's own test host too (finding 121, 2026-11-30). With no exception filter armed, every phase of every exception stops the session, so the end took 9 continues or more |
 | Attaching to a running program | detach and leave it running | after a detach the target ran on, 759 of 760 (finding 102) and 240 of 240 (finding 112); on Windows it stayed held 4 times (6.6). On Windows every detach closes one handle value in the target twice, and a handle the target made in between is lost (finding 119, 2026-11-24; observed in a handle trace 2026-11-28). Accepted (6.6) |
 | Diagnosing a hang | a snapshot first, then pause and inspect, then detach; a kill only as in 6.3 | — |
 | Catching a crash | end the session at the `Exception(Unhandled)` stop by default: detach, or for an owned target a kill while stopped. Continuing is the operator's choice, with its cost stated at the stop | ending at the stop was clean: 60 of 60 for FailFast, 80 of 80 for a stack overflow on our machines, 239 of 239 runs with a stop on CI (finding 104). Continued, the debugger hung on Unix in 26 of 120 launched and 32 of 120 attached runs, and in none of 80 on Windows |
@@ -1458,7 +1461,12 @@ not the default.
 
 **What these decisions rest on that is not measured yet** (each measured before the part it bears on is built):
 
-- Step 2's scenarios: a test run under MTP and under VSTest, and DrHook's own test host (6.1).
+- Step 2's scenarios: a test run under MTP and under VSTest, and DrHook's own test host (6.1). *Measured 2026-11-30*
+  ([finding 121](../../../poc/drhook-engine/findings/121-test-run-end.md)), through drhook-mcp, on omega, omega-ubuntu,
+  omega-windows and elite, 60 of 60 sessions each: every run ended by itself and reported, and the next session
+  started. Also found: with no exception filter armed, every phase of every exception stops the session, caught or
+  not, so "continue to the end" stopped 8 to 16 times per run. Nothing tells the operator; the default is for
+  Martin to decide. Not yet on the runners.
 - Probe 112's owned path, and `drhook_kill` itself (6.2, 6.3).
 - `S_FALSE` for `ControlCTrap` (6.4). Measured 2026-11-23 on omega-windows, 40 of 40 clean
   ([finding 112](../../../poc/drhook-engine/findings/112-cancellation.md#windows-with-drhook-answering-s_false-2026-11-23)),
