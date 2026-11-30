@@ -1232,7 +1232,12 @@ not the default.
     lost the debugger. A polite request is `drhook_stop`'s path (6.2).
   - Abandon is journaled before it acts (6.9) and checks the target's identity, its ID and start time.
   - The stop bound is set from measurement.
-- **Not measured.** Abandon itself (probe 112 did not call it); a stop-then-kill of a flooding target.
+- **Not measured.** Abandon itself (probe 112 did not call it); a stop-then-kill of a flooding target. *Measured
+  2026-11-30* ([finding 122](../../../poc/drhook-engine/findings/122-owned-end.md), probe 122 through drhook-mcp): every
+  `drhook_kill` of a launched flooding target, running or held at a breakpoint, was `killedWhile: stopped`, 80 of 80
+  on omega, omega-ubuntu, omega-windows and elite, in 0.33 to 0.61 s, and no handler of the target ran. Each kill
+  also reported a `WorkerSilentBreak`, which is not a fault: `Dispose` closes the pump of a dead target without
+  continuing its parked stop (finding 105), and the parked worker reports the stop as lost.
 
 **6.4 — Windows: the exit request, and the answer to `ControlCTrap`.**
 
@@ -1467,7 +1472,13 @@ not the default.
   started. Also found: with no exception filter armed, every phase of every exception stops the session, caught or
   not, so "continue to the end" stopped 8 to 16 times per run. Nothing tells the operator; the default is for
   Martin to decide. Not yet on the runners.
-- Probe 112's owned path, and `drhook_kill` itself (6.2, 6.3).
+- Probe 112's owned path, and `drhook_kill` itself (6.2, 6.3). *Measured 2026-11-30*
+  ([finding 122](../../../poc/drhook-engine/findings/122-owned-end.md)), through drhook-mcp, on omega, omega-ubuntu,
+  omega-windows and elite, 90 of 90 sessions each. `drhook_stop` of a launched target, running or held at a
+  breakpoint, detached and then asked it to exit; a handler's clean exit, the default's abrupt one and a Generic
+  Host's stop were each reported as they happened. A target that refused was left running at 2.0 to 2.1 s, with
+  `TargetStuckAtDispose`, and `drhook_kill` without a session ended it. `drhook_kill` stopped the target before the
+  kill every time (6.3, above). Not yet on the runners.
 - `S_FALSE` for `ControlCTrap` (6.4). Measured 2026-11-23 on omega-windows, 40 of 40 clean
   ([finding 112](../../../poc/drhook-engine/findings/112-cancellation.md#windows-with-drhook-answering-s_false-2026-11-23)),
   and on both Windows runners, 20 of 20 each (run 45252424492).
