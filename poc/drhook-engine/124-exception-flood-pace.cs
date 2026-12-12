@@ -19,6 +19,13 @@
 // (ICorDebugManagedCallback's Exception, one per throw) is informational and does, and is timed, with the other
 // informational callbacks. Linux and macOS only: the target is spawned through bash.
 //
+// Started through its apphost (as the test starts it), or as `dotnet <its dll>` through the probe's own dotnet host:
+// finding 124 left open where a throw's time goes on macOS, and on the macOS runners mscordbi reads an apphost-started
+// target over the debugger transport, one round trip to the target's runtime per read, and a dotnet-hosted one directly
+// (finding 101: task_for_pid fails for the apphost and succeeds for the dotnet host there). On omega both are read over
+// the transport; on Linux both directly, the target being a descendant. If the read path is the cost, the dotnet-hosted
+// target's throws are much cheaper on the macOS runners and alike on omega and on Linux.
+//
 // Hypothesis: on the macOS x64 runner the exceptions' callbacks, each a stop that the wait resumes, come slowly enough
 // that the 50 throws take longer than 30 s, and the target ends later than the test waits, not never. Confirmed, for a
 // machine, by the target's end arriving after 30 s and within 300 s. Falsified by no end within 300 s (the target held),
@@ -27,7 +34,7 @@
 // whether the target is alive, and this process's managed stacks (EventPipe, through DrHook's StackInspector on its own
 // pid), then ends this process with exit code 3.
 //
-// Arguments: <MTP target executable> <attempts>
+// Arguments: <MTP target executable> <attempts> <apphost|dotnet>
 
 using System.Collections.Concurrent;
 using System.Diagnostics;
@@ -39,11 +46,18 @@ using SkyOmega.DrHook.Engine.Diagnostics;
 
 string targetExe = Path.GetFullPath(args[0]);
 int attempts = int.Parse(args[1], CultureInfo.InvariantCulture);
+string startedAs = args[2];
+if (startedAs is not ("apphost" or "dotnet")) { Console.WriteLine($"started as '{startedAs}': apphost or dotnet"); return 2; }
+// <root>/shared/Microsoft.NETCore.App/<version>/ -> <root>/dotnet, the host of this process's own runtime.
+string dotnetHost = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(
+    Path.TrimEndingDirectorySeparator(RuntimeEnvironment.GetRuntimeDirectory()))))!, "dotnet");
 const long EndBoundMs = 300_000;
 const long StepBoundMs = 330_000;
 
 Console.WriteLine($"platform: {RuntimeInformation.OSDescription} {RuntimeInformation.OSArchitecture}, .NET {Environment.Version}, {Environment.ProcessorCount} cores");
-Console.WriteLine($"target: {targetExe} --filter RunThrowCatchLoop; {attempts} attempts, the end awaited {EndBoundMs / 1000} s");
+Console.WriteLine(startedAs == "apphost"
+    ? $"target: {targetExe} --filter RunThrowCatchLoop, through its apphost; {attempts} attempts, the end awaited {EndBoundMs / 1000} s"
+    : $"target: {dotnetHost} {targetExe}.dll --filter RunThrowCatchLoop, dotnet-hosted; {attempts} attempts, the end awaited {EndBoundMs / 1000} s");
 
 var clock = Stopwatch.StartNew();
 var log = new ConcurrentQueue<(long Ms, string What)>();
@@ -92,7 +106,8 @@ for (attempt = 1; attempt <= attempts; attempt++)
     ProcessStartInfo start = new("/bin/bash") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
     start.ArgumentList.Add("-c");
     start.ArgumentList.Add("set -m; \"$0\" \"$@\" & echo \"DRHOOK_PGID $!\"; wait $!");
-    start.ArgumentList.Add(targetExe);
+    if (startedAs == "apphost") start.ArgumentList.Add(targetExe);
+    else { start.ArgumentList.Add(dotnetHost); start.ArgumentList.Add(targetExe + ".dll"); }
     start.ArgumentList.Add("--debug");
     start.ArgumentList.Add("--filter");
     start.ArgumentList.Add("FullyQualifiedName~RunThrowCatchLoop");
