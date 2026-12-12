@@ -82,8 +82,17 @@ when 3032 is free. These are alternative launches of the same store.
 
 ## Consequences and limits
 
-A launcher can run a private memory without allocating a port or pipe. The cost
-is explicit configuration when operators want local inspection. Disabling a
-listener does not restrict outbound SPARQL SERVICE calls or establish an access
-control boundary. Sharing one store across multiple MCP clients would require
-a separate decision about connecting to an existing owner.
+A Cognitive store belongs to exactly one agent instance. Its memory-time records
+when that instance memorized or forgot something. Two instances may learn the
+same fact at different times, and one may forget it while the other retains it.
+They must never share a Cognitive store, even through a single serving process.
+
+Shared knowledge belongs in the Graph store served by `mercuryd` on elite
+([ADR-010](../ADR-010-shared-semantic-environment.md)). Publishing a fact there
+makes it available to other instances. Each instance decides independently
+whether and when to remember it. The shared graph needs no Cognitive profile.
+
+A launcher can run a private memory without allocating a port or pipe. Operators
+who want local inspection must configure distinct endpoints. Disabling a listener
+does not restrict outbound SPARQL SERVICE calls or establish an access control
+boundary.
