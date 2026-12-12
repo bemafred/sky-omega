@@ -38,6 +38,10 @@
 #                       placed 0..1000 us after the last Resume, so its Stop races the target's next exception callback;
 #                       420 attempts in one process, and a watchdog that prints a hung step's stacks. On Linux x64, as in
 #                       the hung CI run: /tmp in memory, and Mercury.Tests running beside it in a loop.
+#   124-exception-flood-pace  Linux and macOS: ExceptionStopDefaultTest's first sequence (no exception breakpoint, the
+#                       MTP target's 50 caught throws), the target's end awaited 300 s instead of the test's 30, with
+#                       the time of each throw; 5 attempts. The test fails on macOS x64 (CI runs 46399213846 and
+#                       47659575859).
 #   pause-flood-loop    Not a probe, Linux only: DrHook's integration test
 #                       AttachAndOwn_MtpTarget_PauseDuringStoppingFlood_PauseStopSurfaces, which hung in its session's
 #                       Dispose on the Linux x64 test runner (CI runs 45120151564 and 46346200592, 2 of about 29) and not
@@ -46,7 +50,7 @@
 #                       the processes left after it.
 # Each runner uploads the probe's facts as JSON (probes 100, 106, 113, 117, 121, 122 and 123, and the loop: their
 # output as text; 121 and 122 also drhook-mcp's stderr). A Windows-only probe's step is skipped on macOS and Linux, and
-# probe 123's on Windows. Its own concurrency group, so a push never cancels it and it never cancels a test run.
+# probes 123's and 124's on Windows. Its own concurrency group, so a push never cancels it and it never cancels a test run.
 name: DrHook probe
 
 on:
@@ -70,6 +74,7 @@ on:
           - 121-test-run-end
           - 122-owned-end
           - 123-dispose-in-the-flood
+          - 124-exception-flood-pace
           - pause-flood-loop
 
 permissions:
@@ -83,7 +88,7 @@ jobs:
   probe:
     name: ${{ inputs.probe }} on ${{ matrix.platform }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: ${{ (inputs.probe == '100-crash-boundary' || inputs.probe == '106-worker-process') && 120 || (inputs.probe == '120-freeze' || inputs.probe == '123-dispose-in-the-flood' || inputs.probe == 'pause-flood-loop') && 75 || 30 }}
+    timeout-minutes: ${{ (inputs.probe == '100-crash-boundary' || inputs.probe == '106-worker-process') && 120 || (inputs.probe == '120-freeze' || inputs.probe == '123-dispose-in-the-flood' || inputs.probe == '124-exception-flood-pace' || inputs.probe == 'pause-flood-loop') && 75 || 30 }}
     strategy:
       fail-fast: false
       matrix:
@@ -198,6 +203,17 @@ jobs:
             ../../tests/DrHook.Engine.IntegrationTargets.Mtp/IdleTarget.cs 420 2>&1 | tee "probe-$PROBE-$FILE.txt" || status=$?
           if [ -n "${beside:-}" ]; then kill "$beside"; pkill -f Mercury.Tests || true; fi
           exit $status
+
+      - name: Probe 124, a target's caught exceptions passing a session with no exception breakpoint
+        if: inputs.probe == '124-exception-flood-pace' && runner.os != 'Windows'
+        working-directory: poc/drhook-engine
+        shell: bash
+        run: |
+          set -o pipefail
+          dotnet build ../../tests/DrHook.Engine.IntegrationTargets.Mtp -v quiet -nologo
+          dotnet run --no-cache 124-exception-flood-pace.cs -- \
+            ../../tests/DrHook.Engine.IntegrationTargets.Mtp/bin/Debug/net10.0/DrHook.Engine.IntegrationTargets.Mtp 5 \
+            2>&1 | tee "probe-$PROBE-$FILE.txt"
 
       # Each run's test host has the suite's 120 s limit per test (testconfig.json); the outer 300 s bound is for a host
       # that does not end after it. A target left after a failed run is recorded, then ended, so the next run starts
