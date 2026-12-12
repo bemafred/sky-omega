@@ -40,8 +40,9 @@
 #                       the hung CI run: /tmp in memory, and Mercury.Tests running beside it in a loop.
 #   124-exception-flood-pace  Linux and macOS: ExceptionStopDefaultTest's first sequence (no exception breakpoint, the
 #                       MTP target's 50 caught throws), the target's end awaited 300 s instead of the test's 30, with
-#                       the time of each throw; 5 attempts. The test fails on macOS x64 (CI runs 46399213846 and
-#                       47659575859).
+#                       the time of each throw; 5 attempts with the target started through its apphost, then 5 with it
+#                       hosted by dotnet, which the macOS runners read directly and the apphost over the debugger
+#                       transport (findings 101, 124).
 #   pause-flood-loop    Not a probe, Linux only: DrHook's integration test
 #                       AttachAndOwn_MtpTarget_PauseDuringStoppingFlood_PauseStopSurfaces, which hung in its session's
 #                       Dispose on the Linux x64 test runner (CI runs 45120151564 and 46346200592, 2 of about 29) and not
@@ -211,9 +212,14 @@ jobs:
         run: |
           set -o pipefail
           dotnet build ../../tests/DrHook.Engine.IntegrationTargets.Mtp -v quiet -nologo
+          status=0
           dotnet run --no-cache 124-exception-flood-pace.cs -- \
-            ../../tests/DrHook.Engine.IntegrationTargets.Mtp/bin/Debug/net10.0/DrHook.Engine.IntegrationTargets.Mtp 5 \
-            2>&1 | tee "probe-$PROBE-$FILE.txt"
+            ../../tests/DrHook.Engine.IntegrationTargets.Mtp/bin/Debug/net10.0/DrHook.Engine.IntegrationTargets.Mtp 5 apphost \
+            2>&1 | tee "probe-$PROBE-$FILE.txt" || status=$?
+          dotnet run 124-exception-flood-pace.cs -- \
+            ../../tests/DrHook.Engine.IntegrationTargets.Mtp/bin/Debug/net10.0/DrHook.Engine.IntegrationTargets.Mtp 5 dotnet \
+            2>&1 | tee -a "probe-$PROBE-$FILE.txt" || status=$?
+          exit $status
 
       # Each run's test host has the suite's 120 s limit per test (testconfig.json); the outer 300 s bound is for a host
       # that does not end after it. A target left after a failed run is recorded, then ended, so the next run starts
