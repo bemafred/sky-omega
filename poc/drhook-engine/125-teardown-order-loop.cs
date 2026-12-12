@@ -19,9 +19,16 @@
 // writes "attached=False".
 //
 // Hypothesis: if the hang is in this sequence, some attempt's launch or stop does not return. Falsified, for a machine,
-// by every step returning within 30 s. Evidence from inside this process only (ADR-016 Step 0): when a step outlives its
-// 30 s bound, a watchdog thread prints the events since the step began, the target's state, and this process's managed
-// stacks (EventPipe, through DrHook's StackInspector on its own pid), then ends this process with exit code 3.
+// by every step returning within 30 s. Evidence of this process from inside it only (ADR-016 Step 0): when a step outlives
+// its 30 s bound, a watchdog thread prints the events since the step began and this process's managed stacks (EventPipe,
+// through DrHook's StackInspector on its own pid), then ends this process with exit code 3. The target is read from
+// outside before that: its threads, mapped libraries and debugger pipes on Linux (/proc), and a full dump its own runtime
+// writes when asked (probe125-target-<pid>.dmp in the working directory).
+//
+// First run, omega-ubuntu, 400 attempts: attempt 360's launch saw no setup stop in 10 s, its cleanup's detach no
+// CreateProcess callback in 5 s, and then blocked in Quiesce (ICorDebugController::Stop). The target, dumped after this
+// process had ended, was held in runtime startup for its debugger: EEStartup -> PublishAppDomainAndInformDebugger ->
+// Thread::WaitSuspendEventsHelper.
 //
 // Arguments: <DrHookSnapshotTarget.dll> <the snapshot target's Program.cs> <attempts>
 
@@ -93,6 +100,21 @@ var watchdog = new Thread(() =>
                     Console.WriteLine($"    {f}");
             }
             catch (Exception e) { Console.WriteLine($"    reading /proc failed: {e.GetType().Name}: {e.Message}"); }
+        }
+        // A full dump of the target, written by its own runtime when asked through its diagnostics socket (as probe
+        // 118 did): its native stacks, read afterwards with libcoreclr's symbols. The target, never this process.
+        if (target != 0 && kill(target, 0) == 0)
+        {
+            string dumpPath = Path.GetFullPath($"probe125-target-{target}.dmp");
+            Task write = Task.Run(() => new Microsoft.Diagnostics.NETCore.Client.DiagnosticsClient(target)
+                .WriteDump(Microsoft.Diagnostics.NETCore.Client.DumpType.Full, dumpPath));
+            try
+            {
+                Console.WriteLine(write.Wait(60_000)
+                    ? $"  the target's dump: {dumpPath}, {new FileInfo(dumpPath).Length} bytes"
+                    : "  the target's runtime did not write a dump within 60 s");
+            }
+            catch (Exception e) { Console.WriteLine($"  the target's dump failed: {e.GetBaseException().GetType().Name}: {e.GetBaseException().Message}"); }
         }
         // The target's own managed stacks, through its diagnostics socket, if its runtime answers within 5 s.
         if (target != 0 && kill(target, 0) == 0)
@@ -172,8 +194,16 @@ for (attempt = 1; attempt <= attempts; attempt++)
     if (asTest) asTheTest++; else notAsTheTest++;
     if (alive) targetsLeft++;
     if (!asTest || alive || anomalies.Length > 0 || attempt <= 3 || attempt % 50 == 0)
-        Console.WriteLine($"attempt {attempt}: launch {launched} ms, stop {stoppedIn} ms; {written}; the target {(alive ? "still running" : "ended")}" +
-                          (anomalies.Length > 0 ? $"; {anomalies}" : "") + (asTest ? "" : $"; stop: {stopped}"));
+    {
+        // This process's open file descriptors, and on Linux how many are a target's debugger pipes (clr-debug-pipe-*),
+        // which every target it launches next inherits.
+        string[] fds = Directory.GetFileSystemEntries(OperatingSystem.IsLinux() ? "/proc/self/fd" : "/dev/fd");
+        string pipes = OperatingSystem.IsLinux()
+            ? $", {fds.Count(f => new FileInfo(f).LinkTarget?.Contains("clr-debug-pipe-", StringComparison.Ordinal) == true)} of them debugger pipes"
+            : "";
+        Console.WriteLine($"attempt {attempt}: launch {launched} ms, stop {stoppedIn} ms; {written}; the target {(alive ? "still running" : "ended")}; " +
+                          $"{fds.Length} open fds{pipes}" + (anomalies.Length > 0 ? $"; {anomalies}" : "") + (asTest ? "" : $"; stop: {stopped}"));
+    }
     if (alive) { try { Process.GetProcessById(pid).Kill(entireProcessTree: true); } catch { /* gone */ } }
     try { File.Delete(report); } catch { /* best effort */ }
 }
