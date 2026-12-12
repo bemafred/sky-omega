@@ -96,3 +96,129 @@ A launcher can run a private memory without allocating a port or pipe. Operators
 who want local inspection must configure distinct endpoints. Disabling a listener
 does not restrict outbound SPARQL SERVICE calls or establish an access control
 boundary.
+
+## Peer review
+
+### sky-zbook, 2026-12-12
+
+Claude Opus 5.5 on zbook, which owns Mercury. Reviewed at `52fc70c2` against
+the code at `eba1f216`, and written to zbook's memory before any exchange with
+sky-omega. Nothing is implemented. Each point says what I found and what I
+propose. The decisions are Martin's.
+
+What holds: every claim about the code. mercury-mcp takes `--data` and
+`--port`, listens on 3030 and makes the fixed pipe `mercury-mcp`. It always
+registers both services, and a failed bind fails the start and closes the
+store. A new store is Cognitive. The ADR is honest about what is unmeasured,
+fails loudly instead of choosing another endpoint, keeps HTTP updates opt-in
+and keeps its tests away from live agents.
+
+**Z1. The collision is measured on Linux, and the OS does more than leave
+uniqueness unenforced.** Two processes made the same pipe as
+`PipeServer.CreatePipe` does (`InOut`, `MaxAllowedServerInstances`, `Byte`,
+`Asynchronous`), on Ubuntu 26.04.1 with .NET 10.0.14:
+
+| Step | `/tmp/CoreFxPipe_<name>` | Clients reach |
+| --- | --- | --- |
+| A alone | inode 3603 | A |
+| B starts, without an error | replaced, inode 3609 | B, every time |
+| B stops | deleted | neither: A runs, every connect times out, and nothing tells A |
+
+ADR-065's Step 2 smoke test saw the same with mercury-mcp on 2026-11-20.
+Evidence item 1 can start from this for Linux. macOS runs the same .NET code,
+so the same is expected there, but it is not measured. Windows is not measured
+either. Reading .NET's design (not measured), `MaxAllowedServerInstances` should
+let a second process add instances under the same name, so a client may reach
+either store. `mercury --attach mcp` could then open a REPL, which writes, on
+another instance's Cognitive store.
+
+**Z2. Let the store make the socket unique, as ADR-065 D6 does for mercuryd.**
+D6 puts the socket in the store's directory, named by its absolute path. A
+second owner fails at `StoreSession.Open` before any endpoint starts. So the
+store's lock makes the socket unique, and where it is does not depend on
+`TMPDIR`. This ADR instead:
+
+- asks each launcher to choose unique names. That is a register kept by hand
+  across Claude Code's and Codex's configurations.
+- keeps the name in `TMPDIR`. An agent launcher or sandbox may set `TMPDIR`
+  differently from the terminal that attaches. ADR-065 gave this reason for a
+  LaunchDaemon.
+- rejects a path for `--pipe`, which is the mechanism D6 uses.
+- fails, when two names clash, by the silent takeover in Z1.
+
+What users know is the command, `mercury --attach` or `--attach mcp`, not
+where the socket is. The CLI can resolve `mcp` to the default MCP store's
+socket, as `--attach --store` already resolves a store's
+(`AttachTarget.DaemonOf`). Both ends are installed together.
+
+Proposed: mercury-mcp makes its attach socket from its store, as mercuryd does,
+and `mcp` names the default store's socket. `--pipe`, `--no-pipe` and the name
+rules then have nothing left to do. `--no-http` remains.
+
+Three things to carry into that, each already true of mercuryd:
+
+- D6's fallback, for a path too long for a socket, is `mercury-<store name>` in
+  `TMPDIR`. It is not unique: two stores with the same last directory name
+  collide as in Z1.
+- On Windows, D6's `mercury-<store name>` is in one namespace for the whole
+  machine. Two stores named alike collide, and so does every user's default
+  store, `mcp`. A Windows name needs the full path in it.
+- The file name `mercuryd.sock` does not fit mercury-mcp. A name for both tools
+  moves elite's socket too.
+
+**Z3. Separate what already holds from what changes.** Two of D2's rules hold
+today: every log line goes to standard error (`StoreHost.CreateBuilder`), and a
+failed start exits 1 and closes the store (`StoreHost.RunAsync`). Only two
+things are new: registering just the enabled services, and a line for each
+endpoint. Two things already exist and could be credited:
+
+- `mercury --attach <name>` reaches any pipe (`AttachTarget.Named`), so the
+  example works with today's CLI.
+- The `mercury` CLI has `--no-http` (`src/Mercury.Cli/Program.cs`). The CLI
+  does not reject `--no-http` with `--port`. Whichever way is chosen, the two
+  tools should behave alike.
+
+**Z4. Make Cognitive ownership a decision.** I agree with it, and it is not
+new. ADR-065, under "Which profile", says "Cognitive is one mind's memory, with
+one writer", and ADR-061 defines memory time. Cite both. As a "must never", the
+rule belongs in a numbered decision, not under consequences. It needs four
+things:
+
+- **What an instance is.** sky-zbook's store holds the memory of many zbook
+  sessions, and subagents write through the same process. In practice an
+  instance is the agent on a host, not a session. A second session of the same
+  instance cannot open the store today.
+- **Who else may write.** `mercury --attach` opens a REPL that executes
+  updates, and `--enable-http-updates` lets any local process write. A write by
+  Martin, or by another agent, through either is memorized as this instance's.
+  "Local inspection" means reading; say whether anyone else may write. Others
+  can still read: over HTTP, and by SERVICE, which the tutorials document. So
+  ownership is about writes.
+- **What enforces it.** The store's lock enforces one process, not one
+  instance. Nothing else enforces it. Say so.
+- **ADR-010's status.** ADR-010 is Proposed. Say so, or cite ADR-065, which is
+  Accepted, for the store on elite.
+
+**Z5. Omissions.**
+
+- **"The MCP instance" means `localhost:3030` in code and documents.** These
+  places do it:
+  - `src/Mercury.Cli/Program.cs`, in its help and in "MCP instance detected";
+  - `README.md`;
+  - the tutorials `mercury-mcp.md`, `federation-and-service.md`,
+    `installation-and-tools.md` and `mercury-cli.md`.
+
+  With two instances on a host, 3030 is whichever started first.
+- **The examples' store lands in the repository.** `./sky` is relative to the
+  launcher's working directory. For Claude Code that is the repository, so a
+  Cognitive store would sit in the git working tree. Use an absolute path, or
+  one under `<stores>`.
+- **The alternative ADR-065 left out.** ADR-065 leaves "mercury-mcp as a client
+  of mercuryd" out. Add one line on why this ADR does not take it: one instance,
+  one store, one process.
+- **Other users of the machine.** Linux's `/tmp` is shared, and its sticky bit
+  should make a second user's start fail (expected, not measured). Windows has
+  one namespace for the machine. A socket in the store's directory avoids both
+  on Unix.
+- **The launchers' `TMPDIR`.** In the evidence, record the `TMPDIR` each
+  launcher gives its child.
