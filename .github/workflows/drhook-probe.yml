@@ -43,15 +43,20 @@
 #                       the time of each throw; 5 attempts with the target started through its apphost, then 5 with it
 #                       hosted by dotnet, which the macOS runners read directly and the apphost over the debugger
 #                       transport (findings 101, 124).
+#   125-teardown-order-loop  Linux and macOS: TeardownOrderTest's sequence, the snapshot target launched to its
+#                       breakpoint and stopped (detach, then the exit request), 400 attempts in one process, and a
+#                       watchdog that prints a hung step's stacks; on Linux with Mercury.Tests running beside it in a
+#                       loop, as when the test timed out on the Linux arm64 test runner (CI run 48956074871).
 #   pause-flood-loop    Not a probe, Linux only: DrHook's integration test
 #                       AttachAndOwn_MtpTarget_PauseDuringStoppingFlood_PauseStopSurfaces, which hung in its session's
 #                       Dispose on the Linux x64 test runner (CI runs 45120151564 and 46346200592, 2 of about 29) and not
 #                       on elite in 130 runs, run alone 200 times, each in a test host of its own. Outcomes only (ADR-016
 #                       Step 0): each run's exit code and time, a failed run's output with the test's own timeline, and
 #                       the processes left after it.
-# Each runner uploads the probe's facts as JSON (probes 100, 106, 113, 117, 121, 122 and 123, and the loop: their
-# output as text; 121 and 122 also drhook-mcp's stderr). A Windows-only probe's step is skipped on macOS and Linux, and
-# probes 123's and 124's on Windows. Its own concurrency group, so a push never cancels it and it never cancels a test run.
+# Each runner uploads the probe's facts as JSON (probes 100, 106, 113, 117, 121, 122, 123, 124 and 125, and the loop:
+# their output as text; 121 and 122 also drhook-mcp's stderr). A Windows-only probe's step is skipped on macOS and
+# Linux, and probes 123's, 124's and 125's on Windows. Its own concurrency group, so a push never cancels it and it
+# never cancels a test run.
 name: DrHook probe
 
 on:
@@ -76,6 +81,7 @@ on:
           - 122-owned-end
           - 123-dispose-in-the-flood
           - 124-exception-flood-pace
+          - 125-teardown-order-loop
           - pause-flood-loop
 
 permissions:
@@ -89,7 +95,7 @@ jobs:
   probe:
     name: ${{ inputs.probe }} on ${{ matrix.platform }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: ${{ (inputs.probe == '100-crash-boundary' || inputs.probe == '106-worker-process') && 120 || (inputs.probe == '120-freeze' || inputs.probe == '123-dispose-in-the-flood' || inputs.probe == '124-exception-flood-pace' || inputs.probe == 'pause-flood-loop') && 75 || 30 }}
+    timeout-minutes: ${{ (inputs.probe == '100-crash-boundary' || inputs.probe == '106-worker-process') && 120 || (inputs.probe == '120-freeze' || inputs.probe == '123-dispose-in-the-flood' || inputs.probe == '124-exception-flood-pace' || inputs.probe == '125-teardown-order-loop' || inputs.probe == 'pause-flood-loop') && 75 || 30 }}
     strategy:
       fail-fast: false
       matrix:
@@ -104,11 +110,11 @@ jobs:
       PROBE: ${{ inputs.probe }}
       FILE: ${{ matrix.file }}
     steps:
-      # Probe 123 on Linux x64 runs Mercury.Tests beside it, which reads the W3C suites.
+      # Probe 123 on Linux x64, and probe 125 on Linux, run Mercury.Tests beside them, which reads the W3C suites.
       - name: Check out
         uses: actions/checkout@v4
         with:
-          submodules: ${{ inputs.probe == '123-dispose-in-the-flood' && matrix.file == 'linux-x64' && 'recursive' || 'false' }}
+          submodules: ${{ (inputs.probe == '123-dispose-in-the-flood' && matrix.file == 'linux-x64' || inputs.probe == '125-teardown-order-loop' && runner.os == 'Linux') && 'recursive' || 'false' }}
 
       - name: Install .NET 10
         uses: actions/setup-dotnet@v4
@@ -219,6 +225,34 @@ jobs:
           dotnet run 124-exception-flood-pace.cs -- \
             ../../tests/DrHook.Engine.IntegrationTargets.Mtp/bin/Debug/net10.0/DrHook.Engine.IntegrationTargets.Mtp 5 dotnet \
             2>&1 | tee -a "probe-$PROBE-$FILE.txt" || status=$?
+          exit $status
+
+      # Mercury.Tests' runs beside the probe are each recorded with their exit code and time, after the probe's output.
+      - name: Probe 125, TeardownOrderTest's launch and stop, attempt after attempt
+        if: inputs.probe == '125-teardown-order-loop' && runner.os != 'Windows'
+        working-directory: poc/drhook-engine
+        shell: bash
+        run: |
+          set -o pipefail
+          dotnet build ../../tests/DrHook.Engine.IntegrationTargets.Snapshot -v quiet -nologo
+          if [ "$RUNNER_OS" = Linux ]; then
+            dotnet build ../../tests/Mercury.Tests -v quiet -nologo
+            ( while :; do
+                began=$(date +%s)
+                dotnet test --project ../../tests/Mercury.Tests --no-build > /dev/null 2>&1
+                echo "Mercury.Tests beside the probe: exit $? after $(( $(date +%s) - began )) s" >> beside.txt
+              done ) &
+            beside=$!
+            echo "Mercury.Tests running beside the probe, in a loop"
+          fi
+          status=0
+          dotnet run --no-cache 125-teardown-order-loop.cs -- \
+            ../../tests/DrHook.Engine.IntegrationTargets.Snapshot/bin/Debug/net10.0/DrHookSnapshotTarget.dll \
+            ../../tests/DrHook.Engine.IntegrationTargets.Snapshot/Program.cs 400 2>&1 | tee "probe-$PROBE-$FILE.txt" || status=$?
+          if [ -n "${beside:-}" ]; then
+            kill "$beside"; pkill -f Mercury.Tests || true
+            cat beside.txt >> "probe-$PROBE-$FILE.txt" 2> /dev/null || echo "Mercury.Tests beside the probe: no run ended" >> "probe-$PROBE-$FILE.txt"
+          fi
           exit $status
 
       # Each run's test host has the suite's 120 s limit per test (testconfig.json); the outer 300 s bound is for a host
