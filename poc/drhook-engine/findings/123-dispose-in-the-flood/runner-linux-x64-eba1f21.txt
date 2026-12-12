@@ -1,0 +1,447 @@
+platform: Ubuntu 24.04.5 LTS X64, .NET 10.0.16, 4 cores
+target: /home/runner/work/sky-omega/sky-omega/tests/DrHook.Engine.IntegrationTargets.Mtp/bin/Debug/net10.0/DrHook.Engine.IntegrationTargets.Mtp --filter RunThrowCatchLoop, breakpoint IdleTarget.cs:87
+420 attempts, the delay before Dispose stepping through 0..1000 µs
+attempt 1 delay 0 µs: dispose 43 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 2 delay 50 µs: dispose 56 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 3 delay 100 µs: dispose 39 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 4 delay 150 µs: dispose 27 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 3 ms after
+attempt 5 delay 200 µs: dispose 37 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 6 delay 250 µs: dispose 28 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 3 ms after
+attempt 7 delay 300 µs: dispose 26 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 6 ms after
+attempt 8 delay 350 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 9 delay 400 µs: dispose 28 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 10 delay 450 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 11 delay 500 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 12 delay 550 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 13 delay 600 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 14 delay 650 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 15 delay 700 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 16 delay 750 µs: dispose 35 ms; 1 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 17 delay 800 µs: dispose 35 ms; 1 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 18 delay 850 µs: dispose 34 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 19 delay 900 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 20 delay 950 µs: dispose 35 ms; 1 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 21 delay 1000 µs: dispose 35 ms; 1 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 22 delay 0 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 23 delay 50 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 24 delay 100 µs: dispose 38 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 25 delay 150 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 26 delay 200 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 27 delay 250 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 28 delay 300 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 29 delay 350 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 30 delay 400 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 31 delay 450 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 32 delay 500 µs: dispose 67 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 33 delay 550 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 34 delay 600 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 35 delay 650 µs: dispose 35 ms; 1 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 36 delay 700 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 37 delay 750 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 38 delay 800 µs: dispose 35 ms; 1 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 39 delay 850 µs: dispose 35 ms; 1 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 40 delay 900 µs: dispose 56 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 41 delay 950 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 42 delay 1000 µs: dispose 56 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 43 delay 0 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 44 delay 50 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 45 delay 100 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 46 delay 150 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 47 delay 200 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 48 delay 250 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 49 delay 300 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 50 delay 350 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 51 delay 400 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 52 delay 450 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 53 delay 500 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 54 delay 550 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 55 delay 600 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 56 delay 650 µs: dispose 35 ms; 1 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 57 delay 700 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 58 delay 750 µs: dispose 35 ms; 1 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 59 delay 800 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 60 delay 850 µs: dispose 35 ms; 1 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 61 delay 900 µs: dispose 35 ms; 1 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 62 delay 950 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 63 delay 1000 µs: dispose 24 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 4 ms after
+attempt 64 delay 0 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 65 delay 50 µs: dispose 55 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 66 delay 100 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 67 delay 150 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 68 delay 200 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 69 delay 250 µs: dispose 25 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 3 ms after
+attempt 70 delay 300 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 71 delay 350 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 72 delay 400 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 73 delay 450 µs: dispose 35 ms; 1 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 74 delay 500 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 75 delay 550 µs: dispose 37 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 76 delay 600 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 77 delay 650 µs: dispose 35 ms; 1 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 78 delay 700 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 79 delay 750 µs: dispose 39 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 80 delay 800 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 81 delay 850 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 82 delay 900 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 83 delay 950 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 84 delay 1000 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 85 delay 0 µs: dispose 56 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 86 delay 50 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 87 delay 100 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 88 delay 150 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 89 delay 200 µs: dispose 38 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 90 delay 250 µs: dispose 56 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 91 delay 300 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 92 delay 350 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 93 delay 400 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 94 delay 450 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 95 delay 500 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 96 delay 550 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 97 delay 600 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 98 delay 650 µs: dispose 54 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 99 delay 700 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 100 delay 750 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 101 delay 800 µs: dispose 35 ms; 1 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 102 delay 850 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 103 delay 900 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 104 delay 950 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 105 delay 1000 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 106 delay 0 µs: dispose 37 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 107 delay 50 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 108 delay 100 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 109 delay 150 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 110 delay 200 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 111 delay 250 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 112 delay 300 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 113 delay 350 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 114 delay 400 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 115 delay 450 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 116 delay 500 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 117 delay 550 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 118 delay 600 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 119 delay 650 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 120 delay 700 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 121 delay 750 µs: dispose 35 ms; 1 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 122 delay 800 µs: dispose 35 ms; 1 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 123 delay 850 µs: dispose 35 ms; 1 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 124 delay 900 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 125 delay 950 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 126 delay 1000 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 127 delay 0 µs: dispose 38 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 128 delay 50 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 129 delay 100 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 130 delay 150 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 131 delay 200 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 132 delay 250 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 133 delay 300 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 134 delay 350 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 135 delay 400 µs: dispose 40 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 136 delay 450 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 137 delay 500 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 138 delay 550 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 139 delay 600 µs: dispose 103 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 140 delay 650 µs: dispose 38 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 141 delay 700 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 142 delay 750 µs: dispose 35 ms; 1 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 143 delay 800 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 144 delay 850 µs: dispose 35 ms; 1 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 145 delay 900 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 146 delay 950 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 147 delay 1000 µs: dispose 35 ms; 1 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 148 delay 0 µs: dispose 56 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 149 delay 50 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 150 delay 100 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 151 delay 150 µs: dispose 56 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 152 delay 200 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 153 delay 250 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 154 delay 300 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 155 delay 350 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 156 delay 400 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 157 delay 450 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 158 delay 500 µs: dispose 29 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 9 ms after
+attempt 159 delay 550 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 160 delay 600 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 161 delay 650 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 162 delay 700 µs: dispose 56 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 163 delay 750 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 164 delay 800 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 165 delay 850 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 166 delay 900 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 167 delay 950 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 168 delay 1000 µs: dispose 56 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 169 delay 0 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 170 delay 50 µs: dispose 56 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 171 delay 100 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 172 delay 150 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 173 delay 200 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 174 delay 250 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 175 delay 300 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 176 delay 350 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 177 delay 400 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 178 delay 450 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 179 delay 500 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 180 delay 550 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 181 delay 600 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 182 delay 650 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 183 delay 700 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 184 delay 750 µs: dispose 35 ms; 1 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 185 delay 800 µs: dispose 35 ms; 1 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 186 delay 850 µs: dispose 35 ms; 1 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 187 delay 900 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 188 delay 950 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 189 delay 1000 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 190 delay 0 µs: dispose 56 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 191 delay 50 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 192 delay 100 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 193 delay 150 µs: dispose 11 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 194 delay 200 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 195 delay 250 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 196 delay 300 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 197 delay 350 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 198 delay 400 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 199 delay 450 µs: dispose 40 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 200 delay 500 µs: dispose 56 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 201 delay 550 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 202 delay 600 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 203 delay 650 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 204 delay 700 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 205 delay 750 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 206 delay 800 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 207 delay 850 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 208 delay 900 µs: dispose 39 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 209 delay 950 µs: dispose 35 ms; 1 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 210 delay 1000 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 211 delay 0 µs: dispose 56 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 212 delay 50 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 213 delay 100 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 214 delay 150 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 215 delay 200 µs: dispose 39 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 216 delay 250 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 217 delay 300 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 218 delay 350 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 219 delay 400 µs: dispose 38 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 220 delay 450 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 221 delay 500 µs: dispose 37 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 222 delay 550 µs: dispose 32 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 223 delay 600 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 224 delay 650 µs: dispose 56 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 225 delay 700 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 226 delay 750 µs: dispose 35 ms; 1 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 227 delay 800 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 228 delay 850 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 229 delay 900 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 230 delay 950 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 231 delay 1000 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 232 delay 0 µs: dispose 57 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 233 delay 50 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 234 delay 100 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 235 delay 150 µs: dispose 37 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 236 delay 200 µs: dispose 37 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 237 delay 250 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 238 delay 300 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 239 delay 350 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 240 delay 400 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 241 delay 450 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 242 delay 500 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 243 delay 550 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 244 delay 600 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 245 delay 650 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 246 delay 700 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 247 delay 750 µs: dispose 35 ms; 1 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 248 delay 800 µs: dispose 35 ms; 1 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 249 delay 850 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 250 delay 900 µs: dispose 35 ms; 1 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 251 delay 950 µs: dispose 35 ms; 1 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 252 delay 1000 µs: dispose 37 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 253 delay 0 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 254 delay 50 µs: dispose 34 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 255 delay 100 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 256 delay 150 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 257 delay 200 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 258 delay 250 µs: dispose 37 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 259 delay 300 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 260 delay 350 µs: dispose 25 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 6 ms after
+attempt 261 delay 400 µs: dispose 37 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 262 delay 450 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 263 delay 500 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 264 delay 550 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 265 delay 600 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 266 delay 650 µs: dispose 35 ms; 1 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 267 delay 700 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 268 delay 750 µs: dispose 38 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 269 delay 800 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 270 delay 850 µs: dispose 35 ms; 1 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 271 delay 900 µs: dispose 35 ms; 1 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 272 delay 950 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 273 delay 1000 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 274 delay 0 µs: dispose 56 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 275 delay 50 µs: dispose 38 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 276 delay 100 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 277 delay 150 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 278 delay 200 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 279 delay 250 µs: dispose 37 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 280 delay 300 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 281 delay 350 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 282 delay 400 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 283 delay 450 µs: dispose 56 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 284 delay 500 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 285 delay 550 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 286 delay 600 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 287 delay 650 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 288 delay 700 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 289 delay 750 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 290 delay 800 µs: dispose 35 ms; 1 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 291 delay 850 µs: dispose 37 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 292 delay 900 µs: dispose 34 ms; 1 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 293 delay 950 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 294 delay 1000 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 295 delay 0 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 296 delay 50 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 297 delay 100 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 298 delay 150 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 299 delay 200 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 300 delay 250 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 301 delay 300 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 302 delay 350 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 303 delay 400 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 304 delay 450 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 305 delay 500 µs: dispose 35 ms; 1 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 306 delay 550 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 307 delay 600 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 308 delay 650 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 309 delay 700 µs: dispose 35 ms; 1 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 310 delay 750 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 311 delay 800 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 312 delay 850 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 313 delay 900 µs: dispose 35 ms; 1 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 314 delay 950 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 315 delay 1000 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 316 delay 0 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 317 delay 50 µs: dispose 27 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 10 ms after
+attempt 318 delay 100 µs: dispose 33 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 319 delay 150 µs: dispose 26 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 4 ms after
+attempt 320 delay 200 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 321 delay 250 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 322 delay 300 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 323 delay 350 µs: dispose 55 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 324 delay 400 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 325 delay 450 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 326 delay 500 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 327 delay 550 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 328 delay 600 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 329 delay 650 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 330 delay 700 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 331 delay 750 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 332 delay 800 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 333 delay 850 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 334 delay 900 µs: dispose 35 ms; 1 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 335 delay 950 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 336 delay 1000 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 337 delay 0 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 338 delay 50 µs: dispose 37 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 339 delay 100 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 340 delay 150 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 341 delay 200 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 342 delay 250 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 343 delay 300 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 344 delay 350 µs: dispose 56 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 345 delay 400 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 346 delay 450 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 347 delay 500 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 348 delay 550 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 349 delay 600 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 350 delay 650 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 351 delay 700 µs: dispose 38 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 352 delay 750 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 353 delay 800 µs: dispose 35 ms; 1 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 354 delay 850 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 355 delay 900 µs: dispose 38 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 356 delay 950 µs: dispose 38 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 357 delay 1000 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 358 delay 0 µs: dispose 37 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 359 delay 50 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 360 delay 100 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 361 delay 150 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 362 delay 200 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 363 delay 250 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 364 delay 300 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 365 delay 350 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 366 delay 400 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 367 delay 450 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 368 delay 500 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 369 delay 550 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 370 delay 600 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 371 delay 650 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 372 delay 700 µs: dispose 35 ms; 1 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 373 delay 750 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 374 delay 800 µs: dispose 35 ms; 1 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 375 delay 850 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 376 delay 900 µs: dispose 35 ms; 1 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 377 delay 950 µs: dispose 35 ms; 1 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 378 delay 1000 µs: dispose 34 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 379 delay 0 µs: dispose 56 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 380 delay 50 µs: dispose 57 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 381 delay 100 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 382 delay 150 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 383 delay 200 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 384 delay 250 µs: dispose 11 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 385 delay 300 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 386 delay 350 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 387 delay 400 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 388 delay 450 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 389 delay 500 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 390 delay 550 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 391 delay 600 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 392 delay 650 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 393 delay 700 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 394 delay 750 µs: dispose 35 ms; 1 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 395 delay 800 µs: dispose 37 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 396 delay 850 µs: dispose 40 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 1 ms after
+attempt 397 delay 900 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 398 delay 950 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 399 delay 1000 µs: dispose 35 ms; 1 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 400 delay 0 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 401 delay 50 µs: dispose 58 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 402 delay 100 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 403 delay 150 µs: dispose 37 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 404 delay 200 µs: dispose 37 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 405 delay 250 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 406 delay 300 µs: dispose 56 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 407 delay 350 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+attempt 408 delay 400 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 409 delay 450 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 410 delay 500 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 411 delay 550 µs: dispose 57 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 412 delay 600 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 413 delay 650 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 414 delay 700 µs: dispose 35 ms; 1 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 415 delay 750 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: Exception x2; the target ended 0 ms after
+attempt 416 delay 800 µs: dispose 57 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 417 delay 850 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 418 delay 900 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 419 delay 950 µs: dispose 36 ms; 0 callbacks between the Resume and Dispose; during it: none; the target ended 0 ms after
+attempt 420 delay 1000 µs: dispose 35 ms; 0 callbacks between the Resume and Dispose; during it: Exception; the target ended 0 ms after
+
+delay    0 µs: 20 attempts, dispose 35..57 ms
+delay   50 µs: 20 attempts, dispose 27..58 ms
+delay  100 µs: 20 attempts, dispose 33..39 ms
+delay  150 µs: 20 attempts, dispose 11..56 ms
+delay  200 µs: 20 attempts, dispose 35..39 ms
+delay  250 µs: 20 attempts, dispose 11..56 ms
+delay  300 µs: 20 attempts, dispose 26..56 ms
+delay  350 µs: 20 attempts, dispose 25..56 ms
+delay  400 µs: 20 attempts, dispose 28..40 ms
+delay  450 µs: 20 attempts, dispose 35..56 ms
+delay  500 µs: 20 attempts, dispose 29..67 ms
+delay  550 µs: 20 attempts, dispose 32..57 ms
+delay  600 µs: 20 attempts, dispose 35..103 ms
+delay  650 µs: 20 attempts, dispose 35..56 ms
+delay  700 µs: 20 attempts, dispose 35..56 ms
+delay  750 µs: 20 attempts, dispose 35..39 ms
+delay  800 µs: 20 attempts, dispose 35..57 ms
+delay  850 µs: 20 attempts, dispose 34..40 ms
+delay  900 µs: 20 attempts, dispose 34..56 ms
+delay  950 µs: 20 attempts, dispose 35..38 ms
+delay 1000 µs: 20 attempts, dispose 24..56 ms
+420 attempts as the test, 0 not; 0 targets had not ended 5 s after their session; 589 s in all
+RESULT(0): every Dispose returned, and every target ended — the race was not hit here

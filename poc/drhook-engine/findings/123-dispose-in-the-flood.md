@@ -1,10 +1,11 @@
-# Finding 123 — the PauseDuringStoppingFlood hang on the Linux x64 CI runner was not reproduced off CI in 1,160 runs and attempts; a Dispose whose Stop races the target's next exception callback returned every time
+# Finding 123 — the PauseDuringStoppingFlood hang on the Linux x64 CI runner was not reproduced off CI in 2,840 runs and attempts; a Dispose whose Stop races the target's next exception callback returned every time
 
-**Date:** 2026-11-30
+**Date:** 2026-11-30; the runners' probe 123, 2026-12-12
 **Status:** **RECORDED**, open. The hang is not reproduced:
 - the test alone on elite (Ubuntu 26.04.1 x64, .NET 10.0.13), with and without CPU load, and in its whole suite under load: 0 of 130;
 - the test alone on the Linux x64 and Linux arm64 runners (.NET 10.0.15): 0 of 400;
-- probe 123, the test's sequence with its `Dispose` placed through the race it begins with, on omega and omega-ubuntu, the latter also under CPU load: 0 of 630.
+- probe 123, the test's sequence with its `Dispose` placed through the race it begins with, on omega and omega-ubuntu, the latter also under CPU load: 0 of 630;
+- probe 123 on the Linux and macOS runners (.NET 10.0.16), on Linux x64 with `/tmp` in memory and Mercury.Tests running beside it: 0 of 1,680.
 
 ## The hang
 
@@ -75,6 +76,11 @@ that exits at the very instant of Detach", is not this one.
    - omega (macOS 27.0.1 arm64, .NET 10.0.9);
    - omega-ubuntu (Ubuntu 26.04.1 arm64, .NET 10.0.14), alone;
    - omega-ubuntu again, with its four cores kept busy by shell loops.
+4. **Probe 123 on the runners, at `eba1f21`.** `drhook-probe.yml`'s `123-dispose-in-the-flood` (CI run 48956091956,
+   2026-12-12), 420 attempts on each of the Linux x64, Linux arm64, macOS arm64 and macOS x64 runners, 20 at each
+   delay. On Linux x64 the workflow first mounts `/tmp` in memory as the test workflow does, and runs Mercury.Tests in
+   a loop beside the probe. That loop's output is discarded, so that it ran tests, rather than failing at once and
+   starting again, is not shown.
 
 ## Probe 123's results
 
@@ -85,10 +91,16 @@ The middle three columns count where the target's next Exception callback fell r
 | omega | 210 of 210 | 59 | 101 | 50 | 40 / 151 / 164 ms |
 | omega-ubuntu | 210 of 210 | 71 | 104 | 35 | 10 / 39 / 72 ms |
 | omega-ubuntu, cores busy | 210 of 210 | 206 | 4 | 0 | 35 / 164 / 177 ms |
+| Linux x64 runner, `/tmp` in memory, Mercury.Tests beside it | 420 of 420 | 244 | 130 | 46 | 11 / 36 / 103 ms |
+| Linux arm64 runner | 420 of 420 | 234 | 159 | 27 | 11 / 36 / 57 ms |
+| macOS arm64 runner | 420 of 420 | 338 | 65 | 17 | 13 / 172 / 654 ms |
+| macOS x64 runner | 420 of 420 | 419 | 1 | 0 | 12 / 99 / 1,130 ms |
 
 - Every target ended after its session, and no attempt raised an anomaly.
 - **CPU load moved the race the other way.** With the cores busy, the `Stop` reached the target before its next
   callback in 206 of 210 attempts. Busy cores starve the target, which closes the window rather than widening it.
+- **On the macOS x64 runner the race hardly happens.** There a caught exception takes about 1 s under a session
+  (finding 124), so the target's next callback fell during `Dispose` once in 420 attempts.
 
 ## What this establishes
 
@@ -96,27 +108,28 @@ The middle three columns count where the target's next Exception callback fell r
 - **The test alone does not hang.** 0 of 400 on the Linux x64 and arm64 runners, and 0 of 100 on elite, with and
   without CPU load.
 - **The race itself returned every time.** A `Dispose` whose `Stop` comes before the target's next exception callback,
-  during it, or after the pump has parked at it returned 630 of 630 times, on macOS arm64 and Linux arm64.
+  during it, or after the pump has parked at it returned 2,310 of 2,310 times: on macOS arm64, Linux arm64, and on the
+  runners, Linux x64 and macOS x64 too.
+- **The hung run's runner and setup do not make it hang.** On the Linux x64 runner, with `/tmp` in memory and
+  Mercury.Tests running beside it, 420 of 420 returned, and the callback fell before or during `Dispose` in 176.
 
 ## Not established
 
-- **Probe 123 on Linux x64.** elite did not answer, and on the runner the probe needs to be in the workflow (below).
-- **CI's conditions together:**
-  - the test early in its host;
-  - Mercury's test projects running beside it;
-  - `/tmp` in memory.
-
-  The shell loops' CPU load is not that load: it starved the target.
+- **CI's conditions together.** The probe is not the test in the integration suite's host, early in its run, beside
+  `dotnet test` of the whole solution. The shell loops' CPU load on omega-ubuntu is not that load: it starved the
+  target.
 - **Where `Dispose` was held.** No evidence from inside the CI host.
 
 ## Next (proposed, not decided)
 
-1. Probe 123 on the six runners through `drhook-probe.yml`. On Linux x64 it runs with `/tmp` in memory and Mercury.Tests
-   running beside it in a loop, as in the hung run. A hang there names its step.
-2. CI's own shape: `dotnet test` of the solution, about 20 times on the Linux x64 runner.
+1. CI's own shape: `dotnet test` of the solution, about 20 times on the Linux x64 runner.
 
 Records: probe 123 on [omega](123-dispose-in-the-flood/omega-af81950.txt),
-[omega-ubuntu](123-dispose-in-the-flood/omega-ubuntu-af81950-alone.txt) and
-[omega-ubuntu with its cores busy](123-dispose-in-the-flood/omega-ubuntu-af81950-loaded.txt); the test alone on the
-runners, [Linux x64](123-dispose-in-the-flood/runner-linux-x64-test-loop-91f23b3.txt) and
+[omega-ubuntu](123-dispose-in-the-flood/omega-ubuntu-af81950-alone.txt),
+[omega-ubuntu with its cores busy](123-dispose-in-the-flood/omega-ubuntu-af81950-loaded.txt) and the runners,
+[Linux x64](123-dispose-in-the-flood/runner-linux-x64-eba1f21.txt),
+[Linux arm64](123-dispose-in-the-flood/runner-linux-arm64-eba1f21.txt),
+[macOS arm64](123-dispose-in-the-flood/runner-macos-arm64-eba1f21.txt) and
+[macOS x64](123-dispose-in-the-flood/runner-macos-x64-eba1f21.txt); the test alone on the runners,
+[Linux x64](123-dispose-in-the-flood/runner-linux-x64-test-loop-91f23b3.txt) and
 [Linux arm64](123-dispose-in-the-flood/runner-linux-arm64-test-loop-91f23b3.txt).
