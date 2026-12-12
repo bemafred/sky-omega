@@ -1,8 +1,11 @@
-# Finding 124 — on the macOS x64 runner a caught exception costs about 1 s under a session with no exception breakpoint, so ExceptionStopDefaultTest's target ends after 49 to 51 s, later than the test's 30 s wait, and is not held
+# Finding 124 — on the macOS x64 runner a caught exception costs about 1 s under a session with no exception breakpoint, so ExceptionStopDefaultTest's target ends after 49 to 86 s, later than the test's 30 s wait, and is not held; started through `dotnet` instead of its apphost, the same target ends after 5 s
 
 **Date:** 2026-12-12
-**Status:** **RECORDED**, open. The CI failure's cause is established: the target ends late, not never. Not yet
-decided: the test's change, and whether to look further into what a throw costs on macOS.
+**Status:** **RECORDED**, open.
+- The CI failure's cause is established: the target ends late, not never.
+- The test now waits for the end within its own 120 s limit (`7de318d`).
+- On the macOS runners a throw costs about 4 times (macOS arm64) and about 16 times (macOS x64) as much, in medians,
+  when the target is started through its apphost as when `dotnet` hosts it. Whether the cost is how the debugger reads the target is not established.
 
 ## The failure
 
@@ -24,10 +27,16 @@ phases are stops that `WaitForStop` resumes by itself and the event sink does no
 - omega (macOS 27.0.1 arm64, .NET 10.0.9, 18 cores), at `a37b987`: 10 attempts.
 - The Linux and macOS runners (.NET 10.0.16), at `eba1f21`, `drhook-probe.yml`'s `124-exception-flood-pace` (CI run
   48956078207): 5 attempts each.
+- The same target started two ways: through its apphost, as the test starts it, and hosted by `dotnet`, the probe's own
+  runtime's host (`7d6fe40`, a third argument). On omega, 5 attempts each. On the runners at `0385a4f` (CI run
+  49002924319), 5 attempts each way, one after the other.
 
 ## Results
 
-Every target ended by itself, 25 of 25, and no session saw a stop before the end.
+Every target ended by itself, 80 of 80, and no session saw a stop before the end. (The first version of this finding
+said 25 of 25 for the first 30.)
+
+Through the apphost, at `eba1f21`:
 
 | | cores | the end after the Break's resume | the 52 throws, first to last | per throw |
 |---|---|---|---|---|
@@ -39,6 +48,17 @@ Every target ended by itself, 25 of 25, and no session saw a stop before the end
 
 Without a debugger the loop takes about 0.5 s (10 ms a throw).
 
+The two ways of starting the target, at `7d6fe40` on omega and `0385a4f` on the runners. Per throw is the time from
+the first throw to the last, over 51.
+
+| | the end, apphost | the end, `dotnet` | per throw, apphost | per throw, `dotnet` |
+|---|---|---|---|---|
+| Linux x64 runner | 1.64 to 1.98 s | 1.61 to 1.66 s | 24 to 29 ms | 24 to 25 ms |
+| Linux arm64 runner | 1.51 to 1.57 s | 1.54 to 1.61 s | 22 ms | 22 to 23 ms |
+| omega, macOS arm64 | 4.80 to 5.16 s | 5.05 to 5.10 s | 89 to 95 ms | 94 ms |
+| macOS arm64 runner | 12.3 to 13.9 s | 3.2 to 3.8 s | 230 to 257 ms | 55 to 65 ms |
+| macOS x64 runner | **56.6 to 85.9 s** | 4.5 to 5.1 s | 1,078 to 1,614 ms | 71 to 82 ms |
+
 ## What this establishes
 
 - **The macOS x64 failure is a late end, not a held target.** There the 50 throws take 48 to 50 s under a session, and
@@ -46,23 +66,35 @@ Without a debugger the loop takes about 0.5 s (10 ms a throw).
 - **A caught exception costs about 1 s on the macOS x64 runner,** about 0.25 s on the macOS arm64 runner, about 90 ms on
   omega, and about 12 ms over the loop's own 10 ms on the Linux runners.
 - **The macOS arm64 runner passes with about a 2× margin** (16.4 s of 30), so its pass is not a wide one.
+- **On the macOS runners the cost follows how the target is started.** Hosted by `dotnet`, a throw costs 55 to 82 ms,
+  close to omega's; through its apphost, in medians, about 4 times that on the macOS arm64 runner and about 16 times on
+  macOS x64. Linux
+  and omega show no difference between the two.
+- **The macOS x64 runner's apphost cost varies between runs:** 930 to 970 ms a throw at `eba1f21`, 1,078 to 1,614 ms at
+  `0385a4f`. Its longest end, 85.9 s, is within the test's 120 s limit, but not by a wide margin.
 
 ## Not established
 
 - **Where a throw's time goes on macOS.** Each throw is several stops and continues. DrHook's resume path has no sleep
-  or poll that would explain it. One candidate, not tested: how mscordbi reads the target's memory. Finding 102 found
-  that on macOS, a target started through its own apphost, as this one is, is read over the debugger transport, so each
-  read is a round trip to the target's runtime. A `dotnet`-hosted target is read directly on the runners. Linux reads
-  this target directly: it is a descendant of the debugger.
+  or poll that would explain it. The difference follows the line finding 101 drew: on the macOS runners, a target
+  started through its own apphost is read over the debugger transport, each read a round trip to the target's runtime,
+  and a `dotnet`-hosted one directly; on omega both are read over the transport, and both cost the same. So the
+  transport is the candidate. It is not shown: omega reads over the transport at about 90 ms a throw, close to the
+  runners' direct reads, so the transport alone does not explain 1 s a throw, unless it is much slower on the runners.
 - What other .NET debuggers cost per caught exception on macOS.
 
 ## Next (proposed, not decided)
 
-1. The test: wait for the end within the test's own limit instead of 30 s, or have the test's target throw fewer times.
-2. Probe 124 with the same target hosted by `dotnet` on the macOS runners, to see whether the read path is the cost.
+1. CI at `0385a4f` (run 49002917371) shows whether the test passes on macOS x64 within its 120 s.
+2. If its margin is too small: start the test's target hosted by `dotnet`, or have it throw fewer times.
 
-Records: [omega](124-exception-flood-pace/omega-a37b987.txt); the runners,
+Records: on omega, [the apphost](124-exception-flood-pace/omega-a37b987.txt) and
+[both ways](124-exception-flood-pace/omega-7d6fe40.txt); the runners through the apphost at `eba1f21`,
 [Linux x64](124-exception-flood-pace/runner-linux-x64-eba1f21.txt),
 [Linux arm64](124-exception-flood-pace/runner-linux-arm64-eba1f21.txt),
 [macOS arm64](124-exception-flood-pace/runner-macos-arm64-eba1f21.txt) and
-[macOS x64](124-exception-flood-pace/runner-macos-x64-eba1f21.txt).
+[macOS x64](124-exception-flood-pace/runner-macos-x64-eba1f21.txt); both ways at `0385a4f`,
+[Linux x64](124-exception-flood-pace/runner-linux-x64-0385a4f.txt),
+[Linux arm64](124-exception-flood-pace/runner-linux-arm64-0385a4f.txt),
+[macOS arm64](124-exception-flood-pace/runner-macos-arm64-0385a4f.txt) and
+[macOS x64](124-exception-flood-pace/runner-macos-x64-0385a4f.txt).
