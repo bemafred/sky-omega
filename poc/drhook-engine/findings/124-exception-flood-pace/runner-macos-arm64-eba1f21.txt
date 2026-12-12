@@ -1,0 +1,11 @@
+platform: macOS 26.7.3 Arm64, .NET 10.0.16, 3 cores
+target: /Users/runner/work/sky-omega/sky-omega/tests/DrHook.Engine.IntegrationTargets.Mtp/bin/Debug/net10.0/DrHook.Engine.IntegrationTargets.Mtp --filter RunThrowCatchLoop; 5 attempts, the end awaited 300 s
+attempt 1: ended 11854 ms after the Break's resume; LoadAssembly 51, LoadModule 51, CreateThread 10, NameChange 9, LogMessage 3, Exception 52, ExitThread 1, ExitProcess 1; throws from +911 to +11737 ms; the longest quiet 483 ms, from +911 ms; the last callback at +11853 ms
+attempt 2: ended 12807 ms after the Break's resume; LoadAssembly 51, LoadModule 51, CreateThread 10, NameChange 9, LogMessage 3, Exception 52, ExitThread 1, ExitProcess 1; throws from +261 to +12700 ms; the longest quiet 346 ms, from +261 ms; the last callback at +12807 ms
+attempt 3: ended 15935 ms after the Break's resume; LoadAssembly 51, LoadModule 51, CreateThread 10, NameChange 9, LogMessage 3, Exception 52, ExitThread 2, ExitProcess 1; throws from +522 to +15805 ms; the longest quiet 625 ms, from +522 ms; the last callback at +15935 ms
+attempt 4: ended 16375 ms after the Break's resume; LoadAssembly 51, LoadModule 51, CreateThread 10, NameChange 9, LogMessage 3, Exception 52, ExitThread 1, ExitProcess 1; throws from +593 to +16301 ms; the longest quiet 537 ms, from +593 ms; the last callback at +16375 ms
+attempt 5: ended 15336 ms after the Break's resume; LoadAssembly 51, LoadModule 51, CreateThread 10, NameChange 9, LogMessage 3, Exception 52, ExitThread 2, ExitProcess 1; throws from +824 to +15185 ms; the longest quiet 593 ms, from +3947 ms; the last callback at +15336 ms
+
+the end after the Break's resume: 11854 / 15336 / 16375 ms (min / median / max); over 30 s in 0 of 5
+5 ended, 0 did not, 0 not as the test; 0 targets had not exited 5 s after their session; 80 s in all
+RESULT(0): every target ended by itself within 300 s (the times above say whether within the test's 30 s)

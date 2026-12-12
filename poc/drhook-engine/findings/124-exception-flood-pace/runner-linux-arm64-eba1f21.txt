@@ -1,0 +1,11 @@
+platform: Ubuntu 24.04.5 LTS Arm64, .NET 10.0.16, 4 cores
+target: /home/runner/work/sky-omega/sky-omega/tests/DrHook.Engine.IntegrationTargets.Mtp/bin/Debug/net10.0/DrHook.Engine.IntegrationTargets.Mtp --filter RunThrowCatchLoop; 5 attempts, the end awaited 300 s
+attempt 1: ended 1599 ms after the Break's resume; LoadAssembly 50, LoadModule 50, CreateThread 10, LogMessage 3, Exception 52, ExitThread 1, ExitProcess 1; throws from +406 to +1572 ms; the longest quiet 86 ms, from +276 ms; the last callback at +1599 ms
+attempt 2: ended 1561 ms after the Break's resume; LoadAssembly 50, LoadModule 50, CreateThread 10, LogMessage 3, Exception 52, ExitThread 1, ExitProcess 1; throws from +376 to +1535 ms; the longest quiet 86 ms, from +244 ms; the last callback at +1561 ms
+attempt 3: ended 1560 ms after the Break's resume; LoadAssembly 50, LoadModule 50, CreateThread 10, LogMessage 3, Exception 52, ExitThread 1, ExitProcess 1; throws from +379 to +1533 ms; the longest quiet 85 ms, from +250 ms; the last callback at +1559 ms
+attempt 4: ended 1592 ms after the Break's resume; LoadAssembly 50, LoadModule 50, CreateThread 10, LogMessage 3, Exception 52, ExitThread 1, ExitProcess 1; throws from +405 to +1565 ms; the longest quiet 78 ms, from +285 ms; the last callback at +1591 ms
+attempt 5: ended 1558 ms after the Break's resume; LoadAssembly 50, LoadModule 50, CreateThread 10, LogMessage 3, Exception 52, ExitThread 1, ExitProcess 1; throws from +379 to +1531 ms; the longest quiet 90 ms, from +244 ms; the last callback at +1558 ms
+
+the end after the Break's resume: 1558 / 1561 / 1599 ms (min / median / max); over 30 s in 0 of 5
+5 ended, 0 did not, 0 not as the test; 0 targets had not exited 5 s after their session; 14 s in all
+RESULT(0): every target ended by itself within 300 s (the times above say whether within the test's 30 s)

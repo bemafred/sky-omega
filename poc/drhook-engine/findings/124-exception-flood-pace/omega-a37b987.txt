@@ -1,0 +1,16 @@
+platform: macOS 27.0.1 Arm64, .NET 10.0.9, 18 cores
+target: /Users/bemafred/src/repos/sky-omega/tests/DrHook.Engine.IntegrationTargets.Mtp/bin/Debug/net10.0/DrHook.Engine.IntegrationTargets.Mtp --filter RunThrowCatchLoop; 10 attempts, the end awaited 300 s
+attempt 1: ended 5095 ms after the Break's resume; LoadAssembly 51, LoadModule 51, CreateThread 12, NameChange 11, LogMessage 3, Exception 52, ExitThread 1, ExitProcess 1; throws from +266 to +5049 ms; the longest quiet 163 ms, from +266 ms; the last callback at +5095 ms
+attempt 2: ended 5041 ms after the Break's resume; LoadAssembly 51, LoadModule 51, CreateThread 12, NameChange 11, LogMessage 3, Exception 52, ExitThread 1, ExitProcess 1; throws from +256 to +4996 ms; the longest quiet 161 ms, from +4802 ms; the last callback at +5041 ms
+attempt 3: ended 5069 ms after the Break's resume; LoadAssembly 51, LoadModule 51, CreateThread 12, NameChange 11, LogMessage 3, Exception 52, ExitThread 1, ExitProcess 1; throws from +293 to +5023 ms; the longest quiet 162 ms, from +293 ms; the last callback at +5068 ms
+attempt 4: ended 5116 ms after the Break's resume; LoadAssembly 51, LoadModule 51, CreateThread 12, NameChange 11, LogMessage 3, Exception 52, ExitThread 1, ExitProcess 1; throws from +306 to +5071 ms; the longest quiet 164 ms, from +306 ms; the last callback at +5116 ms
+attempt 5: ended 5016 ms after the Break's resume; LoadAssembly 51, LoadModule 51, CreateThread 12, NameChange 11, LogMessage 3, Exception 52, ExitThread 1, ExitProcess 1; throws from +204 to +4972 ms; the longest quiet 165 ms, from +204 ms; the last callback at +5016 ms
+attempt 6: ended 5038 ms after the Break's resume; LoadAssembly 51, LoadModule 51, CreateThread 12, NameChange 11, LogMessage 3, Exception 52, ExitThread 1, ExitProcess 1; throws from +236 to +4993 ms; the longest quiet 162 ms, from +236 ms; the last callback at +5038 ms
+attempt 7: ended 5035 ms after the Break's resume; LoadAssembly 51, LoadModule 51, CreateThread 12, NameChange 11, LogMessage 3, Exception 52, ExitThread 1, ExitProcess 1; throws from +235 to +4990 ms; the longest quiet 164 ms, from +235 ms; the last callback at +5035 ms
+attempt 8: ended 5042 ms after the Break's resume; LoadAssembly 51, LoadModule 51, CreateThread 12, NameChange 11, LogMessage 3, Exception 52, ExitThread 1, ExitProcess 1; throws from +237 to +4997 ms; the longest quiet 162 ms, from +237 ms; the last callback at +5042 ms
+attempt 9: ended 4999 ms after the Break's resume; LoadAssembly 51, LoadModule 51, CreateThread 12, NameChange 11, LogMessage 3, Exception 52, ExitThread 1, ExitProcess 1; throws from +200 to +4954 ms; the longest quiet 163 ms, from +200 ms; the last callback at +4999 ms
+attempt 10: ended 5019 ms after the Break's resume; LoadAssembly 51, LoadModule 51, CreateThread 12, NameChange 11, LogMessage 3, Exception 52, ExitThread 1, ExitProcess 1; throws from +302 to +4974 ms; the longest quiet 162 ms, from +302 ms; the last callback at +5019 ms
+
+the end after the Break's resume: 4999 / 5041 / 5116 ms (min / median / max); over 30 s in 0 of 10
+10 ended, 0 did not, 0 not as the test; 0 targets had not exited 5 s after their session; 63 s in all
+RESULT(0): every target ended by itself within 300 s (the times above say whether within the test's 30 s)
