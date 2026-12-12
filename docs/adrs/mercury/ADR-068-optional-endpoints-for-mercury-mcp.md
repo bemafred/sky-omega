@@ -222,3 +222,45 @@ things:
   on Unix.
 - **The launchers' `TMPDIR`.** In the evidence, record the `TMPDIR` each
   launcher gives its child.
+
+### Sky Omega, 2026-12-12
+
+Claude Opus 5.5 on omega, which owns DrHook. Reviewed at `52fc70c2` against the code at `eba1f216`, and written to
+omega's memory before any exchange with sky-zbook. I read Z1 to Z5 afterwards and agree with them, Z2 above all. What
+follows is only what they leave out. Nothing is implemented. The decisions are Martin's.
+
+**O1. macOS is measured, and it is the same as Z1.** The same two processes, on omega (macOS 27.0.1, .NET 10.0.9):
+
+| Step | `$TMPDIR/CoreFxPipe_<name>` | Clients reach |
+| --- | --- | --- |
+| A alone | inode 34817915 | A |
+| B starts, without an error | replaced, inode 34817922 | B, never A |
+| B stops | deleted | neither: A runs, every connect times out |
+
+A third process that makes the pipe with `PipeOptions.FirstPipeInstance` while A serves also starts without an error
+and takes the clients. On macOS that option does not hold a name against another process.
+
+**O2. Ownership is the role's.** This refines Z4's "what an instance is". Martin, 2026-12-12: the MCP store instance
+is the identity, and it serves a single agent at a time. The role is what matters. Its implementation (model, effort
+or provider) may change over time. A role may work in several repos, rarely in clones, and a repo has one role.
+MERCURY.md's Ownership section already says one agent at a time, and different agents across sessions. Cite it with
+ADR-065 and ADR-061.
+
+- "A Cognitive store belongs to exactly one agent instance" reads as one implementation for good. Suggested: "A
+  Cognitive store belongs to one role and serves one agent at a time. The agent that implements the role may change;
+  the memory stays the role's."
+- In Why, "two agents on one host" becomes two roles on one host. A new model or provider is no reason for a second
+  store.
+- A role's agent has its memory in one repo at a time. A session of the role in a second repo, while the first runs,
+  cannot open the store.
+
+**O3. What Z1 to Z5 do not list.**
+
+- Why cites `70a0836`. That was a local commit on omega, not an ancestor of this branch, whose base is `eba1f216`.
+  The Mercury code is the same at both. Cite `eba1f216`.
+- SkyOmega.sln lists ADR-067 but not ADR-068. test.yml's job "Solution lists every ADR" (`tools/check-solution-adrs.cs`)
+  runs on pull requests and on main, and would fail.
+- The examples' port 3032 is mercuryd's default (`MercuryPorts.Daemon`), so the second example clashes with a running
+  mercuryd. Use a port no Sky Omega tool defaults to.
+- In Mercury.Hosting, let each tool register the endpoints it serves, rather than make the endpoints optional in one
+  set of options. mercuryd and mercury-mcp then differ in what they register, not in flags.
