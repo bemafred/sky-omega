@@ -70,12 +70,42 @@ var watchdog = new Thread(() =>
         if (ranMs < StepBoundMs) continue;
         Console.WriteLine($"HUNG: attempt {attempt}: '{s}' has not returned in {ranMs} ms");
         int target = Volatile.Read(ref pid);
-        string state = target == 0 ? "not known yet"
-            : kill(target, 0) != 0 ? "gone"
-            : File.Exists($"/proc/{target}/status")
-                ? "alive, " + File.ReadLines($"/proc/{target}/status").FirstOrDefault(l => l.StartsWith("State:", StringComparison.Ordinal))
-                : "alive";
-        Console.WriteLine($"  target {target}: {state}");
+        Console.WriteLine($"  target {target}: {(target == 0 ? "not known yet" : kill(target, 0) != 0 ? "gone" : "alive")}");
+        // How far the target's runtime got, read from outside it (Linux): its threads' states and what each waits in,
+        // which runtime libraries it has mapped, and whether its debugger transport and diagnostics socket exist.
+        if (target != 0 && Directory.Exists($"/proc/{target}/task"))
+        {
+            try
+            {
+                Console.WriteLine($"    {File.ReadLines($"/proc/{target}/status").First(l => l.StartsWith("State:", StringComparison.Ordinal))}");
+                foreach (string task in Directory.GetDirectories($"/proc/{target}/task").Order())
+                {
+                    string[] stat = File.ReadAllText($"{task}/stat").Split(") ");
+                    string comm = File.ReadAllText($"{task}/comm").Trim();
+                    string wchan = File.Exists($"{task}/wchan") ? File.ReadAllText($"{task}/wchan").Trim() : "?";
+                    Console.WriteLine($"    thread {Path.GetFileName(task)} {comm}: {stat[^1].Split(' ')[0]}, waits in {wchan}");
+                }
+                string[] maps = File.ReadAllLines($"/proc/{target}/maps");
+                foreach (string lib in new[] { "libcoreclr.so", "libclrjit.so", "System.Private.CoreLib.dll", "DrHookSnapshotTarget.dll", "libmscordaccore.so" })
+                    Console.WriteLine($"    {lib}: {(maps.Any(m => m.EndsWith(lib, StringComparison.Ordinal)) ? "mapped" : "not mapped")}");
+                foreach (string f in Directory.GetFiles(Path.GetTempPath(), $"clr-debug-pipe-{target}-*")
+                             .Concat(Directory.GetFiles(Path.GetTempPath(), $"dotnet-diagnostic-{target}-*")))
+                    Console.WriteLine($"    {f}");
+            }
+            catch (Exception e) { Console.WriteLine($"    reading /proc failed: {e.GetType().Name}: {e.Message}"); }
+        }
+        // The target's own managed stacks, through its diagnostics socket, if its runtime answers within 5 s.
+        if (target != 0 && kill(target, 0) == 0)
+        {
+            Task<ObservationSnapshot> capture = new StackInspector().CaptureAsync(target, 1000,
+                "probe 125: where the target is while the launch does not return", CancellationToken.None);
+            try
+            {
+                if (capture.Wait(5000)) { Console.WriteLine("  the target's managed stacks, sampled for 1 s:"); Console.WriteLine(capture.Result.ToJson()); }
+                else Console.WriteLine("  the target's runtime did not answer a stack capture within 5 s");
+            }
+            catch (Exception e) { Console.WriteLine($"  the target's capture failed: {e.GetBaseException().GetType().Name}: {e.GetBaseException().Message}"); }
+        }
         Console.WriteLine("  events and anomalies since the step began:");
         foreach ((long ms, string what) in log) if (ms >= began) Console.WriteLine($"    +{ms - began} ms  {what}");
         Console.WriteLine("  this process's managed stacks, sampled for 1 s:");
@@ -102,6 +132,8 @@ for (attempt = 1; attempt <= attempts; attempt++)
     Volatile.Write(ref pid, 0);
     string report = Path.Combine(Path.GetTempPath(), $"drhook-probe125-{Guid.NewGuid():N}.txt");
     using var session = new EngineSteppingSession(sink);
+    // The target's pid as soon as the launch has spawned and attached to it, before the launch returns.
+    session.TargetKnown += (p, _, _) => Volatile.Write(ref pid, p);
 
     Step("launch");
     long t0 = clock.ElapsedMilliseconds;
@@ -132,7 +164,9 @@ for (attempt = 1; attempt <= attempts; attempt++)
     stopMs.Add(stoppedIn);
 
     string written = File.Exists(report) ? File.ReadAllText(report).Trim() : "no report";
+    // An ended target the session has not reaped yet still answers kill(pid, 0): give the reaper a second.
     bool alive = kill(pid, 0) == 0;
+    for (int waited = 0; alive && waited < 1000; waited += 20) { Thread.Sleep(20); alive = kill(pid, 0) == 0; }
     string anomalies = string.Join("; ", log.Where(e => e.What.StartsWith("anomaly", StringComparison.Ordinal)).Select(e => e.What));
     bool asTest = written == "attached=False";
     if (asTest) asTheTest++; else notAsTheTest++;
