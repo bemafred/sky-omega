@@ -9,6 +9,11 @@
 // The target is the MTP integration target's RunThrowCatchLoop: 50 exceptions thrown and caught by the target itself,
 // about 10 ms apart, then the test method returns and the MTP executable ends. MTP's --debug hold breaks into the
 // debugger once it sees one (finding 91), so the first resumes pass a Pause and a Break.
+//
+// A caught exception costs far more under a session than without one, and most on macOS: the 50 throws take about 1.2 s
+// on the Linux runners, 4.8 s on omega, and 48 to 50 s on the macOS x64 runner (finding 124), where a 30 s wait for the
+// end failed every run. So each wait for the running target is bounded by the test's own limit (testconfig.json's
+// mstest.timeout.test), which cancels TestContext.CancellationToken; the waits for a Pause's stop keep their 5 s.
 
 using System;
 using System.Diagnostics;
@@ -22,6 +27,8 @@ namespace DrHook.Engine.IntegrationTests;
 [TestClass]
 public sealed class ExceptionStopDefaultTest
 {
+    public TestContext TestContext { get; set; } = null!;
+
     private sealed class NullSink : IDebugEventSink
     {
         public void OnEvent(string name) { }
@@ -46,13 +53,14 @@ public sealed class ExceptionStopDefaultTest
                 Assert.IsNotNull(stop, "No stop within 5s of Pause.");
 
                 // Resume past the Pause and MTP's Break; the 50 caught exceptions must not stop it, so the next stop
-                // that is neither is the target's end.
+                // that is neither is the target's end. WaitForStop's deadline is now plus its timeout, so the timeout
+                // must be finite: a day stands for none, and the test's limit ends the wait.
                 do
                 {
                     session.Resume();
-                    stop = session.WaitForStop(TimeSpan.FromSeconds(30));
+                    stop = session.WaitForStop(TimeSpan.FromDays(1), TestContext.CancellationToken);
                     Console.WriteLine($"{DateTime.UtcNow.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture)}  resumed; stop: {stop?.Reason.ToString() ?? "none"} {stop?.ExceptionKind}");
-                    Assert.IsNotNull(stop, "Neither a stop nor the target's end within 30s.");
+                    Assert.IsNotNull(stop, "Neither a stop nor the target's end.");
                 }
                 while (stop!.Reason is StopReason.Break or StopReason.Pause);
 
@@ -90,9 +98,9 @@ public sealed class ExceptionStopDefaultTest
                 do
                 {
                     session.Resume();
-                    stop = session.WaitForStop(TimeSpan.FromSeconds(30));
+                    stop = session.WaitForStop(TimeSpan.FromDays(1), TestContext.CancellationToken);
                     Console.WriteLine($"{DateTime.UtcNow.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture)}  resumed; stop: {stop?.Reason.ToString() ?? "none"} {stop?.ExceptionKind}");
-                    Assert.IsNotNull(stop, "Neither a stop nor the target's end within 30s.");
+                    Assert.IsNotNull(stop, "Neither a stop nor the target's end.");
                 }
                 while (stop!.Reason is StopReason.Break or StopReason.Pause);
 
@@ -103,7 +111,7 @@ public sealed class ExceptionStopDefaultTest
                 // With the breakpoint removed, the rest of the loop's caught exceptions do not stop the session.
                 Assert.IsTrue(session.RemoveExceptionFilter(filter), "Could not remove the exception breakpoint.");
                 session.Resume();
-                stop = session.WaitForStop(TimeSpan.FromSeconds(30));
+                stop = session.WaitForStop(TimeSpan.FromDays(1), TestContext.CancellationToken);
                 Console.WriteLine($"{DateTime.UtcNow.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture)}  after the removal: {stop?.Reason.ToString() ?? "none"} {stop?.ExceptionKind}");
                 Assert.AreEqual(StopReason.ProcessExited, stop?.Reason);
             }
