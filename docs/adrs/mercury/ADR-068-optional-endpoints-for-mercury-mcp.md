@@ -199,6 +199,20 @@ things:
 - **ADR-010's status.** ADR-010 is Proposed. Say so, or cite ADR-065, which is
   Accepted, for the store on elite.
 
+**Decided by Martin, 2026-12-12, after this review: "The role owns it. The
+human is a gardener."** These decisions answer the first two points above:
+
+- **The owner.** A Cognitive store is owned by its role, which one agent at a
+  time implements (O2 below). The role, not an instance, is what the rule
+  names.
+- **The writers.** The human tends the store but does not own it. Pruning and
+  correcting are the gardener's writes, and Mercury's pruning is named for
+  them. So a Cognitive store has two writers, its role and its gardener. A
+  write by any other agent breaks the rule, whether it comes through
+  `mercury --attach` or `--enable-http-updates`.
+- **MERCURY.md.** MERCURY.md's Ownership section says "The knowledge belongs to
+  the human, not to any platform". It changes with this ADR.
+
 **Z5. Omissions.**
 
 - **"The MCP instance" means `localhost:3030` in code and documents.** These
