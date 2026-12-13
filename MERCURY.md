@@ -18,7 +18,7 @@ Mercury stores **what is believed to be true** — structured, queryable, revisa
 
 ### Ownership
 
-A single Mercury store is owned by a single agent at a time. There is no shared concurrent access. But the same store can be used by different LLM agents across sessions — Claude Code today, Rider's AI assistant tomorrow. The knowledge belongs to the human, not to any platform. RDF makes this natural: triples are self-describing and portable.
+A Cognitive store belongs to one role. One agent at a time implements that role across sessions, repositories and changes of provider. The role records its experience. Its human gardener may correct and prune. No other role may write. The process lock alone cannot enforce this discipline. Share common knowledge through a separate Graph store. See [ADR-068](docs/adrs/mercury/ADR-068-optional-endpoints-for-mercury-mcp.md) for the proposed endpoint changes.
 
 ### What Mercury Is Not For
 
