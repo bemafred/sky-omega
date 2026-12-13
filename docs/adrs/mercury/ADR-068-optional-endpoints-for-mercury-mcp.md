@@ -1,101 +1,111 @@
-# ADR-068: Each mercury-mcp process chooses its HTTP endpoint and attach pipe
+# ADR-068: Independent Mercury MCP instances on a shared host
 
-## Status
-
-**Status:** Proposed — 2026-12-12
+**Status:** Proposed for acceptance on merge, revised 2026-12-13 after peer review. No runtime changes yet.
 
 ## Why
 
-Two agents on one host want independent Cognitive memories. Each launcher gives its
-child a private MCP connection over standard input and output. A second store path
-isolates the data, but leaves two other resources to consider.
+Sky and sky-omega now need separate Cognitive stores on omega. At `eba1f216`,
+[mercury-mcp](../../../src/Mercury.Mcp/Program.cs) gives each child its own stdio
+connection. Separate data paths and HTTP ports still leave both children
+claiming the same attach pipe. In the Linux and macOS probes below, the second
+process silently took new connections. When it exited the first process was
+still running and unreachable. An attach client can write, so a mistaken
+connection can change the wrong role's memory. Windows remains unmeasured.
 
-At `70a0836`, [the MCP host](../../../src/Mercury.Mcp/Program.cs) accepts
-`--data` and `--port`, defaults to port 3030 and passes the fixed pipe name
-`mercury-mcp` to [StoreHost](../../../src/Mercury.Hosting/StoreHost.cs).
-It registers both services. A failed HTTP bind fails startup. Choosing another
-port still leaves a CLI client with no way to select between two identically
-named pipes. The behaviour of two processes claiming that name has yet to be
-measured on each platform. We need reliable selection regardless of whether the
-second process starts.
+## Decisions
 
-[ADR-065](ADR-065-mercuryd.md) separates store ownership from access to a
-running store. Keep that boundary. Each MCP process here owns a different store.
+### D1. A role owns its Cognitive memory
 
-## Proposed decision
+One agent at a time implements the role. Sessions, repositories, models,
+providers and hosts can change without transferring ownership. The role
+records its experience. Its human gardener may correct and prune. These are
+the two authorized writers. Other roles may read where permitted. A store
+lock enforces one owning process and cannot authenticate a writer using an
+attach session or HTTP. Keep HTTP updates opt-in. Pruning remains a human
+CLI operation with the MCP owner stopped.
 
-### D1. Keep stdio and make both local services optional
+This refines the one-writer language in [ADR-065](ADR-065-mercuryd.md).
+[ADR-061](ADR-061-a-facts-own-times.md) defines memory-time. Two roles may
+learn the same fact at different times. Publish common knowledge separately
+in a Graph store such as elite's, following the direction of
+[proposed ADR-010](../ADR-010-shared-semantic-environment.md). Each role
+selects what to remember. One process per store suffices here. A daemon
+adapter, messaging and session scheduling are outside this change.
 
-| Launch option | Effect |
+### D2. Resolve attachment from the store
+
+Acquire the store before binding. Both ends use one resolver. On Unix use
+an absolute socket path inside the store (`mercury-mcp.sock`). Keep the
+daemon's existing `mercuryd.sock` and daemon resolution unchanged. On Windows
+and for overlong Unix paths use an MCP-specific name with a stable SHA-256
+digest of the full canonical store path, scoped to the OS user. On Unix use
+a deterministic, private per-user runtime directory independent of TMPDIR.
+Check the encoded path length. Fail explicitly if resolution is ambiguous,
+unsafe or too long. Never fall back to the directory basename.
+
+Document path aliases, filesystem case rules and runtime directory selection
+in the implementation tests. Resolve the same physical store consistently
+from client and host. Never use a manually coordinated MCP pipe name.
+Before enabling writes, verify that the attached endpoint serves the requested
+store. Refuse a mismatch or an unverifiable identity.
+
+| Proposed CLI command | Destination |
 | --- | --- |
-| No new options | Preserve HTTP on the configured port (default 3030) and the existing mercury-mcp pipe. |
-| `--no-http` | Skip the SPARQL HTTP listener. MCP queries and updates still work over stdio. |
-| `--pipe <name>` | Use a caller-selected local pipe for `mercury --attach <name>`. |
-| `--no-pipe` | Skip the CLI attach service. |
+| `mercury --attach` or `mercury --attach mcp` | Default MCP store |
+| `mercury --attach mcp --data <absolute-path>` or `--attach mcp --store <name>` | Specified MCP store |
+| `mercury --attach --store <name>` or `--attach --data <path>` | Existing daemon target |
+| `mercury --attach <other-name>` | Existing explicit pipe target |
 
-Reject `--no-http` with an explicit `--port` or `--enable-http-updates`, and
-`--no-pipe` with `--pipe`, before opening the store. Reject missing or blank
-names, paths and the reserved alias `mcp`, which the CLI maps to `mercury-mcp`.
-Validate names against platform limits. Keep HTTP updates opt-in.
+Allow the explicit mcp selector with a store in the CLI parser. Reject other
+named targets combined with a store. Upgrade CLI and MCP together. Older
+clients use the old pipe and may reach an old host. Stop legacy hosts before
+migration. A new client must never retry against the legacy global pipe.
 
-### D2. Make the launcher's choice observable
+### D3. Register each service independently
 
-Register only enabled services in the shared hosting layer. Preserve existing
-CLI and daemon defaults. Report the store path and each endpoint or its disabled
-state on stderr. Reserve stdout for MCP. If a requested endpoint fails, fail
-startup, identify the resource and release the store and any started services.
-Never silently choose another endpoint.
+Keep stdio mandatory. Split [StoreHost](../../../src/Mercury.Hosting/StoreHost.cs)
+registration so the MCP host can omit either listener and the daemon can
+continue registering both. Preserve existing stderr logging, failed-start
+cleanup and nonzero exit. Report the store and each enabled or disabled
+endpoint on stderr. Never silently change a requested port.
 
-The launcher assigns distinct names to concurrent pipes. Do not promise that
-the OS enforces uniqueness. Keep `mercury --attach mcp` working for the
-original instance. Automatically deriving every pipe from the store path, as
-the daemon does, would change that convention for existing MCP users.
+Keep HTTP on localhost port 3030 by default and attachment enabled by default.
+Add `--no-http` and `--no-pipe`. Reject HTTP updates with HTTP disabled.
+Follow the CLI convention that an explicit port is unused with HTTP disabled.
+Disabling both listeners removes two local entry points. It leaves outbound
+SERVICE calls and the launcher's access intact.
 
-### Examples after implementation
-
-Keep the first agent on the defaults. Launch a second with CLI inspection only:
+Example for a second role on macOS after implementation:
 
 ```sh
-mercury-mcp --data ./sky --no-http --pipe mercury-sky
-# From a separate terminal
-mercury --attach mercury-sky
+store="$HOME/Library/SkyOmega/stores/sky"
+mercury-mcp --data "$store" --no-http --no-pipe
 ```
 
-For stdio alone, use `mercury-mcp --data ./sky --no-http --no-pipe`.
-For a second HTTP listener, use `mercury-mcp --data ./sky --port 3032 --pipe mercury-sky`
-when 3032 is free. These are alternative launches of the same store.
+For gardening via attachment, omit `--no-pipe` and use
+`mercury --attach mcp --store sky` in a second terminal. For HTTP use an
+available port such as 3040 instead of `--no-http`. Port 3032 is the daemon
+default. Update CLI detection, help, README and the MCP, CLI, installation
+and federation tutorials to distinguish a listening port from role identity.
 
-## Evidence required before acceptance
+## Implementation evidence required
 
-1. On macOS, Linux and Windows, characterize duplicate pipe names using disposable
-   stores and different ports. Record startup results and which store answers
-   repeated attachments. Use a test environment isolated from existing agents.
-2. Start two real MCP children with separate stores. Complete MCP initialization,
-   write a distinct marker to each over stdio and verify each sees only its own.
-   Repeat with distinct ports and pipes. Verify each HTTP query and CLI attachment
-   returns the intended marker, including the default `mcp` alias.
-3. Exercise all four HTTP and pipe combinations. Verify disabled services never
-   bind, stdio stays usable and diagnostics never corrupt protocol output.
-4. Check contradictory options, an occupied HTTP endpoint and a second owner
-   of the same store. Verify failed launches leave the first owner usable.
-   Close stdin, restart and verify persistence and resource release.
+1. Preserve the reviews below as baseline measurements. Characterize Windows
+   separately. Record OS, runtime, user and launcher temporary directories.
+   Use isolated disposable stores away from live roles.
+2. Launch two actual MCP children. Initialize and write distinct markers over
+   stdio. Verify reads, writes and reattachment reach the intended store
+   through each enabled interface. Stop each child first in separate runs.
+   The survivor must remain reachable. Restart and verify persistence.
+3. Exercise all four listener combinations, conflicting flags, occupied ports,
+   duplicate owners, stale sockets, mismatched identities and mixed versions.
+   Check clean stdout, error reporting, release on failure and EOF.
+4. Cover equal basenames under different parents, distinct users, differing
+   TMPDIR values, aliases, Unicode length boundaries and Windows case rules.
+   Verify unchanged daemon attachment and no writes to the wrong store.
 
-## Consequences and limits
-
-A Cognitive store belongs to exactly one agent instance. Its memory-time records
-when that instance memorized or forgot something. Two instances may learn the
-same fact at different times, and one may forget it while the other retains it.
-They must never share a Cognitive store, even through a single serving process.
-
-Shared knowledge belongs in the Graph store served by `mercuryd` on elite
-([ADR-010](../ADR-010-shared-semantic-environment.md)). Publishing a fact there
-makes it available to other instances. Each instance decides independently
-whether and when to remember it. The shared graph needs no Cognitive profile.
-
-A launcher can run a private memory without allocating a port or pipe. Operators
-who want local inspection must configure distinct endpoints. Disabling a listener
-does not restrict outbound SPARQL SERVICE calls or establish an access control
-boundary.
+The following reviews refer to the original proposal at `52fc70c2`. D1–D3
+above supersede its design and retain the reviewers' evidence below.
 
 ## Peer review
 
