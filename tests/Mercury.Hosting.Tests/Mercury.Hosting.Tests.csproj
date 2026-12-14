@@ -20,6 +20,8 @@
     <ProjectReference Include="..\..\src\Mercury.Daemon\Mercury.Daemon.csproj" />
     <!-- mercury, run as a process to attach to a mercuryd by its store (ADR-065 Step 5). -->
     <ProjectReference Include="..\..\src\Mercury.Cli\Mercury.Cli.csproj" />
+    <!-- mercury-mcp, run as processes side by side, each on a store of its own (ADR-068 Step 3). -->
+    <ProjectReference Include="..\..\src\Mercury.Mcp\Mercury.Mcp.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -8,26 +8,18 @@ using Xunit;
 namespace SkyOmega.Mercury.Hosting.Tests;
 
 /// <summary>
-/// <c>mercury --attach</c> with a store given attaches to the mercuryd that serves that store, on the pipe mercuryd
-/// made for it (ADR-065 D7, Step 5); <c>mercury --attach</c> alone attaches to mercury-mcp, and with a pipe's name to
-/// that pipe, as before. mercury and mercuryd each run as a process of their own.
+/// <c>mercury --attach</c> with a store given attaches to the server of that store, mercury-mcp or mercuryd, at the
+/// store's attach socket, and names the store (ADR-065 D7, ADR-068 D3); alone, or with <c>mcp</c>, to the server of the
+/// default store; with a pipe's name, to that pipe. Attaching makes no directory. mercury and the server each run as a
+/// process of their own; mercury-mcp as the server is <c>MercuryMcpTests</c>'.
 /// </summary>
 /// <remarks>
-/// <para>
-/// Both processes have the test's own stores' directory and temporary directory: <c>--store</c> names a store of the
-/// test's, and a pipe named by a name rather than a path, mercury-mcp's among them, is looked for in the test's
-/// temporary directory, where none is. The test's data directory is not made beforehand, as for a user that has never
-/// kept data there: the account a service runs as (MercuryPaths.Store). On Windows the stores' directory is the user's,
-/// and a pipe's name is the machine's.
-/// </para>
-/// <para>
-/// The temporary directory is a short one under <c>/tmp</c>, not the test's directory. A pipe named by a name is a
-/// socket in it, and a socket's path is at most 103 bytes on macOS, whose own temporary directory is already about 49
-/// (<c>/var/folders/…/T/</c>). In the test's directory under it, mercury-mcp's socket and a store's fallback socket
-/// were too long, and every test failed on macOS (CI 44892395960).
-/// </para>
+/// Both processes have the test's own stores' directory and temporary directory: <c>--store</c> and the default store
+/// are the test's, and a socket made in the temporary directory would be seen there. The test's data directory is not
+/// made beforehand, as for a user that has never kept data there: the account a service runs as. On Windows the
+/// stores' directory is the user's, and a pipe's name is the machine's.
 /// </remarks>
-public sealed class AttachToMercurydTests : IDisposable
+public sealed class AttachToAStoresServerTests : IDisposable
 {
     private readonly ServedStoresDirectory _dir = new();
     private readonly string _name = $"s{Guid.NewGuid():N}"[..9];
@@ -36,14 +28,11 @@ public sealed class AttachToMercurydTests : IDisposable
     private readonly string _store;
     private readonly IReadOnlyDictionary<string, string> _environment;
 
-    public AttachToMercurydTests()
+    public AttachToAStoresServerTests()
     {
         _home = Path.Combine(_dir.FullPath, "home");
         _store = Path.Combine(_dir.FullPath, _name);
-        // Windows reads no TMPDIR: a pipe's name there is the machine's.
-        _tmp = OperatingSystem.IsWindows()
-            ? _dir.FullPath
-            : Directory.CreateDirectory(Path.Combine("/tmp", $"mercury-attach-{Guid.NewGuid():N}"[..23])).FullName;
+        _tmp = Directory.CreateDirectory(Path.Combine(_dir.FullPath, "tmp")).FullName;
         _environment = new Dictionary<string, string>
         {
             // The stores' directory is under HOME on macOS, and under XDG_DATA_HOME on Linux (MercuryPaths.Store).
@@ -52,16 +41,11 @@ public sealed class AttachToMercurydTests : IDisposable
         };
     }
 
-    public void Dispose()
-    {
-        if (_tmp != _dir.FullPath)
-            Directory.Delete(_tmp, recursive: true);
-        _dir.Dispose();
-    }
+    public void Dispose() => _dir.Dispose();
 
-    private string StoreNamed => OperatingSystem.IsMacOS()
-        ? Path.Combine(_home, "Library", "SkyOmega", "stores", _name)
-        : Path.Combine(_home, "SkyOmega", "stores", _name);
+    private string StoreNamed(string name) => OperatingSystem.IsMacOS()
+        ? Path.Combine(_home, "Library", "SkyOmega", "stores", name)
+        : Path.Combine(_home, "SkyOmega", "stores", name);
 
     [Theory]
     [InlineData("--attach --store <name>")]
@@ -69,7 +53,7 @@ public sealed class AttachToMercurydTests : IDisposable
     [InlineData("-a --store <name>")]
     [InlineData("--attach -d <path>")]
     [InlineData("<path> --attach")]
-    public async Task WithAStoreGiven_ItAttachesToTheMercurydThatServesIt(string form)
+    public async Task WithAStoreGiven_ItAttachesToTheServerOfThatStore_AtItsSocket(string form)
     {
         bool byName = form.Contains("<name>");
         Assert.SkipWhen(byName && OperatingSystem.IsWindows(), "The stores' directory on Windows is the user's.");
@@ -77,7 +61,9 @@ public sealed class AttachToMercurydTests : IDisposable
         using var mercuryd = (await Mercuryd.Serve(_environment, port => byName
             ? ["--store", _name, "-p", port.ToString()]
             : ["-d", _store, "-p", port.ToString()], ct)).Mercuryd;
-        var store = byName ? StoreNamed : _store;
+        var store = byName ? StoreNamed(_name) : _store;
+        // The store's socket on Linux and macOS; on Windows the pipe of its name.
+        var socket = OperatingSystem.IsWindows() ? $"mercury-{_name}" : Path.Combine(store, "mercury.sock");
 
         using var mercury = MercuryCli.Start(_environment,
             [.. form.Split(' ').Select(arg => arg switch { "<name>" => _name, "<path>" => _store, _ => arg })]);
@@ -87,9 +73,10 @@ public sealed class AttachToMercurydTests : IDisposable
 
         Assert.Equal(0, await mercury.Ended(ct));
         var output = mercury.Output.Split(Environment.NewLine);
-        Assert.Equal($"Attaching to the mercuryd of {store} via pipe '{MercuryPorts.StorePipeName(store)}'...", output[0]);
+        Assert.Equal($"Attaching to the server of {store} via pipe '{socket}'...", output[0]);
         Assert.Equal($"Connected to mercuryd (store: {store})", output[1]);
         Assert.Contains(output, line => line.Contains(store) && line != output[0] && line != output[1]); // :store's answer
+        Assert.Empty(Directory.GetFileSystemEntries(_tmp, "CoreFxPipe_*"));
     }
 
     [Fact]
@@ -108,30 +95,43 @@ public sealed class AttachToMercurydTests : IDisposable
         Assert.StartsWith($"Attaching to {pipe} via pipe '{pipe}'...", mercury.Output);
     }
 
-    [Fact]
-    public async Task WithNoStoreAndNoPipe_ItAttachesToMercuryMcp()
+    [Theory]
+    [InlineData("--attach")]
+    [InlineData("--attach mcp")]
+    [InlineData("-a MCP")]
+    public async Task WithNoStore_OrMcp_ItAttachesToTheServerOfTheDefaultStore_AndWhenNoneServesIt_NothingIsMade(string form)
     {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "A pipe's name on Windows is the machine's: a mercury-mcp may answer.");
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "The stores' directory on Windows is the user's.");
         var ct = TestContext.Current.CancellationToken;
+        var defaultStore = StoreNamed("mcp");
 
-        using var mercury = MercuryCli.Start(_environment, "--attach");
+        using var mercury = MercuryCli.Start(_environment, form.Split(' '));
 
         Assert.Equal(1, await mercury.Ended(ct));
         Assert.Equal(
-            $"Attaching to mcp via pipe 'mercury-mcp'...{Environment.NewLine}Error: Could not connect to mcp. Is it running?",
+            $"Attaching to the server of {defaultStore} via pipe '{Path.Combine(defaultStore, "mercury.sock")}'...{Environment.NewLine}" +
+            $"Error: Could not connect to the server of {defaultStore}. Is it running?",
             mercury.Output);
+        Assert.False(Directory.Exists(_home));
     }
 
-    [Fact]
-    public async Task AStoreNothingServes_IsSaidSo_AndItIsNotMade()
+    [Theory]
+    [InlineData("--attach -d <path>")]
+    [InlineData("--attach --store <name>")]
+    public async Task AStoreNothingServes_IsSaidSo_AndItIsNotMade(string form)
     {
+        bool byName = form.Contains("<name>");
+        Assert.SkipWhen(byName && OperatingSystem.IsWindows(), "The stores' directory on Windows is the user's.");
         var ct = TestContext.Current.CancellationToken;
+        var store = byName ? StoreNamed(_name) : _store;
 
-        using var mercury = MercuryCli.Start(_environment, "--attach", "-d", _store);
+        using var mercury = MercuryCli.Start(_environment,
+            [.. form.Split(' ').Select(arg => arg switch { "<name>" => _name, "<path>" => _store, _ => arg })]);
 
         Assert.Equal(1, await mercury.Ended(ct));
-        Assert.EndsWith($"Error: Could not connect to the mercuryd of {_store}. Is it running?", mercury.Output);
-        Assert.False(Directory.Exists(_store));
+        Assert.EndsWith($"Error: Could not connect to the server of {store}. Is it running?", mercury.Output);
+        Assert.False(Directory.Exists(store));
+        Assert.False(Directory.Exists(_home));
     }
 
     [Fact]

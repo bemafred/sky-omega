@@ -2,6 +2,7 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using ModelContextProtocol.Server;
 using SkyOmega.Mercury;
 using SkyOmega.Mercury.Abstractions;
@@ -14,7 +15,8 @@ using SkyOmega.Mercury.Serving;
 // The host of mercury-mcp: its options, its words, and the MCP server. Opening the store, the HTTP endpoint, the
 // attach pipe and the stop handling are in Mercury.Serving and Mercury.Hosting (ADR-065 D11).
 
-var store = new StoreArguments(StoreOptions.Path | StoreOptions.Port | StoreOptions.ServiceConnectTimeout);
+var store = new StoreArguments(StoreOptions.Path | StoreOptions.Name | StoreOptions.Port |
+                               StoreOptions.ServiceConnectTimeout);
 bool enableHttpUpdates = false;
 bool showHelp = false;
 bool showVersion = false;
@@ -72,6 +74,7 @@ if (showHelp)
         Options:
           -v, --version           Show version information
           -h, --help              Show this help message
+          --store <name>          The store of that name in the stores' directory (default: mcp)
           -d, --data <path>       Path to data directory
           -p, --port <port>       HTTP port (default: 3030)
           --enable-http-updates   Allow SPARQL UPDATE via HTTP
@@ -79,19 +82,21 @@ if (showHelp)
                                   How long a SERVICE call waits to connect to its endpoint (default: 5)
 
         Examples:
-          mercury-mcp                          # Persistent per-user store (see below)
+          mercury-mcp                          # The default store, mcp (see below)
+          mercury-mcp --store sky -p 3040      # Another individual's store, on a port of its own
           mercury-mcp ./mydata                 # Custom store path
           mercury-mcp -p 3031 --enable-http-updates
 
-        Default store:
-          macOS     ~/Library/SkyOmega/stores/mcp/
-          Linux     $XDG_DATA_HOME/SkyOmega/stores/mcp/ (unset: ~/.local/share/SkyOmega/stores/mcp/)
-          Windows   %LOCALAPPDATA%\SkyOmega\stores\mcp\
+        Stores, the default one named mcp:
+          macOS     ~/Library/SkyOmega/stores/<name>/
+          Linux     $XDG_DATA_HOME/SkyOmega/stores/<name>/ (unset: ~/.local/share/SkyOmega/stores/<name>/)
+          Windows   %LOCALAPPDATA%\SkyOmega\stores\<name>\
 
         The MCP server exposes:
           - MCP protocol on stdin/stdout (for Claude)
           - SPARQL HTTP endpoint at http://localhost:{port}/sparql
-          - Named pipe 'mercury-mcp' for CLI attachment
+          - The REPL at the attach socket <store>/mercury.sock (mercury-<store name> on Windows):
+            mercury --attach for the default store, mercury --attach --store <name> for another
 
         SERVICE:
           A query's SERVICE makes mercury-mcp send it to any address this machine can
@@ -127,7 +132,7 @@ catch (StoreInUseException ex)
 {
     Console.Error.WriteLine($"Error: {ex.Message}");
     Console.Error.WriteLine("Another mercury-mcp or mercury process is using this store.");
-    Console.Error.WriteLine("Close the other process first, or use -d to specify a different store path.");
+    Console.Error.WriteLine("Close the other process first, or use --store or -d for another store.");
     return 1;
 }
 if (session.LogWarning is { } logWarning)
@@ -171,18 +176,23 @@ builder.AddStoreEndpoints(new StoreEndpointOptions
     Hosts = store.Hosts,
     Port = httpPort,
     EnableUpdates = enableHttpUpdates,
-    PipeName = MercuryPorts.McpPipeName,
+    PipeName = MercuryPorts.StorePipeName(session.Path),
     PipeWelcome = $"Connected to Mercury MCP (store: {session.Path})",
     PipePrompt = "mcp> ",
 });
 
-Console.Error.WriteLine();
-Console.Error.WriteLine("Ready. Waiting for MCP messages on stdin...");
-Console.Error.WriteLine();
+// Ready once the endpoints have started, as mercuryd says it: the attach socket and the HTTP port are taken then.
+var host = builder.Build();
+host.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStarted.Register(() =>
+{
+    Console.Error.WriteLine();
+    Console.Error.WriteLine("Ready. Waiting for MCP messages on stdin...");
+    Console.Error.WriteLine();
+});
 
 // The MCP stdio transport stops the host when standard input ends; SIGINT and SIGTERM stop it too, and stay handled
 // until the store is closed (ADR-058 Q7).
-var exitCode = await StoreHost.RunAsync(builder.Build(), session, closing: () => Console.Error.WriteLine("MCP Server shutting down..."));
+var exitCode = await StoreHost.RunAsync(host, session, closing: () => Console.Error.WriteLine("MCP Server shutting down..."));
 Console.Error.WriteLine("MCP Server stopped.");
 
 return exitCode;

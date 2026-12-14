@@ -186,8 +186,8 @@ if (showHelp)
           -p, --port <port>          HTTP port (default: 3031)
           --no-http                  Disable HTTP endpoint
           --service-connect-timeout <seconds>  How long a SERVICE call waits to connect to its endpoint (default: 5)
-          -a, --attach [pipe]        Attach to a running instance: mcp (the default) or a pipe, or with
-                                     --store or -d the mercuryd that serves that store
+          -a, --attach [pipe]        Attach to the server of a store: with --store or -d that store's,
+                                     mercury-mcp or mercuryd; else the default store's (mcp), or a pipe
           --load <file>              Load RDF file at startup, then enter REPL
           --bulk-load <file>         Bulk load (GSPO only, no fsync), then enter REPL
           --convert <in> <out>       Streaming format conversion (no store, exits after)
@@ -210,7 +210,8 @@ if (showHelp)
           mercury --convert data.ttl data.nt     # Convert Turtle to N-Triples
           mercury --store wikidata --rebuild-indexes     # Build GPOS/GOSP/TGSP
           mercury -m                             # Temporary store (deleted on exit)
-          mercury --attach --store kb            # The REPL of the mercuryd that serves kb
+          mercury --attach --store kb            # The REPL of the server of kb
+          mercury --attach                       # The REPL of the server of the default store (mcp)
 
         Inside the REPL:
           :help              Show REPL commands
@@ -218,7 +219,7 @@ if (showHelp)
 
         HTTP Endpoint:
           When running, SPARQL is available at http://localhost:{port}/sparql
-          Use SERVICE <http://localhost:3030/sparql> to query MCP instance
+          Use SERVICE <http://localhost:3030/sparql> to query the default store's server
 
         SERVICE:
           A query's SERVICE makes mercury send it to any address this machine can reach,
@@ -237,8 +238,8 @@ if (showHelp)
 if (store.ServiceConnectTimeout is { } serviceConnectTimeout)
     SparqlEngine.ServiceConnectTimeout = serviceConnectTimeout;
 
-// Attach: to mercury-mcp, to a pipe named, or to the mercuryd that serves the store given (ADR-065 D7). The store is
-// not opened: the process attached to holds it.
+// Attach: to the server of the store given, mercury-mcp or mercuryd; with none, to the default store's; or to a pipe
+// named (ADR-065 D7, ADR-068 D3). The store is not opened, nor its directory made: the process attached to holds it.
 if (attach)
 {
     var attachedStore = store.ResolvePath();
@@ -249,7 +250,7 @@ if (attach)
         return 1;
     }
     return await AttachClient.RunToExitCodeAsync(
-        attachedStore != null ? AttachTarget.DaemonOf(attachedStore) : AttachTarget.Named(attachPipe ?? "mcp"),
+        attachedStore != null ? AttachTarget.ServerOf(attachedStore) : AttachTarget.Named(attachPipe ?? "mcp"),
         Console.Out);
 }
 
@@ -450,10 +451,10 @@ if (enableHttp)
         httpServer.Start();
         Console.WriteLine($"HTTP endpoint: {MercuryPorts.GetEndpoint(httpPort)}");
 
-        // Check if MCP is running
+        // Whether the default store is served on its port (ADR-068 D4)
         if (await IsEndpointAlive(MercuryPorts.GetEndpoint(MercuryPorts.Mcp)))
         {
-            Console.WriteLine($"MCP instance detected - SERVICE <{MercuryPorts.GetEndpoint(MercuryPorts.Mcp)}>");
+            Console.WriteLine($"The default store's server detected - SERVICE <{MercuryPorts.GetEndpoint(MercuryPorts.Mcp)}>");
         }
         Console.WriteLine();
     }

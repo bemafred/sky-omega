@@ -24,11 +24,6 @@ public static class MercuryPorts
     public const int Daemon = 3032;
 
     /// <summary>
-    /// Named pipe for MCP server.
-    /// </summary>
-    public const string McpPipeName = "mercury-mcp";
-
-    /// <summary>
     /// The attach socket, or pipe, of the store at <paramref name="storePath"/>, whichever process serves it (ADR-068
     /// D3): the name the process that holds the store makes it with, and the name a client connects to. A store is held
     /// by one process at a time, so one name serves mercury-mcp and mercuryd alike.
@@ -48,13 +43,6 @@ public static class MercuryPorts
         var store = Path.TrimEndingDirectorySeparator(Path.GetFullPath(storePath));
         return OperatingSystem.IsWindows() ? $"mercury-{Path.GetFileName(store)}" : Path.Combine(store, "mercury.sock");
     }
-
-    /// <summary>
-    /// The pipe a target of <c>mercury --attach</c> names: <c>mcp</c> (in any case) is mercury-mcp's pipe, and any other
-    /// target is the name of a pipe as it is. The CLI hosts no pipe, so there is no <c>cli</c> target (ADR-065 D7).
-    /// </summary>
-    public static string AttachPipeName(string target) =>
-        string.Equals(target, "mcp", StringComparison.OrdinalIgnoreCase) ? McpPipeName : target;
 
     /// <summary>
     /// Get the SPARQL endpoint URL for a port, on localhost.

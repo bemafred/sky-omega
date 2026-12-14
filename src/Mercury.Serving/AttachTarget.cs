@@ -10,15 +10,21 @@ namespace SkyOmega.Mercury.Serving;
 /// <param name="PipeName">Its pipe.</param>
 public sealed record AttachTarget(string Description, string PipeName)
 {
-    /// <summary>The target named: <c>mcp</c> for mercury-mcp, else the name of a pipe
-    /// (<see cref="MercuryPorts.AttachPipeName"/>).</summary>
-    public static AttachTarget Named(string target) => new(target, MercuryPorts.AttachPipeName(target));
+    /// <summary>
+    /// The target named: <c>mcp</c> (in any case) for the server of the default store, <c>mcp</c>, and any other target
+    /// for the pipe of that name, as it is. The CLI hosts no pipe, so there is no <c>cli</c> target (ADR-065 D7).
+    /// </summary>
+    public static AttachTarget Named(string target) =>
+        string.Equals(target, "mcp", StringComparison.OrdinalIgnoreCase)
+            ? ServerOf(MercuryPaths.Store("mcp"))
+            : new(target, target);
 
     /// <summary>
-    /// The mercuryd that serves the store at <paramref name="storePath"/>, on the store's attach pipe
-    /// (<see cref="MercuryPorts.StorePipeName"/>; ADR-065 D7, ADR-068 D3).
+    /// The process that serves the store at <paramref name="storePath"/>, on the store's attach pipe
+    /// (<see cref="MercuryPorts.StorePipeName"/>; ADR-065 D7, ADR-068 D3). One process holds a store, mercury-mcp or
+    /// mercuryd, and the client does not know which, so it names the store.
     /// </summary>
-    public static AttachTarget DaemonOf(string storePath) =>
-        new($"the mercuryd of {Path.TrimEndingDirectorySeparator(Path.GetFullPath(storePath))}",
+    public static AttachTarget ServerOf(string storePath) =>
+        new($"the server of {Path.TrimEndingDirectorySeparator(Path.GetFullPath(storePath))}",
             MercuryPorts.StorePipeName(storePath));
 }

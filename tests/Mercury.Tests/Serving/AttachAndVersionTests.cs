@@ -10,17 +10,43 @@ using Xunit;
 
 namespace SkyOmega.Mercury.Tests.Serving;
 
-/// <summary>The attach target's pipe and the client's answer when nothing is there; the version line.</summary>
+/// <summary>What <c>mercury --attach</c> attaches to, by the target named or the store given (ADR-068 D3), and the
+/// client's answer when nothing is there; the version line.</summary>
 public sealed class AttachAndVersionTests
 {
     [Theory]
-    [InlineData("mcp", "mercury-mcp")]
-    [InlineData("MCP", "mercury-mcp")]
-    [InlineData("cli", "cli")] // dropped (ADR-065 D7): the name of a pipe, as any other
-    [InlineData("my-pipe", "my-pipe")]
-    public void AttachPipeName(string target, string pipe)
+    [InlineData("mcp")]
+    [InlineData("MCP")]
+    public void Mcp_IsTheServerOfTheDefaultStore_OnTheStoresPipe(string target)
     {
-        Assert.Equal(pipe, MercuryPorts.AttachPipeName(target));
+        var defaultStore = MercuryPaths.Store("mcp");
+
+        var attached = AttachTarget.Named(target);
+
+        Assert.Equal($"the server of {defaultStore}", attached.Description);
+        Assert.Equal(MercuryPorts.StorePipeName(defaultStore), attached.PipeName);
+    }
+
+    [Theory]
+    [InlineData("cli")] // dropped (ADR-065 D7): the name of a pipe, as any other
+    [InlineData("my-pipe")]
+    public void AnyOtherTarget_IsThePipeOfThatName(string target)
+    {
+        var attached = AttachTarget.Named(target);
+
+        Assert.Equal(target, attached.Description);
+        Assert.Equal(target, attached.PipeName);
+    }
+
+    [Fact]
+    public void AStore_IsAttachedToByItsServer_OnTheStoresPipe_WhicheverToolServesIt()
+    {
+        var store = Path.Combine(Path.GetTempPath(), "shared");
+
+        var attached = AttachTarget.ServerOf(store + Path.DirectorySeparatorChar);
+
+        Assert.Equal($"the server of {store}", attached.Description);
+        Assert.Equal(MercuryPorts.StorePipeName(store), attached.PipeName);
     }
 
     [Fact]

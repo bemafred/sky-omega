@@ -23,8 +23,9 @@ namespace SkyOmega.Mercury.Runtime.IO;
 public static class MercuryPaths
 {
     /// <summary>
-    /// Returns the persistent store path for the given well-known name.
-    /// Creates the directory if it does not exist.
+    /// Returns the persistent store path for the given well-known name. The directory is not made here: a process that
+    /// opens the store makes it (<c>QuadStorePool</c>), and one that only attaches to the store's server makes nothing
+    /// (ADR-068 Step 3).
     /// </summary>
     /// <param name="name">Store name (e.g., "mcp", "cli").</param>
     public static string Store(string name)
@@ -33,9 +34,6 @@ public static class MercuryPaths
             ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile, Environment.SpecialFolderOption.DoNotVerify), "Library")
             : Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify);
 
-        var path = Path.Combine(basePath, "SkyOmega", "stores", name);
-
-        Directory.CreateDirectory(path);
-        return path;
+        return Path.Combine(basePath, "SkyOmega", "stores", name);
     }
 }
