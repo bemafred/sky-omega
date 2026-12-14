@@ -119,18 +119,24 @@ jobs:
       # No report switch: xunit projects take --report-xunit-trx and the MSTest projects --report-trx,
       # and a project given the other one runs nothing and exits with code 5.
       - name: Test
-        if: runner.os != 'macOS'
+        if: runner.os == 'Windows'
         run: dotnet test
 
-      # macOS only, temporary: on the macOS runners a DrHook integration test hangs inside an attach, and every
-      # attach and launch after it hangs too (ADR-007, Phase 8 note, 2026-10-30). The watcher records the stacks
-      # of the integration-test host and its debug targets once the host has run 90 s, and 3 minutes later.
+      # macOS and Linux: on the macOS runners a DrHook integration test hangs inside an attach, and every attach and
+      # launch after it hangs too (ADR-007, Phase 8 note, 2026-10-30); on the Linux runners a launch can, rarely, never
+      # reach its first stop (finding 125; CI 49307241322). The watcher records the stacks of the integration-test host
+      # and its debug targets once the host has run 90 s, and 3 minutes later: native ones with sample on macOS and
+      # gdb on Linux, managed ones with dotnet-stack.
       - name: Install dotnet-stack
-        if: runner.os == 'macOS'
+        if: runner.os != 'Windows'
         run: dotnet tool install --global dotnet-stack
 
+      - name: Install gdb, for the watcher's native stacks
+        if: runner.os == 'Linux'
+        run: command -v gdb || { sudo apt-get update -q && sudo apt-get install -y -q gdb; }
+
       - name: Test, with the DrHook hang watcher
-        if: runner.os == 'macOS'
+        if: runner.os != 'Windows'
         run: |
           tools/watch-drhook-hang.sh "$RUNNER_TEMP/drhook-hang" 90 "$HOME/.dotnet/tools/dotnet-stack" > "$RUNNER_TEMP/drhook-hang.log" 2>&1 &
           watcher=$!
@@ -140,7 +146,7 @@ jobs:
           exit "$status"
 
       - name: Show the hang watcher's managed stacks
-        if: always() && runner.os == 'macOS'
+        if: always() && runner.os != 'Windows'
         run: |
           cat "$RUNNER_TEMP/drhook-hang.log" 2> /dev/null || true
           for f in "$RUNNER_TEMP"/drhook-hang/*-stack-*.txt; do
@@ -150,7 +156,7 @@ jobs:
           done
 
       - name: Upload the hang watcher's stacks
-        if: always() && runner.os == 'macOS'
+        if: always() && runner.os != 'Windows'
         uses: actions/upload-artifact@v4
         with:
           name: drhook-hang-${{ matrix.runner }}

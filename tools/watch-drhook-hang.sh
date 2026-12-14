@@ -3,9 +3,11 @@
 #
 # On the GitHub macOS runners a DrHook integration test can hang inside DebugSession.AttachAndOwn, and every
 # attach and launch after it then hangs too (ADR-007, Phase 8 note, 2026-10-30). It has never happened on our
-# machines. The CI workflow runs this beside `dotnet test` on macOS. Once the host has run THRESHOLD seconds, it
-# records native stacks of every thread (sample) and managed stacks (dotnet-stack), of the host and of each
-# debug target, and records them again 3 minutes later. Temporary: removed once the hang's cause is known.
+# machines. On the Linux runners a launch can, rarely, never reach its first stop (finding 125; CI 49307241322,
+# Linux x64, LaunchInitialBreakpoint_IsRemovableById at its 120 s limit). The CI workflow runs this beside
+# `dotnet test` on macOS and Linux. Once the host has run THRESHOLD seconds, it records native stacks of every
+# thread (sample on macOS, gdb on Linux) and managed stacks (dotnet-stack), of the host and of each debug target,
+# and records them again 3 minutes later.
 #
 # Usage: watch-drhook-hang.sh <output directory> [threshold in seconds, default 90] [dotnet-stack path]
 # The suite takes 35-50 s on the macOS runners when nothing hangs.
@@ -15,13 +17,17 @@ threshold=${2:-90}
 dotnet_stack=${3:-dotnet-stack}
 mkdir -p "$out"
 
-# sample needs to inspect another process; use sudo where it is passwordless (the GitHub runners), else plain.
+# sample and gdb need to inspect another process; use sudo where it is passwordless (the GitHub runners), else plain.
 if sudo -n true 2>/dev/null; then as_root="sudo -n"; else as_root=""; fi
 
 record() {
     local label=$1 pid=$2 seconds=$3
     echo "$(date -u +%H:%M:%S) $label: pid $pid, $(ps -o command= -p "$pid" | cut -c1-160)"
-    $as_root sample "$pid" "$seconds" -file "$out/$label-sample-$pid.txt" > /dev/null 2>&1
+    if command -v sample > /dev/null; then
+        $as_root sample "$pid" "$seconds" -file "$out/$label-sample-$pid.txt" > /dev/null 2>&1
+    elif command -v gdb > /dev/null; then
+        $as_root gdb -p "$pid" -batch -ex "thread apply all bt" > "$out/$label-gdb-$pid.txt" 2>&1
+    fi
     "$dotnet_stack" report -p "$pid" > "$out/$label-stack-$pid.txt" 2>&1
 }
 
@@ -42,7 +48,7 @@ while [ "$records" -lt 2 ]; do
         records=$(( records + 1 ))
         echo "$(date -u +%H:%M:%S) record $records: the integration-test host has run $ran s"
         record "record$records-host" "$host" 3
-        for target in $(pgrep -f 'testhost.dll|net10.0/DrHook.Engine.IntegrationTargets.Mtp'); do
+        for target in $(pgrep -f 'testhost.dll|net10.0/DrHook.Engine.IntegrationTargets\.(Mtp|Snapshot)'); do
             record "record$records-target" "$target" 1
         done
     fi
