@@ -321,8 +321,32 @@ a mutation that undoes what it tests.
    `PipeServerStartAndStopTests.OnWindows_AServerWhoseNameAnotherServerHolds_FailsAtItsStart_AndTheFirstServesOn`
    and `OnWindows_ANameAsLongAsAPipesNameHolds_IsServed_AndOneCharacterMoreFailsTheStart_SayingSo`,
    and on every platform `MercuryMcpTests.TwoStoresOfOneName_InTwoDirectories_AreEachReachedByTheirOwnAttach`.
-   Still to do: those tests and their mutations on omega-windows, the Windows
-   CI runners green, and evidence 6 again on that commit.
+
+   Done on omega-windows by sky-omega, 2026-12-14, at `0cc55e22` and
+   `6099ab7b`:
+   - Mercury.Tests 6653 passed, 0 failed. Mercury.Hosting.Tests at
+     `0cc55e22` failed twice, in `AttachToAStoresServerTests`, whose own
+     copy of the Windows name was still `mercury-<store name>`; at
+     `6099ab7b`, which corrects it, 37 passed, 0 failed. The Windows CI
+     runners at `0cc55e22` failed on those two cases and on nothing else;
+     at `6099ab7b` both passed (CI 49309440872).
+   - Each Windows test fails under a mutation: the name back to
+     `mercury-<store name>` fails `OnWindows_ItIsThePipeOfTheStoresFullPath`,
+     `TwoStoresOfOneName` and `AttachToAStoresServerTests`; without
+     `FirstPipeInstance` the taken-name test fails; without the 250 check
+     the long-name test fails. Under the first, the second server on `kb`
+     fails at its start, "Another server holds a pipe of this name.": the
+     first instance catches a collision even when the name is wrong.
+   - Evidence 6 again, with tools built from `0cc55e22`: items 1 (in both
+     stop orders) and 5 hold, and an attached `INSERT` ends. 10 of 10
+     attaches to `-d x\kb` reached x and 10 of 10 to `-d y\kb` reached y;
+     with x stopped, 5 of 5 attaches to x reached nothing. A mercury-mcp
+     whose store's pipe another process holds exits 1: "Error: The attach
+     pipe mercury-C:\…\z\kb cannot be made: Another server holds a pipe of
+     this name."
+   - Its standard error also carries the host's "Hosting failed to start"
+     with a stack before that line, as a port in use does: correct, and
+     noisy.
 7. **Release**: version 1.10.0 with its release notes, since the attach socket
    moves and old and new tools do not find each other's. On Martin's word, the
    tools are installed on each host after a run on a copy of a live store: the
