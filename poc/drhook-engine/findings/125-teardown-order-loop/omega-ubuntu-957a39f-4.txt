@@ -1,0 +1,30 @@
+platform: Ubuntu 26.04.1 LTS Arm64, .NET 10.0.14, 4 cores
+target: /home/bemafred/.dotnet/dotnet exec /home/bemafred/diag/p125-ad6a96d/tests/DrHook.Engine.IntegrationTargets.Snapshot/bin/Debug/net10.0/DrHookSnapshotTarget.dll report-attached-on-exit-request <report>, breakpoint Program.cs:89
+1000 attempts, each a launch to the breakpoint and a stop
+attempt 1: launch 37 ms, stop 30 ms; attached=False; the target ended; 90 open fds, 2 of them debugger pipes
+attempt 2: launch 18 ms, stop 38 ms; attached=False; the target ended; 92 open fds, 4 of them debugger pipes
+attempt 3: launch 18 ms, stop 38 ms; attached=False; the target ended; 94 open fds, 6 of them debugger pipes
+HUNG: attempt 48: 'launch' has not returned in 30008 ms
+  target 1864135: alive
+    State:	S (sleeping)
+    thread 1864135 dotnet: S, waits in futex_do_wait
+    thread 1864138 .NET SynchManag: S, waits in poll_schedule_timeout.constprop.0
+    thread 1864139 .NET EventPipe: S, waits in poll_schedule_timeout.constprop.0
+    thread 1864140 .NET DebugPipe: S, waits in anon_pipe_read
+    thread 1864141 .NET Debugger: S, waits in futex_do_wait
+    thread 1864145 dotnet: S, waits in futex_do_wait
+    thread 1864146 .NET Finalizer: S, waits in futex_do_wait
+    libcoreclr.so: mapped
+    libclrjit.so: not mapped
+    System.Private.CoreLib.dll: not mapped
+    DrHookSnapshotTarget.dll: not mapped
+    libmscordaccore.so: not mapped
+    /tmp/clr-debug-pipe-1864135-309125315-out
+    /tmp/clr-debug-pipe-1864135-309125315-in
+    /tmp/dotnet-diagnostic-1864135-309125315-socket
+  the target's dump: /home/bemafred/diag/p125-ad6a96d/poc/drhook-engine/probe125-target-1864135.dmp, 78635008 bytes
+[createdump] Gathering state for process 1863173 125-teardown-or
+[createdump] Writing full dump to file /home/bemafred/diag/p125-debugger-1863173.dmp
+[createdump] Written 342192128 bytes (83543 pages) to core file
+[createdump] Target process is alive
+[createdump] Dump successfully written in 224ms

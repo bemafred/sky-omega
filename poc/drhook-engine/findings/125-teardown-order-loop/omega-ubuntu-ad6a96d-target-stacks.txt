@@ -1,0 +1,105 @@
+
+
+=== thread LWP 1798659 None
+  pc __syscall_cancel_arch + 40
+  lr __internal_syscall_cancel + 92
+   __futex_abstimed_wait_cancelable64 + 72
+   pthread_cond_wait + 356
+   CorUnix::CPalSynchronizationManager::ThreadNativeWait(CorUnix::_ThreadNativeWaitData*, unsigned int, CorUnix::ThreadWakeupReason*, unsigned int*) + 116
+   CorUnix::CPalSynchronizationManager::BlockThread(CorUnix::CPalThread*, unsigned int, bool, bool, CorUnix::ThreadWakeupReason*, unsigned int*) + 416
+   CorUnix::InternalWaitForMultipleObjectsEx(CorUnix::CPalThread*, unsigned int, void* const*, int, unsigned int, int, int) + 1532
+   WaitForSingleObjectEx + 100
+   CLREventBase::WaitEx(unsigned int, WaitMode, PendingSync*) + 232
+   Thread::WaitSuspendEventsHelper() + 336
+   Thread::RareDisablePreemptiveGC() + 612
+   SystemDomain::PublishAppDomainAndInformDebugger(AppDomain*) + 144
+   EEStartupHelper() + 1616
+   EEStartup() + 172
+   EnsureEEStarted() + 428
+   CorHost2::Start() + 180
+   coreclr_initialize + 664
+coreclr_initialize + 664
+   0xe41418904ed0 ?
+   0xe4141891d12c ?
+   corehost_main + 176
+   0xe4141899022c ?
+   0xe4141898f158 ?
+   hostfxr_main_startupinfo + 208
+   0xc9bc06e46c0c ?
+   0xc9bc06e46ec8 ?
+   __libc_start_call_main + 124
+   __libc_start_main + 156
+   0xc9bc06e4603c ?
+=== thread LWP 1798662 None
+  pc __syscall_cancel_arch + 40
+  lr __internal_syscall_cancel + 92
+   __syscall_cancel + 16
+   poll + 128
+   CorUnix::CPalSynchronizationManager::ReadBytesFromProcessPipe(int, unsigned char*, int) + 276
+   CorUnix::CPalSynchronizationManager::WorkerThread(void*) + 116
+   CorUnix::CPalThread::ThreadEntry(void*) + 460
+   start_thread + 1000
+   thread_start + 12
+=== thread LWP 1798663 None
+  pc __syscall_cancel_arch + 40
+  lr __internal_syscall_cancel + 92
+   __syscall_cancel + 16
+   PROCCreateCrashDump(std::vector<char const*, std::allocator<char const*> >&, char*, int, bool) + 892
+   PAL_GenerateCoreDump + 148
+   GenerateDump(char16_t const*, int, unsigned int, char*, int) + 236
+   ds_dump_protocol_helper_handle_ipc_message(_DiagnosticsIpcMessage*, _DiagnosticsIpcStream*) + 656
+   server_thread(void*) + 896
+   CorUnix::CPalThread::ThreadEntry(void*) + 460
+   start_thread + 1000
+   thread_start + 12
+=== thread LWP 1798664 None
+  pc __syscall_cancel_arch + 40
+  lr __internal_syscall_cancel + 92
+   __syscall_cancel + 16
+   open64 + 92
+   TwoWayPipe::WaitForConnection() + 40
+   DbgTransportSession::TransportWorker() + 200
+   DbgTransportSession::TransportWorkerStatic(void*) + 40
+   CorUnix::CPalThread::ThreadEntry(void*) + 460
+   start_thread + 1000
+   thread_start + 12
+=== thread LWP 1798665 None
+  pc __syscall_cancel_arch + 40
+  lr __internal_syscall_cancel + 92
+   __futex_abstimed_wait_cancelable64 + 72
+   pthread_cond_wait + 356
+   CorUnix::CPalSynchronizationManager::ThreadNativeWait(CorUnix::_ThreadNativeWaitData*, unsigned int, CorUnix::ThreadWakeupReason*, unsigned int*) + 116
+   CorUnix::CPalSynchronizationManager::BlockThread(CorUnix::CPalThread*, unsigned int, bool, bool, CorUnix::ThreadWakeupReason*, unsigned int*) + 416
+   CorUnix::InternalWaitForMultipleObjectsEx(CorUnix::CPalThread*, unsigned int, void* const*, int, unsigned int, int, int) + 1532
+   DebuggerRCThread::MainLoop() + 280
+   DebuggerRCThread::ThreadProc() + 332
+   DebuggerRCThread::ThreadProcStatic(void*) + 56
+   CorUnix::CPalThread::ThreadEntry(void*) + 460
+   start_thread + 1000
+   thread_start + 12
+=== thread LWP 1798669 None
+  pc __syscall_cancel_arch + 40
+  lr __internal_syscall_cancel + 92
+   __futex_abstimed_wait_cancelable64 + 72
+   pthread_cond_wait + 356
+   CorUnix::CPalSynchronizationManager::ThreadNativeWait(CorUnix::_ThreadNativeWaitData*, unsigned int, CorUnix::ThreadWakeupReason*, unsigned int*) + 116
+   CorUnix::CPalSynchronizationManager::BlockThread(CorUnix::CPalThread*, unsigned int, bool, bool, CorUnix::ThreadWakeupReason*, unsigned int*) + 416
+   CorUnix::InternalWaitForMultipleObjectsEx(CorUnix::CPalThread*, unsigned int, void* const*, int, unsigned int, int, int) + 1532
+   WaitForSingleObject + 96
+   HelperCanary::ThreadProc() + 36
+   HelperCanary::ThreadProc(void*) + 64
+   CorUnix::CPalThread::ThreadEntry(void*) + 460
+   start_thread + 1000
+   thread_start + 12
+=== thread LWP 1798670 None
+  pc __lll_lock_wait + 80
+  lr __lll_lock_wait + 48
+   pthread_mutex_lock + 472
+   CrstBase::Enter() + 240
+   ThreadSuspend::LockThreadStore(ThreadSuspend::SUSPEND_REASON) + 148
+   ThreadStore::TransferStartedThread(Thread*) + 60
+   Thread::HasStarted() + 632
+   FinalizerThread::FinalizerThreadStart(void*) + 40
+   CorUnix::CPalThread::ThreadEntry(void*) + 460
+   start_thread + 1000
+   thread_start + 12

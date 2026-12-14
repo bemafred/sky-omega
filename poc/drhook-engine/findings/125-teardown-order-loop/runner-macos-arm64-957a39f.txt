@@ -1,0 +1,18 @@
+platform: macOS 26.7.3 Arm64, .NET 10.0.16, 3 cores
+target: /Users/runner/.dotnet/dotnet exec /Users/runner/work/sky-omega/sky-omega/tests/DrHook.Engine.IntegrationTargets.Snapshot/bin/Debug/net10.0/DrHookSnapshotTarget.dll report-attached-on-exit-request <report>, breakpoint Program.cs:89
+400 attempts, each a launch to the breakpoint and a stop
+attempt 1: launch 904 ms, stop 95 ms; attached=False; the target ended; 94 open fds
+attempt 2: launch 728 ms, stop 125 ms; attached=False; the target ended; 97 open fds
+attempt 3: launch 1249 ms, stop 122 ms; attached=False; the target ended; 100 open fds
+attempt 50: launch 602 ms, stop 104 ms; attached=False; the target ended; 245 open fds
+attempt 100: launch 672 ms, stop 121 ms; attached=False; the target ended; 395 open fds
+attempt 150: launch 620 ms, stop 187 ms; attached=False; the target ended; 545 open fds
+attempt 200: launch 681 ms, stop 107 ms; attached=False; the target ended; 695 open fds
+attempt 250: launch 1138 ms, stop 177 ms; attached=False; the target ended; 845 open fds
+attempt 300: launch 1249 ms, stop 148 ms; attached=False; the target ended; 995 open fds
+attempt 350: launch 1135 ms, stop 215 ms; attached=False; the target ended; 1145 open fds
+attempt 400: launch 1343 ms, stop 154 ms; attached=False; the target ended; 1295 open fds
+launch to the breakpoint, min / median / max: 543 / 719 / 1782 ms
+stop, min / median / max: 35 / 144 / 280 ms
+400 attempts as the test, 0 not; 0 targets still running after their stop; 421 s in all
+RESULT(0): every launch and stop returned, as the test expects

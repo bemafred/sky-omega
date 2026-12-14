@@ -1,0 +1,30 @@
+platform: Ubuntu 26.04.1 LTS Arm64, .NET 10.0.14, 4 cores
+target: /home/bemafred/.dotnet/dotnet exec /home/bemafred/diag/p125-ad6a96d/tests/DrHook.Engine.IntegrationTargets.Snapshot/bin/Debug/net10.0/DrHookSnapshotTarget.dll report-attached-on-exit-request <report>, breakpoint Program.cs:89
+1000 attempts, each a launch to the breakpoint and a stop
+attempt 1: launch 38 ms, stop 30 ms; attached=False; the target ended; 90 open fds, 2 of them debugger pipes
+attempt 2: launch 21 ms, stop 35 ms; attached=False; the target ended; 92 open fds, 4 of them debugger pipes
+attempt 3: launch 18 ms, stop 34 ms; attached=False; the target ended; 94 open fds, 6 of them debugger pipes
+attempt 50: launch 18 ms, stop 45 ms; attached=False; the target ended; 190 open fds, 100 of them debugger pipes
+attempt 100: launch 22 ms, stop 38 ms; attached=False; the target ended; 292 open fds, 200 of them debugger pipes
+attempt 150: launch 24 ms, stop 36 ms; attached=False; the target ended; 392 open fds, 300 of them debugger pipes
+attempt 200: launch 20 ms, stop 37 ms; attached=False; the target ended; 492 open fds, 400 of them debugger pipes
+attempt 250: launch 24 ms, stop 35 ms; attached=False; the target ended; 592 open fds, 500 of them debugger pipes
+attempt 300: launch 23 ms, stop 35 ms; attached=False; the target ended; 692 open fds, 600 of them debugger pipes
+attempt 350: launch 24 ms, stop 39 ms; attached=False; the target ended; 792 open fds, 700 of them debugger pipes
+attempt 400: launch 23 ms, stop 35 ms; attached=False; the target ended; 892 open fds, 800 of them debugger pipes
+attempt 450: launch 24 ms, stop 39 ms; attached=False; the target ended; 992 open fds, 900 of them debugger pipes
+attempt 500: launch 23 ms, stop 39 ms; attached=False; the target ended; 1092 open fds, 1000 of them debugger pipes
+attempt 550: launch 24 ms, stop 36 ms; attached=False; the target ended; 1192 open fds, 1100 of them debugger pipes
+attempt 600: launch 23 ms, stop 36 ms; attached=False; the target ended; 1292 open fds, 1200 of them debugger pipes
+attempt 650: launch 21 ms, stop 36 ms; attached=False; the target ended; 1392 open fds, 1300 of them debugger pipes
+attempt 700: launch 23 ms, stop 43 ms; attached=False; the target ended; 1492 open fds, 1400 of them debugger pipes
+attempt 750: launch 24 ms, stop 35 ms; attached=False; the target ended; 1592 open fds, 1500 of them debugger pipes
+attempt 800: launch 22 ms, stop 35 ms; attached=False; the target ended; 1692 open fds, 1600 of them debugger pipes
+attempt 850: launch 23 ms, stop 40 ms; attached=False; the target ended; 1792 open fds, 1700 of them debugger pipes
+attempt 900: launch 26 ms, stop 43 ms; attached=False; the target ended; 1892 open fds, 1800 of them debugger pipes
+attempt 950: launch 26 ms, stop 40 ms; attached=False; the target ended; 1992 open fds, 1900 of them debugger pipes
+attempt 1000: launch 25 ms, stop 35 ms; attached=False; the target ended; 2092 open fds, 2000 of them debugger pipes
+launch to the breakpoint, min / median / max: 16 / 24 / 42 ms
+stop, min / median / max: 30 / 38 / 75 ms
+1000 attempts as the test, 0 not; 0 targets still running after their stop; 64 s in all
+RESULT(0): every launch and stop returned, as the test expects

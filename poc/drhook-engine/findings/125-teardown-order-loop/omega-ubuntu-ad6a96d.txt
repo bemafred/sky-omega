@@ -1,0 +1,407 @@
+platform: Ubuntu 26.04.1 LTS Arm64, .NET 10.0.14, 4 cores
+target: /home/bemafred/.dotnet/dotnet exec /home/bemafred/diag/p125-ad6a96d/tests/DrHook.Engine.IntegrationTargets.Snapshot/bin/Debug/net10.0/DrHookSnapshotTarget.dll report-attached-on-exit-request <report>, breakpoint Program.cs:89
+400 attempts, each a launch to the breakpoint and a stop
+attempt 1: launch 51 ms, stop 31 ms; attached=False; the target ended
+attempt 2: launch 18 ms, stop 35 ms; attached=False; the target ended
+attempt 3: launch 17 ms, stop 36 ms; attached=False; the target ended
+attempt 50: launch 21 ms, stop 37 ms; attached=False; the target ended
+attempt 73: launch 21 ms, stop 41 ms; attached=False; the target still running
+attempt 78: launch 21 ms, stop 36 ms; attached=False; the target still running
+attempt 100: launch 24 ms, stop 43 ms; attached=False; the target ended
+attempt 101: launch 27 ms, stop 37 ms; attached=False; the target still running
+attempt 106: launch 23 ms, stop 45 ms; attached=False; the target still running
+attempt 118: launch 25 ms, stop 39 ms; attached=False; the target still running
+attempt 127: launch 17 ms, stop 37 ms; attached=False; the target still running
+attempt 147: launch 25 ms, stop 34 ms; attached=False; the target still running
+attempt 148: launch 25 ms, stop 34 ms; attached=False; the target still running
+attempt 150: launch 25 ms, stop 44 ms; attached=False; the target ended
+attempt 164: launch 23 ms, stop 44 ms; attached=False; the target still running
+attempt 165: launch 23 ms, stop 34 ms; attached=False; the target still running
+attempt 200: launch 22 ms, stop 40 ms; attached=False; the target ended
+attempt 202: launch 22 ms, stop 39 ms; attached=False; the target still running
+attempt 208: launch 27 ms, stop 38 ms; attached=False; the target still running
+attempt 229: launch 22 ms, stop 41 ms; attached=False; the target still running
+attempt 232: launch 24 ms, stop 42 ms; attached=False; the target still running
+attempt 250: launch 25 ms, stop 39 ms; attached=False; the target ended
+attempt 296: launch 27 ms, stop 39 ms; attached=False; the target still running
+attempt 300: launch 26 ms, stop 36 ms; attached=False; the target ended
+attempt 345: launch 24 ms, stop 43 ms; attached=False; the target still running
+attempt 350: launch 23 ms, stop 38 ms; attached=False; the target ended
+attempt 354: launch 22 ms, stop 40 ms; attached=False; the target still running
+HUNG: attempt 360: 'launch' has not returned in 30006 ms
+  target 0: not known yet
+  events and anomalies since the step began:
+    +15027 ms  anomaly DetachBeforeAttachEvents: no CreateProcess callback from mscordbi within 5000 ms; detaching anyway
+  this process's managed stacks, sampled for 1 s:
+{
+  "pid": 1791404,
+  "processName": "125-teardown-order-loop",
+  "assemblyVersion": "unknown",
+  "capturedAt": "2026-12-12T17:38:35.7567039Z",
+  "durationMs": 1020,
+  "hypothesis": "probe 125: where the step that did not return is",
+  "summary": {
+    "sampledThreads": 14,
+    "totalSamples": 9608,
+    "ticks": 746,
+    "exceptionCount": 0,
+    "gcEventCount": 0,
+    "contentionCount": 0
+  },
+  "threads": [
+    {
+      "threadId": 1798773,
+      "state": "outside managed code",
+      "at": "System.Threading.LowLevelLifoSemaphore.WaitForSignal(int32)",
+      "samples": 741,
+      "managedSamples": 6,
+      "managedPercentage": 0.8,
+      "stacks": [
+        0
+      ]
+    },
+    {
+      "threadId": 1798769,
+      "state": "outside managed code",
+      "at": "System.Threading.LowLevelLifoSemaphore.WaitForSignal(int32)",
+      "samples": 745,
+      "managedSamples": 3,
+      "managedPercentage": 0.4,
+      "stacks": [
+        0
+      ]
+    },
+    {
+      "threadId": 1791412,
+      "state": "outside managed code",
+      "at": "System.Threading.Tasks.Task.InternalWaitCore(int32,value class System.Threading.CancellationToken)",
+      "samples": 746,
+      "managedSamples": 1,
+      "managedPercentage": 0.1,
+      "stacks": [
+        1
+      ]
+    },
+    {
+      "threadId": 1791406,
+      "state": "outside managed code",
+      "at": "System.Diagnostics.Tracing.EventSource.CreateManifestAndDescriptors(class System.Type,class System.String,class System.Diagnostics.Tracing.EventSource,value class System.Diagnostics.Tracing.EventManifestOptions)",
+      "samples": 2,
+      "managedSamples": 1,
+      "managedPercentage": 0.1,
+      "stacks": [
+        2,
+        3
+      ]
+    },
+    {
+      "threadId": 1791404,
+      "state": "outside managed code",
+      "at": "<SkyOmega_DrHook_Engine_Interop_ICorDebugController>FF664FA23CA35AE8600ED31DA1201C38D2CA0A25A02F0EDDA9D4E827C21300E25__InterfaceImplementation.global::SkyOmega.DrHook.Engine.Interop.ICorDebugController.Stop(unsigned int32)",
+      "samples": 746,
+      "managedSamples": 0,
+      "managedPercentage": 0,
+      "stacks": [
+        4
+      ]
+    },
+    {
+      "threadId": 1791428,
+      "state": "outside managed code",
+      "at": "System.Net.Sockets.SocketAsyncEngine.EventLoop()",
+      "samples": 746,
+      "managedSamples": 0,
+      "managedPercentage": 0,
+      "stacks": [
+        5
+      ]
+    },
+    {
+      "threadId": 1791434,
+      "state": "outside managed code",
+      "at": "System.Threading.WaitHandle.WaitOneNoCheck(int32,bool,class System.Object,value class WaitHandleWaitSourceMap)",
+      "samples": 746,
+      "managedSamples": 0,
+      "managedPercentage": 0,
+      "stacks": [
+        6
+      ]
+    },
+    {
+      "threadId": 1798660,
+      "state": "outside managed code",
+      "at": "SkyOmega.DrHook.Engine.Interop.ProcessLifetime.WaitForChildEnd(int32)",
+      "samples": 746,
+      "managedSamples": 0,
+      "managedPercentage": 0,
+      "stacks": [
+        7
+      ]
+    },
+    {
+      "threadId": 1798671,
+      "state": "outside managed code",
+      "at": "System.Threading.SemaphoreSlim.WaitUntilCountOrTimeout(int64,int64,value class System.Threading.CancellationToken)",
+      "samples": 746,
+      "managedSamples": 0,
+      "managedPercentage": 0,
+      "stacks": [
+        8
+      ]
+    },
+    {
+      "threadId": 1798672,
+      "state": "outside managed code",
+      "at": "SkyOmega.DrHook.Engine.Interop.PosixSpawn.Read(int32,unsigned int8*,int)",
+      "samples": 746,
+      "managedSamples": 0,
+      "managedPercentage": 0,
+      "stacks": [
+        9
+      ]
+    },
+    {
+      "threadId": 1798673,
+      "state": "outside managed code",
+      "at": "SkyOmega.DrHook.Engine.Interop.PosixSpawn.Read(int32,unsigned int8*,int)",
+      "samples": 746,
+      "managedSamples": 0,
+      "managedPercentage": 0,
+      "stacks": [
+        10
+      ]
+    },
+    {
+      "threadId": 1798770,
+      "state": "outside managed code",
+      "at": "System.Threading.LowLevelLifoSemaphore.WaitForSignal(int32)",
+      "samples": 745,
+      "managedSamples": 0,
+      "managedPercentage": 0,
+      "stacks": [
+        0
+      ]
+    },
+    {
+      "threadId": 1798772,
+      "state": "outside managed code",
+      "at": "System.Threading.WaitHandle.WaitOneNoCheck(int32,bool,class System.Object,value class WaitHandleWaitSourceMap)",
+      "samples": 741,
+      "managedSamples": 0,
+      "managedPercentage": 0,
+      "stacks": [
+        11
+      ]
+    },
+    {
+      "threadId": 1798777,
+      "state": "outside managed code",
+      "at": "System.Threading.LowLevelLifoSemaphore.WaitForSignal(int32)",
+      "samples": 666,
+      "managedSamples": 0,
+      "managedPercentage": 0,
+      "stacks": [
+        0
+      ]
+    }
+  ],
+  "threadsOmitted": 0,
+  "stacks": [
+    {
+      "samples": 2887,
+      "managedSamples": 1,
+      "threads": [
+        1798773,
+        1798769,
+        1798770,
+        1798777
+      ],
+      "frames": [
+        "System.Threading.LowLevelLifoSemaphore.WaitForSignal(int32)",
+        "System.Threading.LowLevelLifoSemaphore.Wait(int32,bool)",
+        "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()",
+        "System.Threading.Thread.StartCallback()"
+      ],
+      "framesOmitted": 0
+    },
+    {
+      "samples": 741,
+      "managedSamples": 0,
+      "threads": [
+        1791412
+      ],
+      "frames": [
+        "System.Threading.Tasks.Task.InternalWaitCore(int32,value class System.Threading.CancellationToken)",
+        "System.Threading.Tasks.Task.InternalWait(int32,value class System.Threading.CancellationToken)",
+        "System.Runtime.CompilerServices.TaskAwaiter.HandleNonSuccessAndDebuggerNotification(class System.Threading.Tasks.Task,value class System.Threading.Tasks.ConfigureAwaitOptions)",
+        "System.Runtime.CompilerServices.TaskAwaiter`1[System.__Canon].GetResult()",
+        "Program+<>c__DisplayClass0_0.<<Main>$>b__4()",
+        "System.Threading.Thread.StartCallback()"
+      ],
+      "framesOmitted": 0
+    },
+    {
+      "samples": 1,
+      "managedSamples": 1,
+      "threads": [
+        1791406
+      ],
+      "frames": [
+        "System.Diagnostics.Tracing.EventSource.CreateManifestAndDescriptors(class System.Type,class System.String,class System.Diagnostics.Tracing.EventSource,value class System.Diagnostics.Tracing.EventManifestOptions)",
+        "System.Diagnostics.Tracing.EventSource.EnsureDescriptorsInitialized()",
+        "System.Diagnostics.Tracing.EventSource.DoCommand(class System.Diagnostics.Tracing.EventCommandEventArgs)",
+        "System.Diagnostics.Tracing.EventSource.SendCommand(class System.Diagnostics.Tracing.EventListener,value class System.Diagnostics.Tracing.EventProviderType,int32,value class System.Diagnostics.Tracing.EventCommand,bool,value class System.Diagnostics.Tracing.EventLevel,value class System.Diagnostics.Tracing.EventKeywords,class System.Collections.Generic.IDictionary`2<class System.String,class System.String>)",
+        "System.Diagnostics.Tracing.EventSource+OverrideEventProvider.OnControllerCommand(value class System.Diagnostics.Tracing.ControllerCommand,class System.Collections.Generic.IDictionary`2<class System.String,class System.String>,int32)",
+        "System.Diagnostics.Tracing.EventPipeEventProvider.HandleEnableNotification(class System.Diagnostics.Tracing.EventProvider,unsigned int8*,unsigned int8,int64,int64,value class EVENT_FILTER_DESCRIPTOR*)",
+        "System.Diagnostics.Tracing.EventProviderImpl.ProviderCallback(class System.Diagnostics.Tracing.EventProvider,unsigned int8*,int32,unsigned int8,int64,int64,value class EVENT_FILTER_DESCRIPTOR*)",
+        "System.Diagnostics.Tracing.EventPipeEventProvider.Callback(unsigned int8*,int32,unsigned int8,int64,int64,value class EVENT_FILTER_DESCRIPTOR*,void*)"
+      ],
+      "framesOmitted": 0
+    },
+    {
+      "samples": 1,
+      "managedSamples": 0,
+      "threads": [
+        1791406
+      ],
+      "frames": [
+        "System.Diagnostics.Tracing.ManifestBuilder.CreateManifest()",
+        "System.Diagnostics.Tracing.EventSource.CreateManifestAndDescriptors(class System.Type,class System.String,class System.Diagnostics.Tracing.EventSource,value class System.Diagnostics.Tracing.EventManifestOptions)",
+        "System.Diagnostics.Tracing.EventSource.EnsureDescriptorsInitialized()",
+        "System.Diagnostics.Tracing.EventSource.DoCommand(class System.Diagnostics.Tracing.EventCommandEventArgs)",
+        "System.Diagnostics.Tracing.EventSource.SendCommand(class System.Diagnostics.Tracing.EventListener,value class System.Diagnostics.Tracing.EventProviderType,int32,value class System.Diagnostics.Tracing.EventCommand,bool,value class System.Diagnostics.Tracing.EventLevel,value class System.Diagnostics.Tracing.EventKeywords,class System.Collections.Generic.IDictionary`2<class System.String,class System.String>)",
+        "System.Diagnostics.Tracing.EventSource+OverrideEventProvider.OnControllerCommand(value class System.Diagnostics.Tracing.ControllerCommand,class System.Collections.Generic.IDictionary`2<class System.String,class System.String>,int32)",
+        "System.Diagnostics.Tracing.EventPipeEventProvider.HandleEnableNotification(class System.Diagnostics.Tracing.EventProvider,unsigned int8*,unsigned int8,int64,int64,value class EVENT_FILTER_DESCRIPTOR*)",
+        "System.Diagnostics.Tracing.EventProviderImpl.ProviderCallback(class System.Diagnostics.Tracing.EventProvider,unsigned int8*,int32,unsigned int8,int64,int64,value class EVENT_FILTER_DESCRIPTOR*)",
+        "System.Diagnostics.Tracing.EventPipeEventProvider.Callback(unsigned int8*,int32,unsigned int8,int64,int64,value class EVENT_FILTER_DESCRIPTOR*,void*)"
+      ],
+      "framesOmitted": 0
+    },
+    {
+      "samples": 746,
+      "managedSamples": 0,
+      "threads": [
+        1791404
+      ],
+      "frames": [
+        "<SkyOmega_DrHook_Engine_Interop_ICorDebugController>FF664FA23CA35AE8600ED31DA1201C38D2CA0A25A02F0EDDA9D4E827C21300E25__InterfaceImplementation.global::SkyOmega.DrHook.Engine.Interop.ICorDebugController.Stop(unsigned int32)",
+        "SkyOmega.DrHook.Engine.DebugSession.Quiesce()",
+        "SkyOmega.DrHook.Engine.DebugSession.DetachSynchronized()",
+        "SkyOmega.DrHook.Engine.DebugSession.Dispose()",
+        "SkyOmega.DrHook.Worker.EngineSteppingSession.CleanupSession()",
+        "SkyOmega.DrHook.Worker.EngineSteppingSession.LaunchAsync(class System.String,class System.String[],class System.String,class System.String,int32,class System.String,class System.Collections.Generic.Dictionary`2<class System.String,class System.String>,value class System.Threading.CancellationToken)",
+        "Program+<<Main>$>d__0.MoveNext()",
+        "System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start(!!0&)",
+        "System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1[System.Int32].Start(!!0&)",
+        "Program.<Main>$(class System.String[])",
+        "Program.<Main>(class System.String[])"
+      ],
+      "framesOmitted": 0
+    },
+    {
+      "samples": 745,
+      "managedSamples": 0,
+      "threads": [
+        1791428
+      ],
+      "frames": [
+        "[unresolved frame]",
+        "System.Net.Sockets.SocketAsyncEngine.EventLoop()",
+        "System.Threading.Thread.StartCallback()"
+      ],
+      "framesOmitted": 0
+    },
+    {
+      "samples": 746,
+      "managedSamples": 0,
+      "threads": [
+        1791434
+      ],
+      "frames": [
+        "System.Threading.WaitHandle.WaitOneNoCheck(int32,bool,class System.Object,value class WaitHandleWaitSourceMap)",
+        "System.Threading.PortableThreadPool+GateThread.GateThreadStart()",
+        "System.Threading.Thread.StartCallback()"
+      ],
+      "framesOmitted": 0
+    },
+    {
+      "samples": 746,
+      "managedSamples": 0,
+      "threads": [
+        1798660
+      ],
+      "frames": [
+        "SkyOmega.DrHook.Engine.Interop.ProcessLifetime.WaitForChildEnd(int32)",
+        "SkyOmega.DrHook.Engine.Interop.ProcessLifetime+<>c__DisplayClass28_0.<ObserveEnd>b__0()",
+        "SkyOmega.DrHook.Engine.Interop.ProcessLifetime+<>c__DisplayClass28_0.<ObserveEnd>b__2()",
+        "System.Threading.Thread.StartCallback()"
+      ],
+      "framesOmitted": 0
+    },
+    {
+      "samples": 746,
+      "managedSamples": 0,
+      "threads": [
+        1798671
+      ],
+      "frames": [
+        "System.Threading.SemaphoreSlim.WaitUntilCountOrTimeout(int64,int64,value class System.Threading.CancellationToken)",
+        "System.Threading.SemaphoreSlim.WaitCore(int64,value class System.Threading.CancellationToken)",
+        "System.Collections.Concurrent.BlockingCollection`1[SkyOmega.DrHook.Engine.CallbackEvent].TryTakeWithNoTimeValidation(!0&,int32,value class System.Threading.CancellationToken,class System.Threading.CancellationTokenSource)",
+        "System.Collections.Concurrent.BlockingCollection`1+<GetConsumingEnumerable>d__68[SkyOmega.DrHook.Engine.CallbackEvent].MoveNext()",
+        "SkyOmega.DrHook.Engine.CallbackPump.Pump()",
+        "System.Threading.Thread.StartCallback()"
+      ],
+      "framesOmitted": 0
+    },
+    {
+      "samples": 746,
+      "managedSamples": 0,
+      "threads": [
+        1798672
+      ],
+      "frames": [
+        "SkyOmega.DrHook.Engine.Interop.PosixSpawn.Read(int32,unsigned int8*,int)",
+        "SkyOmega.DrHook.Engine.DebugSession.ReadFd(int32,unsigned int8[])",
+        "SkyOmega.DrHook.Engine.DebugSession+<>c__DisplayClass80_0.<BeginConsoleDrain>b__0(unsigned int8[])",
+        "SkyOmega.DrHook.Engine.DebugSession.DrainToSink(class System.Func`2<unsigned int8[],int32>,value class SkyOmega.DrHook.Engine.ConsoleStream)",
+        "SkyOmega.DrHook.Engine.DebugSession+<>c__DisplayClass82_0.<StartConsoleDrain>b__0()",
+        "System.Threading.Thread.StartCallback()"
+      ],
+      "framesOmitted": 0
+    },
+    {
+      "samples": 746,
+      "managedSamples": 0,
+      "threads": [
+        1798673
+      ],
+      "frames": [
+        "SkyOmega.DrHook.Engine.Interop.PosixSpawn.Read(int32,unsigned int8*,int)",
+        "SkyOmega.DrHook.Engine.DebugSession.ReadFd(int32,unsigned int8[])",
+        "SkyOmega.DrHook.Engine.DebugSession+<>c__DisplayClass80_0.<BeginConsoleDrain>b__1(unsigned int8[])",
+        "SkyOmega.DrHook.Engine.DebugSession.DrainToSink(class System.Func`2<unsigned int8[],int32>,value class SkyOmega.DrHook.Engine.ConsoleStream)",
+        "SkyOmega.DrHook.Engine.DebugSession+<>c__DisplayClass82_0.<StartConsoleDrain>b__0()",
+        "System.Threading.Thread.StartCallback()"
+      ],
+      "framesOmitted": 0
+    },
+    {
+      "samples": 741,
+      "managedSamples": 0,
+      "threads": [
+        1798772
+      ],
+      "frames": [
+        "System.Threading.WaitHandle.WaitOneNoCheck(int32,bool,class System.Object,value class WaitHandleWaitSourceMap)",
+        "System.Threading.TimerQueue.TimerThread()",
+        "System.Threading.Thread.StartCallback()"
+      ],
+      "framesOmitted": 0
+    }
+  ],
+  "exceptions": [],
+  "anomalies": [],
+  "deltaPrompt": "No anomalies. Does this confirm or challenge your hypothesis: \"probe 125: where the step that did not return is\"?"
+}
+RESULT(1): a step did not return (above)

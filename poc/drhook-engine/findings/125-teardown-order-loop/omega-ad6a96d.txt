@@ -1,0 +1,19 @@
+platform: macOS 27.0.1 Arm64, .NET 10.0.9, 18 cores
+target: /usr/local/share/dotnet/dotnet exec /Users/bemafred/src/repos/sky-omega/tests/DrHook.Engine.IntegrationTargets.Snapshot/bin/Debug/net10.0/DrHookSnapshotTarget.dll report-attached-on-exit-request <report>, breakpoint Program.cs:89
+400 attempts, each a launch to the breakpoint and a stop
+attempt 1: launch 1108 ms, stop 38 ms; attached=False; the target ended
+attempt 2: launch 573 ms, stop 39 ms; attached=False; the target ended
+attempt 3: launch 568 ms, stop 35 ms; attached=False; the target ended
+attempt 50: launch 587 ms, stop 37 ms; attached=False; the target ended
+attempt 72: launch 579 ms, stop 38 ms; attached=False; the target still running
+attempt 100: launch 584 ms, stop 38 ms; attached=False; the target ended
+attempt 150: launch 561 ms, stop 31 ms; attached=False; the target ended
+attempt 200: launch 572 ms, stop 39 ms; attached=False; the target ended
+attempt 250: launch 583 ms, stop 38 ms; attached=False; the target ended
+attempt 300: launch 584 ms, stop 37 ms; attached=False; the target ended
+attempt 350: launch 581 ms, stop 38 ms; attached=False; the target ended
+attempt 400: launch 576 ms, stop 42 ms; attached=False; the target ended
+launch to the breakpoint, min / median / max: 543 / 578 / 1108 ms
+stop, min / median / max: 26 / 38 / 45 ms
+400 attempts as the test, 0 not; 1 targets still running after their stop; 251 s in all
+RESULT(1): an attempt did not end as the test expects (above)

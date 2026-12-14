@@ -1,0 +1,19 @@
+platform: Ubuntu 24.04.5 LTS Arm64, .NET 10.0.16, 4 cores
+target: /usr/share/dotnet/dotnet exec /home/runner/work/sky-omega/sky-omega/tests/DrHook.Engine.IntegrationTargets.Snapshot/bin/Debug/net10.0/DrHookSnapshotTarget.dll report-attached-on-exit-request <report>, breakpoint Program.cs:89
+400 attempts, each a launch to the breakpoint and a stop
+attempt 1: launch 78 ms, stop 50 ms; attached=False; the target ended; 92 open fds, 2 of them debugger pipes
+attempt 2: launch 46 ms, stop 34 ms; attached=False; the target ended; 94 open fds, 4 of them debugger pipes
+attempt 3: launch 42 ms, stop 33 ms; attached=False; the target ended; 96 open fds, 6 of them debugger pipes
+attempt 50: launch 26 ms, stop 35 ms; attached=False; the target ended; 194 open fds, 100 of them debugger pipes
+attempt 100: launch 22 ms, stop 34 ms; attached=False; the target ended; 294 open fds, 200 of them debugger pipes
+attempt 150: launch 21 ms, stop 45 ms; attached=False; the target ended; 394 open fds, 300 of them debugger pipes
+attempt 200: launch 25 ms, stop 33 ms; attached=False; the target ended; 494 open fds, 400 of them debugger pipes
+attempt 250: launch 32 ms, stop 34 ms; attached=False; the target ended; 594 open fds, 500 of them debugger pipes
+attempt 300: launch 21 ms, stop 34 ms; attached=False; the target ended; 694 open fds, 600 of them debugger pipes
+attempt 350: launch 35 ms, stop 44 ms; attached=False; the target ended; 794 open fds, 700 of them debugger pipes
+attempt 400: launch 22 ms, stop 35 ms; attached=False; the target ended; 894 open fds, 800 of them debugger pipes
+launch to the breakpoint, min / median / max: 17 / 23 / 271 ms
+stop, min / median / max: 32 / 35 / 216 ms
+400 attempts as the test, 0 not; 0 targets still running after their stop; 31 s in all
+RESULT(0): every launch and stop returned, as the test expects
+Mercury.Tests beside the probe: no run ended

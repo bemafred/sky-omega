@@ -1,0 +1,298 @@
+coreclr 0xe02d0fc90000 mscordbi 0xe029101e0000 dbgshim 0xe02ccc030000
+
+
+=== thread LWP 1863173 None
+  pc __syscall_cancel_arch + 40
+  lr __internal_syscall_cancel + 92
+   __futex_abstimed_wait_cancelable64 + 72
+   pthread_cond_wait + 356
+   0xe02909780ef8 ?
+   0xe02909780c58 ?
+   0xe029097857f4 ?
+   0xe029097851cc ?
+   CordbProcess::StopInternal(unsigned int, VMPTR_Base<AppDomain, void>) + 772
+   0xe02cd214029c ?
+   0xe02cd2140184 ?
+   0xe02cd0e6e720 ?
+   0xe02cd0e6e204 ?
+   0xe02cd0e6c79c ?
+   0xe02cd0e64028 ?
+   0xe02cd0dfbe98 ?
+   0xe02cd0df32e8 ?
+   0xe02cd0485f48 ?
+   0xe02cd0df2150 ?
+   0xe02cd0df2018 ?
+   0xe02cd0df1c98 ?
+   CallDescrWorkerInternal + 132
+   MethodDescCallSite::CallTargetWorker(unsigned long const*, unsigned long*, int) + 768
+   RunMain(MethodDesc*, short, int*, PtrArray**) + 756
+   Assembly::ExecuteMainMethod(PtrArray**, int) + 272
+   CorHost2::ExecuteAssembly(unsigned int, char16_t const*, int, char16_t const**, unsigned int*) + 656
+   coreclr_execute_assembly + 232
+coreclr_execute_assembly + 232
+   0xe02d103db908 ?
+   corehost_main + 340
+   0xe02d1045022c ?
+   0xe02d1044f158 ?
+   hostfxr_main_startupinfo + 208
+=== thread LWP 1863175 None
+  pc __syscall_cancel_arch + 40
+  lr __internal_syscall_cancel + 92
+   __syscall_cancel + 16
+   poll + 128
+   CorUnix::CPalSynchronizationManager::ReadBytesFromProcessPipe(int, unsigned char*, int) + 276
+   CorUnix::CPalSynchronizationManager::WorkerThread(void*) + 116
+   CorUnix::CPalThread::ThreadEntry(void*) + 460
+   start_thread + 1000
+   thread_start + 12
+=== thread LWP 1863176 None
+  pc __syscall_cancel_arch + 40
+  lr __internal_syscall_cancel + 92
+   __syscall_cancel + 16
+   PROCCreateCrashDump(std::vector<char const*, std::allocator<char const*> >&, char*, int, bool) + 892
+   PAL_GenerateCoreDump + 148
+   GenerateDump(char16_t const*, int, unsigned int, char*, int) + 236
+   ds_dump_protocol_helper_handle_ipc_message(_DiagnosticsIpcMessage*, _DiagnosticsIpcStream*) + 656
+   server_thread(void*) + 896
+   CorUnix::CPalThread::ThreadEntry(void*) + 460
+   start_thread + 1000
+   thread_start + 12
+=== thread LWP 1863177 None
+  pc __syscall_cancel_arch + 40
+  lr __internal_syscall_cancel + 92
+   __syscall_cancel + 16
+   open64 + 92
+   TwoWayPipe::WaitForConnection() + 40
+   DbgTransportSession::TransportWorker() + 200
+   DbgTransportSession::TransportWorkerStatic(void*) + 40
+   CorUnix::CPalThread::ThreadEntry(void*) + 460
+   start_thread + 1000
+   thread_start + 12
+=== thread LWP 1863178 None
+  pc __syscall_cancel_arch + 40
+  lr __internal_syscall_cancel + 92
+   __futex_abstimed_wait_cancelable64 + 72
+   pthread_cond_wait + 356
+   CorUnix::CPalSynchronizationManager::ThreadNativeWait(CorUnix::_ThreadNativeWaitData*, unsigned int, CorUnix::ThreadWakeupReason*, unsigned int*) + 116
+   CorUnix::CPalSynchronizationManager::BlockThread(CorUnix::CPalThread*, unsigned int, bool, bool, CorUnix::ThreadWakeupReason*, unsigned int*) + 416
+   CorUnix::InternalWaitForMultipleObjectsEx(CorUnix::CPalThread*, unsigned int, void* const*, int, unsigned int, int, int) + 1532
+   DebuggerRCThread::MainLoop() + 280
+   DebuggerRCThread::ThreadProc() + 332
+   DebuggerRCThread::ThreadProcStatic(void*) + 56
+   CorUnix::CPalThread::ThreadEntry(void*) + 460
+   start_thread + 1000
+   thread_start + 12
+=== thread LWP 1863179 None
+  pc __syscall_cancel_arch + 40
+  lr __internal_syscall_cancel + 92
+   __futex_abstimed_wait_cancelable64 + 72
+   pthread_cond_timedwait + 400
+   CorUnix::CPalSynchronizationManager::ThreadNativeWait(CorUnix::_ThreadNativeWaitData*, unsigned int, CorUnix::ThreadWakeupReason*, unsigned int*) + 364
+   CorUnix::CPalSynchronizationManager::BlockThread(CorUnix::CPalThread*, unsigned int, bool, bool, CorUnix::ThreadWakeupReason*, unsigned int*) + 416
+   CorUnix::InternalWaitForMultipleObjectsEx(CorUnix::CPalThread*, unsigned int, void* const*, int, unsigned int, int, int) + 1532
+   FinalizerThread::WaitForFinalizerEvent(CLREvent*) + 224
+   FinalizerThread::FinalizerThreadWorker(void*) + 140
+   ManagedThreadBase::KickOff(void (*)(void*), void*) + 256
+   FinalizerThread::FinalizerThreadStart(void*) + 92
+   CorUnix::CPalThread::ThreadEntry(void*) + 460
+   start_thread + 1000
+   thread_start + 12
+=== thread LWP 1863181 None
+  pc __syscall_cancel_arch + 40
+  lr __internal_syscall_cancel + 92
+   __syscall_cancel + 16
+   0xe02ccd38415c ?
+   start_thread + 1000
+   thread_start + 12
+=== thread LWP 1863182 None
+  pc __syscall_cancel_arch + 40
+  lr __internal_syscall_cancel + 92
+   __futex_abstimed_wait_cancelable64 + 72
+   pthread_cond_wait + 356
+   CorUnix::CPalSynchronizationManager::ThreadNativeWait(CorUnix::_ThreadNativeWaitData*, unsigned int, CorUnix::ThreadWakeupReason*, unsigned int*) + 116
+   CorUnix::CPalSynchronizationManager::BlockThread(CorUnix::CPalThread*, unsigned int, bool, bool, CorUnix::ThreadWakeupReason*, unsigned int*) + 416
+   CorUnix::InternalWaitForMultipleObjectsEx(CorUnix::CPalThread*, unsigned int, void* const*, int, unsigned int, int, int) + 1532
+   Thread::DoAppropriateWaitWorker(int, void**, int, unsigned int, WaitMode, void*) + 1684
+   Thread::DoAppropriateWait(int, void**, int, unsigned int, WaitMode, PendingSync*) + 164
+   Thread::Block(int, PendingSync*) + 32
+   SyncBlock::Wait(int) + 492
+   Monitor_Wait + 164
+   0xe02cd21b74f4 ?
+   0xe02cd19240e0 ?
+   0xe02cd1914a68 ?
+   0xe02cd18f3ca8 ?
+   0xe02cd18f3960 ?
+   0xe02cd18e9980 ?
+   0xe02cd0034c68 ?
+   0xe02cd23fdcf0 ?
+   0xe02cd258562c ?
+   0xe02cd258547c ?
+   0xe02cd2585394 ?
+   0xe02cd25809ac ?
+   0xe02cd258a920 ?
+   0xe02cd258a350 ?
+   0xe02cd2587928 ?
+   0xe02cd0485f48 ?
+   0xe02cd25871a4 ?
+   0xe02cd0df9398 ?
+   0xe02ccff0b198 ?
+   CallDescrWorkerInternal + 132
+=== thread LWP 1863198 None
+  pc __syscall_cancel_arch + 44
+  lr __internal_syscall_cancel + 92
+   __syscall_cancel + 16
+   epoll_pwait + 36
+   SystemNative_WaitForSocketEvents + 72
+   0xe02cd18dd770 ?
+   0xe02cd1912a84 ?
+   0xe02ccff0b188 ?
+   CallDescrWorkerInternal + 132
+   DispatchCallSimple(unsigned long*, unsigned int, unsigned long, unsigned int) + 280
+   KickOffThread_Worker(void*) + 148
+   ManagedThreadBase::KickOff(void (*)(void*), void*) + 256
+   KickOffThread(void*) + 248
+   CorUnix::CPalThread::ThreadEntry(void*) + 460
+   start_thread + 1000
+   thread_start + 12
+=== thread LWP 1863204 None
+  pc __syscall_cancel_arch + 40
+  lr __internal_syscall_cancel + 92
+   __futex_abstimed_wait_cancelable64 + 72
+   pthread_cond_wait + 356
+   CorUnix::CPalSynchronizationManager::ThreadNativeWait(CorUnix::_ThreadNativeWaitData*, unsigned int, CorUnix::ThreadWakeupReason*, unsigned int*) + 116
+   CorUnix::CPalSynchronizationManager::BlockThread(CorUnix::CPalThread*, unsigned int, bool, bool, CorUnix::ThreadWakeupReason*, unsigned int*) + 416
+   CorUnix::InternalWaitForMultipleObjectsEx(CorUnix::CPalThread*, unsigned int, void* const*, int, unsigned int, int, int) + 1532
+   Thread::DoAppropriateWaitWorker(int, void**, int, unsigned int, WaitMode, void*) + 1016
+   Thread::DoAppropriateWait(int, void**, int, unsigned int, WaitMode, PendingSync*) + 164
+   WaitHandle_WaitOneCore + 128
+   0xe02ccff0f4c4 ?
+   0xe02ccff334a4 ?
+   0xe02ccff0b198 ?
+   CallDescrWorkerInternal + 132
+   DispatchCallSimple(unsigned long*, unsigned int, unsigned long, unsigned int) + 280
+   KickOffThread_Worker(void*) + 148
+   ManagedThreadBase::KickOff(void (*)(void*), void*) + 256
+   KickOffThread(void*) + 248
+   CorUnix::CPalThread::ThreadEntry(void*) + 460
+   start_thread + 1000
+   thread_start + 12
+=== thread LWP 1864136 None
+  pc __syscall_cancel_arch + 40
+  lr __internal_syscall_cancel + 92
+   __syscall_cancel + 16
+   waitid + 40
+   0xe02cd0e08554 ?
+   0xe02cd0e0803c ?
+   0xe02cd0e07424 ?
+   0xe02cd0e07268 ?
+   0xe02cd23fcb10 ?
+   CallDescrWorkerInternal + 132
+   DispatchCallSimple(unsigned long*, unsigned int, unsigned long, unsigned int) + 280
+   KickOffThread_Worker(void*) + 148
+   ManagedThreadBase::KickOff(void (*)(void*), void*) + 256
+   KickOffThread(void*) + 248
+   CorUnix::CPalThread::ThreadEntry(void*) + 460
+   start_thread + 1000
+   thread_start + 12
+=== thread LWP 1864142 None
+  pc __syscall_cancel_arch + 40
+  lr __internal_syscall_cancel + 92
+   __futex_abstimed_wait_cancelable64 + 72
+   pthread_cond_timedwait + 400
+   0xe02909780ff0 ?
+   0xe02909780c58 ?
+   0xe029097857f4 ?
+   CordbRCEventThread::ThreadProc() + 144
+   CordbRCEventThread::ThreadProc(void*) + 12
+   0xe0290978c9f8 ?
+   start_thread + 1000
+   thread_start + 12
+=== thread LWP 1864143 None
+  pc __syscall_cancel_arch + 40
+  lr __internal_syscall_cancel + 92
+   __futex_abstimed_wait_cancelable64 + 72
+   pthread_cond_timedwait + 400
+   0xe02909780ff0 ?
+   0xe02909780c58 ?
+   0xe029097857f4 ?
+   DbgTransportPipeline::WaitForDebugEvent(_DEBUG_EVENT*, unsigned int, CordbProcess*) + 96
+   CordbWin32EventThread::Win32EventLoop() + 176
+   CordbWin32EventThread::ThreadProc(void*) + 44
+   0xe0290978c9f8 ?
+   start_thread + 1000
+   thread_start + 12
+=== thread LWP 1864144 None
+  pc __syscall_cancel_arch + 40
+  lr __internal_syscall_cancel + 92
+   __syscall_cancel + 16
+   TwoWayPipe::Read(void*, unsigned int) + 44
+   DbgTransportSession::TransportWorker() + 1500
+   DbgTransportSession::TransportWorkerStatic(void*) + 40
+   0xe0290978c9f8 ?
+   start_thread + 1000
+   thread_start + 12
+=== thread LWP 1864147 None
+  pc __syscall_cancel_arch + 40
+  lr __internal_syscall_cancel + 92
+   __futex_abstimed_wait_cancelable64 + 72
+   pthread_cond_wait + 356
+   CorUnix::CPalSynchronizationManager::ThreadNativeWait(CorUnix::_ThreadNativeWaitData*, unsigned int, CorUnix::ThreadWakeupReason*, unsigned int*) + 116
+   CorUnix::CPalSynchronizationManager::BlockThread(CorUnix::CPalThread*, unsigned int, bool, bool, CorUnix::ThreadWakeupReason*, unsigned int*) + 416
+   CorUnix::InternalWaitForMultipleObjectsEx(CorUnix::CPalThread*, unsigned int, void* const*, int, unsigned int, int, int) + 1532
+   Thread::DoAppropriateWaitWorker(int, void**, int, unsigned int, WaitMode, void*) + 1684
+   Thread::DoAppropriateWait(int, void**, int, unsigned int, WaitMode, PendingSync*) + 164
+   Thread::Block(int, PendingSync*) + 32
+   SyncBlock::Wait(int) + 492
+   Monitor_Wait + 164
+   0xe02cd23c8674 ?
+   0xe02cd217bcec ?
+   0xe02cd21b802c ?
+   0xe02cd21b7dc4 ?
+   0xe02cd0e13400 ?
+   0xe02cd23fcb10 ?
+   CallDescrWorkerInternal + 132
+   DispatchCallSimple(unsigned long*, unsigned int, unsigned long, unsigned int) + 280
+   KickOffThread_Worker(void*) + 148
+   ManagedThreadBase::KickOff(void (*)(void*), void*) + 256
+   KickOffThread(void*) + 248
+   CorUnix::CPalThread::ThreadEntry(void*) + 460
+   start_thread + 1000
+   thread_start + 12
+=== thread LWP 1864148 None
+  pc __syscall_cancel_arch + 40
+  lr __internal_syscall_cancel + 92
+   __syscall_cancel + 16
+   0xe02cd0e14714 ?
+   0xe02cd0e1460c ?
+   0xe02cd0e144c4 ?
+   0xe02cd0e14380 ?
+   0xe02cd0e14238 ?
+   0xe02cd0e13dd0 ?
+   0xe02cd23fcb10 ?
+   CallDescrWorkerInternal + 132
+   DispatchCallSimple(unsigned long*, unsigned int, unsigned long, unsigned int) + 280
+   KickOffThread_Worker(void*) + 148
+   ManagedThreadBase::KickOff(void (*)(void*), void*) + 256
+   KickOffThread(void*) + 248
+   CorUnix::CPalThread::ThreadEntry(void*) + 460
+   start_thread + 1000
+   thread_start + 12
+=== thread LWP 1864149 None
+  pc __syscall_cancel_arch + 40
+  lr __internal_syscall_cancel + 92
+   __syscall_cancel + 16
+   0xe02cd0e14714 ?
+   0xe02cd0e1460c ?
+   0xe02cd0e144c4 ?
+   0xe02cd0e165c0 ?
+   0xe02cd0e14238 ?
+   0xe02cd0e13dd0 ?
+   0xe02cd23fcb10 ?
+   CallDescrWorkerInternal + 132
+   DispatchCallSimple(unsigned long*, unsigned int, unsigned long, unsigned int) + 280
+   KickOffThread_Worker(void*) + 148
+   ManagedThreadBase::KickOff(void (*)(void*), void*) + 256
+   KickOffThread(void*) + 248
+   CorUnix::CPalThread::ThreadEntry(void*) + 460
+   start_thread + 1000
+   thread_start + 12
