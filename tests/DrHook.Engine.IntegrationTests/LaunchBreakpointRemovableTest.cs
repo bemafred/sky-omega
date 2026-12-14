@@ -44,7 +44,7 @@ public sealed class LaunchBreakpointRemovableTest
         try
         {
             string launch = await session.LaunchAsync(
-                ResolveDotnet(), new[] { "exec", targetDll }, cwd: null,
+                IntegrationTargetPaths.DotnetHost(), new[] { "exec", targetDll }, cwd: null,
                 source, markerLine, hypothesis: "launch sets an initial source breakpoint that must be removable by id",
                 env: null, CancellationToken.None);
             using (JsonDocument launchDoc = JsonDocument.Parse(launch))
@@ -93,17 +93,5 @@ public sealed class LaunchBreakpointRemovableTest
             if (lines[i].Contains(marker, StringComparison.Ordinal))
                 return i + 1;
         return -1;
-    }
-
-    private static string ResolveDotnet()
-    {
-        string runtimeDir = RuntimeEnvironment.GetRuntimeDirectory();
-        string? dotnetRoot = Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(runtimeDir)));
-        if (dotnetRoot is not null)
-        {
-            string candidate = Path.Combine(dotnetRoot, "dotnet");
-            if (File.Exists(candidate)) return candidate;
-        }
-        return "dotnet";
     }
 }

@@ -45,7 +45,7 @@ public sealed class CaptureStateSnapshotTest
         var tap = new DebugStateTapSink(1024);
         var sink = new CompositeEventSink(anomalies, logs, console, tap);
 
-        DebugSession session = DebugSession.Launch(ResolveDotnet(), new[] { targetDll }, workingDirectory: null, sink: sink, entryModule: EntryModule);
+        DebugSession session = DebugSession.Launch(IntegrationTargetPaths.DotnetHost(), new[] { targetDll }, workingDirectory: null, sink: sink, entryModule: EntryModule);
         int pid = session.ProcessId;
         try
         {
@@ -210,17 +210,5 @@ public sealed class CaptureStateSnapshotTest
             if (lines[i].Contains(marker, StringComparison.Ordinal))
                 return i + 1;
         return -1;
-    }
-
-    private static string ResolveDotnet()
-    {
-        string runtimeDir = RuntimeEnvironment.GetRuntimeDirectory();
-        string? dotnetRoot = Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(runtimeDir)));
-        if (dotnetRoot is not null)
-        {
-            string candidate = Path.Combine(dotnetRoot, "dotnet");
-            if (File.Exists(candidate)) return candidate;
-        }
-        return "dotnet";
     }
 }

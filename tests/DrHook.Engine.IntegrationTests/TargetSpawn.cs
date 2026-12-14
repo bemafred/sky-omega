@@ -44,19 +44,26 @@ internal static class TargetSpawn
     /// pid comes from <see cref="ExtractPid"/>. Caller is responsible for disposing it (typically via
     /// `using`). The target runs in its own process group, recorded in <see cref="SpawnedProcessGroups"/>
     /// so it is killed even if the test is abandoned at its timeout.</summary>
-    public static Process Mtp(string targetExe, string? methodFilter = null)
+    public static Process Mtp(string targetExe, string? methodFilter = null) => Mtp([targetExe], methodFilter);
+
+    /// <summary>As <see cref="Mtp(string, string?)"/>, for a target that <paramref name="command"/> starts: its
+    /// apphost alone, or a dotnet host and the target's dll (<see cref="IntegrationTargetPaths.DotnetHost"/>,
+    /// <see cref="IntegrationTargetPaths.MtpTargetDll"/>). On the macOS runners how the target is started decides what
+    /// a caught exception costs under a session (finding 124).</summary>
+    public static Process Mtp(IReadOnlyList<string> command, string? methodFilter = null)
     {
         if (OperatingSystem.IsWindows())
         {
             // Windows has no reaping (finding 87 is POSIX wait4), so the target is this host's direct child and
             // its own exit is the bootstrap's. It joins the harness job when it is created (SpawnedProcessJob).
             SpawnedProcessJob.EnsureHostInJob();
-            ProcessStartInfo direct = new(targetExe)
+            ProcessStartInfo direct = new(command[0])
             {
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
                 UseShellExecute = false,
             };
+            for (int i = 1; i < command.Count; i++) direct.ArgumentList.Add(command[i]);
             direct.ArgumentList.Add("--debug");
             if (methodFilter is not null)
             {
@@ -78,7 +85,7 @@ internal static class TargetSpawn
         };
         startInfo.ArgumentList.Add("-c");
         startInfo.ArgumentList.Add("set -m; \"$0\" \"$@\" & echo \"DRHOOK_PGID $!\"; wait $!");
-        startInfo.ArgumentList.Add(targetExe);
+        foreach (string part in command) startInfo.ArgumentList.Add(part);
         startInfo.ArgumentList.Add("--debug");
         if (methodFilter is not null)
         {

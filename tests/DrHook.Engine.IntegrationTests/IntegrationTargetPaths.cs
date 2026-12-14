@@ -40,6 +40,26 @@ internal static class IntegrationTargetPaths
         return Path.Combine(tfmDir, exeName);
     }
 
+    /// <summary>The MTP integration target's dll, beside its apphost, for starting it through a dotnet host
+    /// (<see cref="DotnetHost"/>).</summary>
+    public static string MtpTargetDll() =>
+        Path.Combine(Path.GetDirectoryName(MtpTargetExe())!, "DrHook.Engine.IntegrationTargets.Mtp.dll");
+
+    /// <summary>The dotnet host of this test host's own runtime (<c>&lt;root&gt;/shared/Microsoft.NETCore.App/&lt;version&gt;/</c>
+    /// gives <c>&lt;root&gt;/dotnet</c>), so a target started through it runs on the same runtime version (finding 86);
+    /// <c>dotnet</c> from the PATH when there is no such file.</summary>
+    public static string DotnetHost()
+    {
+        string runtimeDir = System.Runtime.InteropServices.RuntimeEnvironment.GetRuntimeDirectory();
+        string? dotnetRoot = Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(runtimeDir)));
+        if (dotnetRoot is not null)
+        {
+            string candidate = Path.Combine(dotnetRoot, RuntimeInformation.IsOSPlatform(OSPlatform.Windows) ? "dotnet.exe" : "dotnet");
+            if (File.Exists(candidate)) return candidate;
+        }
+        return "dotnet";
+    }
+
     /// <summary>Resolve the Legacy VSTest integration target's csproj path.</summary>
     public static string VstestTargetProjectPath()
     {

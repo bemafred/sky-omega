@@ -14,6 +14,11 @@
 // on the Linux runners, 4.8 s on omega, and 48 to 50 s on the macOS x64 runner (finding 124), where a 30 s wait for the
 // end failed every run. So each wait for the running target is bounded by the test's own limit (testconfig.json's
 // mstest.timeout.test), which cancels TestContext.CancellationToken; the waits for a Pause's stop keep their 5 s.
+//
+// The target is started through a dotnet host, not its apphost (Martin, 2026-12-14). On the macOS runners how it is
+// started decides a throw's cost: 1.1 to 1.6 s through the apphost on the macOS x64 runner, 71 to 82 ms dotnet-hosted
+// (probe 124, CI 49002924319). Through the apphost its end came 57 to 86 s after the Break's resume, and in CI 49304034545
+// not within the test's 120 s; dotnet-hosted it came in 4.5 to 5.1 s. The suite's other MTP tests keep the apphost.
 
 using System;
 using System.Diagnostics;
@@ -37,10 +42,10 @@ public sealed class ExceptionStopDefaultTest
     [TestMethod]
     public void AttachAndOwn_MtpTarget_CaughtExceptions_DoNotStopASessionWithNoExceptionBreakpoint()
     {
-        string targetExe = IntegrationTargetPaths.MtpTargetExe();
-        Assert.IsTrue(File.Exists(targetExe), $"MTP target exe not found at {targetExe}.");
+        string targetDll = IntegrationTargetPaths.MtpTargetDll();
+        Assert.IsTrue(File.Exists(targetDll), $"MTP target dll not found at {targetDll}.");
 
-        using Process bootstrap = TargetSpawn.Mtp(targetExe, methodFilter: "RunThrowCatchLoop");
+        using Process bootstrap = TargetSpawn.Mtp([IntegrationTargetPaths.DotnetHost(), targetDll], methodFilter: "RunThrowCatchLoop");
         Console.WriteLine($"{DateTime.UtcNow.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture)}  MTP target started");
         try
         {
@@ -79,10 +84,10 @@ public sealed class ExceptionStopDefaultTest
     [TestMethod]
     public void AttachAndOwn_MtpTarget_AFirstChanceExceptionBreakpoint_StopsAtTheThrow_AndItsRemovalRestoresTheDefault()
     {
-        string targetExe = IntegrationTargetPaths.MtpTargetExe();
-        Assert.IsTrue(File.Exists(targetExe), $"MTP target exe not found at {targetExe}.");
+        string targetDll = IntegrationTargetPaths.MtpTargetDll();
+        Assert.IsTrue(File.Exists(targetDll), $"MTP target dll not found at {targetDll}.");
 
-        using Process bootstrap = TargetSpawn.Mtp(targetExe, methodFilter: "RunThrowCatchLoop");
+        using Process bootstrap = TargetSpawn.Mtp([IntegrationTargetPaths.DotnetHost(), targetDll], methodFilter: "RunThrowCatchLoop");
         Console.WriteLine($"{DateTime.UtcNow.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture)}  MTP target started");
         try
         {
