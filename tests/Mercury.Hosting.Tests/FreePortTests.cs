@@ -17,7 +17,17 @@ namespace SkyOmega.Mercury.Hosting.Tests;
 public sealed class FreePortTests : IDisposable
 {
     private readonly ServedStoresDirectory _dir = new();
-    private readonly IReadOnlyDictionary<string, string> _environment = new Dictionary<string, string>();
+    private readonly IReadOnlyDictionary<string, string> _environment;
+
+    public FreePortTests()
+    {
+        // A process the test kills leaves the runtime's diagnostic socket in its temporary directory: the test's own,
+        // deleted with it.
+        _environment = new Dictionary<string, string>
+        {
+            ["TMPDIR"] = Directory.CreateDirectory(Path.Combine(_dir.FullPath, "tmp")).FullName,
+        };
+    }
 
     public void Dispose() => _dir.Dispose();
 
@@ -61,7 +71,7 @@ public sealed class FreePortTests : IDisposable
         TcpListener? taker = null;
         try
         {
-            var (mercuryd, port) = await Mercuryd.Serve(named =>
+            var (mercuryd, port) = await Mercuryd.Serve(_environment, named =>
             {
                 ports.Add(named);
                 if (ports.Count == 1)

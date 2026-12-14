@@ -28,6 +28,7 @@ namespace SkyOmega.Mercury.Hosting.Tests;
 public sealed class MercurydTests : IDisposable
 {
     private readonly ServedStoresDirectory _dir = new();
+    private readonly IReadOnlyDictionary<string, string> _environment;
     private readonly string _store;
     /// <summary>
     /// The test's port: the one its mercuryd serves on, once <see cref="ServeTheStore"/> has started it; until then,
@@ -38,6 +39,12 @@ public sealed class MercurydTests : IDisposable
     public MercurydTests()
     {
         _store = Path.Combine(_dir.FullPath, $"s{Guid.NewGuid():N}"[..9]);
+        // A mercuryd the test kills leaves the runtime's diagnostic socket in its temporary directory: the test's own,
+        // deleted with it.
+        _environment = new Dictionary<string, string>
+        {
+            ["TMPDIR"] = Directory.CreateDirectory(Path.Combine(_dir.FullPath, "tmp")).FullName,
+        };
     }
 
     public void Dispose() => _dir.Dispose();
@@ -46,7 +53,7 @@ public sealed class MercurydTests : IDisposable
     /// port from then on.</summary>
     private async Task<Mercuryd> ServeTheStore(CancellationToken ct, params string[] more)
     {
-        (var mercuryd, _port) = await Mercuryd.Serve(port => ["-d", _store, "-p", port.ToString(), .. more], ct);
+        (var mercuryd, _port) = await Mercuryd.Serve(_environment, port => ["-d", _store, "-p", port.ToString(), .. more], ct);
         return mercuryd;
     }
 
@@ -172,7 +179,7 @@ public sealed class MercurydTests : IDisposable
         if (failure == "a file is where the store goes")
             File.WriteAllText(_store, "not a store");
 
-        using var mercuryd = Mercuryd.Start(["-d", _store, "-p", _port.ToString(), .. args]);
+        using var mercuryd = Mercuryd.Start(_environment, ["-d", _store, "-p", _port.ToString(), .. args]);
 
         Assert.Equal(1, await mercuryd.Ended(ct));
         Assert.Contains(string.Format(CultureInfo.InvariantCulture, said, _port), mercuryd.Errors);
@@ -193,7 +200,7 @@ public sealed class MercurydTests : IDisposable
         var store = Path.Combine(_dir.FullPath, new string('s', 120));
         var socket = Path.Combine(store, "mercury.sock");
 
-        using var mercuryd = Mercuryd.Start("-d", store, "-p", _port.ToString());
+        using var mercuryd = Mercuryd.Start(_environment, "-d", store, "-p", _port.ToString());
 
         Assert.Equal(1, await mercuryd.Ended(ct));
         Assert.Contains($"Error: The attach pipe {socket} cannot be made: ", mercuryd.Errors);
@@ -208,7 +215,7 @@ public sealed class MercurydTests : IDisposable
         var ct = TestContext.Current.CancellationToken;
         using var first = await ServeTheStore(ct);
 
-        using var second = Mercuryd.Start("-d", _store, "-p", FreePort.Name().ToString());
+        using var second = Mercuryd.Start(_environment, "-d", _store, "-p", FreePort.Name().ToString());
 
         Assert.Equal(1, await second.Ended(ct));
         Assert.Contains("A store is served by one process.", second.Errors);
@@ -228,7 +235,7 @@ public sealed class MercurydTests : IDisposable
         using var first = await ServeTheStore(ct);
         var anotherStore = Path.Combine(_dir.FullPath, $"s{Guid.NewGuid():N}"[..9]);
 
-        using var second = Mercuryd.Start("-d", anotherStore, "-p", _port.ToString());
+        using var second = Mercuryd.Start(_environment, "-d", anotherStore, "-p", _port.ToString());
 
         Assert.Equal(1, await second.Ended(ct));
         Assert.Contains($"Error: The HTTP endpoint cannot listen on http://localhost:{_port}/sparql: The port is in use.",

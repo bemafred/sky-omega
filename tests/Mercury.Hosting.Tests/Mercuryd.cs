@@ -52,26 +52,16 @@ internal sealed class Mercuryd : IDisposable
         _process.StandardInput.Close();
     }
 
-    /// <summary>Starts mercuryd with <paramref name="args"/>.</summary>
-    public static Mercuryd Start(params string[] args) => new(new Dictionary<string, string>(), args);
-
     /// <summary>Starts mercuryd with <paramref name="args"/>, and <paramref name="environment"/> over this process's
     /// environment.</summary>
     public static Mercuryd Start(IReadOnlyDictionary<string, string> environment, params string[] args) =>
         new(environment, args);
 
     /// <summary>
-    /// Starts mercuryd with the arguments <paramref name="args"/> gives for a free port, waits until it is ready, and
-    /// gives it and the port. When it ends saying that the port is in use, which another took after the system named
-    /// it, it is started again on another port (<see cref="FreePort"/>). Fails, with what it said, when it ends for
-    /// another reason.
-    /// </summary>
-    public static Task<(Mercuryd Mercuryd, int Port)> Serve(Func<int, string[]> args, CancellationToken ct) =>
-        Serve(new Dictionary<string, string>(), args, ct);
-
-    /// <summary>
-    /// <see cref="Serve(Func{int, string[]}, CancellationToken)"/>, with <paramref name="environment"/> over this
-    /// process's environment.
+    /// Starts mercuryd with the arguments <paramref name="args"/> gives for a free port, with
+    /// <paramref name="environment"/> over this process's, waits until it is ready, and gives it and the port. When it
+    /// ends saying that the port is in use, which another took after the system named it, it is started again on another
+    /// port (<see cref="FreePort"/>). Fails, with what it said, when it ends for another reason.
     /// </summary>
     public static Task<(Mercuryd Mercuryd, int Port)> Serve(IReadOnlyDictionary<string, string> environment,
         Func<int, string[]> args, CancellationToken ct) => FreePort.Start(async port =>

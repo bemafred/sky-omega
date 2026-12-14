@@ -17,7 +17,17 @@ namespace SkyOmega.Mercury.Hosting.Tests;
 public sealed class PruneOfAServedStoreTests : IDisposable
 {
     private readonly ServedStoresDirectory _dir = new();
-    private readonly IReadOnlyDictionary<string, string> _environment = new Dictionary<string, string>();
+    private readonly IReadOnlyDictionary<string, string> _environment;
+
+    public PruneOfAServedStoreTests()
+    {
+        // A process the test kills leaves the runtime's diagnostic socket in its temporary directory: the test's own,
+        // deleted with it.
+        _environment = new Dictionary<string, string>
+        {
+            ["TMPDIR"] = Directory.CreateDirectory(Path.Combine(_dir.FullPath, "tmp")).FullName,
+        };
+    }
 
     public void Dispose() => _dir.Dispose();
 

@@ -247,6 +247,15 @@ a mutation that undoes what it tests.
      it. `mercury --attach` to a socket left by a kill says "Could not
      connect to the server of <store>. Is it running?", as when there is
      none, and the next start replaces it.
+   - The processes a Hosting test starts have the test's own `TMPDIR`. A
+     process a test kills cannot remove the runtime's diagnostic socket
+     (`dotnet-diagnostic-<pid>-…-socket`), and sky-omega found 54 such
+     sockets of dead processes in omega's `TMPDIR` after the Step 5 run. On
+     zbook one run at `3108384f` left 12, from `MercurydTests` (11) and
+     `FreePortTests` (1), whose processes had the machine's `TMPDIR`; with
+     the test's own, two runs left none, and undoing it in `MercurydTests`
+     brought its 11 back. The `Mercuryd` starts without an environment are
+     gone, so a test gives every process one.
    - Mercury.Hosting.Tests at `db11dd01`: 51 passed, 0 failed. Mercury.Tests:
      6649 passed, 0 failed, in two runs; a first run had one failure,
      `ServiceForwardProgressTests.AStoresServiceToItself_CompletesWithAWriteQueued`,
