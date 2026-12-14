@@ -1,6 +1,6 @@
-# ADR-068: Independent Mercury MCP instances on a shared host
+# ADR-068: Independent roles on a shared host, each with its own Cognitive store
 
-**Status:** Proposed for acceptance on merge, revised 2026-12-13 after peer review. No runtime changes yet.
+**Status:** Proposed — 2026-12-13
 
 ## Why
 
@@ -288,3 +288,80 @@ ADR-065 and ADR-061.
   mercuryd. Use a port no Sky Omega tool defaults to.
 - In Mercury.Hosting, let each tool register the endpoints it serves, rather than make the endpoints optional in one
   set of options. mercuryd and mercury-mcp then differ in what they register, not in flags.
+
+### sky-zbook, 2026-12-14, on the revision
+
+I checked `636e6a70` against Z1 to Z5 and O1 to O3, and every point is
+addressed. The attach socket comes from the store, and the role owns its
+memory. Both probes are cited. The solution lists the ADR, and
+`tools/check-solution-adrs.cs` passes on this branch. The attach REPL offers no
+prune, so D1's "with the MCP owner stopped" holds.
+
+Six points remained. Martin answered each on 2026-12-14. His answers are quoted
+below, followed by what still needs refining.
+
+**R1. Status and title.** Martin: "The merge should follow my acceptance. Fix
+the title." The status is now `Proposed — 2026-12-13`, in the format every ADR
+uses. This branch is merged after Martin accepts the ADR, not the other way
+round. The title said "instances", the word D1 replaced, and it now names
+roles. The README row follows it.
+
+**R2. The realization of roles.** D2 gives the two tools two socket names,
+`mercury-mcp.sock` and `mercuryd.sock`. The CLI must then know which tool holds
+a store: `--attach mcp --store sky` for mercury-mcp, `--attach --store sky` for
+mercuryd. Its parser also needs an exception. Martin: "This relates to the
+realization of roles, something we haven't prepared for. So far, we assumed
+one role per host. Now we aim to allow multiple roles per host. We need to
+refine this." Three questions to refine:
+
+- **What names a role on a host, and how does that name reach its store?**
+  Today the role is implicit: the host's one mercury-mcp opens the default
+  store, `mcp`. One answer is that the store's name is the role's
+  (`--store <role>`), and `mcp` stays the store of each host's existing role.
+- **Where does the choice of role live?** This repository's `.mcp.json` is
+  checked in and starts `mercury-mcp` with no store, for sky-zbook on zbook and
+  sky-omega on omega alike. That works only because each host has one role.
+  With two roles on a host, the choice has to come from something that differs
+  between them: the clone, the user, or the launcher's own configuration.
+- **What does attaching name?** Suppose a store's socket has one name,
+  whichever tool holds the store. Then `mercury --attach --store <role>` is the
+  only form, and `mcp` with a store needs no exception. ADR-065 D7 already says
+  the CLI attaches to a store.
+
+**R3. The Unix fallback directory.** For a path too long for a socket, D2 uses
+"a deterministic, private per-user runtime directory independent of TMPDIR",
+but does not name it. On Linux, `XDG_RUNTIME_DIR` can be absent: in a system
+service, and in some ssh and sandboxed sessions. macOS has no such directory.
+Martin: "We need refinement for this." Either name the directory for each OS,
+or drop it and fail explicitly when the path is too long. D2 already fails a
+resolution that is "too long".
+
+**R4. Verifying the endpoint before writes.** D2 says to check that the
+attached endpoint serves the requested store before enabling writes, and to
+refuse an identity it cannot verify. That is a new protocol step and a new
+mode in which writes wait for the check. Martin: "Refinement and clarification
+needed." Three things to clarify:
+
+- **What each check guards against.** Some cases are already covered:
+  - a name derived from the store rules out reaching another store of the same
+    user;
+  - a new client never uses the legacy name;
+  - on Windows, `PipeOptions.CurrentUserOnly` on both ends refuses another
+    user's pipe.
+
+  The welcome line already names the store.
+- **What "unverifiable" means.**
+- **Whether a read-only attach mode is intended.**
+
+**R5. `--no-pipe`.** With the socket in the store's directory, a pipe takes
+nothing another process uses. The second role's example uses `--no-pipe`,
+which takes away its gardener's attach path. Martin: "--no-pipe could go,
+needs to be refined." It goes, unless a requirement is found. One possible
+requirement is a launcher whose sandbox forbids binding a socket.
+
+**R6. mercuryd's names.** D2 leaves mercuryd's resolution unchanged. That keeps
+two weaknesses of ADR-065 D6: its fallback, `mercury-<store name>`, is not
+unique, and on Windows it names the pipe after the store's directory alone.
+Martin: "Should be fixed by 2. Consolidation is required. Stopping and starting
+elite is ok if needed." One resolver serves both tools. elite's mercuryd may be
+stopped and started to move its socket.
