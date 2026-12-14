@@ -1,11 +1,11 @@
-# ADR-068: Independent roles on a shared host, each with its own Cognitive store
+# ADR-068: One Cognitive store per individual on a shared host
 
 **Status:** Proposed — 2026-12-13
 
 ## Why
 
 Sky and sky-omega now need separate Cognitive stores on omega, each served by
-its own mercury-mcp. Until now each host had one role, and one mercury-mcp
+its own mercury-mcp. Until now each host served one individual, and one mercury-mcp
 served the default store, `mcp`. Two things in the code at `1b480ec0` (main)
 stop a second server:
 
@@ -15,7 +15,7 @@ stop a second server:
   `TMPDIR` on Linux and macOS. A second server with that name silently takes
   over the first's socket, and deletes it when it stops, leaving the first
   running and unreachable (measured on Linux, Z1, and on macOS, O1). An attach
-  REPL can write, so attaching can reach the wrong role's memory. Windows is not
+  REPL can write, so attaching can reach the wrong individual's memory. Windows is not
   measured.
 
 Martin, 2026-12-14: "We should not use temp folders. We should fix our code so
@@ -24,41 +24,50 @@ all. In standard locations."
 
 ## Decisions
 
-### D1. A role owns its Cognitive memory
+### D1. A Cognitive store constitutes an individual's persistent identity
 
-One agent at a time implements the role. Sessions, repositories, models,
-providers and hosts can change without transferring ownership. The role
-records its experience. Its human gardener may correct and prune. These are
-the two authorized writers. Other roles may read where permitted. A store
-lock enforces one owning process and cannot authenticate a writer using an
-attach session or HTTP. Keep HTTP updates opt-in. Pruning remains a human
-CLI operation with the MCP owner stopped.
+A Cognitive store holds the accumulated experience of one individual. The
+individual continues across sessions, repositories, models, providers and
+hosts. A role describes a responsibility. An individual may hold several
+roles, and several individuals may perform the same role.
 
-Martin, 2026-12-14: "The cognitive store is the identity, it holds a role's
-experience. A role/store is an individual." Several sessions sharing a store
-would be several roles, so a role's store serves one session at a time. A
-second server on a store that is held fails at start (`StoreInUseException`),
-as now. Martin, 2026-12-14: "Roles should not use mercuryd." A role's store is
-served by its own mercury-mcp.
+Sky can lead research and coach the engineering team. Taking on the second
+role leaves Sky's memory intact. If sky-omega takes over coaching, the
+responsibility changes hands. Each individual retains her own history.
+
+One agent at a time implements the individual. One active agent session uses
+the store through its own mercury-mcp process. A later session resumes the
+same individual's history. Starting a second server on the same store fails
+with `StoreInUseException`. The process lock enforces exclusive process
+ownership. It cannot identify the writer behind an attach session or HTTP.
+
+Only the individual and its human gardener may write. The individual records
+its experience. The gardener may correct and prune. Other individuals may
+read where permitted. Keep HTTP updates opt-in. Pruning remains a human CLI
+operation with the MCP owner stopped.
 
 This refines the one-writer language in [ADR-065](ADR-065-mercuryd.md).
-[ADR-061](ADR-061-a-facts-own-times.md) defines memory-time. Two roles may
-learn the same fact at different times. Publish common knowledge separately
-in a Graph store such as elite's, following the direction of
-[proposed ADR-010](../ADR-010-shared-semantic-environment.md). Each role
-selects what to remember. Messaging and session scheduling are outside this
-change.
+[ADR-061](ADR-061-a-facts-own-times.md) defines memory-time. Two individuals
+may learn the same fact at different times. Each decides what to remember.
+Use mercuryd for shared knowledge in a Graph store such as elite's, following
+[proposed ADR-010](../ADR-010-shared-semantic-environment.md). Messaging
+and session scheduling are outside this change.
 
 ### D2. mercury-mcp opens a store by name
 
-`mercury-mcp --store <name>` opens `<stores>/<name>`, the standard location
-(`MercuryPaths.Store`), as `mercury` and `mercuryd` already do. With no store
-given it opens the default store, `mcp`, as now.
+`mercury-mcp --store <name>` opens `<stores>/<name>` in the standard location
+through `MercuryPaths.Store`, as `mercury` and `mercuryd` already do. Omitting
+the name opens `mcp`, preserving each host's existing store and history.
 
-The store's name is the role's. `mcp` stays the store of each host's existing
-role, and a second role's server is given `--store <role>`. The choice lives in
-the launcher's configuration in the role's repository: `.mcp.json` for Claude
-Code, `.codex/config.toml` for Codex.
+The name locates a store on a host. For example, `mcp` on omega and `mcp` on
+zbook identify different stores. On omega, sky-omega keeps `mcp` and Sky
+uses `--store sky` for all her roles. A change of responsibility requires
+no store migration or launcher change.
+
+Select the store in the launcher's configuration for the individual
+(`.mcp.json` for Claude Code or `.codex/config.toml` for Codex). When the
+same individual works in several repositories, each configuration must
+select the same store. D1 still permits only one active session at a time.
 
 ### D3. One attach socket per store, whichever tool holds it
 
@@ -89,7 +98,7 @@ server.
 ### D4. Each server has its own HTTP port
 
 mercury-mcp keeps both endpoints, HTTP and the attach socket. The default
-store's server keeps port 3030. A second role's server is given a port of its
+store's server keeps port 3030. A second individual's server is given a port of its
 own with `--port`, one that no Sky Omega tool defaults to (3030 mercury-mcp,
 3031 mercury, 3032 mercuryd), such as 3040. A server whose port is in use fails
 at start, as now: it prints the error, logs "The store cannot be served" to
@@ -148,7 +157,7 @@ What changes in the code:
 
 ## Evidence required
 
-Use disposable stores, away from live roles.
+Use disposable stores, away from live Cognitive stores.
 
 1. Two mercury-mcp servers on two stores in the standard location, each started
    as an MCP child: the default store, and `--store <other> --port <p>`. Each
@@ -170,7 +179,8 @@ Use disposable stores, away from live roles.
 
 The reviews below refer to earlier versions: the proposal at `52fc70c2` and the
 revision at `636e6a70`. D1–D4 above follow Martin's direction of 2026-12-14 and
-supersede both designs. The reviews' measurements stand.
+supersede both designs. In the earlier reviews, "role" sometimes refers to
+the individual defined in D1. The reviews' measurements stand.
 
 ## Peer review
 
