@@ -154,7 +154,7 @@ mercury -p 8080
 ```
 
 What `mercury --attach` attaches to is the server of a store, mercury-mcp or mercuryd, at the store's attach socket:
-`<store>/mercury.sock` on Linux and macOS, the pipe `mercury-<store name>` on Windows
+`<store>/mercury.sock` on Linux and macOS, the pipe `mercury-<full path of the store>` on Windows
 ([ADR-068](../adrs/mercury/ADR-068-one-cognitive-store-per-individual-on-a-shared-host.md) D3).
 
 | Command | Attaches to |
@@ -163,8 +163,10 @@ What `mercury --attach` attaches to is the server of a store, mercury-mcp or mer
 | `mercury --attach --store <name>` | the server of `<stores>/<name>/` |
 | `mercury --attach -d <path>` | the server of the store at `<path>` |
 
-A socket's path is at most 107 bytes on Linux and 103 on macOS: a server whose
-socket path would be longer fails at its start, and says the path.
+A socket's path is at most 107 bytes on Linux and 103 on macOS, and a Windows
+pipe's name at most 250 characters, so a store's full path at most 242: a server
+whose socket or pipe would be longer fails at its start, and says so. On Windows
+a server whose pipe name another server holds fails at its start too.
 
 ---
 

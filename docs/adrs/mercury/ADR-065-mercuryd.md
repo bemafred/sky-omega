@@ -213,8 +213,9 @@ memory, with one writer. The profile is not this ADR's decision: mercuryd serves
 > **Amended by [ADR-068](ADR-068-one-cognitive-store-per-individual-on-a-shared-host.md) D3 (2026-12-14).** The
 > socket is `<store>/mercury.sock`, the same for whichever tool serves the store, mercury-mcp or mercuryd. There is
 > no fallback to the temporary directory: a path longer than a socket's address holds (107 bytes on Linux, 103 on
-> macOS) fails the start, naming the path. `mercury --attach` with a store attaches to the store's server, whichever
-> tool it is.
+> macOS) fails the start, naming the path. On Windows the pipe is `mercury-<full path of the store>`, and a server
+> whose pipe name another holds fails at its start. `mercury --attach` with a store attaches to the store's server,
+> whichever tool it is.
 
 ### D7. The CLI attaches to a store — Accepted
 

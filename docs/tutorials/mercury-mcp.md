@@ -31,7 +31,7 @@ Queries can ask when, with the words of Cognitive SPARQL (see [Memory Time](temp
 The server also exposes:
 
 - A SPARQL HTTP endpoint at `http://localhost:3030/sparql`, the default store's port (`-p` for another)
-- The REPL at its store's attach socket, `<store>/mercury.sock` (`mercury-<store name>` on Windows), for
+- The REPL at its store's attach socket, `<store>/mercury.sock` (`mercury-<full path of the store>` on Windows), for
   `mercury --attach`
 
 ---

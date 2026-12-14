@@ -95,7 +95,7 @@ if (showHelp)
         The MCP server exposes:
           - MCP protocol on stdin/stdout (for Claude)
           - SPARQL HTTP endpoint at http://localhost:{port}/sparql
-          - The REPL at the attach socket <store>/mercury.sock (mercury-<store name> on Windows):
+          - The REPL at the attach socket <store>/mercury.sock (mercury-<full path of the store> on Windows):
             mercury --attach for the default store, mercury --attach --store <name> for another
 
         SERVICE:

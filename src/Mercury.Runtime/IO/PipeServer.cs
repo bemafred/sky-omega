@@ -56,7 +56,8 @@ public sealed class PipeServer : IDisposable
     /// Start accepting connections.
     /// </summary>
     /// <exception cref="IOException">The pipe cannot be made: on Linux and macOS, its socket's path is taken by a
-    /// directory, or a pipe of this process allows no more instances.</exception>
+    /// directory, or a pipe of this process allows no more instances; on Windows, another server holds a pipe of this
+    /// name, or the name is longer than a pipe's name holds.</exception>
     /// <exception cref="ArgumentOutOfRangeException">On Linux and macOS, the socket's path is longer than a socket's
     /// address holds (<see cref="MercuryPorts.StorePipeName"/>); the message names the path.</exception>
     public void Start()
@@ -70,7 +71,22 @@ public sealed class PipeServer : IDisposable
         // The first pipe is made here, so one that cannot be made fails the start (ADR-065 D3). Made in the accept
         // loop, its error was taken for a connection's, and the loop made it again at once, for ever, inside Start:
         // the loop does not leave Start until its first wait.
-        var first = CreatePipe();
+        // Windows makes a pipe whose name, after \\.\pipe\, has at most 250 characters: 259 in all, MAX_PATH less its
+        // terminating zero. A longer one fails as "Could not find a part of the path." (measured on omega-windows,
+        // 2026-12-14).
+        if (OperatingSystem.IsWindows() && _pipeName.Length > LongestWindowsPipeName)
+            throw new IOException($"The name has {_pipeName.Length} characters, and a Windows pipe's name holds {LongestWindowsPipeName}.");
+        NamedPipeServerStream first;
+        try
+        {
+            first = CreatePipe(first: true);
+        }
+        catch (UnauthorizedAccessException taken) when (OperatingSystem.IsWindows())
+        {
+            // The first instance of a name that has one is refused as access denied, a message that names nothing
+            // (measured on omega-windows, 2026-12-14).
+            throw new IOException("Another server holds a pipe of this name.", taken);
+        }
         _cts = new CancellationTokenSource();
         _acceptTask = AcceptConnectionsAsync(first, _cts.Token);
     }
@@ -111,12 +127,20 @@ public sealed class PipeServer : IDisposable
         _acceptTask = null;
     }
 
-    private NamedPipeServerStream CreatePipe() => new(
+    // On Windows a server's first pipe is the first instance of its name, so a server whose name another process
+    // holds fails at its start, as when its store or its port is taken (ADR-068 D3). Without it the two would share the
+    // name, and Windows hands each connection to an instance of either (ADR-068 evidence 6). On Linux and macOS the
+    // socket is in the store, which one process holds, and a socket left by a killed server must not stop the next
+    // start (evidence 4).
+    /// <summary>The most characters a Windows pipe's name has, after <c>\\.\pipe\</c>.</summary>
+    internal const int LongestWindowsPipeName = 250;
+
+    private NamedPipeServerStream CreatePipe(bool first) => new(
         _pipeName,
         PipeDirection.InOut,
         NamedPipeServerStream.MaxAllowedServerInstances,
         PipeTransmissionMode.Byte,
-        PipeOptions.Asynchronous);
+        first && OperatingSystem.IsWindows() ? PipeOptions.Asynchronous | PipeOptions.FirstPipeInstance : PipeOptions.Asynchronous);
 
     private async Task AcceptConnectionsAsync(NamedPipeServerStream first, CancellationToken ct)
     {
@@ -127,10 +151,15 @@ public sealed class PipeServer : IDisposable
 
             try
             {
-                pipe = next ?? CreatePipe();
+                pipe = next ?? CreatePipe(first: false);
                 next = null;
 
                 await pipe.WaitForConnectionAsync(ct).ConfigureAwait(false);
+
+                // The next instance is made before this one goes to its session, so the server holds an instance of its
+                // name from its start to its stop. A session that ended before the next was made left the name with
+                // none, and on Windows another server could then make the first instance and share the name.
+                next = CreatePipe(first: false);
 
                 // The session runs beside the loop, and the stop waits for it.
                 var session = HandleSessionAsync(pipe, ct);

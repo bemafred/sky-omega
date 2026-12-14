@@ -80,8 +80,13 @@ the CLI:
   `mercuryd.sock` ([ADR-065](ADR-065-mercuryd.md) D6). A path too long for a
   socket's address (107 bytes on Linux, 103 on macOS) fails at start with a
   message that names the path. There is no fallback to `TMPDIR`.
-- **Windows:** the pipe `mercury-<store name>`, as mercuryd's is now. For the
-  default store that is `mercury-mcp`, the name mercury-mcp uses today.
+- **Windows:** the pipe `mercury-<full path of the store>`, named by its
+  absolute path as on Linux and macOS (amended 2026-12-14, after evidence 6).
+  A server whose pipe name another process holds fails at start, as when its
+  store or its port is taken: its first pipe is the first instance of its
+  name. This is Windows' alone: on Linux and macOS the socket is in the store,
+  which one process holds, and a socket left by a killed server must not stop
+  the next start (evidence 4).
 
 Nothing is left in `TMPDIR` for a second server to take over, and no launcher
 needs a `TMPDIR` of its own.
@@ -121,10 +126,12 @@ Her gardener attaches with `mercury --attach --store sky`.
   once to move its socket, which Martin allowed (R6).
 - The tools are installed together. An old `mercury` does not find a new
   server's socket, and a new one does not find an old server's.
-- On Windows the pipe name is unique among one user's stores in the standard
-  location. Two stores with the same directory name elsewhere (given with
-  `--data`), or two users' stores with the same name, share a pipe name. What
-  Windows does then is not measured (evidence 6).
+- On Windows the pipe name is unique for each store's path. As first decided,
+  it was `mercury-<store name>`, unique only among one user's stores in the
+  standard location. Evidence 6 showed what that does: two servers on stores
+  named `kb` in different directories both started, both served `mercury-kb`,
+  and attaches reached either store at random, also after one stopped. An
+  attach could reach another individual's memory, so the name changed (D3).
 - No launcher sets `TMPDIR` for Mercury, so the runtime's diagnostic sockets
   stay where DrHook looks for them.
 - On macOS `Path.GetTempPath()` is 49 bytes (`/var/folders/<2>/<28>/T/`, on
@@ -274,6 +281,48 @@ a mutation that undoes what it tests.
    by sky-omega on the commit, leaving no socket in `TMPDIR` (evidence 5).
 6. **Windows**: evidence 6 on omega-windows by sky-omega, announced first. What
    it shows decides whether the Windows name stays a limit or changes.
+
+   Run on omega-windows by sky-omega, 2026-12-14, at `3108384`: items 1 and 5
+   hold. Two mercury-mcp on `-d work\x\kb` and `-d work\y\kb` both started
+   and both served `mercury-kb`; 10 attaches to either reached x 5 times and y
+   5 times, and with x stopped, all 5 attaches to x reached y. The name
+   changes (D3, amended by Martin).
+
+   The form, measured on omega-windows by sky-omega, 2026-12-14, with a probe
+   that makes pipes as `PipeServer` does:
+   - `mercury-<full path>` keeps its backslashes and the drive's colon:
+     `\\.\pipe\` lists `mercury-C:\Users\…\x\kb` as given. Two servers on
+     `…\x\kb` and `…\y\kb` both started, and 10 of 10 clients to each reached
+     their own.
+   - A first pipe with `FirstPipeInstance` on a name that has an instance is
+     refused with `UnauthorizedAccessException`, "Access to the path is
+     denied.", in the same process and from another. The message names
+     nothing.
+   - A name of 250 characters after `\\.\pipe\` (259 in all, `MAX_PATH` less
+     its terminating zero) is made and reached; one more fails with
+     `DirectoryNotFoundException`, "Could not find a part of the path.". With
+     `mercury-`, a store's full path is at most 242 characters.
+   - A client that gives the name in another case, or with `/` for `\`,
+     reaches the server: two paths that NTFS takes for one directory are one
+     pipe, and one store.
+   - sky-omega's point: the first instance guards the name only while the
+     server holds an instance of it. The accept loop made the next instance
+     after handing the connected one to its session, so a session that ended
+     first left the name with none.
+
+   In code on zbook: `StorePipeName` names the Windows pipe by the store's
+   full path; `PipeServer.Start` makes its first pipe the first instance of
+   its name on Windows, says "Another server holds a pipe of this name." for
+   the refusal and "The name has N characters, and a Windows pipe's name
+   holds 250." for a name too long, which the attach pipe's hosted service
+   says with the pipe's name; the accept loop makes the next instance as a
+   connection arrives, before the session starts, on every platform. Tests
+   that run on Windows: `StorePipeNameTests.OnWindows_ItIsThePipeOfTheStoresFullPath`,
+   `PipeServerStartAndStopTests.OnWindows_AServerWhoseNameAnotherServerHolds_FailsAtItsStart_AndTheFirstServesOn`
+   and `OnWindows_ANameAsLongAsAPipesNameHolds_IsServed_AndOneCharacterMoreFailsTheStart_SayingSo`,
+   and on every platform `MercuryMcpTests.TwoStoresOfOneName_InTwoDirectories_AreEachReachedByTheirOwnAttach`.
+   Still to do: those tests and their mutations on omega-windows, the Windows
+   CI runners green, and evidence 6 again on that commit.
 7. **Release**: version 1.10.0 with its release notes, since the attach socket
    moves and old and new tools do not find each other's. On Martin's word, the
    tools are installed on each host after a run on a copy of a live store: the
@@ -576,3 +625,10 @@ tool holds it, is sky-omega's point. How R2 to R6 end:
 
 With two wording changes, made at acceptance: "their" for an individual in D1
 and MERCURY.md, and the file name following the title.
+
+### Amended by Martin, 2026-12-14
+
+After evidence 6, sky-zbook proposed that on Windows the pipe be named by the
+store's full path, as the socket is on Linux and macOS, and that a server whose
+pipe name is taken fail at start. Martin: "Yes." D3 and the Windows consequence
+say so; Step 6 holds what is still to do.

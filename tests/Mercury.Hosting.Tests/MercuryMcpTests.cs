@@ -96,6 +96,35 @@ public sealed class MercuryMcpTests : IDisposable
         Assert.Empty(Directory.GetFileSystemEntries(_tmp, "CoreFxPipe_*"));
     }
 
+    /// <summary>
+    /// Two stores of one name in two directories each have their own attach pipe. On Windows, named by the store's name
+    /// alone, they shared one, and an attach reached either store (ADR-068 evidence 6).
+    /// </summary>
+    [Fact]
+    public async Task TwoStoresOfOneName_InTwoDirectories_AreEachReachedByTheirOwnAttach()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var x = Path.Combine(_dir.FullPath, "x", "kb");
+        var y = Path.Combine(_dir.FullPath, "y", "kb");
+        var (serverOfX, _) = await MercuryMcp.Serve(_environment, port => ["-d", x, "-p", port.ToString()], ct);
+        using var _ = serverOfX;
+        var (serverOfY, _) = await MercuryMcp.Serve(_environment, port => ["-d", y, "-p", port.ToString()], ct);
+        using var __ = serverOfY;
+
+        // Five attaches to each: of evidence 6's twenty, each reached the store asked for half the time.
+        for (var attach = 0; attach < 5; attach++)
+        {
+            foreach (var store in new[] { x, y })
+            {
+                using var mercury = MercuryCli.Start(_environment, "--attach", "-d", store);
+                await mercury.WhenSaid("Connected to Mercury MCP", ct);
+                mercury.EndInput();
+                Assert.Equal(0, await mercury.Ended(ct));
+                Assert.Contains($"Connected to Mercury MCP (store: {store})", mercury.Output);
+            }
+        }
+    }
+
     [Fact]
     public async Task TheSameStoreTwice_TheSecondFailsAtStart_AndTheFirstServesOn()
     {

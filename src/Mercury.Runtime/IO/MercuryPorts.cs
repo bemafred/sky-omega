@@ -36,12 +36,16 @@ public static class MercuryPorts
     /// 108 refused (measured on zbook, 2026-11-21), and on macOS in 104. A longer path is refused where the socket is
     /// made, and the refusal names it: there is no other place for the socket (ADR-068 D3).
     /// </para>
-    /// <para>On Windows it is the pipe <c>mercury-&lt;store name&gt;</c>.</para>
+    /// <para>
+    /// On Windows it is the pipe <c>mercury-&lt;full path of the store&gt;</c>, named by its full path as on Linux and
+    /// macOS. By the store's name alone, two stores of one name in two directories shared a pipe, both servers served
+    /// it, and an attach reached either store (ADR-068 evidence 6, measured on omega-windows, 2026-12-14).
+    /// </para>
     /// </remarks>
     public static string StorePipeName(string storePath)
     {
         var store = Path.TrimEndingDirectorySeparator(Path.GetFullPath(storePath));
-        return OperatingSystem.IsWindows() ? $"mercury-{Path.GetFileName(store)}" : Path.Combine(store, "mercury.sock");
+        return OperatingSystem.IsWindows() ? $"mercury-{store}" : Path.Combine(store, "mercury.sock");
     }
 
     /// <summary>

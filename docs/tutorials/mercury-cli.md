@@ -443,7 +443,7 @@ mercury --no-http
 
 The `--attach` flag connects the CLI REPL to the server of a store, at the
 store's attach socket: `<store>/mercury.sock` on Linux and macOS, the pipe
-`mercury-<store name>` on Windows
+`mercury-<full path of the store>` on Windows
 ([ADR-068](../adrs/mercury/ADR-068-one-cognitive-store-per-individual-on-a-shared-host.md) D3).
 One process holds a store, mercury-mcp or mercuryd, and mercury names the store
 it attaches to, not the tool. This lets you inspect and query the store that

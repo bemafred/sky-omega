@@ -37,6 +37,64 @@ public sealed class PipeServerStartAndStopTests
         Assert.False(server.IsRunning);
     }
 
+    /// <summary>
+    /// On Windows a server whose pipe name another server holds fails at its start (ADR-068 D3). Without that, both
+    /// started and served the name, and Windows handed each connection to either (ADR-068 evidence 6).
+    /// </summary>
+    [Fact]
+    public async Task OnWindows_AServerWhoseNameAnotherServerHolds_FailsAtItsStart_AndTheFirstServesOn()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(),
+            "On Linux and macOS a store's socket is in the store, which one process holds, and a socket left by a kill is replaced.");
+        var ct = TestContext.Current.CancellationToken;
+        var pipeName = $"mt-{Guid.NewGuid():N}"[..16];
+        using var first = new PipeServer(pipeName, () => SessionWhoseStatisticsAre(() => new StoreStatistics()), welcomeMessage: "first");
+        first.Start();
+        using var second = new PipeServer(pipeName, () => SessionWhoseStatisticsAre(() => new StoreStatistics()), welcomeMessage: "other");
+
+        var refused = Assert.Throws<IOException>(second.Start);
+
+        Assert.Equal("Another server holds a pipe of this name.", refused.Message);
+        Assert.False(second.IsRunning);
+        for (var connection = 0; connection < 5; connection++)
+        {
+            var welcome = new byte[5];
+            await using var client = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+            await client.ConnectAsync(5000, ct);
+            await client.ReadExactlyAsync(welcome, ct);
+            Assert.Equal("first"u8.ToArray(), welcome);
+        }
+        await first.StopAsync();
+    }
+
+    /// <summary>
+    /// On Windows a pipe's name has at most 250 characters after <c>\\.\pipe\</c>; a longer one fails the start, saying
+    /// so, where Windows says only "Could not find a part of the path." (measured on omega-windows, 2026-12-14).
+    /// </summary>
+    [Fact]
+    public async Task OnWindows_ANameAsLongAsAPipesNameHolds_IsServed_AndOneCharacterMoreFailsTheStart_SayingSo()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "On Linux and macOS the limit is a socket path's (StorePipeNameTests).");
+        var ct = TestContext.Current.CancellationToken;
+        var longest = $"mt-{Guid.NewGuid():N}".PadRight(250, 'n');
+        using var server = new PipeServer(longest, () => SessionWhoseStatisticsAre(() => new StoreStatistics()), welcomeMessage: "first");
+        using var tooLong = new PipeServer(longest + "n", () => SessionWhoseStatisticsAre(() => new StoreStatistics()));
+
+        server.Start();
+        var refused = Assert.Throws<IOException>(tooLong.Start);
+
+        Assert.Equal("The name has 251 characters, and a Windows pipe's name holds 250.", refused.Message);
+        Assert.False(tooLong.IsRunning);
+        var welcome = new byte[5];
+        await using (var client = new NamedPipeClientStream(".", longest, PipeDirection.InOut, PipeOptions.Asynchronous))
+        {
+            await client.ConnectAsync(5000, ct);
+            await client.ReadExactlyAsync(welcome, ct);
+        }
+        Assert.Equal("first"u8.ToArray(), welcome);
+        await server.StopAsync();
+    }
+
     [Fact]
     public async Task ACommandInProgress_RunsToItsEnd_AndItsOutputIsWritten_BeforeTheStopReturns()
     {

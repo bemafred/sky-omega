@@ -25,7 +25,7 @@ Each instance exposes a SPARQL HTTP endpoint. This means any instance can
 query any other instance using the SPARQL SERVICE clause.
 
 A server's attach socket is its store's: `<store>/mercury.sock` on Linux and
-macOS, the pipe `mercury-<store name>` on Windows, whichever tool serves the
+macOS, the pipe `mercury-<full path of the store>` on Windows, whichever tool serves the
 store ([ADR-068](../adrs/mercury/ADR-068-one-cognitive-store-per-individual-on-a-shared-host.md) D3).
 Each Cognitive store has a server of its own: a second mercury-mcp serves
 another store with `--store <name>` on a port of its own, `-p`. Port 3030 is the

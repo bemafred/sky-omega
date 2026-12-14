@@ -51,7 +51,7 @@ if (options.ShowHelp)
 
         Serves:
           SPARQL at http://<host>:<port>/sparql, and updates at /sparql/update
-          The REPL at the attach socket <store>/mercury.sock (mercury-<store name> on Windows):
+          The REPL at the attach socket <store>/mercury.sock (mercury-<full path of the store> on Windows):
           mercury --attach --store <name>, or -d <path>
 
         There is no authentication: whoever reaches an address it listens on may query the
