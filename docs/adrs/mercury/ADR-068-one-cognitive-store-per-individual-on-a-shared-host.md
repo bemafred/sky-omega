@@ -1,6 +1,6 @@
 # ADR-068: One Cognitive store per individual on a shared host
 
-**Status:** Proposed — 2026-12-13
+**Status:** Accepted — 2026-12-14
 
 ## Why
 
@@ -33,7 +33,7 @@ roles, and several individuals may perform the same role.
 
 Sky can lead research and coach the engineering team. Taking on the second
 role leaves Sky's memory intact. If sky-omega takes over coaching, the
-responsibility changes hands. Each individual retains her own history.
+responsibility changes hands. Each individual retains their own history.
 
 One agent at a time implements the individual. One active agent session uses
 the store through its own mercury-mcp process. A later session resumes the
@@ -41,8 +41,8 @@ same individual's history. Starting a second server on the same store fails
 with `StoreInUseException`. The process lock enforces exclusive process
 ownership. It cannot identify the writer behind an attach session or HTTP.
 
-Only the individual and its human gardener may write. The individual records
-its experience. The gardener may correct and prune. Other individuals may
+Only the individual and their human gardener may write. The individual records
+their experience. The gardener may correct and prune. Other individuals may
 read where permitted. Keep HTTP updates opt-in. Pruning remains a human CLI
 operation with the MCP owner stopped.
 
@@ -459,3 +459,8 @@ tool holds it, is sky-omega's point. How R2 to R6 end:
 - **R6.** One resolver for both tools, and mercuryd's long-path fallback goes
   (D3). The Windows name stays `mercury-<store name>`, a limit stated under
   Consequences.
+
+### Accepted by Martin, 2026-12-14
+
+With two wording changes, made at acceptance: "their" for an individual in D1
+and MERCURY.md, and the file name following the title.

@@ -20,7 +20,7 @@ Mercury stores **what is believed to be true** — structured, queryable, revisa
 
 A Cognitive store constitutes one individual's persistent identity. A role is a responsibility. The same individual can take on several roles and retains the same store when responsibilities change. One agent at a time implements the individual across sessions, repositories and changes of provider.
 
-Only the individual and its human gardener may write. The gardener may correct and prune. The process lock alone cannot enforce this discipline. Share common knowledge through a separate Graph store. See [ADR-068](docs/adrs/mercury/ADR-068-independent-roles-on-a-shared-host.md) for how individuals use separate stores on a shared host.
+Only the individual and their human gardener may write. The gardener may correct and prune. The process lock alone cannot enforce this discipline. Share common knowledge through a separate Graph store. See [ADR-068](docs/adrs/mercury/ADR-068-one-cognitive-store-per-individual-on-a-shared-host.md) for how individuals use separate stores on a shared host.
 
 ### What Mercury Is Not For
 
