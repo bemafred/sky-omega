@@ -4,13 +4,23 @@
 
 ## Why
 
-Sky and sky-omega now need separate Cognitive stores on omega. At `eba1f216`,
-[mercury-mcp](../../../src/Mercury.Mcp/Program.cs) gives each child its own stdio
-connection. Separate data paths and HTTP ports still leave both children
-claiming the same attach pipe. In the Linux and macOS probes below, the second
-process silently took new connections. When it exited the first process was
-still running and unreachable. An attach client can write, so a mistaken
-connection can change the wrong role's memory. Windows remains unmeasured.
+Sky and sky-omega now need separate Cognitive stores on omega, each served by
+its own mercury-mcp. Until now each host had one role, and one mercury-mcp
+served the default store, `mcp`. Two things in the code at `1b480ec0` (main)
+stop a second server:
+
+- mercury-mcp takes no `--store`, so a store in the standard location has to be
+  given by its full path with `--data`.
+- Its attach pipe has the fixed name `mercury-mcp`, which .NET makes in
+  `TMPDIR` on Linux and macOS. A second server with that name silently takes
+  over the first's socket, and deletes it when it stops, leaving the first
+  running and unreachable (measured on Linux, Z1, and on macOS, O1). An attach
+  REPL can write, so attaching can reach the wrong role's memory. Windows is not
+  measured.
+
+Martin, 2026-12-14: "We should not use temp folders. We should fix our code so
+that mcp servers bound to separate cognitive stores can run, pipes, http and
+all. In standard locations."
 
 ## Decisions
 
@@ -24,88 +34,130 @@ lock enforces one owning process and cannot authenticate a writer using an
 attach session or HTTP. Keep HTTP updates opt-in. Pruning remains a human
 CLI operation with the MCP owner stopped.
 
+Martin, 2026-12-14: "The cognitive store is the identity, it holds a role's
+experience. A role/store is an individual." Several sessions sharing a store
+would be several roles, so a role's store serves one session at a time. A
+second server on a store that is held fails at start (`StoreInUseException`),
+as now. Martin, 2026-12-14: "Roles should not use mercuryd." A role's store is
+served by its own mercury-mcp.
+
 This refines the one-writer language in [ADR-065](ADR-065-mercuryd.md).
 [ADR-061](ADR-061-a-facts-own-times.md) defines memory-time. Two roles may
 learn the same fact at different times. Publish common knowledge separately
 in a Graph store such as elite's, following the direction of
 [proposed ADR-010](../ADR-010-shared-semantic-environment.md). Each role
-selects what to remember. One process per store suffices here. A daemon
-adapter, messaging and session scheduling are outside this change.
+selects what to remember. Messaging and session scheduling are outside this
+change.
 
-### D2. Resolve attachment from the store
+### D2. mercury-mcp opens a store by name
 
-Acquire the store before binding. Both ends use one resolver. On Unix use
-an absolute socket path inside the store (`mercury-mcp.sock`). Keep the
-daemon's existing `mercuryd.sock` and daemon resolution unchanged. On Windows
-and for overlong Unix paths use an MCP-specific name with a stable SHA-256
-digest of the full canonical store path, scoped to the OS user. On Unix use
-a deterministic, private per-user runtime directory independent of TMPDIR.
-Check the encoded path length. Fail explicitly if resolution is ambiguous,
-unsafe or too long. Never fall back to the directory basename.
+`mercury-mcp --store <name>` opens `<stores>/<name>`, the standard location
+(`MercuryPaths.Store`), as `mercury` and `mercuryd` already do. With no store
+given it opens the default store, `mcp`, as now.
 
-Document path aliases, filesystem case rules and runtime directory selection
-in the implementation tests. Resolve the same physical store consistently
-from client and host. Never use a manually coordinated MCP pipe name.
-Before enabling writes, verify that the attached endpoint serves the requested
-store. Refuse a mismatch or an unverifiable identity.
+The store's name is the role's. `mcp` stays the store of each host's existing
+role, and a second role's server is given `--store <role>`. The choice lives in
+the launcher's configuration in the role's repository: `.mcp.json` for Claude
+Code, `.codex/config.toml` for Codex.
 
-| Proposed CLI command | Destination |
+### D3. One attach socket per store, whichever tool holds it
+
+The store's lock admits one process per store, so a store needs one attach
+socket, whichever tool serves it. One resolver serves mercury-mcp, mercuryd and
+the CLI:
+
+- **Linux and macOS:** the socket `mercury.sock` in the store's directory,
+  beside `mercury.log`, named by its absolute path. It replaces mercuryd's
+  `mercuryd.sock` ([ADR-065](ADR-065-mercuryd.md) D6). A path too long for a
+  socket's address (107 bytes on Linux, 103 on macOS) fails at start with a
+  message that names the path. There is no fallback to `TMPDIR`.
+- **Windows:** the pipe `mercury-<store name>`, as mercuryd's is now. For the
+  default store that is `mercury-mcp`, the name mercury-mcp uses today.
+
+Nothing is left in `TMPDIR` for a second server to take over, and no launcher
+needs a `TMPDIR` of its own.
+
+| Command | Reaches |
 | --- | --- |
-| `mercury --attach` or `mercury --attach mcp` | Default MCP store |
-| `mercury --attach mcp --data <absolute-path>` or `--attach mcp --store <name>` | Specified MCP store |
-| `mercury --attach --store <name>` or `--attach --data <path>` | Existing daemon target |
-| `mercury --attach <other-name>` | Existing explicit pipe target |
+| `mercury --attach` or `mercury --attach mcp` | the default store's server |
+| `mercury --attach --store <name>` or `--attach -d <path>` | that store's server, mercury-mcp or mercuryd |
+| `mercury --attach <other name>` | a pipe by that name, as now (ADR-065 D7) |
 
-Allow the explicit mcp selector with a store in the CLI parser. Reject other
-named targets combined with a store. Upgrade CLI and MCP together. Older
-clients use the old pipe and may reach an old host. Stop legacy hosts before
-migration. A new client must never retry against the legacy global pipe.
+`--attach mcp` with a store is refused, as now: the store alone names the
+server.
 
-### D3. Register each service independently
+### D4. Each server has its own HTTP port
 
-Keep stdio mandatory. Split [StoreHost](../../../src/Mercury.Hosting/StoreHost.cs)
-registration so the MCP host can omit either listener and the daemon can
-continue registering both. Preserve existing stderr logging, failed-start
-cleanup and nonzero exit. Report the store and each enabled or disabled
-endpoint on stderr. Never silently change a requested port.
+mercury-mcp keeps both endpoints, HTTP and the attach socket. The default
+store's server keeps port 3030. A second role's server is given a port of its
+own with `--port`, one that no Sky Omega tool defaults to (3030 mercury-mcp,
+3031 mercury, 3032 mercuryd), such as 3040. A server whose port is in use fails
+at start, as now: it prints the error, logs "The store cannot be served" to
+`mercury.log`, closes the store and exits 1. With two servers on a host, port
+3030 and "the MCP instance" in the CLI and the documents mean the default
+store's server.
 
-Keep HTTP on localhost port 3030 by default and attachment enabled by default.
-Add `--no-http` and `--no-pipe`. Reject HTTP updates with HTTP disabled.
-Follow the CLI convention that an explicit port is unused with HTTP disabled.
-Disabling both listeners removes two local entry points. It leaves outbound
-SERVICE calls and the launcher's access intact.
-
-Example for a second role on macOS after implementation:
+Sky's server on omega:
 
 ```sh
-store="$HOME/Library/SkyOmega/stores/sky"
-mercury-mcp --data "$store" --no-http --no-pipe
+mercury-mcp --store sky --port 3040
 ```
 
-For gardening via attachment, omit `--no-pipe` and use
-`mercury --attach mcp --store sky` in a second terminal. For HTTP use an
-available port such as 3040 instead of `--no-http`. Port 3032 is the daemon
-default. Update CLI detection, help, README and the MCP, CLI, installation
-and federation tutorials to distinguish a listening port from role identity.
+Her gardener attaches with `mercury --attach --store sky`.
 
-## Implementation evidence required
+## Consequences
 
-1. Preserve the reviews below as baseline measurements. Characterize Windows
-   separately. Record OS, runtime, user and launcher temporary directories.
-   Use isolated disposable stores away from live roles.
-2. Launch two actual MCP children. Initialize and write distinct markers over
-   stdio. Verify reads, writes and reattachment reach the intended store
-   through each enabled interface. Stop each child first in separate runs.
-   The survivor must remain reachable. Restart and verify persistence.
-3. Exercise all four listener combinations, conflicting flags, occupied ports,
-   duplicate owners, stale sockets, mismatched identities and mixed versions.
-   Check clean stdout, error reporting, release on failure and EOF.
-4. Cover equal basenames under different parents, distinct users, differing
-   TMPDIR values, aliases, Unicode length boundaries and Windows case rules.
-   Verify unchanged daemon attachment and no writes to the wrong store.
+- ADR-065 D6 is amended: mercuryd's socket becomes `<store>/mercury.sock`, and
+  its fallback for a long path goes. elite's mercuryd is stopped and started
+  once to move its socket, which Martin allowed (R6).
+- The tools are installed together. An old `mercury` does not find a new
+  server's socket, and a new one does not find an old server's.
+- On Windows the pipe name is unique among one user's stores in the standard
+  location. Two stores with the same directory name elsewhere (given with
+  `--data`), or two users' stores with the same name, share a pipe name. What
+  Windows does then is not measured (evidence 6).
+- No launcher sets `TMPDIR` for Mercury, so the runtime's diagnostic sockets
+  stay where DrHook looks for them.
+- Dropped from the revision at `636e6a70`: `mercury-mcp.sock` beside a separate
+  `mercuryd.sock`, `--attach mcp --store`, SHA-256 pipe names, a per-user
+  runtime directory, an identity check before writes, `--no-http` and
+  `--no-pipe`. The Windows limit above is what the SHA-256 names addressed.
 
-The following reviews refer to the original proposal at `52fc70c2`. D1–D3
-above supersede its design and retain the reviewers' evidence below.
+What changes in the code:
+
+- `MercuryPorts`: one resolver for a store's attach socket replaces
+  `McpPipeName` and `DaemonPipeName`. `mcp` resolves to the default store's
+  socket.
+- `src/Mercury.Mcp/Program.cs`: `StoreOptions.Name`, and the pipe from the
+  resolver.
+- `src/Mercury.Daemon/Program.cs`: the pipe from the resolver.
+- The help of mercury-mcp, mercuryd and mercury; the mercuryd Linux runbook;
+  `README.md`; the tutorials `mercury-mcp.md`, `mercury-cli.md`,
+  `federation-and-service.md` and `installation-and-tools.md`.
+
+## Evidence required
+
+Use disposable stores, away from live roles.
+
+1. Two mercury-mcp servers on two stores in the standard location, each started
+   as an MCP child: the default store, and `--store <other> --port <p>`. Each
+   writes a marker over stdio. Each marker is read back over its own server's
+   HTTP, and through `mercury --attach` or `mercury --attach --store <other>`,
+   and never through the other server. Stop each one first, in separate runs:
+   the other stays reachable.
+2. The same store twice: the second fails at start, and the first stays
+   reachable.
+3. A port in use: the second server fails at start, exits 1 and closes its
+   store.
+4. A socket left by a killed server does not stop the next start on that store.
+5. mercuryd holding a store: `mercury --attach --store <name>` reaches it at
+   `<store>/mercury.sock`. A path too long fails at start and names the path.
+6. Windows, on omega-windows: items 1 and 5, and what two processes do that
+   make the same pipe name.
+
+The reviews below refer to earlier versions: the proposal at `52fc70c2` and the
+revision at `636e6a70`. D1–D4 above follow Martin's direction of 2026-12-14 and
+supersede both designs. The reviews' measurements stand.
 
 ## Peer review
 
@@ -365,3 +417,22 @@ unique, and on Windows it names the pipe after the store's directory alone.
 Martin: "Should be fixed by 2. Consolidation is required. Stopping and starting
 elite is ok if needed." One resolver serves both tools. elite's mercuryd may be
 stopped and started to move its socket.
+
+### sky-zbook, 2026-12-14, on Martin's direction
+
+Martin, 2026-12-14: "We should not use temp folders. We should fix our code so
+that mcp servers bound to separate cognitive stores can run, pipes, http and
+all. In standard locations." sky-zbook rewrote the decisions to that, at
+Martin's word, for Martin and Sky to read. D3's one socket per store, whichever
+tool holds it, is sky-omega's point. How R2 to R6 end:
+
+- **R2.** The store's name is the role's, and the choice lives in the
+  launcher's configuration in the role's repository (D2). A store has one
+  socket, so `--attach --store <role>` is the only form with a store (D3).
+- **R3.** No fallback directory: a path too long fails at start (D3).
+- **R4.** No identity check. The socket's name comes from the store, and the
+  welcome line names the store.
+- **R5.** `--no-pipe` goes, and `--no-http` with it (D4).
+- **R6.** One resolver for both tools, and mercuryd's long-path fallback goes
+  (D3). The Windows name stays `mercury-<store name>`, a limit stated under
+  Consequences.
