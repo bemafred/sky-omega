@@ -118,6 +118,15 @@ Her gardener attaches with `mercury --attach --store sky`.
   Windows does then is not measured (evidence 6).
 - No launcher sets `TMPDIR` for Mercury, so the runtime's diagnostic sockets
   stay where DrHook looks for them.
+- On macOS `Path.GetTempPath()` is 49 bytes (`/var/folders/<2>/<28>/T/`, on
+  omega and on GitHub's macOS runners), so a store served from a `TempPath`
+  directory is past the limit. The Hosting tests' served stores are past it
+  today and take the fallback D3 removes: the stale
+  `CoreFxPipe_mercury-s<8 hex>` sockets in omega's `TMPDIR` are theirs
+  (measured by sky-omega). Under
+  D3 they would fail at start on macOS, so they move to short directories under
+  `/tmp`, as AttachToMercurydTests already makes its `TMPDIR`. Stale sockets
+  stop collecting in `TMPDIR`.
 - Dropped from the revision at `636e6a70`: `mercury-mcp.sock` beside a separate
   `mercuryd.sock`, `--attach mcp --store`, SHA-256 pipe names, a per-user
   runtime directory, an identity check before writes, `--no-http` and
@@ -131,6 +140,8 @@ What changes in the code:
 - `src/Mercury.Mcp/Program.cs`: `StoreOptions.Name`, and the pipe from the
   resolver.
 - `src/Mercury.Daemon/Program.cs`: the pipe from the resolver.
+- `tests/Mercury.Hosting.Tests`: each served store in a short directory under
+  `/tmp`.
 - The help of mercury-mcp, mercuryd and mercury; the mercuryd Linux runbook;
   `README.md`; the tutorials `mercury-mcp.md`, `mercury-cli.md`,
   `federation-and-service.md` and `installation-and-tools.md`.
@@ -152,6 +163,8 @@ Use disposable stores, away from live roles.
 4. A socket left by a killed server does not stop the next start on that store.
 5. mercuryd holding a store: `mercury --attach --store <name>` reaches it at
    `<store>/mercury.sock`. A path too long fails at start and names the path.
+   The Hosting tests pass on Linux and on macOS (omega and the macOS runners),
+   and leave no socket in `TMPDIR`.
 6. Windows, on omega-windows: items 1 and 5, and what two processes do that
    make the same pipe name.
 
