@@ -185,10 +185,14 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
     // (finding 103), so the loss is recorded the same way and the session makes no further native call. A worker held at
     // a stop is not dispatching: mscordbi waits for its Continue before it delivers the exit, so no verdict is made then.
     // Read on the caller's thread, between waits, after the slice of the wait that began at sliceStarted.
-    // A check that comes more than EndPoll after its slice should have ended says that this thread did not run in that
-    // time, and the process it is in may not have either, mscordbi's threads with it. That time is not counted toward the
-    // bound, so the pump has time to publish an exit that was on its way before a verdict. CI 46166330861 (macOS x64): a
-    // stall of about 2 s within a 500 ms wait called the debugger lost before the exit it was then given could come.
+    // A check that comes more than EndPoll after its slice should have ended says that this thread did not run for the
+    // time past that, and the process it is in may not have either, mscordbi's threads with it. That time is not counted
+    // toward the bound, so the pump has time to publish an exit that was on its way before a verdict. CI 46166330861
+    // (macOS x64): a stall of about 2 s within a 500 ms wait called the debugger lost before the exit it was then given
+    // could come. The slice itself, up to its length and one EndPoll, is counted: on a machine that is only slow every
+    // slice is late, and when a late slice was not counted at all the bound was never reached. CI 49281575417 and
+    // 49297393811 (macOS x64, 2026-12-14) came to no verdict within 30 s; on omega under 108 busy processes 75% of the
+    // slices ended more than EndPoll late, and 1.5 s of 20 s was counted.
     private StopInfo? LossByUndeliveredExit(long sliceStarted, TimeSpan slice)
     {
         if (_targetEnded is not { } ended || IsParked || Volatile.Read(ref _exitPublished) == 1 || !ended())
@@ -198,11 +202,9 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
         }
         long now = System.Diagnostics.Stopwatch.GetTimestamp();
         if (_endSeenAt == 0) { _endSeenAt = now; return null; }
-        if (System.Diagnostics.Stopwatch.GetElapsedTime(sliceStarted, now) > slice + EndPoll)
-        {
-            _endSeenAt += now - sliceStarted; // the stalled slice is not counted
-            return null;
-        }
+        TimeSpan pastTheSlice = System.Diagnostics.Stopwatch.GetElapsedTime(sliceStarted, now) - (slice + EndPoll);
+        if (pastTheSlice > TimeSpan.Zero)
+            _endSeenAt += (long)(pastTheSlice.TotalSeconds * System.Diagnostics.Stopwatch.Frequency); // the stall is not counted
         TimeSpan waited = System.Diagnostics.Stopwatch.GetElapsedTime(_endSeenAt, now);
         if (waited < ExitDeliveryBound) return null;
 

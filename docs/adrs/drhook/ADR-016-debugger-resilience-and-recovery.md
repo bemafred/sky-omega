@@ -953,7 +953,13 @@ measurement, that measurement comes first.
 - **Counted in the time the wait ran** (2026-11-28). A check that comes more than 100 ms after its slice of the wait
   should have ended says that the waiting thread did not run, and mscordbi's threads in the same process may not have
   either; that slice is not counted toward the 2 s. CI run 46166330861 (macOS x64) called a loss within a 500 ms wait
-  after a stall of about 2 s, before the exit the test then gave could come.
+  after a stall of about 2 s, before the exit the test then gave could come. *Amended 2026-12-14:* only the time past
+  the slice's length and one 100 ms poll is left out; the slice itself is counted. On a machine that is only slow every
+  slice is late, and when a late slice was not counted at all the 2 s were never reached: CI runs 49281575417 and
+  49297393811 (macOS x64) came to no verdict within 30 s. On omega under 108 busy processes, 75% of the slices ended
+  more than 100 ms late, 1.5 s of 20 s was counted, and the verdict test failed once in two runs. With the amendment
+  it passed 4 of 4 under the same load. `AWaitThatIsLateOnEverySlice_StillCallsTheDebuggerLost` fails under the old
+  rule, and `AStallOfTheWaitingThread_IsNotCountedTowardTheBound` fails with no rule.
 - **The same loss as `DebuggerError`.** The pump records the first loss of either kind and keeps it. From then on the
   session refuses every native call, and its teardown makes none. The teardown would otherwise wait in the request
   that never returns (finding 103).

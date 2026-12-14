@@ -560,6 +560,30 @@ public sealed class CallbackPumpTests
     }
 
     [Fact]
+    public void AWaitThatIsLateOnEverySlice_StillCallsTheDebuggerLost()
+    {
+        // CI 49281575417 and 49297393811 (macOS x64, 2026-12-14): the verdict did not come within 30 s. On a machine
+        // that is only slow, every 100 ms slice of the wait ends late, and when a late slice was not counted at all the
+        // bound was never reached: on omega under 108 busy processes, 75% of the slices ended more than 100 ms late, and
+        // the verdict test failed. Here every read of the operating system takes 250 ms, so every slice ends about
+        // 150 ms past its length and one EndPoll. A late slice counts toward the bound up to that, and no further, so the
+        // verdict comes after about ten slices, however loaded the machine is.
+        var sink = new RecordingSink();
+        using var pump = new CallbackPump(sink);
+        pump.Start((_, _) => 0, () => { }, targetEnded: () => { Thread.Sleep(250); return true; });
+
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        StopInfo? stop = pump.WaitForStop(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        TimeSpan calledAt = clock.Elapsed;
+
+        Assert.Equal(StopReason.DebuggerLost, stop?.Reason);
+        Assert.True(stop!.ExitNotDelivered);
+        Assert.True(calledAt >= CallbackPump.ExitDeliveryBound, $"the debugger was called lost after {calledAt}, before the bound");
+        EngineAnomaly anomaly = Assert.Single(sink.Anomalies);
+        Assert.Equal(AnomalyKind.ExitNotDelivered, anomaly.Kind);
+    }
+
+    [Fact]
     public void ATargetHeldAtAStop_IsNotCalledLost_ThoughItHasEnded()
     {
         // mscordbi delivers the exit of a target held at a stop only after the stop's Continue, so a wait meanwhile
