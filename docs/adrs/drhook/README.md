@@ -10,7 +10,7 @@ Intent and rationale: [ADR-004 — DrHook: Runtime Observation Substrate](../ADR
 | [ADR-004](ADR-004-step-run.md)                                   | Process-Owning Stepping | Completed |
 | [ADR-005](ADR-005-expression-evaluation-diagnosis-correction.md) | Expression Evaluation Diagnosis Correction: netcoredbg, Not CoreCLR | Superseded by ADR-006 |
 | [ADR-006](ADR-006-drhook-engine.md)                              | DrHook.Engine — Native ICorDebug Replacement for netcoredbg | Completed |
-| [ADR-007](ADR-007-teardown-concurrency-test-debug.md)            | Teardown and Concurrency Hardening; Substrate-Aligned Test-Runner Debugging; Integration-Test Mechanism Characterization | Accepted |
+| [ADR-007](ADR-007-teardown-concurrency-test-debug.md)            | Teardown and Concurrency Hardening; Substrate-Aligned Test-Runner Debugging; Integration-Test Mechanism Characterization | Accepted · teardown replaced by ADR-016 (2026-12-14); Phase 9 open |
 | [ADR-008](ADR-008-process-lifecycle-discipline.md)               | Process Lifecycle Discipline — Natural Exit by Default; Explicit `Abandon` for Forced Termination | Completed · Decisions 1 and 3 superseded by ADR-016 6.2–6.3 |
 | [ADR-009](ADR-009-test-debugging-mcp-surface.md)                 | Test-Debugging MCP Surface — MTP-First Launch + Universal Attach + Project-Aware Mode Selection | Superseded by ADR-010 |
 | [ADR-010](ADR-010-mcp-tool-surface-redesign.md)                  | MCP Tool Surface Redesign — Semantic Naming and Established-Debugger Alignment | Accepted |
@@ -19,5 +19,5 @@ Intent and rationale: [ADR-004 — DrHook: Runtime Observation Substrate](../ADR
 | [ADR-013](ADR-013-value-type-refstruct-inspection.md)            | Inspection of Value Types and Ref Structs — VALUETYPE + BYREF Field Expansion, Span-Aware Expression Evaluation | Completed |
 | [ADR-014](ADR-014-inspection-fault-containment.md)              | DrHook Inspection Robustness — Value-Type Read Safety and Fault Containment (a frame's shape must never crash the engine) | Completed |
 | [ADR-015](ADR-015-run-until-anomaly.md)                          | Run-Until-Anomaly — Repeat-Until-Failure Driving with Freeze-on-Catch for Intermittent Runtime Bugs | Proposed |
-| [ADR-016](ADR-016-debugger-resilience-and-recovery.md)           | Debugger Resilience and Recovery — DrHook Stays Dependable When Its Target Is Not | Accepted · Step 6 decided 2026-11-20; Step 7 next |
+| [ADR-016](ADR-016-debugger-resilience-and-recovery.md)           | Debugger Resilience and Recovery — DrHook Stays Dependable When Its Target Is Not | Accepted · Step 6 decided 2026-11-20; Step 7 under way |
 | [ADR-017](ADR-017-debugging-a-process-tree.md)                   | Debugging a Process Tree — a Breakpoint in a Worker, from the Supervisor's Session | Accepted |

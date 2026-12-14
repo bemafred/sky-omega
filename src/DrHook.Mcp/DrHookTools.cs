@@ -14,6 +14,12 @@ public sealed class DrHookTools
 {
     private readonly Supervisor _supervisor;
 
+    // What drhook_launch and drhook_attach, the two tools that start a session, both tell (ADR-016 6.7, 6.8).
+    private const string ASessionRunsInAWorker =
+        "The session runs in a debugger worker of its own (ADR-016 6.7): any session tool may instead answer " +
+        "status: workerDiscarded, or stoppedReason: debuggerLost, and the session is then over; the next " +
+        "drhook_launch or drhook_attach starts afresh (ADR-016 6.8).";
+
     public DrHookTools(Supervisor supervisor)
     {
         _supervisor = supervisor;
@@ -66,11 +72,12 @@ public sealed class DrHookTools
 
     [McpServerTool(Name = "drhook_launch"), Description(
         "Launch a NEW .NET executable under debugger control, set a breakpoint, and run to it. " +
-        "DrHook owns the process lifecycle (Owned session) — no race conditions, no external process management needed. " +
+        "DrHook owns the process (Owned session): it starts it, and drhook_stop or its own end finishes the session. " +
         "The process starts paused, breakpoints are set, then execution continues to the first hit. " +
         "Use this for console apps, prebuilt test wrappers, or any .NET executable. " +
         "To debug a test, attach to the testhost child with drhook_attach; project-aware launch directly from a " +
-        ".csproj (dispatching MTP / VSTest internally) is planned — ADR-010 Tier 3.")]
+        ".csproj (dispatching MTP / VSTest internally) is planned — ADR-010 Tier 3. " +
+        ASessionRunsInAWorker)]
     public async Task<string> Launch(
         [Description("Executable path (e.g. 'dotnet' or '/path/to/app'). A name without a slash is looked up on DrHook's PATH; a path with one is used as given, relative to cwd. A program that cannot run fails the launch before anything is spawned, with the operating system's error for it.")] string program,
         [Description("Arguments as JSON array (e.g. [\"exec\", \"/path/to/app.dll\"])")] string[] args,
@@ -109,7 +116,8 @@ public sealed class DrHookTools
         "Attach to an ALREADY-RUNNING .NET process by PID (Borrowed session — the target survives when the session ends; " +
         "on Windows the detach can, rarely, close one handle of a target that is opening handles at that moment, see drhook_detach). " +
         "Sets an initial breakpoint and runs to it. The process halts at the breakpoint — use drhook_step_over to advance. " +
-        "Prefer drhook_launch when you control process startup. Use drhook_processes to discover PIDs.")]
+        "Prefer drhook_launch when you control process startup. Use drhook_processes to discover PIDs. " +
+        ASessionRunsInAWorker)]
     public async Task<string> Attach(
         [Description("Target process ID to attach to")] int pid,
         [Description("Source file path for the initial breakpoint")] string sourceFile,
@@ -391,6 +399,8 @@ public sealed class DrHookTools
         "target still running ~2s later is NOT killed: it is left running and reported (targetLeftRunning, pid) — end " +
         "it with drhook_kill, or let it finish. " +
         "Use drhook_detach to explicitly keep an attached target running, or drhook_kill to force-terminate. " +
+        "A program that ends by itself, such as a probe or a test run, is better continued to its end: " +
+        "drhook_continue until processExited. " +
         "Requires a hypothesis — your closing read of the session.")]
     public async Task<string> Stop(
         [Description("Your closing read — what you concluded or expected at session end (e.g. 'confirmed the off-by-one at line 42').")] string hypothesis,

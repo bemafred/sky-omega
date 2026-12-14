@@ -2,6 +2,8 @@
 
 **Status:** Accepted — 2026-05-23
 
+**Amended 2026-12-14 (ADR-016 Step 7):** how a session ends is now [ADR-016](ADR-016-debugger-resilience-and-recovery.md)'s. Phase 1's teardown, which killed a launched target first ([finding 63](../../../poc/drhook-engine/findings/63-mch-re-2-investigation.md)), is replaced. An owned `Dispose` detaches first ([finding 110](../../../poc/drhook-engine/findings/110-owned-teardown-signalled-an-attached-target.md)), asks the target to exit, and leaves one that does not running and reported (6.2). A kill stops the target before it kills it (6.3). Each session runs in a debugger worker of its own (6.7). The cross-platform evidence Phase 9 asks for now comes from ADR-016's platforms: CI on six runners, the probe workflow on the same runners, and four machines of ours. Phase 9's own checklist, the probe corpus 02 to 56 on every platform, stays open.
+
 ## Context
 
 DrHook.Engine reached substrate-independence at 1.8.2 (Phase 3 close, [ADR-006](ADR-006-drhook-engine.md)) — `src/DrHook/` retired, netcoredbg gone, BCL-only ICorDebug interop with per-RID `libdbgshim` bundling. The 40 PoC probes (02–40) execute end-to-end on macOS/arm64: 39 PASS plus 1 documented PARTIAL (probe 05, resolved by probe 06). 47 unit tests pass.

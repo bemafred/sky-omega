@@ -2,7 +2,7 @@
 
 **Status:** Accepted — 2026-11-20 (Epistemics). Step 6 was decided by Martin: "I approve the draft, your
 recommendations are my choices as well" ([Step 6: the decisions](#step-6-the-decisions-decided-2026-11-20)). Step 7,
-the engineering, is next. Proposed 2026-10-31 (Emergence), and accepted then as the experimental charter: the research
+the engineering, is under way. Proposed 2026-10-31 (Emergence), and accepted then as the experimental charter: the research
 direction, the principles and Steps 0 to 5 were approved, and the production architecture was left to Step 6 (Martin's
 assessments, 2026-10-31). The worker process was decided, and designed for from the start, on 2026-11-06 (Martin; see
 the containment boundary below). Reframes the 2026-10-30 draft, "Deterministic Target Teardown Across Platforms";
@@ -1515,7 +1515,14 @@ not the default.
   there on 2026-11-29 at `61ba4b2`: RESULT(0) on all six (CI run 46300130654).
 
 6.2 and 6.3 replace ADR-008's Decisions 1 and 3. ADR-007, ADR-008, DRHOOK.md and the MCP tools'
-descriptions change together in Step 7.
+descriptions change together in Step 7. *Done 2026-12-14:*
+- ADR-008 says which decisions are replaced (2026-11-20), and ADR-007 that its teardown is replaced and its Phase 9
+  evidence comes from here.
+- DRHOOK.md's status note names this ADR as the lifecycle's, and its lifecycle section says which end fits which
+  scenario, that a lost debugger's next session starts a fresh worker, and that a launch can rarely never stop
+  (finding 125).
+- `drhook_launch` and `drhook_attach` say a session can end in `workerDiscarded` or `debuggerLost`; `drhook_launch`
+  no longer claims to have no race conditions; `drhook_stop` points to continuing a program that ends by itself.
 
 ### Development milestones
 
