@@ -206,9 +206,9 @@ a mutation that undoes what it tests.
      through `MercuryPaths.Store`.
    - The help of all three.
 
-   Tests in `tests/Mercury.Hosting.Tests`: a helper that starts mercury-mcp as a
-   process and speaks MCP on its stdio, as `Mercuryd.cs` does for mercuryd;
-   evidence items 1 to 5; the served stores in short directories under `/tmp`.
+   Tests in `tests/Mercury.Hosting.Tests`: `MercuryMcp.cs`, a class like
+   `Mercuryd.cs` and `MercuryCli.cs`, named for what it starts, that starts
+   mercury-mcp as a process and speaks MCP on its stdio; evidence items 1 to 5; the served stores in short directories under `/tmp`.
    Mercury.Tests and Mercury.Hosting.Tests with 0 failures on zbook.
 4. **The documents**: the mercuryd Linux runbook, `README.md`, the tutorials
    `mercury-mcp.md`, `mercury-cli.md`, `federation-and-service.md` and
