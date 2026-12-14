@@ -567,7 +567,8 @@ public sealed class CallbackPumpTests
         // bound was never reached: on omega under 108 busy processes, 75% of the slices ended more than 100 ms late, and
         // the verdict test failed. Here every read of the operating system takes 250 ms, so every slice ends about
         // 150 ms past its length and one EndPoll. A late slice counts toward the bound up to that, and no further, so the
-        // verdict comes after about ten slices, however loaded the machine is.
+        // verdict comes after about ten slices, however late each one is. How long ten slices take still depends on the
+        // machine: CI 49307818300 (macOS x64) needed about 3 s a slice, and the 30 s wait ran out.
         var sink = new RecordingSink();
         using var pump = new CallbackPump(sink);
         pump.Start((_, _) => 0, () => { }, targetEnded: () => { Thread.Sleep(250); return true; });

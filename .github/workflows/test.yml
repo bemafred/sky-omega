@@ -135,13 +135,16 @@ jobs:
         if: runner.os == 'Linux'
         run: command -v gdb || { sudo apt-get update -q && sudo apt-get install -y -q gdb; }
 
+      # On macOS at most two test modules run at once. With every module at once the macOS x64 runner was starved:
+      # where DrHook.Engine.Tests took 26-41 s and Mercury.Tests 6m42-9m13, the runs that failed DrHook's timed tests
+      # took 1m05-2m39 and 8m45-11m56 (main, 2026-12-12 to 12-14; CI 49307818300 waited ~3 s for a 350 ms slice).
       - name: Test, with the DrHook hang watcher
         if: runner.os != 'Windows'
         run: |
           tools/watch-drhook-hang.sh "$RUNNER_TEMP/drhook-hang" 90 "$HOME/.dotnet/tools/dotnet-stack" > "$RUNNER_TEMP/drhook-hang.log" 2>&1 &
           watcher=$!
           status=0
-          dotnet test || status=$?
+          dotnet test ${{ runner.os == 'macOS' && '--max-parallel-test-modules 2' || '' }} || status=$?
           kill "$watcher" 2> /dev/null || true
           exit "$status"
 
