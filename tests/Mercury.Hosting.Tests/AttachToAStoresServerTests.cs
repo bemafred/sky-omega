@@ -127,6 +127,29 @@ public sealed class AttachToAStoresServerTests : IDisposable
         Assert.Equal("mercuryd> Detaching...", output[^1]);
     }
 
+    /// <summary>The server reads a :detach, answers it and closes. The client followed its write of the :detach with a
+    /// flush, and a pipe's flush checks the pipe's state: when the copy of the server's output had seen the close
+    /// first, the flush threw "Pipe is broken." for a line the server had read, and the client said the server had
+    /// ended the session, and ended 1. On Windows that came in most attaches (196 of 200 on omega-windows; CI run
+    /// 49404565285). Each of twenty attaches here detaches at the end of its input, and ends 0.</summary>
+    [Fact]
+    public async Task TwentyAttaches_EachDetachingAtTheEndOfItsInput_EachEnd0()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var mercuryd =
+            (await Mercuryd.Serve(_environment, port => ["-d", _store, "-p", port.ToString()], ct)).Mercuryd;
+
+        for (var attach = 0; attach < 20; attach++)
+        {
+            using var mercury = MercuryCli.Start(_environment, "--attach", "-d", _store);
+            await mercury.WhenSaid("Connected to mercuryd", ct);
+            mercury.EndInput();
+
+            Assert.Equal(0, await mercury.Ended(ct));
+            Assert.Equal("mercuryd> Detaching...", mercury.Output.Split(Environment.NewLine)[^1]);
+        }
+    }
+
     [Fact]
     public async Task APipesName_IsAttachedToAsBefore_MercurydsAmongThem()
     {

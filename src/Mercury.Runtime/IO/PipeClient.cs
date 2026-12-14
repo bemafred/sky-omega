@@ -16,7 +16,6 @@ public sealed class PipeClient : IDisposable
     private readonly string _serverName;
     private NamedPipeClientStream? _pipe;
     private StreamReader? _reader;
-    private StreamWriter? _writer;
     private bool _disposed;
 
     /// <summary>
@@ -72,7 +71,6 @@ public sealed class PipeClient : IDisposable
         }
 
         _reader = new StreamReader(_pipe, Encoding.UTF8);
-        _writer = new StreamWriter(_pipe) { AutoFlush = true };
     }
 
     /// <summary>
@@ -137,11 +135,15 @@ public sealed class PipeClient : IDisposable
             var line = await reading.ConfigureAwait(false) ?? ":detach";
             try
             {
-                await _writer!.WriteLineAsync(line.AsMemory(), ct).ConfigureAwait(false);
+                // The line's bytes, and no flush after them. A pipe holds nothing to flush, and its flush checks the
+                // pipe's state: a server that read a :detach, answered it and closed before the write's completion
+                // ran had had its close seen by the copy, and the flush threw "Pipe is broken." for a line the server
+                // already had. On Windows that came most times, and an attach that detached exited 1.
+                await _pipe!.WriteAsync(Encoding.UTF8.GetBytes(line + "\n"), ct).ConfigureAwait(false);
             }
             catch (IOException)
             {
-                // The server has gone. What it wrote before it went is still copied below.
+                // The server had gone before the line was written. What it wrote before it went is still copied below.
                 break;
             }
             detached = line.Trim().Equals(":detach", StringComparison.OrdinalIgnoreCase);
@@ -177,11 +179,11 @@ public sealed class PipeClient : IDisposable
     /// </summary>
     public async Task DisconnectAsync()
     {
-        if (_writer != null && _pipe?.IsConnected == true)
+        if (_pipe?.IsConnected == true)
         {
             try
             {
-                await _writer.WriteLineAsync(":detach").ConfigureAwait(false);
+                await _pipe.WriteAsync(Encoding.UTF8.GetBytes(":detach\n")).ConfigureAwait(false);
             }
             catch
             {
@@ -204,11 +206,9 @@ public sealed class PipeClient : IDisposable
     private void Cleanup()
     {
         try { _reader?.Dispose(); } catch { }
-        try { _writer?.Dispose(); } catch { }
         try { _pipe?.Dispose(); } catch { }
 
         _reader = null;
-        _writer = null;
         _pipe = null;
     }
 
