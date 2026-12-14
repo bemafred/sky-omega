@@ -79,9 +79,9 @@ public sealed class AttachToAStoresServerTests : IDisposable
         Assert.Empty(Directory.GetFileSystemEntries(_tmp, "CoreFxPipe_*"));
     }
 
-    /// <summary>The client answers each line typed with what the server answered, up to the next prompt. After an
-    /// update or an ASK it waited for ever: their answer's last line did not end, so the prompt was not at the start of
-    /// a line, where the client reads one.</summary>
+    /// <summary>An earlier client, which read each answer up to the next prompt, waited for ever after an update or an
+    /// ASK: their answer's last line did not end, so the prompt was not at the start of a line, where that client read
+    /// one.</summary>
     [Fact]
     public async Task AnUpdateAndAnAsk_TypedToAnAttachedMercury_AreAnswered_AndItEnds()
     {
@@ -99,6 +99,32 @@ public sealed class AttachToAStoresServerTests : IDisposable
         var output = mercury.Output.Split(Environment.NewLine);
         Assert.Contains(output, line => line.Contains("OK - 1 triple affected"));
         Assert.Contains(output, line => line.Contains("true"));
+    }
+
+    /// <summary>A cell holding an IRI is followed by a space, so its row ends in "> " part way, as the prompt does. The
+    /// client took that for the prompt, and at the end of its input it detached with the ASK's answer unread, and ended
+    /// 0. It writes what the server answers as it comes.</summary>
+    [Fact]
+    public async Task ATableOfAnIri_AndAnAskAfterIt_TypedToAnAttachedMercury_AreBothAnswered_InTurn()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var mercuryd =
+            (await Mercuryd.Serve(_environment, port => ["-d", _store, "-p", port.ToString()], ct)).Mercuryd;
+
+        using var mercury = MercuryCli.Start(_environment, "--attach", "-d", _store);
+        await mercury.WhenSaid("Connected to mercuryd", ct);
+        mercury.Type("SELECT (<urn:x> AS ?v) WHERE {}");
+        mercury.Type("ASK {}");
+        mercury.EndInput();
+
+        Assert.Equal(0, await mercury.Ended(ct));
+        var output = mercury.Output.Split(Environment.NewLine);
+        var row = Array.IndexOf(output, "│ <urn:x> │");
+        Assert.True(row > 0, mercury.Output);
+        Assert.Equal("└─────────┘", output[row + 1]);
+        Assert.StartsWith("1 row (", output[row + 2]);
+        Assert.Equal("mercuryd> true", output[row + 3]);
+        Assert.Equal("mercuryd> Detaching...", output[^1]);
     }
 
     [Fact]
@@ -169,7 +195,7 @@ public sealed class AttachToAStoresServerTests : IDisposable
     }
 
     /// <summary>A session that waits for its client's next line ends with the stop. The CLI, which waits for the
-    /// user's, learns at that line that mercuryd has gone, and says so.</summary>
+    /// user's, learns it as the session ends, not at the user's next line, and says so.</summary>
     [Fact]
     public async Task AnAttachedCli_DoesNotHoldMercurydsStop()
     {
@@ -183,8 +209,7 @@ public sealed class AttachToAStoresServerTests : IDisposable
         mercuryd.Signal(Mercuryd.Sigterm);
 
         Assert.Equal(0, await mercuryd.Ended(ct));
-        mercury.EndInput();
         Assert.Equal(1, await mercury.Ended(ct));
-        Assert.Contains("Error: ", mercury.Output.Split(Environment.NewLine)[^1]);
+        Assert.EndsWith("Error: The server ended the session.", mercury.Output.Split(Environment.NewLine)[^1]);
     }
 }

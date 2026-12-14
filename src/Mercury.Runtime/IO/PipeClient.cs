@@ -97,42 +97,21 @@ public sealed class PipeClient : IDisposable
     }
 
     /// <summary>
-    /// Send a command and receive the response.
+    /// Runs the server's REPL on <paramref name="input"/> and <paramref name="output"/> until the input ends or
+    /// <c>:detach</c> is typed, and then until the server has closed the session.
     /// </summary>
-    public async Task<string> SendCommandAsync(string command, CancellationToken ct = default)
-    {
-        EnsureConnected();
-
-        await _writer!.WriteLineAsync(command.AsMemory(), ct).ConfigureAwait(false);
-
-        // Read response until we see the prompt again
-        var sb = new StringBuilder();
-
-        while (true)
-        {
-            var line = await _reader!.ReadLineAsync(ct).ConfigureAwait(false);
-            if (line == null)
-                break;
-
-            // Check if this is a prompt line (ends with "> ")
-            if (line.EndsWith("> "))
-            {
-                // This is the next prompt - we're done
-                break;
-            }
-
-            sb.AppendLine(line);
-        }
-
-        return sb.ToString().TrimEnd();
-    }
-
-    /// <summary>
-    /// Run an interactive session, proxying between local console and remote pipe.
-    /// </summary>
-    /// <param name="input">Local input (defaults to Console.In).</param>
-    /// <param name="output">Local output (defaults to Console.Out).</param>
+    /// <remarks>
+    /// What the server writes is copied to the output as it comes, and each line of the input is sent as it is read.
+    /// The server's prompt ends no line, and a table's row can end in "> " as the prompt does, so the client does not
+    /// look for the prompt: a client that waited for it before it sent the next line took such a row for it. The two
+    /// run at once: a client that sent its input before it read would wait in a write while the server waits in
+    /// writing an answer that nobody reads. At the end of the input the client detaches and copies until the server
+    /// closes the session, so the answer to the last line is written.
+    /// </remarks>
+    /// <param name="input">The lines to send (defaults to Console.In).</param>
+    /// <param name="output">Where the server's output is written (defaults to Console.Out).</param>
     /// <param name="ct">Cancellation token.</param>
+    /// <exception cref="IOException">The server ended the session before the client detached.</exception>
     public async Task RunInteractiveAsync(
         TextReader? input = null,
         TextWriter? output = null,
@@ -143,97 +122,54 @@ public sealed class PipeClient : IDisposable
         input ??= Console.In;
         output ??= Console.Out;
 
-        // Read and display welcome
         var welcome = await ReadWelcomeAsync(ct).ConfigureAwait(false);
         output.WriteLine(welcome);
 
-        // Interactive loop
-        while (!ct.IsCancellationRequested && IsConnected)
+        var copying = CopyOutputAsync(output, ct);
+        var detached = false;
+        while (!detached)
         {
-            // Read prompt from remote
-            var prompt = await ReadUntilPromptAsync(ct).ConfigureAwait(false);
-            if (prompt.output != null)
-                output.Write(prompt.output);
-
-            if (!IsConnected)
+            // A session the server ends while the user types ends the client now, not at the next line.
+            var reading = Task.Run(input.ReadLine, ct);
+            if (await Task.WhenAny(reading, copying).ConfigureAwait(false) == copying)
                 break;
 
-            output.Write(prompt.prompt);
-
-            // Read local input
-            var line = await Task.Run(() => input.ReadLine(), ct).ConfigureAwait(false);
-            if (line == null)
+            var line = await reading.ConfigureAwait(false) ?? ":detach";
+            try
             {
-                // EOF - send detach
-                await _writer!.WriteLineAsync(":detach".AsMemory(), ct).ConfigureAwait(false);
+                await _writer!.WriteLineAsync(line.AsMemory(), ct).ConfigureAwait(false);
+            }
+            catch (IOException)
+            {
+                // The server has gone. What it wrote before it went is still copied below.
                 break;
             }
-
-            // Send to remote
-            await _writer!.WriteLineAsync(line.AsMemory(), ct).ConfigureAwait(false);
-
-            // Check for detach
-            if (line.Trim().Equals(":detach", StringComparison.OrdinalIgnoreCase))
-            {
-                // Read remaining output (server sends "Detaching..." then closes)
-                try
-                {
-                    while (IsConnected)
-                    {
-                        var remaining = await _reader!.ReadLineAsync(ct).ConfigureAwait(false);
-                        if (remaining == null)
-                            break;
-                        output.WriteLine(remaining);
-                    }
-                }
-                catch (Exception) when (!ct.IsCancellationRequested)
-                {
-                    // Pipe closed by server — expected after detach
-                }
-                break;
-            }
+            detached = line.Trim().Equals(":detach", StringComparison.OrdinalIgnoreCase);
         }
+
+        await copying.ConfigureAwait(false);
+        if (!detached)
+            throw new IOException("The server ended the session.");
     }
 
-    private async Task<(string? output, string prompt)> ReadUntilPromptAsync(CancellationToken ct)
+    /// <summary>Copies what the server writes to <paramref name="output"/> as it comes, until the server closes the
+    /// session.</summary>
+    private async Task CopyOutputAsync(TextWriter output, CancellationToken ct)
     {
-        var sb = new StringBuilder();
-        var buffer = new char[1];
-
-        while (!ct.IsCancellationRequested)
+        var buffer = new char[4096];
+        try
         {
-            var read = await _reader!.ReadAsync(buffer, ct).ConfigureAwait(false);
-            if (read == 0)
+            int read;
+            while ((read = await _reader!.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
             {
-                // Connection closed
-                return (sb.ToString(), "");
-            }
-
-            sb.Append(buffer[0]);
-
-            // Check if we've received a prompt (ends with "> ")
-            var current = sb.ToString();
-            if (current.EndsWith("> "))
-            {
-                // Find where the prompt starts (look for newline before it or start)
-                var promptStart = current.LastIndexOf('\n');
-                var promptCandidate = promptStart >= 0
-                    ? current[(promptStart + 1)..]
-                    : current;
-
-                // Real prompts start at column 0 (no leading whitespace)
-                // This avoids false matches on help text like "  PREFIX ex: <...> "
-                if (promptCandidate.Length > 0 && !char.IsWhiteSpace(promptCandidate[0]))
-                {
-                    if (promptStart >= 0)
-                        return (current[..(promptStart + 1)], promptCandidate);
-                    else
-                        return (null, current);
-                }
+                output.Write(buffer, 0, read);
+                output.Flush();
             }
         }
-
-        return (sb.ToString(), "");
+        catch (IOException)
+        {
+            // The connection is gone, which ends the copy as the server's close does.
+        }
     }
 
     /// <summary>
