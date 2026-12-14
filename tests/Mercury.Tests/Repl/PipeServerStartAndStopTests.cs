@@ -139,6 +139,34 @@ public sealed class PipeServerStartAndStopTests
         }
     }
 
+    /// <summary>
+    /// A stop that came after a client connected, and before the server waited for the next one, left the instance the
+    /// server had made for the next connection: a client still reached the stopped server's name, and on Linux and
+    /// macOS its socket stayed in the temporary directory. A client that reads the welcome and goes, with the stop at
+    /// once, came in that gap in 44 of 50 runs on zbook (2026-12-14); here it runs twenty times.
+    /// </summary>
+    [Fact]
+    public async Task AStopRightAfterAClientConnected_LeavesNoInstanceOfThePipe_SoNoClientReachesItsName()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        for (var run = 0; run < 20; run++)
+        {
+            var pipeName = $"mt-{Guid.NewGuid():N}"[..16];
+            using var server = new PipeServer(pipeName, () => SessionWhoseStatisticsAre(() => new StoreStatistics()), welcomeMessage: "Welcome");
+            server.Start();
+            var welcome = new byte[7];
+            await using (var client = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous))
+            {
+                await client.ConnectAsync(5000, ct);
+                await client.ReadExactlyAsync(welcome, ct);
+            }
+
+            await server.StopAsync();
+
+            Assert.False(await PipeClient.IsServerAvailableAsync(pipeName, timeoutMs: 100), $"A client reached the stopped server, in run {run}.");
+        }
+    }
+
     private static async Task<string> ReadUntil(StreamReader reader, string end, CancellationToken ct)
     {
         var text = new StringBuilder();

@@ -145,37 +145,47 @@ public sealed class PipeServer : IDisposable
     private async Task AcceptConnectionsAsync(NamedPipeServerStream first, CancellationToken ct)
     {
         NamedPipeServerStream? next = first;
-        while (!ct.IsCancellationRequested)
+        try
         {
-            NamedPipeServerStream? pipe = null;
-
-            try
+            while (!ct.IsCancellationRequested)
             {
-                pipe = next ?? CreatePipe(first: false);
-                next = null;
+                NamedPipeServerStream? pipe = null;
 
-                await pipe.WaitForConnectionAsync(ct).ConfigureAwait(false);
+                try
+                {
+                    pipe = next ?? CreatePipe(first: false);
+                    next = null;
 
-                // The next instance is made before this one goes to its session, so the server holds an instance of its
-                // name from its start to its stop. A session that ended before the next was made left the name with
-                // none, and on Windows another server could then make the first instance and share the name.
-                next = CreatePipe(first: false);
+                    await pipe.WaitForConnectionAsync(ct).ConfigureAwait(false);
 
-                // The session runs beside the loop, and the stop waits for it.
-                var session = HandleSessionAsync(pipe, ct);
-                _sessions.TryAdd(session, 0);
-                _ = session.ContinueWith(ended => _sessions.TryRemove(ended, out _), TaskScheduler.Default);
+                    // The next instance is made before this one goes to its session, so the server holds an instance of
+                    // its name from its start to its stop. A session that ended before the next was made left the name
+                    // with none, and on Windows another server could then make the first instance and share the name.
+                    next = CreatePipe(first: false);
+
+                    // The session runs beside the loop, and the stop waits for it.
+                    var session = HandleSessionAsync(pipe, ct);
+                    _sessions.TryAdd(session, 0);
+                    _ = session.ContinueWith(ended => _sessions.TryRemove(ended, out _), TaskScheduler.Default);
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                {
+                    pipe?.Dispose();
+                    break;
+                }
+                catch (Exception)
+                {
+                    pipe?.Dispose();
+                    // Continue accepting on transient errors
+                }
             }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested)
-            {
-                pipe?.Dispose();
-                break;
-            }
-            catch (Exception)
-            {
-                pipe?.Dispose();
-                // Continue accepting on transient errors
-            }
+        }
+        finally
+        {
+            // A stop that came after a connection and before the loop waited again leaves the instance made for the
+            // next connection. Left, it held the name after the stop: a client still reached it, its socket stayed on
+            // Linux and macOS, and on Windows the name stayed taken.
+            next?.Dispose();
         }
     }
 
