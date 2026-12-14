@@ -62,8 +62,8 @@ public sealed class AttachToAStoresServerTests : IDisposable
             ? ["--store", _name, "-p", port.ToString()]
             : ["-d", _store, "-p", port.ToString()], ct)).Mercuryd;
         var store = byName ? StoreNamed(_name) : _store;
-        // The store's socket on Linux and macOS; on Windows the pipe of its name.
-        var socket = OperatingSystem.IsWindows() ? $"mercury-{_name}" : Path.Combine(store, "mercury.sock");
+        // The store's socket on Linux and macOS; on Windows the pipe named by the store's full path (ADR-068 D3).
+        var socket = OperatingSystem.IsWindows() ? $"mercury-{store}" : Path.Combine(store, "mercury.sock");
 
         using var mercury = MercuryCli.Start(_environment,
             [.. form.Split(' ').Select(arg => arg switch { "<name>" => _name, "<path>" => _store, _ => arg })]);
