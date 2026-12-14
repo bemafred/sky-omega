@@ -16,16 +16,10 @@ namespace SkyOmega.Mercury.Hosting.Tests;
 /// </remarks>
 public sealed class PruneOfAServedStoreTests : IDisposable
 {
-    private readonly TempPath _dir;
+    private readonly ServedStoresDirectory _dir = new();
     private readonly IReadOnlyDictionary<string, string> _environment = new Dictionary<string, string>();
 
-    public PruneOfAServedStoreTests()
-    {
-        _dir = TempPath.Test("prune-served");
-        _dir.MarkOwnership();
-    }
-
-    public void Dispose() => _dir.Cleanup();
+    public void Dispose() => _dir.Dispose();
 
     [Fact]
     public async Task APruneInAMercuryThatServesItsStoreOverHttp_IsRefused_AndTheStoreKeepsWhatItHeld()

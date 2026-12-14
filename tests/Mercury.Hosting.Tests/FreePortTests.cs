@@ -16,16 +16,10 @@ namespace SkyOmega.Mercury.Hosting.Tests;
 /// </summary>
 public sealed class FreePortTests : IDisposable
 {
-    private readonly TempPath _dir;
+    private readonly ServedStoresDirectory _dir = new();
     private readonly IReadOnlyDictionary<string, string> _environment = new Dictionary<string, string>();
 
-    public FreePortTests()
-    {
-        _dir = TempPath.Test("free-port");
-        _dir.MarkOwnership();
-    }
-
-    public void Dispose() => _dir.Cleanup();
+    public void Dispose() => _dir.Dispose();
 
     [Fact]
     public async Task AStart_ThatSaysThePortIsInUse_IsMadeAgain_OnANewlyNamedPort()

@@ -27,7 +27,7 @@ namespace SkyOmega.Mercury.Hosting.Tests;
 /// </remarks>
 public sealed class MercurydTests : IDisposable
 {
-    private readonly TempPath _dir;
+    private readonly ServedStoresDirectory _dir = new();
     private readonly string _store;
     /// <summary>
     /// The test's port: the one its mercuryd serves on, once <see cref="ServeTheStore"/> has started it; until then,
@@ -37,12 +37,10 @@ public sealed class MercurydTests : IDisposable
 
     public MercurydTests()
     {
-        _dir = TempPath.Test("mercuryd");
-        _dir.MarkOwnership();
         _store = Path.Combine(_dir.FullPath, $"s{Guid.NewGuid():N}"[..9]);
     }
 
-    public void Dispose() => _dir.Cleanup();
+    public void Dispose() => _dir.Dispose();
 
     /// <summary>mercuryd on the test's store, with <paramref name="more"/>, ready, on a free port, which is the test's
     /// port from then on.</summary>
@@ -133,7 +131,7 @@ public sealed class MercurydTests : IDisposable
         mercuryd.Signal(signal);
 
         Assert.Equal(0, await mercuryd.Ended(ct));
-        Assert.EndsWith($" INF mercuryd stops, process {mercuryd.Id}", LogLines()[^1]);
+        Assert.EndsWith($" INF mercuryd stops, process {mercuryd.Id}", LogLines(_store)[^1]);
         Assert.EndsWith("mercuryd stopped.", mercuryd.Errors);
         using var reopened = StoreSession.Open(_store, "mercury-test", "9.9.9", StorageOptions.ForTesting);
         Assert.Equal(1, reopened.Pool.Active.GetStatistics().QuadCount);
@@ -180,10 +178,28 @@ public sealed class MercurydTests : IDisposable
         Assert.Contains(string.Format(CultureInfo.InvariantCulture, said, _port), mercuryd.Errors);
         if (failure != "a file is where the store goes")
         {
-            var log = LogLines();
+            var log = LogLines(_store);
             Assert.Contains(log, line => line.Contains(" ERR The store cannot be served: "));
             Assert.EndsWith($" INF mercuryd stops, process {mercuryd.Id}", log[^1]);
         }
+    }
+
+    [Fact]
+    public async Task AStoreWhoseSocketPathIsTooLongForASocket_FailsTheStart_NamingThePath_AndExits1()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "A Windows pipe has no path: it is named by the store's name.");
+        var ct = TestContext.Current.CancellationToken;
+        // A name of 120 bytes puts the socket's path past what an address holds: 107 bytes on Linux, 103 on macOS.
+        var store = Path.Combine(_dir.FullPath, new string('s', 120));
+        var socket = Path.Combine(store, "mercury.sock");
+
+        using var mercuryd = Mercuryd.Start("-d", store, "-p", _port.ToString());
+
+        Assert.Equal(1, await mercuryd.Ended(ct));
+        Assert.Contains($"Error: The attach pipe {socket} cannot be made: ", mercuryd.Errors);
+        var log = LogLines(store);
+        Assert.Contains(log, line => line.Contains(" ERR The store cannot be served: "));
+        Assert.EndsWith($" INF mercuryd stops, process {mercuryd.Id}", log[^1]);
     }
 
     [Fact]
@@ -265,7 +281,7 @@ public sealed class MercurydTests : IDisposable
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(TimeSpan.FromSeconds(30));
-        await using var pipe = new NamedPipeClientStream(".", MercuryPorts.DaemonPipeName(_store), PipeDirection.InOut, PipeOptions.Asynchronous);
+        await using var pipe = new NamedPipeClientStream(".", MercuryPorts.StorePipeName(_store), PipeDirection.InOut, PipeOptions.Asynchronous);
         await pipe.ConnectAsync(5000, limit.Token);
         using var reader = new StreamReader(pipe, new UTF8Encoding(false), detectEncodingFromByteOrderMarks: false, leaveOpen: true);
         await using var writer = new StreamWriter(pipe, new UTF8Encoding(false), leaveOpen: true) { AutoFlush = true };
@@ -278,9 +294,9 @@ public sealed class MercurydTests : IDisposable
 
     // Read beside a writer: a test may read while mercuryd holds the log open (Windows refuses a reader that does not
     // share writing).
-    private string[] LogLines()
+    private static string[] LogLines(string store)
     {
-        using var reader = new StreamReader(new FileStream(StoreSession.LogPathFor(_store), FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
+        using var reader = new StreamReader(new FileStream(StoreSession.LogPathFor(store), FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
         return reader.ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
     }
 

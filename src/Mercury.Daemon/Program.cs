@@ -51,8 +51,8 @@ if (options.ShowHelp)
 
         Serves:
           SPARQL at http://<host>:<port>/sparql, and updates at /sparql/update
-          The REPL at the attach socket <store>/mercuryd.sock (mercury-<store name> on Windows,
-          or when that path is too long for a socket)
+          The REPL at the attach socket <store>/mercury.sock (mercury-<store name> on Windows):
+          mercury --attach --store <name>, or -d <path>
 
         There is no authentication: whoever reaches an address it listens on may query the
         store and update it. Listen on the tailnet's address. + and * listen on every network
@@ -123,7 +123,7 @@ builder.AddStoreEndpoints(new StoreEndpointOptions
     Hosts = options.Store.Hosts,
     Port = options.Store.Port ?? MercuryPorts.Daemon,
     EnableUpdates = !options.ReadOnly,
-    PipeName = MercuryPorts.DaemonPipeName(session.Path),
+    PipeName = MercuryPorts.StorePipeName(session.Path),
     PipeWelcome = $"Connected to mercuryd (store: {session.Path})",
     PipePrompt = "mercuryd> ",
 });

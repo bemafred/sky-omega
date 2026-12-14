@@ -57,6 +57,8 @@ public sealed class PipeServer : IDisposable
     /// </summary>
     /// <exception cref="IOException">The pipe cannot be made: on Linux and macOS, its socket's path is taken by a
     /// directory, or a pipe of this process allows no more instances.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">On Linux and macOS, the socket's path is longer than a socket's
+    /// address holds (<see cref="MercuryPorts.StorePipeName"/>); the message names the path.</exception>
     public void Start()
     {
         if (_disposed)

@@ -29,7 +29,7 @@ namespace SkyOmega.Mercury.Hosting.Tests;
 /// </remarks>
 public sealed class AttachToMercurydTests : IDisposable
 {
-    private readonly TempPath _dir;
+    private readonly ServedStoresDirectory _dir = new();
     private readonly string _name = $"s{Guid.NewGuid():N}"[..9];
     private readonly string _home;
     private readonly string _tmp;
@@ -38,8 +38,6 @@ public sealed class AttachToMercurydTests : IDisposable
 
     public AttachToMercurydTests()
     {
-        _dir = TempPath.Test("attach");
-        _dir.MarkOwnership();
         _home = Path.Combine(_dir.FullPath, "home");
         _store = Path.Combine(_dir.FullPath, _name);
         // Windows reads no TMPDIR: a pipe's name there is the machine's.
@@ -58,7 +56,7 @@ public sealed class AttachToMercurydTests : IDisposable
     {
         if (_tmp != _dir.FullPath)
             Directory.Delete(_tmp, recursive: true);
-        _dir.Cleanup();
+        _dir.Dispose();
     }
 
     private string StoreNamed => OperatingSystem.IsMacOS()
@@ -89,7 +87,7 @@ public sealed class AttachToMercurydTests : IDisposable
 
         Assert.Equal(0, await mercury.Ended(ct));
         var output = mercury.Output.Split(Environment.NewLine);
-        Assert.Equal($"Attaching to the mercuryd of {store} via pipe '{MercuryPorts.DaemonPipeName(store)}'...", output[0]);
+        Assert.Equal($"Attaching to the mercuryd of {store} via pipe '{MercuryPorts.StorePipeName(store)}'...", output[0]);
         Assert.Equal($"Connected to mercuryd (store: {store})", output[1]);
         Assert.Contains(output, line => line.Contains(store) && line != output[0] && line != output[1]); // :store's answer
     }
@@ -100,7 +98,7 @@ public sealed class AttachToMercurydTests : IDisposable
         var ct = TestContext.Current.CancellationToken;
         using var mercuryd =
             (await Mercuryd.Serve(_environment, port => ["-d", _store, "-p", port.ToString()], ct)).Mercuryd;
-        var pipe = MercuryPorts.DaemonPipeName(_store);
+        var pipe = MercuryPorts.StorePipeName(_store);
 
         using var mercury = MercuryCli.Start(_environment, "--attach", pipe);
         await mercury.WhenSaid("Connected to mercuryd", ct);

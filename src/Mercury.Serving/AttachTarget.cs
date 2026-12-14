@@ -15,10 +15,10 @@ public sealed record AttachTarget(string Description, string PipeName)
     public static AttachTarget Named(string target) => new(target, MercuryPorts.AttachPipeName(target));
 
     /// <summary>
-    /// The mercuryd that serves the store at <paramref name="storePath"/>, on the pipe mercuryd makes for that store
-    /// (<see cref="MercuryPorts.DaemonPipeName"/>; ADR-065 D7).
+    /// The mercuryd that serves the store at <paramref name="storePath"/>, on the store's attach pipe
+    /// (<see cref="MercuryPorts.StorePipeName"/>; ADR-065 D7, ADR-068 D3).
     /// </summary>
     public static AttachTarget DaemonOf(string storePath) =>
         new($"the mercuryd of {Path.TrimEndingDirectorySeparator(Path.GetFullPath(storePath))}",
-            MercuryPorts.DaemonPipeName(storePath));
+            MercuryPorts.StorePipeName(storePath));
 }

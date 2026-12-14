@@ -27,14 +27,15 @@ public sealed class PipeServerHostedService : IHostedService, IDisposable
     }
 
     /// <inheritdoc />
-    /// <exception cref="InvalidOperationException">The pipe cannot be made (<see cref="PipeServer.Start"/>).</exception>
+    /// <exception cref="InvalidOperationException">The pipe cannot be made (<see cref="PipeServer.Start"/>): the message
+    /// names it.</exception>
     public Task StartAsync(CancellationToken cancellationToken)
     {
         try
         {
             _pipeServer.Start();
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentOutOfRangeException)
         {
             throw new InvalidOperationException($"The attach pipe {_pipeServer.PipeName} cannot be made: {ex.Message}", ex);
         }

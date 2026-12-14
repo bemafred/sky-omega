@@ -1,8 +1,6 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
-using System.Text;
-
 namespace SkyOmega.Mercury.Runtime.IO;
 
 /// <summary>
@@ -31,28 +29,24 @@ public static class MercuryPorts
     public const string McpPipeName = "mercury-mcp";
 
     /// <summary>
-    /// The attach socket, or pipe, of the mercuryd that serves the store at <paramref name="storePath"/> (ADR-065 D6):
-    /// the name the daemon makes it with, and the name a client connects to.
+    /// The attach socket, or pipe, of the store at <paramref name="storePath"/>, whichever process serves it (ADR-068
+    /// D3): the name the process that holds the store makes it with, and the name a client connects to. A store is held
+    /// by one process at a time, so one name serves mercury-mcp and mercuryd alike.
     /// </summary>
     /// <remarks>
     /// <para>
-    /// On Linux and macOS it is the socket <c>mercuryd.sock</c> in the store's directory, named by its full path, so
-    /// where it is does not depend on a process's temporary directory. A socket's path is held in its address with a
-    /// terminating zero: on Linux in 108 bytes, so a path of 107 bytes is bound and one of 108 refused (measured on
-    /// zbook, 2026-11-21), and on macOS in 104. A longer path is <c>mercury-&lt;store name&gt;</c> instead, which .NET
-    /// puts in the temporary directory.
+    /// On Linux and macOS it is the socket <c>mercury.sock</c> in the store's directory, beside <c>mercury.log</c>,
+    /// named by its full path, so where it is does not depend on a process's temporary directory. A socket's path is
+    /// held in its address with a terminating zero: on Linux in 108 bytes, so a path of 107 bytes is bound and one of
+    /// 108 refused (measured on zbook, 2026-11-21), and on macOS in 104. A longer path is refused where the socket is
+    /// made, and the refusal names it: there is no other place for the socket (ADR-068 D3).
     /// </para>
     /// <para>On Windows it is the pipe <c>mercury-&lt;store name&gt;</c>.</para>
     /// </remarks>
-    public static string DaemonPipeName(string storePath)
+    public static string StorePipeName(string storePath)
     {
         var store = Path.TrimEndingDirectorySeparator(Path.GetFullPath(storePath));
-        var byName = $"mercury-{Path.GetFileName(store)}";
-        if (OperatingSystem.IsWindows())
-            return byName;
-        var socket = Path.Combine(store, "mercuryd.sock");
-        int longest = OperatingSystem.IsLinux() ? 107 : 103;
-        return Encoding.UTF8.GetByteCount(socket) <= longest ? socket : byName;
+        return OperatingSystem.IsWindows() ? $"mercury-{Path.GetFileName(store)}" : Path.Combine(store, "mercury.sock");
     }
 
     /// <summary>
