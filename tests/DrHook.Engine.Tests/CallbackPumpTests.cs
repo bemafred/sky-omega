@@ -622,7 +622,10 @@ public sealed class CallbackPumpTests
         Volatile.Write(ref ended, true); // the target is killed while it is held at the stop
         pump.Dispose();
 
+        // Dispose may return before the worker answers it (2 s bound; macOS x64 CI, run 49004367525), and nothing reported
+        // then would say nothing. So the worker's release is waited for first.
         Assert.Equal(StopReason.Breakpoint, stop?.Reason);
+        Assert.True(SpinWait.SpinUntil(() => !pump.IsParked, TimeSpan.FromSeconds(10)), "The parked worker was not released.");
         Assert.Empty(sink.Anomalies);
     }
 
@@ -640,7 +643,9 @@ public sealed class CallbackPumpTests
         Volatile.Write(ref ended, true); // the target is killed while it is held at the Pause stop
         pump.Dispose();
 
+        // As above: the worker's release is waited for before reading that nothing was reported.
         Assert.Equal(StopReason.Pause, stop?.Reason);
+        Assert.True(SpinWait.SpinUntil(() => !pump.IsParked, TimeSpan.FromSeconds(10)), "The parked worker was not released.");
         Assert.Empty(sink.Anomalies);
     }
 
@@ -656,7 +661,12 @@ public sealed class CallbackPumpTests
         StopInfo? stop = pump.WaitForStop(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
         pump.Dispose();
 
+        // Dispose waits for the worker only up to its own bound (2 s). On a loaded runner the worker answered later (macOS
+        // x64 CI, 2026-12-12, run 49004367525: the test took 2.2 s and nothing was reported yet), so the report is
+        // waited for here, as IsParked_IsFalse_OnceDisposeReleasesAParkedWorker waits for the release.
         Assert.Equal(StopReason.Breakpoint, stop?.Reason);
+        Assert.True(SpinWait.SpinUntil(() => { lock (sink.Anomalies) return sink.Anomalies.Count > 0; }, TimeSpan.FromSeconds(10)),
+            "The lost stop was not reported.");
         EngineAnomaly anomaly = Assert.Single(sink.Anomalies);
         Assert.Equal(AnomalyKind.WorkerSilentBreak, anomaly.Kind);
     }
