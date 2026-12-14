@@ -18,7 +18,9 @@ Mercury stores **what is believed to be true** — structured, queryable, revisa
 
 ### Ownership
 
-A single Mercury store is owned by a single agent at a time. There is no shared concurrent access. But the same store can be used by different LLM agents across sessions — Claude Code today, Rider's AI assistant tomorrow. The knowledge belongs to the human, not to any platform. RDF makes this natural: triples are self-describing and portable.
+A Cognitive store constitutes one individual's persistent identity. A role is a responsibility. The same individual can take on several roles and retains the same store when responsibilities change. One agent at a time implements the individual across sessions, repositories and changes of provider.
+
+Only the individual and its human gardener may write. The gardener may correct and prune. The process lock alone cannot enforce this discipline. Share common knowledge through a separate Graph store. See [ADR-068](docs/adrs/mercury/ADR-068-independent-roles-on-a-shared-host.md) for how individuals use separate stores on a shared host.
 
 ### What Mercury Is Not For
 
@@ -33,7 +35,7 @@ Mercury has four storage profiles per ADR-029 (Cognitive, Graph, Reference, Mini
 
 | | Cognitive (semantic memory) | Reference (sealed knowledge graph) |
 |---|---|---|
-| **Use case** | Per-agent, per-team, per-organization knowledge accumulation | Canonical snapshots — Wikidata, DBpedia, FHIR ontologies |
+| **Use case** | One individual's accumulated experience across sessions | Canonical snapshots — Wikidata, DBpedia, FHIR ontologies |
 | **Write pattern** | Per-session-graph mutation | Single bulk-load, then sealed |
 | **Memory time** | Yes — when each triple was memorized and when it was forgotten, set by the store ([ADR-061](docs/adrs/mercury/ADR-061-a-facts-own-times.md)) | No — sealed snapshots have no time dimension |
 | **Memory-time queries** | `MEMORIZED`, `FORGOTTEN`, `INCLUDING FORGOTTEN` (Cognitive SPARQL) | N/A |
