@@ -79,6 +79,28 @@ public sealed class AttachToAStoresServerTests : IDisposable
         Assert.Empty(Directory.GetFileSystemEntries(_tmp, "CoreFxPipe_*"));
     }
 
+    /// <summary>The client answers each line typed with what the server answered, up to the next prompt. After an
+    /// update or an ASK it waited for ever: their answer's last line did not end, so the prompt was not at the start of
+    /// a line, where the client reads one.</summary>
+    [Fact]
+    public async Task AnUpdateAndAnAsk_TypedToAnAttachedMercury_AreAnswered_AndItEnds()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var mercuryd =
+            (await Mercuryd.Serve(_environment, port => ["-d", _store, "-p", port.ToString()], ct)).Mercuryd;
+
+        using var mercury = MercuryCli.Start(_environment, "--attach", "-d", _store);
+        await mercury.WhenSaid("Connected to mercuryd", ct);
+        mercury.Type("INSERT DATA { <urn:s> <urn:p> \"typed\" }");
+        mercury.Type("ASK { <urn:s> <urn:p> \"typed\" }");
+        mercury.EndInput();
+
+        Assert.Equal(0, await mercury.Ended(ct));
+        var output = mercury.Output.Split(Environment.NewLine);
+        Assert.Contains(output, line => line.Contains("OK - 1 triple affected"));
+        Assert.Contains(output, line => line.Contains("true"));
+    }
+
     [Fact]
     public async Task APipesName_IsAttachedToAsBefore_MercurydsAmongThem()
     {

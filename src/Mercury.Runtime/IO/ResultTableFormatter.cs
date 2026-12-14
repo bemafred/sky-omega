@@ -118,6 +118,7 @@ public sealed class ResultTableFormatter
         _writer.WriteLine();
 
         WriteTimingSummary(result);
+        _writer.WriteLine();
     }
 
     /// <summary>
@@ -178,6 +179,7 @@ public sealed class ResultTableFormatter
         _writer.WriteLine();
 
         WriteTimingSummary(result);
+        _writer.WriteLine();
     }
 
     /// <summary>
@@ -304,6 +306,8 @@ public sealed class ResultTableFormatter
         _writer.WriteLine();
     }
 
+    // The timing, on the line it is given (inline) or on one of its own. The caller ends the line: the REPL's prompt
+    // follows the output, and the attach client reads a prompt only at the start of a line (PipeClient).
     private void WriteTimingSummary(ExecutionResult result, bool inline = false)
     {
         if (!inline)

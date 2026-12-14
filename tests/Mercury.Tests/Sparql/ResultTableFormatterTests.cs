@@ -470,6 +470,49 @@ public class ResultTableFormatterTests
         Assert.Contains("Something went wrong", output);
     }
 
+    /// <summary>
+    /// Each answer ends its last line, so the prompt the REPL writes after it starts a line of its own. The attach
+    /// client reads a prompt only at the start of a line, and waited for ever after an update or an ASK, whose timing
+    /// line did not end.
+    /// </summary>
+    [Theory]
+    [InlineData("an update that succeeded")]
+    [InlineData("an update that failed")]
+    [InlineData("an ASK")]
+    [InlineData("a SELECT")]
+    [InlineData("a CONSTRUCT")]
+    public void EachAnswer_EndsItsLastLine(string answer)
+    {
+        var writer = new StringWriter();
+        var formatter = new ResultTableFormatter(writer, useColor: false);
+
+        switch (answer)
+        {
+            case "an update that succeeded":
+                formatter.FormatUpdate(new ExecutionResult { Kind = ExecutionResultKind.Update, Success = true, AffectedCount = 1 });
+                break;
+            case "an update that failed":
+                formatter.FormatUpdate(new ExecutionResult { Kind = ExecutionResultKind.Update, Success = false, Message = "Expected '}'" });
+                break;
+            case "an ASK":
+                formatter.FormatAsk(new ExecutionResult { Kind = ExecutionResultKind.Ask, AskResult = true });
+                break;
+            case "a SELECT":
+                formatter.FormatSelect(new ExecutionResult
+                {
+                    Kind = ExecutionResultKind.Select,
+                    Variables = ["o"],
+                    Rows = [new Dictionary<string, string> { ["o"] = "\"c\"" }],
+                });
+                break;
+            case "a CONSTRUCT":
+                formatter.FormatTriples(new ExecutionResult { Kind = ExecutionResultKind.Construct, Triples = [("<urn:s>", "<urn:p>", "\"o\"")] });
+                break;
+        }
+
+        Assert.EndsWith(Environment.NewLine, writer.ToString());
+    }
+
     #endregion
 
     #region Color Mode Tests
