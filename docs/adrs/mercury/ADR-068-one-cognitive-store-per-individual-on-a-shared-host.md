@@ -177,6 +177,63 @@ Use disposable stores, away from live Cognitive stores.
 6. Windows, on omega-windows: items 1 and 5, and what two processes do that
    make the same pipe name.
 
+## Steps
+
+The order follows the dependencies (ADR-064's rule). zbook builds Steps 2 to 4
+and 7; sky-omega runs Steps 5 and 6 on omega's machines. Each test fails under
+a mutation that undoes what it tests.
+
+1. **Martin's review** of this text. Done: accepted 2026-12-14.
+2. **One resolver for a store's attach socket** (D3), in `MercuryPorts`,
+   replacing `McpPipeName` and `DaemonPipeName`:
+   - On Linux and macOS, `<store>/mercury.sock`, named by its absolute path. A
+     path past the address's limit (107 bytes on Linux, 103 on macOS) is an
+     error that names the path.
+   - On Windows, `mercury-<store name>`.
+   - `mcp` resolves to the default store's socket.
+
+   Tests in `tests/Mercury.Tests/Serving`, in place of `DaemonPipeNameTests`:
+   a path at the limit binds, and one byte past fails and names the path; the
+   Windows name; `mcp`.
+3. **The tools use it** (D2, D3, D4):
+   - **mercury-mcp** takes `--store`, and makes its socket with the resolver.
+   - **mercuryd** makes its socket with the resolver, so it moves to
+     `mercury.sock`.
+   - **mercury** attaches with `--store` or `-d` to whichever tool holds the
+     store, and says so by the store, not by the tool. `--attach` and
+     `--attach mcp` reach the default store's server. Attaching creates no
+     directory: today `--attach --store <name>` makes `<stores>/<name>`
+     through `MercuryPaths.Store`.
+   - The help of all three.
+
+   Tests in `tests/Mercury.Hosting.Tests`: a helper that starts mercury-mcp as a
+   process and speaks MCP on its stdio, as `Mercuryd.cs` does for mercuryd;
+   evidence items 1 to 5; the served stores in short directories under `/tmp`.
+   Mercury.Tests and Mercury.Hosting.Tests with 0 failures on zbook.
+4. **The documents**: the mercuryd Linux runbook, `README.md`, the tutorials
+   `mercury-mcp.md`, `mercury-cli.md`, `federation-and-service.md` and
+   `installation-and-tools.md`, and a note in ADR-065 D6 that this ADR amends
+   it. Where they say "the MCP instance" or port 3030, they mean the default
+   store's server.
+5. **macOS**: CI green on main, the macOS runners included, and a run on omega
+   by sky-omega on the commit, leaving no socket in `TMPDIR` (evidence 5).
+6. **Windows**: evidence 6 on omega-windows by sky-omega, announced first. What
+   it shows decides whether the Windows name stays a limit or changes.
+7. **Release**: version 1.10.0 with its release notes, since the attach socket
+   moves and old and new tools do not find each other's. On Martin's word, the
+   tools are installed on each host after a run on a copy of a live store: the
+   Mercury servers disabled in `/mcp` and mercuryd stopped first, then enabled
+   and started again. elite's mercuryd is stopped and started once (R6).
+8. **Sky's server**, before it first starts: Martin and Sky decide which Codex
+   configuration belongs to Sky alone. On omega every Codex process reads
+   `~/.codex/config.toml`, Rider's included, and a repository's
+   `.codex/config.toml` applies to any Codex in that repository (documented for
+   the app, not measured). Then `mercury-mcp --store sky --port 3040` starts
+   from it: `stores/sky/mercury.log` shows the store opened,
+   `mercury --attach --store sky` reaches it, and sky-omega's `mercury --attach`
+   still reaches `mcp`.
+9. **Completed**, after Martin's review of the work and green CI.
+
 The reviews below refer to earlier versions: the proposal at `52fc70c2` and the
 revision at `636e6a70`. D1–D4 above follow Martin's direction of 2026-12-14 and
 supersede both designs. In the earlier reviews, "role" sometimes refers to
