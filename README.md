@@ -234,9 +234,9 @@ two terms and a pattern constant matches a language tag by case
 
 ### Protocols & surfaces
 
-- **SPARQL Protocol over HTTP** — `mercury` CLI ships with a built-in HTTP endpoint at `http://localhost:3031/sparql`. Standard query/update content negotiation, JSON/XML/CSV/TSV result serialization. Use `SERVICE <http://localhost:3030/sparql>` to federate across local Mercury instances.
+- **SPARQL Protocol over HTTP** — `mercury` CLI ships with a built-in HTTP endpoint at `http://localhost:3031/sparql`. Standard query/update content negotiation, JSON/XML/CSV/TSV result serialization. Use `SERVICE <http://localhost:3030/sparql>`, the default store's server, to federate across local Mercury instances.
 - **W3C Solid Protocol server** (`Mercury.Solid`) — WAC + ACP access control, N3 Patch updates, full HTTP handlers.
-- **Model Context Protocol (MCP)** — `mercury-mcp` exposes Mercury as a Claude semantic-memory tool with persistent store survival across sessions.
+- **Model Context Protocol (MCP)** — `mercury-mcp` exposes Mercury as a Claude semantic-memory tool with persistent store survival across sessions. One server per Cognitive store: `mercury-mcp` serves the default store, and `mercury-mcp --store <name> -p <port>` another individual's, side by side ([ADR-068](docs/adrs/mercury/ADR-068-one-cognitive-store-per-individual-on-a-shared-host.md)).
 
 ### Memory time: Cognitive SPARQL (beyond W3C, **Cognitive profile only**)
 
@@ -281,7 +281,7 @@ Everything below has code in `src/` and tests; Mercury also has benchmarks. Line
 | **Mercury**            | Temporal RDF substrate — 66,873 lines in the core library, BCL-only. SPARQL 1.1 Query + Update + Syntax (every W3C SPARQL 1.1 test it runs passes). RDF parsing/writing for Turtle, TriG, N-Triples, N-Quads, RDF/XML, JSON-LD. Built-in SPARQL HTTP endpoint (`http://localhost:3031/sparql`) with standard content negotiation. Four storage profiles per the no-behavior-flags rule (ADR-029, closed 1.7): Cognitive (bitemporal, versioned), Graph (each fact's states numbered, no time, ADR-064), Reference (one bulk load, then sealed; Wikidata-shaped), Minimal (Graph with one index and no named graphs). Bitemporal extensions for time-travel queries. Zero-GC hot paths. |
 | **Mercury.Solid**      | W3C Solid Protocol server — WAC + ACP access control, N3 Patch updates, full HTTP surface |
 | **Mercury.Pruning**    | Dual-instance pruning with copy-and-switch pattern                                         |
-| **Mercury MCP**        | Claude integration with persistent semantic memory                                         |
+| **Mercury MCP**        | Claude integration with persistent semantic memory, one server per store                   |
 | **Mercury CLI**        | Interactive REPL with persistent store, global tool install                                 |
 | **mercuryd**           | One store served until it is stopped, as a service: SPARQL over HTTP and the REPL at the store's attach socket, for a store shared over the tailnet ([ADR-065](docs/adrs/mercury/ADR-065-mercuryd.md); on Linux a systemd unit, [runbook](docs/operations/runbook-mercuryd-linux.md)) |
 | **DrHook.Engine**      | Runtime observation substrate — BCL + P/Invoke + source-gen COM, 10,233 lines. ICorDebug via per-RID `libdbgshim`; EventPipe for process listing + thread/stack snapshots; `Transport/` publishes the unified debug-state model over a Unix-domain socket (ADR-012 Phase 2). Substrate-independence reached at 1.8.2 (netcoredbg retired). PoC probes 02–66 and 99 dated findings validate each capability, first on macOS/arm64; it has run on Linux since 1.8.13 and on Windows since 1.8.19 ([Platforms](#platforms)). Production-suitability sequenced under [ADR-007](docs/adrs/drhook/ADR-007-teardown-concurrency-test-debug.md) (Accepted). |

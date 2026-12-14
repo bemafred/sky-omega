@@ -30,8 +30,9 @@ Queries can ask when, with the words of Cognitive SPARQL (see [Memory Time](temp
 
 The server also exposes:
 
-- A SPARQL HTTP endpoint at `http://localhost:3030/sparql`
-- A named pipe `mercury-mcp` for CLI attachment
+- A SPARQL HTTP endpoint at `http://localhost:3030/sparql`, the default store's port (`-p` for another)
+- The REPL at its store's attach socket, `<store>/mercury.sock` (`mercury-<store name>` on Windows), for
+  `mercury --attach`
 
 ---
 
@@ -73,6 +74,23 @@ claude mcp add --transport stdio --scope user mercury -- mercury-mcp
 
 After registration, the Mercury tools are available in every Claude Code session,
 regardless of which repository you have open.
+
+### One server per store
+
+A Cognitive store is one individual's memory, and each store has a server of its own
+([ADR-068](../adrs/mercury/ADR-068-one-cognitive-store-per-individual-on-a-shared-host.md)).
+`mercury-mcp` alone serves the default store, `mcp`, on port 3030. Another
+individual's store is named with `--store`, and served on a port of its own, from
+that individual's own MCP client configuration:
+
+```bash
+mercury-mcp --store sky -p 3040
+```
+
+The servers run side by side on one machine: each holds its own store, HTTP port
+and attach socket. A store has one process, so a second server on a store that one
+already holds fails at its start, and so does a server on a port that is in use;
+the server that holds them serves on.
 
 ---
 
@@ -173,10 +191,10 @@ with `MOVE DEFAULT TO <urn:sky-omega:bootstrap>`.
 
 ### Path 2: Manual via CLI attachment
 
-Attach the CLI to the running MCP server and load directly:
+Attach the CLI to the server of the default store and load directly:
 
 ```bash
-mercury -a mcp
+mercury --attach
 ```
 
 Then at the `mcp>` prompt:
@@ -197,7 +215,7 @@ mercury ~/.local/share/SkyOmega/stores/mcp/      # Linux
 ```
 
 Then load as above. Note: the MCP server must not be running when you open
-the store directly, since Mercury uses exclusive file locks. Use `mercury -a mcp`
+the store directly, since Mercury uses exclusive file locks. Use `mercury --attach`
 (Path 2) if the MCP server is already running.
 
 ### Verify the bootstrap loaded
@@ -223,7 +241,8 @@ You should see Mercury, Lucy, James, Mira, and Minerva with their roles.
 
 ## The HTTP Endpoint (3030)
 
-The MCP server exposes a SPARQL HTTP endpoint at `http://localhost:3030/sparql`.
+The MCP server exposes a SPARQL HTTP endpoint at `http://localhost:3030/sparql`
+for the default store, and at the port `-p` gives for another store.
 This runs alongside the MCP protocol on stdin/stdout -- they share the same
 underlying store.
 
@@ -284,18 +303,21 @@ SELECT ?s ?p ?o WHERE {
 
 ---
 
-## CLI Attachment (`mercury -a mcp`)
+## CLI Attachment (`mercury --attach`)
 
-The `--attach` flag connects the Mercury CLI to the running MCP server via
-the named pipe `mercury-mcp`. You get a full REPL against the same store that
-Claude uses.
+The `--attach` flag connects the Mercury CLI to the server of a store, at the
+store's attach socket. You get a full REPL against the same store that Claude
+uses. `mercury --attach`, or `mercury --attach mcp`, reaches the server of the
+default store; `mercury --attach --store <name>` the server of another store.
+mercury names the store it attaches to, not the tool that serves it.
 
 ```bash
-mercury -a mcp
+mercury --attach
 ```
 
 ```
-Attaching to mcp via pipe 'mercury-mcp'...
+Attaching to the server of /home/you/.local/share/SkyOmega/stores/mcp via pipe '/home/you/.local/share/SkyOmega/stores/mcp/mercury.sock'...
+Connected to Mercury MCP (store: /home/you/.local/share/SkyOmega/stores/mcp)
 
 mcp> :stats
 Store Statistics:
@@ -321,8 +343,9 @@ This is useful for:
 - **Loading** data files into the MCP store while Claude is running
 - **Ad-hoc exploration** without going through the MCP tool interface
 
-The MCP server must be running before you attach. If it is not running, you
-will see: `Error: Could not connect to mcp. Is it running?`
+The server must be running before you attach. If it is not running, you
+will see: `Error: Could not connect to the server of <store>. Is it running?`
+Attaching makes no directory: a store that does not exist is not made.
 
 ---
 
@@ -340,7 +363,7 @@ with the time it was memorized, and nothing forgotten. See
 
 ## Store Locations
 
-| Platform | MCP store path |
+| Platform | Default store path (`--store <name>`: `<name>` in place of `mcp`) |
 |----------|----------------|
 | macOS | `~/Library/SkyOmega/stores/mcp/` |
 | Linux | `~/.local/share/SkyOmega/stores/mcp/` |

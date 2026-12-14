@@ -195,6 +195,18 @@ a mutation that undoes what it tests.
    Tests in `tests/Mercury.Tests/Serving`, in place of `DaemonPipeNameTests`:
    a path at the limit binds, and one byte past fails and names the path; the
    Windows name; `mcp`.
+
+   Done on zbook, 2026-12-14, in `aa254868`: `MercuryPorts.StorePipeName`, used
+   by mercuryd at once, so its socket moved to `mercury.sock` in this step. A
+   path too long is refused by .NET where the socket is made, with an
+   `ArgumentOutOfRangeException` that names the path; the attach pipe's hosted
+   service says it as the pipe that cannot be made, as its other failures.
+   `StorePipeNameTests`, and a mercuryd whose socket path is too long fails its
+   start, exits 1 and names the path (evidence 5). The Hosting tests' served
+   stores moved to `ServedStoresDirectory`, `/tmp/mercury-<8 hex>` (a
+   `TempPath` on Windows). Each test fails under a mutation: the old file name,
+   the fallback, no full path, the error not wrapped. Mercury.Tests at
+   `aa254868`: 6648 passed, 0 failed.
 3. **The tools use it** (D2, D3, D4):
    - **mercury-mcp** takes `--store`, and makes its socket with the resolver.
    - **mercuryd** makes its socket with the resolver, so it moves to
@@ -210,11 +222,45 @@ a mutation that undoes what it tests.
    `Mercuryd.cs` and `MercuryCli.cs`, named for what it starts, that starts
    mercury-mcp as a process and speaks MCP on its stdio; evidence items 1 to 5; the served stores in short directories under `/tmp`.
    Mercury.Tests and Mercury.Hosting.Tests with 0 failures on zbook.
+
+   Done on zbook, 2026-12-14, in `db11dd01`:
+   - mercury-mcp says "Ready." once its endpoints have started, as mercuryd
+     does, so a client that waits for it finds its socket and port taken.
+   - `AttachTarget.Named("mcp")` is the server of the default store;
+     `DaemonOf` is `ServerOf`, which says "the server of <store>".
+     `McpPipeName` and `AttachPipeName` are gone.
+   - `MercuryPaths.Store` makes no directory; the process that opens a store
+     makes it. Until then the tests that resolve a store's name made
+     directories in the user's own stores' directory.
+   - `MercuryMcpTests`: evidence 1 (in two runs, each server stopped first),
+     2, 3 and 4. `AttachToAStoresServerTests`, renamed from
+     `AttachToMercurydTests`: evidence 5, with no socket left in the test's
+     `TMPDIR`, and a store that nothing serves, by `--store`, `-d` or the
+     default, said so and not made. On Windows the stores' directory is the
+     user's, so the tests of the default store and of a store by its name are
+     skipped there; evidence 6 is a run of its own.
+   - Each test fails under a mutation: mercury-mcp on the old fixed pipe
+     name; `MercuryPaths.Store` making the directory; `mcp` as the old fixed
+     pipe; a socket that is there refusing the start; the CLI ignoring the
+     store given.
+   - Measured: a clean stop removes the store's socket, and a kill leaves
+     it. `mercury --attach` to a socket left by a kill says "Could not
+     connect to the server of <store>. Is it running?", as when there is
+     none, and the next start replaces it.
+   - Mercury.Hosting.Tests at `db11dd01`: 51 passed, 0 failed. Mercury.Tests:
+     6649 passed, 0 failed, in two runs; a first run had one failure,
+     `ServiceForwardProgressTests.AStoresServiceToItself_CompletesWithAWriteQueued`,
+     the intermittent timeout seen since 2026-11-30, in code this step does
+     not touch.
 4. **The documents**: the mercuryd Linux runbook, `README.md`, the tutorials
    `mercury-mcp.md`, `mercury-cli.md`, `federation-and-service.md` and
    `installation-and-tools.md`, and a note in ADR-065 D6 that this ADR amends
    it. Where they say "the MCP instance" or port 3030, they mean the default
    store's server.
+
+   Done on zbook, 2026-12-14: those documents and `CLAUDE.md`. mercury's
+   notice of a server on port 3030 names the default store's server since
+   `db11dd01`.
 5. **macOS**: CI green on main, the macOS runners included, and a run on omega
    by sky-omega on the commit, leaving no socket in `TMPDIR` (evidence 5).
 6. **Windows**: evidence 6 on omega-windows by sky-omega, announced first. What

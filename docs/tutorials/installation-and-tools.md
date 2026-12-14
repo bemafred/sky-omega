@@ -17,7 +17,7 @@ Mercury ships five .NET global tools:
 | Command | Package ID | Description |
 |---------|------------|-------------|
 | `mercury` | `SkyOmega.Mercury.Cli` | Interactive SPARQL REPL with persistent store and HTTP endpoint |
-| `mercury-mcp` | `SkyOmega.Mercury.Mcp` | MCP server for Claude with persistent store |
+| `mercury-mcp` | `SkyOmega.Mercury.Mcp` | MCP server for Claude with persistent store: the default store, or `--store <name>` |
 | `mercuryd` | `SkyOmega.Mercury.Daemon` | One store served until it is stopped, as a service ([runbook](../operations/runbook-mercuryd-linux.md)) |
 | `mercury-sparql` | `SkyOmega.Mercury.Cli.Sparql` | Batch SPARQL query tool for scripting |
 | `mercury-turtle` | `SkyOmega.Mercury.Cli.Turtle` | Turtle validation, conversion, benchmarking |
@@ -143,7 +143,7 @@ Tools that expose HTTP endpoints use these default ports:
 
 | Tool | Default port | Endpoint |
 |------|-------------|----------|
-| `mercury-mcp` | 3030 | `http://localhost:3030/sparql` |
+| `mercury-mcp` | 3030, the default store's; another store's server takes its own with `-p` | `http://localhost:3030/sparql` |
 | `mercury` | 3031 | `http://localhost:3031/sparql` |
 | `mercuryd` | 3032 | `http://localhost:3032/sparql`, or each `--listen` address |
 
@@ -153,12 +153,18 @@ Override the port with `--port` (or `-p`):
 mercury -p 8080
 ```
 
-What `mercury --attach` attaches to:
+What `mercury --attach` attaches to is the server of a store, mercury-mcp or mercuryd, at the store's attach socket:
+`<store>/mercury.sock` on Linux and macOS, the pipe `mercury-<store name>` on Windows
+([ADR-068](../adrs/mercury/ADR-068-one-cognitive-store-per-individual-on-a-shared-host.md) D3).
 
-| Tool | Pipe or socket |
+| Command | Attaches to |
 |------|-----------|
-| `mercury-mcp` | `mercury-mcp` |
-| `mercuryd` | `<store>/mercuryd.sock` on Linux and macOS, `mercury-<store name>` on Windows: `mercury --attach --store <name>` |
+| `mercury --attach`, `mercury --attach mcp` | the server of the default store, `<stores>/mcp/` |
+| `mercury --attach --store <name>` | the server of `<stores>/<name>/` |
+| `mercury --attach -d <path>` | the server of the store at `<path>` |
+
+A socket's path is at most 107 bytes on Linux and 103 on macOS: a server whose
+socket path would be longer fails at its start, and says the path.
 
 ---
 

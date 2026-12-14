@@ -93,7 +93,7 @@ dotnet tool install -g SkyOmega.Mercury.Mcp --add-source ./nupkg
 | Command | Description |
 |---------|-------------|
 | `mercury` | SPARQL CLI with persistent store at `<stores>/cli/` |
-| `mercury-mcp` | MCP server for Claude with persistent store at `<stores>/mcp/` |
+| `mercury-mcp` | MCP server for Claude with persistent store at `<stores>/mcp/`, or `--store <name>` for another individual's store, on a port of its own ([ADR-068](docs/adrs/mercury/ADR-068-one-cognitive-store-per-individual-on-a-shared-host.md)); `mercury --attach` reaches the default store's server, `--attach --store <name>` another's |
 | `mercuryd` | One store served until it is stopped, as a service: SPARQL over HTTP on port 3032 and the REPL at the store's attach socket ([ADR-065](docs/adrs/mercury/ADR-065-mercuryd.md)); `mercury --attach --store <name>` attaches to it. On Linux it runs as a systemd unit ([runbook](docs/operations/runbook-mercuryd-linux.md)) |
 | `mercury-sparql` | SPARQL query engine demo |
 | `mercury-turtle` | Turtle parser demo |
@@ -279,7 +279,7 @@ SkyOmega.sln
 │   │   ├── Sparql/          # SPARQL parser, executor, protocol tests
 │   │   ├── Storage/         # Storage layer tests (QuadStore, AtomStore, WAL)
 │   │   └── W3C/             # W3C conformance test suites
-│   ├── Mercury.Hosting.Tests/ # Mercury.Hosting tests (a store served on the Generic Host, closed when the host stops; mercuryd run as a process, and mercury attached to it)
+│   ├── Mercury.Hosting.Tests/ # Mercury.Hosting tests (a store served on the Generic Host, closed when the host stops; mercuryd and mercury-mcp run as processes, and mercury attached to them)
 │   ├── Mercury.Solid.Tests/ # Mercury Solid protocol tests
 │   ├── SkyOmega.Bcl.Tests/  # SkyOmega.Bcl xUnit tests
 │   ├── Minerva.Tests/       # (placeholder dir, no csproj yet)

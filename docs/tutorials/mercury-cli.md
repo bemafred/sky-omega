@@ -57,8 +57,8 @@ Options:
   -d, --data <path>        Path to data directory
   -p, --port <port>        HTTP port (default: 3031)
   --no-http                Disable HTTP endpoint
-  -a, --attach [pipe]      Attach to a running instance: mcp (the default) or a pipe, or with
-                           --store or -d the mercuryd that serves that store
+  -a, --attach [pipe]      Attach to the server of a store: with --store or -d that store's,
+                           mercury-mcp or mercuryd; else the default store's (mcp), or a pipe
 ```
 
 ---
@@ -341,7 +341,7 @@ cli> SELECT ?s ?p ?o WHERE {
       -> } LIMIT 5
 ```
 
-Mercury automatically detects a running MCP instance and prints a hint at
+Mercury detects a server of the default store on port 3030 and prints a hint at
 startup.
 
 ---
@@ -439,26 +439,26 @@ mercury --no-http
 
 ---
 
-## Attaching to MCP
+## Attaching to a Store's Server
 
-The `--attach` flag connects the CLI REPL to a running Mercury instance via a
-named pipe. This lets you inspect and query the store that Claude (or another
-MCP client) is using.
+The `--attach` flag connects the CLI REPL to the server of a store, at the
+store's attach socket: `<store>/mercury.sock` on Linux and macOS, the pipe
+`mercury-<store name>` on Windows
+([ADR-068](../adrs/mercury/ADR-068-one-cognitive-store-per-individual-on-a-shared-host.md) D3).
+One process holds a store, mercury-mcp or mercuryd, and mercury names the store
+it attaches to, not the tool. This lets you inspect and query the store that
+Claude (or another MCP client) is using. The store is not opened, and attaching
+makes no directory.
 
-### Attach to the MCP server
-
-```bash
-mercury -a mcp
-```
-
-This connects to the named pipe `mercury-mcp`. You get a full REPL session
-against the MCP store -- the same data that Claude reads and writes.
-
-The short form `mercury -a` defaults to `mcp`:
+### Attach to the default store's server
 
 ```bash
-mercury -a
+mercury --attach
 ```
+
+This connects to the server of the default store, `mcp`: the store Claude reads
+and writes through mercury-mcp. `mercury --attach mcp` and `mercury -a` are the
+same.
 
 ### Custom pipe name
 
@@ -468,13 +468,14 @@ You can pass any pipe name directly:
 mercury -a my-custom-pipe
 ```
 
-### Attach to a store's mercuryd
+### Attach to another store's server
 
-With a store given, `--attach` attaches to the mercuryd that serves it, at the store's attach socket
-([ADR-065](../adrs/mercury/ADR-065-mercuryd.md) D7). The store is not opened:
+With a store given, by `--store` or `-d`, `--attach` attaches to the server of that
+store, mercury-mcp or mercuryd ([ADR-065](../adrs/mercury/ADR-065-mercuryd.md) D7):
 
 ```bash
-mercury --attach --store shared
+mercury --attach --store sky
+mercury --attach -d /path/to/store
 ssh -t elite mercury --attach --store shared   # from another machine, over the tailnet
 ```
 
@@ -489,8 +490,9 @@ particularly useful for:
 - Running ad-hoc queries against MCP data without restarting Claude
 
 ```bash
-$ mercury -a mcp
-Attaching to mcp via pipe 'mercury-mcp'...
+$ mercury --attach
+Attaching to the server of /home/you/.local/share/SkyOmega/stores/mcp via pipe '/home/you/.local/share/SkyOmega/stores/mcp/mercury.sock'...
+Connected to Mercury MCP (store: /home/you/.local/share/SkyOmega/stores/mcp)
 
 mcp> :stats
 Store Statistics:
@@ -501,8 +503,8 @@ Store Statistics:
 mcp> SELECT ?s ?p ?o WHERE { ?s ?p ?o } LIMIT 5
 ```
 
-> **Note:** The MCP server must be running before you attach. If it is not
-> running, you will see: `Error: Could not connect to mcp. Is it running?`
+> **Note:** The store's server must be running before you attach. If it is not
+> running, you will see: `Error: Could not connect to the server of <store>. Is it running?`
 
 For details on setting up the MCP server, see
 [Mercury MCP Server](mercury-mcp.md).

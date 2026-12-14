@@ -83,6 +83,10 @@ sudo systemctl stop mercuryd
 sudo systemctl start mercuryd
 ```
 
+From 1.10.0 the attach socket is `<store>/mercury.sock`, the same for mercury-mcp and mercuryd (ADR-068 D3); before
+it, mercuryd's was `mercuryd.sock`. `mercury --attach` looks for the socket of its own version: `install-tools.sh`
+upgrades it with mercuryd.
+
 Stop it before `mercury` opens the store to load, rebuild or convert: a store has one process.
 
 ## What it looks like
@@ -103,4 +107,5 @@ on a transient user unit (`systemd-run --user`) and a store of its own:
   started it again every 5 seconds: 2 restarts in 13 seconds, the unit `activating` throughout.
 - **The attach socket:** the store's log says where it is. On that scratch store the path was longer than a socket
   path may be, so it was `mercury-store` in the temporary directory (ADR-065 D6); on elite it is
-  `~/.local/share/SkyOmega/stores/shared/mercuryd.sock`.
+  `~/.local/share/SkyOmega/stores/shared/mercuryd.sock`. From 1.10.0 (ADR-068 D3) it is `<store>/mercury.sock`,
+  on elite `~/.local/share/SkyOmega/stores/shared/mercury.sock`, and a path too long fails the start, naming it.

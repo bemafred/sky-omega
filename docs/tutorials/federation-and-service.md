@@ -2,7 +2,7 @@
 
 Mercury supports querying across multiple instances using SPARQL SERVICE
 clauses. The CLI and MCP server run as separate instances with separate stores,
-and you can query one from the other -- or connect directly via named pipes.
+and you can query one from the other -- or attach to a store's server directly.
 
 > **Prerequisites:** Mercury tools installed with at least the CLI working.
 > See [Getting Started](getting-started.md) for setup. Familiarity with
@@ -15,14 +15,21 @@ and you can query one from the other -- or connect directly via named pipes.
 
 Mercury can run multiple instances simultaneously, each with its own store:
 
-| Instance | Default port | Store path | Pipe name |
+| Instance | Default port | Store path | Attach socket |
 |----------|-------------|------------|-----------|
 | `mercury` (CLI) | 3031 | `<stores>/cli/` | none |
-| `mercury-mcp` (MCP) | 3030 | `<stores>/mcp/` | `mercury-mcp` |
-| `mercuryd` | 3032 | the store it is given | `<store>/mercuryd.sock` (`mercury-<store name>` on Windows) |
+| `mercury-mcp` (MCP) | 3030 | `<stores>/mcp/`, or `--store <name>` | `<store>/mercury.sock` |
+| `mercuryd` | 3032 | the store it is given | `<store>/mercury.sock` |
 
 Each instance exposes a SPARQL HTTP endpoint. This means any instance can
 query any other instance using the SPARQL SERVICE clause.
+
+A server's attach socket is its store's: `<store>/mercury.sock` on Linux and
+macOS, the pipe `mercury-<store name>` on Windows, whichever tool serves the
+store ([ADR-068](../adrs/mercury/ADR-068-one-cognitive-store-per-individual-on-a-shared-host.md) D3).
+Each Cognitive store has a server of its own: a second mercury-mcp serves
+another store with `--store <name>` on a port of its own, `-p`. Port 3030 is the
+default store's server.
 
 `<stores>` is the per-platform store directory: `~/Library/SkyOmega/stores/` on
 macOS, `~/.local/share/SkyOmega/stores/` on Linux, `%LOCALAPPDATA%\SkyOmega\stores\`
@@ -88,14 +95,14 @@ With SILENT, the query returns local results even if the MCP endpoint is down.
 
 ## Auto-Detection
 
-When the CLI starts, it checks whether the MCP instance is running. If it
-detects an active MCP endpoint, it prints a hint:
+When the CLI starts, it checks whether the default store's server answers on
+port 3030. If it does, it prints a hint:
 
 ```
-MCP instance detected - SERVICE <http://localhost:3030/sparql>
+The default store's server detected - SERVICE <http://localhost:3030/sparql>
 ```
 
-This tells you the MCP store is available for federated queries without
+This tells you the default store is available for federated queries without
 needing to look up the port.
 
 ---
@@ -103,20 +110,20 @@ needing to look up the port.
 ## Pipe Attachment
 
 SERVICE queries go through HTTP, which works but adds network overhead. For
-direct access to another instance's store, use pipe attachment.
+direct access to another instance's store, attach to the store's server.
 
-### Attach to MCP
+### Attach to the default store's server
 
 ```bash
-mercury -a mcp
+mercury --attach
 ```
 
-This connects to the MCP server's named pipe (`mercury-mcp`) and gives you
-a full REPL session against the MCP store -- the same data that Claude reads
-and writes.
+This connects to the attach socket of the default store, `mcp`, and gives you
+a full REPL session against it -- the same data that Claude reads and writes.
 
 ```
-Attaching to mcp via pipe 'mercury-mcp'...
+Attaching to the server of /home/you/.local/share/SkyOmega/stores/mcp via pipe '/home/you/.local/share/SkyOmega/stores/mcp/mercury.sock'...
+Connected to Mercury MCP (store: /home/you/.local/share/SkyOmega/stores/mcp)
 
 mcp> :stats
 Store Statistics:
@@ -127,11 +134,16 @@ Store Statistics:
 mcp> SELECT ?s ?p ?o WHERE { ?s ?p ?o } LIMIT 5
 ```
 
-The short form `mercury -a` defaults to `mcp`:
+`mercury -a` and `mercury --attach mcp` are the same.
+
+### Attach to another store's server
 
 ```bash
-mercury -a
+mercury --attach --store sky
 ```
+
+This reaches the server of that store, whichever tool serves it, mercury-mcp or
+mercuryd.
 
 ### Custom pipe name
 
@@ -163,7 +175,7 @@ The typical workflow with CLI and MCP running side by side:
    conversations
 2. The developer attaches from the CLI to inspect what Claude has stored:
    ```bash
-   mercury -a mcp
+   mercury --attach
    ```
 3. The developer runs queries to review, correct, or extend the knowledge:
    ```sparql

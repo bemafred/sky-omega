@@ -210,6 +210,12 @@ memory, with one writer. The profile is not this ADR's decision: mercuryd serves
   user named in the service's install.
 - Over it runs the REPL mercury-mcp's pipe gives today (`ReplSession`).
 
+> **Amended by [ADR-068](ADR-068-one-cognitive-store-per-individual-on-a-shared-host.md) D3 (2026-12-14).** The
+> socket is `<store>/mercury.sock`, the same for whichever tool serves the store, mercury-mcp or mercuryd. There is
+> no fallback to the temporary directory: a path longer than a socket's address holds (107 bytes on Linux, 103 on
+> macOS) fails the start, naming the path. `mercury --attach` with a store attaches to the store's server, whichever
+> tool it is.
+
 ### D7. The CLI attaches to a store — Accepted
 
 - `mercury --attach --store <name>` (or `-d <path>`) finds the socket from the store. `mercury --attach`, which is
