@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using SkyOmega.Mercury.Abstractions;
 using SkyOmega.Mercury.Runtime.IO;
 using Xunit;
@@ -113,15 +114,24 @@ public class PipeClientTests
         limit.CancelAfter(TimeSpan.FromSeconds(60));
         var ct = limit.Token;
         var pipeName = $"mt-{Guid.NewGuid():N}"[..16];
+        var clock = Stopwatch.StartNew();
+        var asked = 0;
+        var lastAsked = 0L;
         using var server = new PipeServer(
             pipeName,
             () => new ReplSession(
-                _ => new QueryResult
+                _ =>
                 {
-                    Success = true,
-                    Kind = ExecutionResultKind.Select,
-                    Variables = ["v"],
-                    Rows = [.. Enumerable.Range(0, 300).Select(row => new Dictionary<string, string> { ["v"] = $"<urn:row-{row}>" })],
+                    // The session asks for a line's answer when it has read the line: how far the server got, and when.
+                    Interlocked.Increment(ref asked);
+                    Interlocked.Exchange(ref lastAsked, clock.ElapsedMilliseconds);
+                    return new QueryResult
+                    {
+                        Success = true,
+                        Kind = ExecutionResultKind.Select,
+                        Variables = ["v"],
+                        Rows = [.. Enumerable.Range(0, 300).Select(row => new Dictionary<string, string> { ["v"] = $"<urn:row-{row}>" })],
+                    };
                 },
                 _ => throw new InvalidOperationException("no update in this test"),
                 () => throw new InvalidOperationException("no statistics in this test"),
@@ -134,7 +144,20 @@ public class PipeClientTests
         var line = $"SELECT ?v WHERE {{ ?v ?p \"{new string('x', 1000)}\" }}";
         var input = string.Concat(Enumerable.Repeat(line + "\n", 400));
 
-        await client.RunInteractiveAsync(new StringReader(input), output, ct).WaitAsync(TimeSpan.FromSeconds(60), ct);
+        try
+        {
+            await client.RunInteractiveAsync(new StringReader(input), output, ct).WaitAsync(TimeSpan.FromSeconds(60), ct);
+        }
+        catch (Exception e) when (e is OperationCanceledException or TimeoutException)
+        {
+            // It ran out of its 60 s once, on CI's Windows x64 (run 49570972254), with the client still writing its
+            // input. The server answers each line before it reads the next, so how many lines it had been asked for and
+            // when it was last asked tell a session that had stopped from one still going, slowly.
+            Assert.Fail($"The session did not end in 60 s ({e.GetType().Name}). The server was asked for " +
+                        $"{Volatile.Read(ref asked)} of the 400 lines, the last at {Interlocked.Read(ref lastAsked)} ms; " +
+                        $"at {clock.ElapsedMilliseconds} ms, {ThreadPool.ThreadCount} pool threads for " +
+                        $"{Environment.ProcessorCount} processors, {ThreadPool.PendingWorkItemCount} work items queued.");
+        }
 
         var lines = output.ToString().Split(Environment.NewLine);
         Assert.Equal(400, lines.Count(answer => answer.StartsWith("300 rows (", StringComparison.Ordinal)));
