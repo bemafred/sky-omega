@@ -58,9 +58,9 @@ public sealed class EngineSteppingSession : IDisposable
 
     // Per-id discriminator so the by-ID remove tool can dispatch to the right substrate path
     // (source/function breakpoints share the substrate's _breakpoints registry and RemoveBreakpoint;
-    // exception filters live in _exceptionFilters and use RemoveExceptionFilter). Substrate assigns
-    // separate id sequences for the two kinds, so an id alone is ambiguous — the MCP layer carries
-    // the kind. ADR-010 Increment 6 deliverable 3.
+    // exception filters live in _exceptionFilters and use RemoveExceptionFilter). The substrate numbers every kind
+    // from one sequence, so an id names one breakpoint. ADR-010 Increment 6 deliverable 3. Until 2026-12-15 exception
+    // filters had a sequence of their own, and this map, keyed by the bare id, mixed the kinds (DrHook audit, item 4).
     private enum BreakpointKind { Source, Function, Exception }
     private readonly Dictionary<int, BreakpointKind> _breakpointKinds = new();
 

@@ -78,6 +78,52 @@ public sealed class LaunchBreakpointRemovableTest
         }
     }
 
+    // DrHook audit 2026-12-15, item 4: exception breakpoints were numbered from a sequence of their own, so the launch's
+    // breakpoint and the first exception breakpoint were both id 1. The session keys its records by id, so the later
+    // one's kind replaced the earlier one's: drhook_break_remove 1 removed the exception breakpoint, and the source
+    // breakpoint could no longer be removed by its id. Now one sequence numbers every kind.
+    [TestMethod]
+    public async Task TheLaunchBreakpoint_AndAnExceptionBreakpoint_HaveIdsOfTheirOwn_AndEachIsRemovedAlone()
+    {
+        string targetDll = IntegrationTargetPaths.SnapshotTargetDll();
+        Assert.IsTrue(File.Exists(targetDll), $"Snapshot target DLL not found at {targetDll} — build dependency missing?");
+        string source = IntegrationTargetPaths.SnapshotTargetSource();
+        int markerLine = FindMarker(source, MarkerToken);
+        Assert.IsTrue(markerLine > 0, $"'{MarkerToken}' marker not found in the snapshot target source.");
+
+        using var session = new EngineSteppingSession(new CompositeEventSink());
+        int pid = 0;
+        try
+        {
+            string launch = await session.LaunchAsync(
+                IntegrationTargetPaths.DotnetHost(), new[] { "exec", targetDll }, cwd: null,
+                source, markerLine, hypothesis: "launch sets the initial breakpoint",
+                env: null, CancellationToken.None);
+            using (JsonDocument launchDoc = JsonDocument.Parse(launch))
+                if (launchDoc.RootElement.TryGetProperty("pid", out JsonElement p)) pid = p.GetInt32();
+            int sourceId = FirstSourceBreakpointId(session.ListBreakpoints());
+            Assert.AreNotEqual(0, sourceId, "ListBreakpoints showed no source breakpoint after launch.");
+
+            string armed = await session.SetExceptionBreakpointAsync("*", phase: null, condition: null, hitCount: null, logMessage: null, suspend: null, CancellationToken.None);
+            int exceptionId;
+            using (JsonDocument armedDoc = JsonDocument.Parse(armed))
+                exceptionId = armedDoc.RootElement.GetProperty("id").GetInt32();
+            Assert.AreNotEqual(sourceId, exceptionId, $"The exception breakpoint has an id of its own: {armed}");
+
+            string removed = await session.RemoveByIdAsync(sourceId, CancellationToken.None);
+            StringAssert.Contains(removed, "\"removed\"", $"The launch's breakpoint is removed by its id: {removed}");
+            string listed = session.ListBreakpoints();
+            using JsonDocument listDoc = JsonDocument.Parse(listed);
+            Assert.AreEqual(0, listDoc.RootElement.GetProperty("source").GetArrayLength(), $"The source breakpoint is gone: {listed}");
+            Assert.AreEqual(1, listDoc.RootElement.GetProperty("exception").GetArrayLength(), $"The exception breakpoint stays: {listed}");
+        }
+        finally
+        {
+            try { session.Dispose(); } catch { /* idempotent */ }
+            if (pid != 0) { try { Process.GetProcessById(pid).Kill(entireProcessTree: true); } catch { /* already gone */ } }
+        }
+    }
+
     private static int FirstSourceBreakpointId(string listJson)
     {
         using JsonDocument doc = JsonDocument.Parse(listJson);

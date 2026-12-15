@@ -129,6 +129,9 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
         public int HitCount { get; set; }
     }
     private readonly List<BreakpointEntry> _breakpoints = new();
+    // One id sequence for every breakpoint the session arms: line, function, pending, and exception filter. Until
+    // 2026-12-15 exception filters had a sequence of their own, so the launch's breakpoint and the first exception
+    // breakpoint were both id 1, and drhook-mcp, which keys its records by id, mixed them (DrHook audit, item 4).
     private int _nextBreakpointId;
 
     // Pending line breakpoints whose module is not yet loaded — bound by TryBindPending when the
@@ -141,7 +144,6 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     // Armed exception filters: consulted by WaitForStop on Exception stops. No native resources to
     // release; purely consumer-side state.
     private readonly List<ExceptionFilterInfo> _exceptionFilters = new();
-    private int _nextExceptionFilterId;
 
     // Substrate-internal per-filter state — Policy + HitCount. Kept parallel to _exceptionFilters
     // (rather than extending the public ExceptionFilterInfo record) because Policy/HitCount are
@@ -2359,7 +2361,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     public int ArmExceptionFilter(string typeName, ExceptionStopKind phaseFilter = ExceptionStopKind.None, BreakpointPolicy? policy = null)
     {
         ArgumentNullException.ThrowIfNull(typeName);
-        int id = ++_nextExceptionFilterId;
+        int id = ++_nextBreakpointId; // the breakpoints' sequence: an id names one breakpoint of any kind
         _exceptionFilters.Add(new ExceptionFilterInfo(id, typeName, phaseFilter));
         _exceptionFilterState[id] = new ExceptionFilterState { Policy = policy }; // every filter keeps a hit count
         return id;
