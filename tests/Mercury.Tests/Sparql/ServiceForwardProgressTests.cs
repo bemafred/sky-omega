@@ -445,23 +445,55 @@ public sealed class ServiceForwardProgressTests : IDisposable
             server => server.Start(), out var port);
         _closeLast.Add(server);
         using var gate = new GatedSparqlEndpoint();
+        var clock = Stopwatch.StartNew();
         var query = Task.Run(() => SparqlEngine.Query(store,
             $"SELECT * WHERE {{ SERVICE <{gate.Url}> {{ ?gate ?gp ?go }} " +
             $"SERVICE <http://localhost:{port}/sparql> {{ ?s ?p ?o }} }}"), ct);
-        Task? close = null;
+        Task<TimeSpan>? close = null;
         try
         {
             await gate.Asked.WaitAsync(Progress, ct);
 
-            // The pool's close waits for the query, through its store's close.
-            close = Task.Run(pool.Dispose, ct);
+            // The pool's close waits for the query, through its store's close. It gives the time it ended at.
+            var owed = store.SessionMutated;
+            close = Task.Run(() =>
+            {
+                pool.Dispose();
+                return clock.Elapsed;
+            }, ct);
             Assert.True(SpinWait.SpinUntil(() => store.WritesWaiting == 1, Progress));
 
             // The query's SERVICE to the pool's endpoint finds the pool closed, the query fails, and the pool closes.
             gate.Open();
             var result = await query.WaitAsync(Progress, ct);
+            var queryEnded = clock.Elapsed;
             Assert.False(result.Success);
-            await close.WaitAsync(Progress, ct);
+            try
+            {
+                await close.WaitAsync(Progress, ct);
+            }
+            catch (TimeoutException)
+            {
+                // It timed out here once, on CI's macOS x64 (run 49529282459): the query had ended, and the close ended
+                // more than 10 s after it, though before the test unwound. What the close had left: to wake and enter
+                // the store's lock, which it waits for outside the lock (WritesWaiting); the checkpoint the store owes
+                // for its write, after which SessionMutated is false; and the closes of the store's files and the
+                // pool's. So this says which of these it was in, how the thread pool stood, and when the close ended,
+                // as its own thread saw it. The query's end is when this test saw it, so under load it is late too.
+                var timedOut = clock.Elapsed.TotalMilliseconds;
+                var at = store.WritesWaiting == 1 ? "waiting for the store's lock"
+                    : store.SessionMutated ? "holding the store's lock, its checkpoint not ended"
+                    : "past the store's lock and checkpoint, closing the store's files or the pool's";
+                var threads = $"{ThreadPool.ThreadCount} pool threads for {Environment.ProcessorCount} processors, " +
+                              $"{ThreadPool.PendingWorkItemCount} work items queued";
+                await Task.WhenAny(close, Task.Delay(Unwound, ct));
+                var ended = !close.IsCompleted ? "had not ended"
+                    : close.IsCompletedSuccessfully ? $"ended at {(await close).TotalMilliseconds:F0} ms"
+                    : $"ended {close.Status}";
+                Assert.Fail($"The pool's close did not end in {Progress.TotalSeconds} s after the query ended, at " +
+                            $"{queryEnded.TotalMilliseconds:F0} ms; the store {(owed ? "owed a" : "owed no")} checkpoint. " +
+                            $"At {timedOut:F0} ms the close was {at}; {threads}; and it {ended}.");
+            }
         }
         finally
         {
