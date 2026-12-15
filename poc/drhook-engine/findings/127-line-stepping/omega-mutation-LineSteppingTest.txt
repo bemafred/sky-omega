@@ -1,0 +1,15 @@
+Excerpt of `dotnet test --project tests/DrHook.Engine.IntegrationTests --no-build --filter "FullyQualifiedName~LineSteppingTest"`
+in ~/diag/probe126 at c905141 (a commit of that clone only: src/DrHook.Engine of 5b0c06b under 74d614a's tests),
+filtered to its failed/assert/total lines:
+
+failed AStepOver_RunsToTheNextLine_AndFromAMethodsLastLineToItsCaller (597ms)
+  Assertion failed. Expected strings to be equal.
+  Assert.AreEqual(where, session.GetStackFrames()[0])
+failed AStepInto_PassesOverTheFrameworkCall_ToTheUsersMethod_AndAStepOutReturns (613ms)
+  Assertion failed. Expected strings to be equal.
+  Assert.AreEqual($"Worker.Scan @ Program.cs:{scanSignature + 1}", session.GetStackFrames()[0])
+failed AStepOver_PassesOverTheLoopsHiddenCode (624ms)
+  Assertion failed. Expected strings to be equal.
+  Assert.AreEqual(where, session.GetStackFrames()[0])
+  total: 3
+  succeeded: 0

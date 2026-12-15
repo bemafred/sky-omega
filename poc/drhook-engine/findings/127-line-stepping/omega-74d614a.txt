@@ -1,0 +1,23 @@
+platform: macOS 27.0.1 Arm64, .NET 10.0.9
+target: /Users/bemafred/diag/probe126/tests/DrHook.Engine.IntegrationTargets.Snapshot/bin/Debug/net10.0/DrHookSnapshotTarget.dll; breakpoint at Program.cs:89
+hold: EntryModuleLoaded
+first: Breakpoint at Worker.Compute @ Program.cs:89  <  Program.<Main>$ @ Program.cs:73
+over  Step           2 ms  Worker.Compute @ Program.cs:90  <  Program.<Main>$ @ Program.cs:73
+over  Step           0 ms  Worker.Compute @ Program.cs:91  <  Program.<Main>$ @ Program.cs:73
+over  Step           0 ms  Worker.Compute @ Program.cs:92  <  Program.<Main>$ @ Program.cs:73
+over  Step           0 ms  Program.<Main>$ @ Program.cs:73
+over  Step           0 ms  Program.<Main>$ @ Program.cs:74
+into  Step           1 ms  Worker.Scan @ Program.cs:98  <  Program.<Main>$ @ Program.cs:74
+over  Step           0 ms  Worker.Scan @ Program.cs:99  <  Program.<Main>$ @ Program.cs:74
+over  Step           1 ms  Worker.Scan @ Program.cs:100  <  Program.<Main>$ @ Program.cs:74
+over  Step           0 ms  Program.<Main>$ @ Program.cs:74
+over  Step           0 ms  Program.<Main>$ @ Program.cs:75
+over  Step          60 ms  Program.<Main>$ @ Program.cs:76
+over  Step           0 ms  Program.<Main>$ @ Program.cs:71
+over  Step           0 ms  Program.<Main>$ @ Program.cs:71
+over  Step           0 ms  Program.<Main>$ @ Program.cs:72
+over  Step           0 ms  Program.<Main>$ @ Program.cs:73
+over  Step           1 ms  Program.<Main>$ @ Program.cs:74
+into  Step           1 ms  Worker.Scan @ Program.cs:98  <  Program.<Main>$ @ Program.cs:74
+out   Step           1 ms  Program.<Main>$ @ Program.cs:74
+RESULT(0): every step stopped; compare the lines with the hypothesis
