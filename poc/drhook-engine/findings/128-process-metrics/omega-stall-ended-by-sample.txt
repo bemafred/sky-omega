@@ -1,0 +1,74 @@
+platform: macOS 27.0.1 Arm64, .NET 10.0.9, 18 cores
+target: /Users/bemafred/Library/Application Support/dotnet/runfile/128-process-metrics-target-946e9f53372ccf9e10fc1abb05c98aeac47d9a06f6d250757b1db277563195c9/bin/debug/128-process-metrics-target.dll; breakpoint at 128-process-metrics-target.cs:30; 5 stops
+target pid: 81489
+  event at 1056 ms: CreateProcess
+  event at 1057 ms: CreateAppDomain
+  event at 1067 ms: LoadAssembly
+  event at 1067 ms: LoadModule
+  event at 1071 ms: NameChange
+  event at 1072 ms: CreateThread
+  event at 1075 ms: LoadAssembly
+  event at 1075 ms: LoadModule
+hold: EntryModuleLoaded
+  event at 1079 ms: LoadAssembly
+  event at 1079 ms: LoadModule
+  event at 1081 ms: LoadAssembly
+  event at 1081 ms: LoadModule
+  event at 1082 ms: LoadAssembly
+  event at 1082 ms: LoadModule
+  event at 1083 ms: LoadAssembly
+  event at 1083 ms: LoadModule
+  event at 1083 ms: LoadAssembly
+  event at 1083 ms: LoadModule
+  event at 1084 ms: LoadAssembly
+  event at 1084 ms: LoadModule
+  event at 1085 ms: CreateThread
+  event at 1085 ms: NameChange
+  event at 1117 ms: CreateThread
+  event at 1147 ms: NameChange
+  event at 1178 ms: CreateThread
+  event at 1209 ms: LoadAssembly
+  event at 1209 ms: LoadModule
+  event at 1233 ms: LoadAssembly
+  event at 1233 ms: LoadModule
+stop 1, beat 1:
+  Process, from outside, 3 ms: working set 54.8 MB, private 0.0 MB, virtual 478642.2 MB, 12 threads
+  the target's own:      working set 53.7 MB, GC.GetTotalMemory 16.1 MB, collections 1/1/1, 12 threads
+  the spinning thread's count: 7787902; no evals
+stall: no stop within 5 s of the resume at 1300 ms; waiting up to 40 s more
+  event at 6374 ms: CreateThread
+  event at 6404 ms: ExitThread
+  event at 6434 ms: NameChange
+stall: Breakpoint at 6465 ms, 5165 ms after the resume
+stop 2, beat 2:
+  Process, from outside, 0 ms: working set 74.4 MB, private 0.0 MB, virtual 478646.9 MB, 13 threads
+  the target's own:      working set 74.2 MB, GC.GetTotalMemory 32.1 MB, collections 2/1/1, 12 threads
+  the spinning thread's count: 52539050; no evals
+  event at 6529 ms: CreateThread
+  event at 6560 ms: NameChange
+stop 3, beat 3:
+  Process, from outside, 0 ms: working set 90.5 MB, private 0.0 MB, virtual 478648.5 MB, 14 threads
+  the target's own:      working set 90.5 MB, GC.GetTotalMemory 48.1 MB, collections 4/2/2, 14 threads
+  the spinning thread's count: 111320300; no evals
+  event at 6623 ms: CreateThread
+  event at 6624 ms: NameChange
+stop 4, beat 4:
+  Process, from outside, 0 ms: working set 106.5 MB, private 0.0 MB, virtual 478650.0 MB, 15 threads
+  the target's own:      working set 106.5 MB, GC.GetTotalMemory 64.1 MB, collections 5/2/2, 15 threads
+  the spinning thread's count: 176230663; no evals
+  event at 6688 ms: CreateThread
+  event at 6688 ms: NameChange
+stop 5, beat 5:
+  Process, from outside, 0 ms: working set 122.6 MB, private 0.0 MB, virtual 478651.6 MB, 16 threads
+  the target's own:      working set 122.5 MB, GC.GetTotalMemory 80.1 MB, collections 6/2/2, 16 threads
+  the spinning thread's count: 241587368; no evals
+  event at 6753 ms: CreateThread
+  event at 6754 ms: NameChange
+  event at 6754 ms: LoadAssembly
+  event at 6754 ms: LoadModule
+  event at 6755 ms: LoadAssembly
+  event at 6755 ms: LoadModule
+pause: Pause
+  Process, from outside: working set 155.3 MB, private 0.0 MB, 18 threads
+  func-eval at the Pause stop threw NullReferenceException: Object reference not set to an instance of an object.
+RESULT(0): every read completed, and every completed count matched the target's own

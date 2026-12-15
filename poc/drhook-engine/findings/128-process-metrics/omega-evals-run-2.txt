@@ -1,0 +1,28 @@
+platform: macOS 27.0.1 Arm64, .NET 10.0.9, 18 cores
+target: /Users/bemafred/Library/Application Support/dotnet/runfile/128-process-metrics-target-946e9f53372ccf9e10fc1abb05c98aeac47d9a06f6d250757b1db277563195c9/bin/debug/128-process-metrics-target.dll; breakpoint at 128-process-metrics-target.cs:30; 4 stops
+target pid: 81816
+hold: EntryModuleLoaded
+stop 1, beat 1:
+  Process, from outside, 1 ms: working set 55.0 MB, private 0.0 MB, virtual 478130.3 MB, 12 threads
+  the target's own:      working set 54.0 MB, GC.GetTotalMemory 16.1 MB, collections 1/1/1, 12 threads
+  func-eval:             gen0 Completed 1 in 32 ms; gen1 Completed 1 in 31 ms; gen2 Completed 1 in 31 ms; GetTotalMemory(false) ThrewException  in 30 ms
+  the spinning thread's count: 4264070 before the evals, 6388306 after
+stop 2, beat 2:
+  Process, from outside, 0 ms: working set 75.4 MB, private 0.0 MB, virtual 478169.5 MB, 13 threads
+  the target's own:      working set 75.3 MB, GC.GetTotalMemory 32.1 MB, collections 2/1/1, 13 threads
+  func-eval:             gen0 Completed 2 in 30 ms; gen1 Completed 1 in 31 ms; gen2 Completed 1 in 31 ms; GetTotalMemory(false) ThrewException  in 1 ms
+  the spinning thread's count: 46620613 before the evals, 46839303 after
+stop 3, beat 3:
+  Process, from outside, 0 ms: working set 91.4 MB, private 0.0 MB, virtual 478171.0 MB, 14 threads
+  the target's own:      working set 91.4 MB, GC.GetTotalMemory 48.1 MB, collections 4/2/2, 14 threads
+  func-eval:             gen0 Completed 4 in 30 ms; gen1 Completed 2 in 31 ms; gen2 Completed 2 in 30 ms; GetTotalMemory(false) ThrewException  in 31 ms
+  the spinning thread's count: 90871330 before the evals, 91359251 after
+stop 4, beat 4:
+  Process, from outside, 0 ms: working set 107.8 MB, private 0.0 MB, virtual 478172.6 MB, 15 threads
+  the target's own:      working set 107.8 MB, GC.GetTotalMemory 64.1 MB, collections 5/2/2, 15 threads
+  func-eval:             gen0 Completed 5 in 30 ms; gen1 Completed 2 in 1 ms; gen2 Completed 2 in 0 ms; GetTotalMemory(false) ThrewException  in 1 ms
+  the spinning thread's count: 137270688 before the evals, 137490655 after
+pause: Pause
+  Process, from outside: working set 156.5 MB, private 0.0 MB, 18 threads
+  func-eval at the Pause stop threw NullReferenceException: Object reference not set to an instance of an object.
+RESULT(0): every read completed, and every completed count matched the target's own
