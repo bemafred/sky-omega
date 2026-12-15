@@ -272,15 +272,25 @@ public sealed class WorkerTest
             worker = supervisor.SessionWorkerPid!.Value;
             supervisor.DrainAnomaliesAsJson(); // only what the discard raises, below
 
-            // No breakpoint left, so the continue waits for a stop that does not come; meanwhile the worker is stopped.
+            // No breakpoint left, so the continue waits for a stop that does not come; meanwhile the worker is stopped,
+            // once it has reported the target running. It reports that when the target has run 250 ms without a stop
+            // (EngineSteppingSession.RunningNotice), and the discard journals the last state it reported. A fixed second
+            // was the wait before: in CI 49404565285 on macOS x64 the worker stopped then had last reported the launch's
+            // stop. The bound is ten times the ~3 s a 350 ms slice took on that runner (CI 49307818300).
             await supervisor.CallAsync("drhook_break_clear", new JsonObject(), CancellationToken.None);
             var clock = Stopwatch.StartNew();
             Task<WorkerAnswer> continuing = supervisor.CallAsync("drhook_continue", new JsonObject { ["hypothesis"] = "no stop comes", ["waitForBreakpoint"] = true }, CancellationToken.None);
-            await Task.Delay(1000);
+            while (supervisor.SessionLastState?.StartsWith("running", StringComparison.Ordinal) != true
+                   && !continuing.IsCompleted && clock.Elapsed < TimeSpan.FromSeconds(30))
+                await Task.Delay(50);
+            Assert.IsFalse(continuing.IsCompleted, $"The continue should still wait: no breakpoint is left. It answered {(continuing.IsCompleted ? continuing.Result.Result : "")}");
+            string? reported = supervisor.SessionLastState;
+            StringAssert.StartsWith(reported, "running", $"The worker should report the target running within 30 s of the continue; it last reported {reported ?? "nothing"}.");
+            long stoppedAt = clock.ElapsedMilliseconds;
             using (Process stop = Process.Start("kill", $"-STOP {worker}")) stop.WaitForExit();
 
             string discarded = (await continuing).Result!;
-            TestContext.WriteLine($"discarded {clock.ElapsedMilliseconds} ms after the continue, the worker stopped at 1000 ms: {discarded}");
+            TestContext.WriteLine($"discarded {clock.ElapsedMilliseconds} ms after the continue, the worker stopped at {stoppedAt} ms: {discarded}");
             using (JsonDocument doc = JsonDocument.Parse(discarded))
             {
                 JsonElement root = doc.RootElement;

@@ -71,6 +71,10 @@ public sealed class Supervisor : IDisposable
     /// <summary>The PID of the worker in session, null when no session is open. For the worker's own tests.</summary>
     internal int? SessionWorkerPid => _inSession?.Pid;
 
+    /// <summary>The target's last state as the worker in session reported it, as a discard journals it; null when no
+    /// session is open or before the worker reported one. For the worker's own tests.</summary>
+    internal string? SessionLastState => _inSession?.LastState;
+
     /// <summary>Run a session tool in its worker: the session's, or a fresh one when no session is open. A
     /// <c>drhook_kill</c> with no session open goes to the worker that holds the target it names.</summary>
     public async Task<WorkerAnswer> CallAsync(string tool, JsonObject args, CancellationToken ct)
