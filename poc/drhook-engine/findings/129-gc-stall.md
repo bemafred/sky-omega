@@ -61,6 +61,16 @@ deadlock of a thread that binds debugger patches and waits for a debugger suspen
 during thread suspension" (#130147) and "Fix GC hole when method return is hijacked for GC suspension" (#131708).
 None is plainly this case: the stalled new thread waits in `DispatchPatchOrSingleStep`, not where #133073's did.
 
+## On omega under .NET 10.0.16
+
+Martin installed SDK 10.0.405 with runtime 10.0.16 on omega, beside 10.0.9. The eight cases again, 5 runs each: every
+case with a new thread each beat stalled, 25 runs of 25, the longest beat 46 617 ms; with no new thread, or no
+debugger, none did, the longest beat 32 ms. So the runtime's version is not what makes omega's stalls last tens of
+seconds. Nor is the number of processors the runtime sees: with `DOTNET_PROCESSOR_COUNT=4` the case with no spinning
+thread, a new thread each beat and no stop stalled in 5 runs of 5, up to 33 s, and in one of them no beat ended in
+60 s. What `DOTNET_PROCESSOR_COUNT` does not change remains: the operating system scheduling the target's threads on
+18 cores against 3 or 4, and macOS 27 against 26.
+
 ## The stacks of a stalled target
 
 `sample` of the target 3 s into a stall in the last case (record `omega-minimal-case-target-sample.txt`):
@@ -91,8 +101,8 @@ the target, which every .NET debugger uses; nothing in it is a call DrHook makes
 
 ## Not known
 
-- Which of omega's differences from the runners makes its stalls last seconds to tens of seconds: the runtime
-  (10.0.9 against 10.0.16), the 18 cores, or macOS 27. Running probe 129 on omega under 10.0.16 would separate the first.
+- Which of omega's differences from the runners makes its stalls last seconds to tens of seconds: the 18 cores the
+  operating system schedules on, or macOS 27. Not the runtime's version, nor the processor count the runtime sees.
 - Whether Rider, debugging the same target, sees the same stalls: the oracle for whether any debugger does.
 - Where in `DispatchPatchOrSingleStep` the new thread waits (offset +764 has no line here).
 - How often ordinary code meets it: a thread starting while a GC suspends the runtime, under a debugger.
@@ -108,3 +118,6 @@ session whose stalled target the probe had killed.
 - `omega-minimal-case.txt`: the case with no spinning thread, a new thread each beat and no stop, 1 run.
 - `omega-minimal-case-target-sample.txt`: `sample` of that run's target, 3 s into its stall, 1 s.
 - `runner-49570981228-<platform>.txt`: the eight cases, 3 runs each, on each test runner.
+- `omega-10.0.16-eight-cases.txt`: the eight cases on omega under .NET 10.0.16, 5 runs each.
+- `omega-10.0.16-processor-count-4.txt`: the case with no spinning thread, a new thread each beat and no stop, with
+  `DOTNET_PROCESSOR_COUNT=4`, 5 runs; its target reports the runtime it ran on.

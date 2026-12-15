@@ -24,7 +24,9 @@
 // or with no debugger. Unknown: whether the tight spinner with breakpoint stops and no new threads stalls. Falsified by
 // a beat over 1 s in a case predicted not to stall, or by none in 5 runs of the tight spinner with new threads.
 //
-// Arguments: [runs] (default 5) [beats] (default 30) [case] (one case by name; default all). Run from poc/drhook-engine.
+// Arguments: [runs] (default 5) [beats] (default 30) [case] (one case by name, or "all", the default) [runtime] (the
+// target's runtime version, pinned with dotnet exec --fx-version; default the newest patch installed). Run from
+// poc/drhook-engine.
 
 using System.Diagnostics;
 using System.Globalization;
@@ -33,7 +35,8 @@ using SkyOmega.DrHook.Engine;
 
 int runs = args.Length > 0 ? int.Parse(args[0], CultureInfo.InvariantCulture) : 5;
 int beats = args.Length > 1 ? int.Parse(args[1], CultureInfo.InvariantCulture) : 30;
-string? only = args.Length > 2 ? args[2] : null;
+string? only = args.Length > 2 && args[2] != "all" ? args[2] : null;
+string? fxVersion = args.Length > 3 ? args[3] : null;   // the target's runtime, pinned with dotnet exec --fx-version
 string source = Path.GetFullPath("129-gc-stall-target.cs");
 if (!File.Exists(source)) { Console.WriteLine($"no target at {source}: run from poc/drhook-engine"); return 2; }
 int marker = Array.FindIndex(File.ReadAllLines(source), l => l.Contains("BEAT_HERE", StringComparison.Ordinal)) + 1;
@@ -96,7 +99,9 @@ foreach (var c in cases)
     for (int run = 1; run <= runs; run++)
     {
         string report = Path.Combine(Path.GetTempPath(), $"probe129-{Guid.NewGuid():N}.txt");
-        string[] targetArgs = ["exec", dll, c.Spinner, c.Sleepers, beats.ToString(CultureInfo.InvariantCulture), report];
+        string[] targetArgs = fxVersion is null
+            ? ["exec", dll, c.Spinner, c.Sleepers, beats.ToString(CultureInfo.InvariantCulture), report]
+            : ["exec", "--fx-version", fxVersion, dll, c.Spinner, c.Sleepers, beats.ToString(CultureInfo.InvariantCulture), report];
         var runClock = Stopwatch.StartNew();
         string outcome;
         long longestWaitMs = 0;
@@ -158,7 +163,9 @@ foreach (var c in cases)
             }
         }
 
-        string[] lines = File.Exists(report) ? File.ReadAllLines(report) : [];
+        string[] reported = File.Exists(report) ? File.ReadAllLines(report) : [];
+        string targetRuntime = reported.FirstOrDefault(l => l.StartsWith("runtime ", StringComparison.Ordinal))?["runtime ".Length..] ?? "not reported";
+        string[] lines = reported.Where(l => l.StartsWith("beat ", StringComparison.Ordinal)).ToArray();
         try { File.Delete(report); } catch (IOException) { }
         double[] beatMs = lines.Select(l => double.Parse(l.Split(' ')[2], CultureInfo.InvariantCulture)).ToArray();
         double worst = beatMs.Length > 0 ? beatMs.Max() : 0;
@@ -166,7 +173,7 @@ foreach (var c in cases)
         bool stalled = slow > 0 || beatMs.Length < beats;
         if (stalled) stalledRuns++;
         worstBeat = Math.Max(worstBeat, worst);
-        Console.WriteLine($"{c.Name}, run {run}: {outcome}; {beatMs.Length} of {beats} beats reported, the longest {worst:F1} ms, " +
+        Console.WriteLine($"{c.Name}, run {run} (target on .NET {targetRuntime}): {outcome}; {beatMs.Length} of {beats} beats reported, the longest {worst:F1} ms, " +
             $"{slow} over 1 s{(c.Debugger == "stops" ? $"; the longest wait for a stop {longestWaitMs} ms" : "")}; {runClock.ElapsedMilliseconds} ms");
     }
     summary.Add($"{c.Name}: {stalledRuns} of {runs} runs stalled (a beat over 1 s, or beats missing); the longest beat {worstBeat:F1} ms");

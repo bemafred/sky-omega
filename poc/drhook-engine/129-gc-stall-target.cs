@@ -5,7 +5,7 @@
 // makes no call, `while (true) counter.Count++;`; with "call" the loop calls a method that is not inlined; with "none"
 // there is no such thread. Each beat keeps 4 MB more, starts a thread that sleeps when sleepers is "yes", and collects
 // generation 0; it writes how long that took to the report, flushed at once, so that a beat a stall holds up shows in
-// the report even when the target is killed, and reaches the marker.
+// the report even when the target is killed, and reaches the marker. The report's first line is the runtime it ran on.
 
 using System.Diagnostics;
 using System.Globalization;
@@ -16,6 +16,7 @@ string spinner = args[0];
 bool sleepers = args[1] == "yes";
 int beats = int.Parse(args[2], CultureInfo.InvariantCulture);
 using var report = new StreamWriter(args[3]) { AutoFlush = true };
+report.WriteLine($"runtime {Environment.Version}");
 
 var counter = new Counter();
 if (spinner == "tight")

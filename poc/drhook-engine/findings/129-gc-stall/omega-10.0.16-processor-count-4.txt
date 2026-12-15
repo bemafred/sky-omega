@@ -1,0 +1,11 @@
+platform: macOS 27.0.1 Arm64, .NET 10.0.16, 4 cores
+target: /Users/bemafred/Library/Application Support/dotnet/runfile/129-gc-stall-target-86cf2958b6519860a488fa4fb9fbe498c03c7764bd6c2aa39902270824a9e74a/bin/debug/129-gc-stall-target.dll; breakpoint at 129-gc-stall-target.cs:38; 5 runs of 30 beats a case
+no spinner, new threads, no stops, run 1 (target on .NET 10.0.16): did not end within 60 s; killed; 0 of 30 beats reported, the longest 0.0 ms, 0 over 1 s; 60810 ms
+no spinner, new threads, no stops, run 2 (target on .NET 10.0.16): ended; 30 of 30 beats reported, the longest 7924.1 ms, 2 over 1 s; 10878 ms
+no spinner, new threads, no stops, run 3 (target on .NET 10.0.16): did not end within 60 s; killed; 22 of 30 beats reported, the longest 33257.1 ms, 4 over 1 s; 60795 ms
+  anomaly at 193070 ms: LateCallback OnCallback: ObjectDisposedException after queue disposed
+no spinner, new threads, no stops, run 4 (target on .NET 10.0.16): did not end within 60 s; killed; 27 of 30 beats reported, the longest 33122.2 ms, 3 over 1 s; 60795 ms
+no spinner, new threads, no stops, run 5 (target on .NET 10.0.16): ended; 30 of 30 beats reported, the longest 17901.1 ms, 2 over 1 s; 34771 ms
+
+no spinner, new threads, no stops: 5 of 5 runs stalled (a beat over 1 s, or beats missing); the longest beat 33257.1 ms
+RESULT(0): every run completed
