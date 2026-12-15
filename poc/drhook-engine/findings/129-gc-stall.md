@@ -1,7 +1,7 @@
 # Finding 129 — a debugged target's GC stalls beside a thread that has just started
 
-**Status:** OPEN — measured on omega (macOS 27.0.1 arm64, .NET 10.0.9, 18 cores) only, 2026-12-15. Other platforms, and
-another debugger (Rider), not measured yet.
+**Status:** OPEN — measured on omega (macOS 27.0.1 arm64, .NET 10.0.9, 18 cores) and on the six test runners (.NET
+10.0.16, 3 or 4 cores), 2026-12-15. Another debugger (Rider) not tried yet.
 
 ## The question
 
@@ -41,6 +41,26 @@ with no new thread, or with no debugger, no beat took over 2 ms.
 The stall happened within a session that never stopped the target: between its launch and the target's end DrHook
 continued the callbacks the runtime sent, and marked each module with a PDB as user code at its load, nothing more.
 
+## On the test runners (run 49570981228, 3 runs of 30 beats a case)
+
+| Runner | Runs that stalled | Longest beat with a new thread each beat | Longest without |
+|---|---|---|---|
+| macOS x64 (macOS 26.7.3, 4 cores) | 3 of 18 | 1 983 ms | 48 ms |
+| macOS arm64 (macOS 26.7.3, 3 cores) | 0 of 18 | 485 ms | 65 ms |
+| Linux x64 (Ubuntu 24.04, 4 cores) | 0 of 18 | 66 ms | 4 ms |
+| Linux arm64 (Ubuntu 24.04, 4 cores) | 0 of 18 | 207 ms | 2 ms |
+| Windows x64 (4 cores) | 0 of 18 | 64 ms | 26 ms |
+| Windows arm64 (4 cores) | 0 of 18 | 95 ms | 27 ms |
+
+On every platform a beat that starts a thread takes longer under a debugger than without one, tens to hundreds of
+milliseconds against a few. Only on macOS does it reach seconds: up to 2 s on the macOS x64 runner, and 4 s to 41 s on
+omega in every run. Omega differs from the runners in its runtime (10.0.9 against 10.0.16), its cores (18 against 3 or
+4) and its macOS (27.0.1 against 26.7.3); which of these makes the difference is not known. Between 10.0.9 and 10.0.16
+the runtime changed in this area, among others: "Initialize debugger sequence map before binding patches" (#133073, a
+deadlock of a thread that binds debugger patches and waits for a debugger suspension), "Handle QueueUserAPC2 failure
+during thread suspension" (#130147) and "Fix GC hole when method return is hijacked for GC suspension" (#131708).
+None is plainly this case: the stalled new thread waits in `DispatchPatchOrSingleStep`, not where #133073's did.
+
 ## The stacks of a stalled target
 
 `sample` of the target 3 s into a stall in the last case (record `omega-minimal-case-target-sample.txt`):
@@ -71,8 +91,8 @@ the target, which every .NET debugger uses; nothing in it is a call DrHook makes
 
 ## Not known
 
-- Whether it happens on Linux, Windows and the other macOS runners: probe 129 is in the runner workflow
-  (`129-gc-stall`).
+- Which of omega's differences from the runners makes its stalls last seconds to tens of seconds: the runtime
+  (10.0.9 against 10.0.16), the 18 cores, or macOS 27. Running probe 129 on omega under 10.0.16 would separate the first.
 - Whether Rider, debugging the same target, sees the same stalls: the oracle for whether any debugger does.
 - Where in `DispatchPatchOrSingleStep` the new thread waits (offset +764 has no line here).
 - How often ordinary code meets it: a thread starting while a GC suspends the runtime, under a debugger.
@@ -87,3 +107,4 @@ session whose stalled target the probe had killed.
 - `omega-seven-cases.txt`: the first seven cases, 5 runs each.
 - `omega-minimal-case.txt`: the case with no spinning thread, a new thread each beat and no stop, 1 run.
 - `omega-minimal-case-target-sample.txt`: `sample` of that run's target, 3 s into its stall, 1 s.
+- `runner-49570981228-<platform>.txt`: the eight cases, 3 runs each, on each test runner.

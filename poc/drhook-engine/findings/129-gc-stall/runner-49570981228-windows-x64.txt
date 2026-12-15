@@ -1,0 +1,36 @@
+platform: Microsoft Windows 10.0.26100 X64, .NET 10.0.16, 4 cores
+target: C:\Users\runneradmin\AppData\Local\Temp\dotnet\runfile\129-gc-stall-target-cc9c8313636de7f92b6663c7db71b1ae07c6e9f49ad4cd389ff36e80de63cdbf\bin\debug\129-gc-stall-target.dll; breakpoint at 129-gc-stall-target.cs:37; 3 runs of 30 beats a case
+tight, new threads, stops, run 1: ended after 30 stops; 30 of 30 beats reported, the longest 26.6 ms, 0 over 1 s; the longest wait for a stop 64 ms; 1558 ms
+tight, new threads, stops, run 2: ended after 30 stops; 30 of 30 beats reported, the longest 40.3 ms, 0 over 1 s; the longest wait for a stop 71 ms; 1541 ms
+tight, new threads, stops, run 3: ended after 30 stops; 30 of 30 beats reported, the longest 35.5 ms, 0 over 1 s; the longest wait for a stop 72 ms; 1472 ms
+tight, new threads, no stops, run 1: ended; 30 of 30 beats reported, the longest 29.9 ms, 0 over 1 s; 1471 ms
+tight, new threads, no stops, run 2: ended; 30 of 30 beats reported, the longest 37.5 ms, 0 over 1 s; 1425 ms
+tight, new threads, no stops, run 3: ended; 30 of 30 beats reported, the longest 32.3 ms, 0 over 1 s; 1501 ms
+tight, no new threads, stops, run 1: ended after 30 stops; 30 of 30 beats reported, the longest 25.7 ms, 0 over 1 s; the longest wait for a stop 56 ms; 1226 ms
+tight, no new threads, stops, run 2: ended after 30 stops; 30 of 30 beats reported, the longest 2.7 ms, 0 over 1 s; the longest wait for a stop 203 ms; 1421 ms
+tight, no new threads, stops, run 3: ended after 30 stops; 30 of 30 beats reported, the longest 3.1 ms, 0 over 1 s; the longest wait for a stop 62 ms; 1225 ms
+tight, no new threads, no stops, run 1: ended; 30 of 30 beats reported, the longest 2.6 ms, 0 over 1 s; 1232 ms
+tight, no new threads, no stops, run 2: ended; 30 of 30 beats reported, the longest 3.1 ms, 0 over 1 s; 1192 ms
+tight, no new threads, no stops, run 3: ended; 30 of 30 beats reported, the longest 2.9 ms, 0 over 1 s; 1219 ms
+no spinner, new threads, stops, run 1: ended after 30 stops; 30 of 30 beats reported, the longest 4.6 ms, 0 over 1 s; the longest wait for a stop 49 ms; 1193 ms
+no spinner, new threads, stops, run 2: ended after 30 stops; 30 of 30 beats reported, the longest 5.6 ms, 0 over 1 s; the longest wait for a stop 57 ms; 1204 ms
+no spinner, new threads, stops, run 3: ended after 30 stops; 30 of 30 beats reported, the longest 3.8 ms, 0 over 1 s; the longest wait for a stop 61 ms; 1185 ms
+no spinner, new threads, no stops, run 1: ended; 30 of 30 beats reported, the longest 5.8 ms, 0 over 1 s; 1220 ms
+no spinner, new threads, no stops, run 2: ended; 30 of 30 beats reported, the longest 3.5 ms, 0 over 1 s; 1227 ms
+no spinner, new threads, no stops, run 3: ended; 30 of 30 beats reported, the longest 3.9 ms, 0 over 1 s; 1173 ms
+calling spinner, new threads, stops, run 1: ended after 30 stops; 30 of 30 beats reported, the longest 32.0 ms, 0 over 1 s; the longest wait for a stop 61 ms; 1490 ms
+calling spinner, new threads, stops, run 2: ended after 30 stops; 30 of 30 beats reported, the longest 26.5 ms, 0 over 1 s; the longest wait for a stop 103 ms; 1553 ms
+calling spinner, new threads, stops, run 3: ended after 30 stops; 30 of 30 beats reported, the longest 64.0 ms, 0 over 1 s; the longest wait for a stop 95 ms; 1641 ms
+tight, new threads, no debugger, run 1: ended, exit 0; 30 of 30 beats reported, the longest 3.0 ms, 0 over 1 s; 828 ms
+tight, new threads, no debugger, run 2: ended, exit 0; 30 of 30 beats reported, the longest 3.2 ms, 0 over 1 s; 889 ms
+tight, new threads, no debugger, run 3: ended, exit 0; 30 of 30 beats reported, the longest 3.0 ms, 0 over 1 s; 855 ms
+
+tight, new threads, stops: 0 of 3 runs stalled (a beat over 1 s, or beats missing); the longest beat 40.3 ms
+tight, new threads, no stops: 0 of 3 runs stalled (a beat over 1 s, or beats missing); the longest beat 37.5 ms
+tight, no new threads, stops: 0 of 3 runs stalled (a beat over 1 s, or beats missing); the longest beat 25.7 ms
+tight, no new threads, no stops: 0 of 3 runs stalled (a beat over 1 s, or beats missing); the longest beat 3.1 ms
+no spinner, new threads, stops: 0 of 3 runs stalled (a beat over 1 s, or beats missing); the longest beat 5.6 ms
+no spinner, new threads, no stops: 0 of 3 runs stalled (a beat over 1 s, or beats missing); the longest beat 5.8 ms
+calling spinner, new threads, stops: 0 of 3 runs stalled (a beat over 1 s, or beats missing); the longest beat 64.0 ms
+tight, new threads, no debugger: 0 of 3 runs stalled (a beat over 1 s, or beats missing); the longest beat 3.2 ms
+RESULT(0): every run completed
