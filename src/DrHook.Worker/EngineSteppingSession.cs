@@ -45,24 +45,16 @@ public sealed class EngineSteppingSession : IDisposable
     // _launchedProcess removed (finding 64) — DebugSession.Launch now acquires its own
     // Process handle and kill-firsts internally on Dispose. EngineSteppingSession no
     // longer manages target lifecycle directly.
-    // breakpoint id maps (so remove-by-natural-key resolves to engine ids)
-    private readonly Dictionary<string, int> _lineBreakpoints = new();       // key = "file:line"
-    private readonly Dictionary<string, int> _functionBreakpoints = new();   // key = "Type.Method"
-    private readonly Dictionary<string, int> _exceptionFilters = new();      // key = "id={N}" (composite from Increment 6 Deliverable 1)
+    // What is armed is the engine's to say: DebugSession.ListBreakpoints and ListExceptionFilters, each entry by its kind.
+    // Until 2026-12-15 this session kept maps of its own beside them, by file:line, by function name and by id. They
+    // drifted: a second breakpoint at a key replaced the first's id there, so drhook_break_clear left the first armed
+    // (DrHook audit, item 10; before it, ADR-013's finale finding and the audit's item 4).
 
     // Per-breakpoint-id presentation Specs — the string form the agent originally supplied. The
     // substrate compiles Spec → BreakpointPolicy (delegates); the MCP layer keeps the Spec around
     // so list/inspection tools can show the agent what they configured rather than opaque
     // delegate references. ADR-010 Increment 6 deliverable 2.
     private readonly Dictionary<int, BreakpointPolicySpec> _policySpecs = new();
-
-    // Per-id discriminator so the by-ID remove tool can dispatch to the right substrate path
-    // (source/function breakpoints share the substrate's _breakpoints registry and RemoveBreakpoint;
-    // exception filters live in _exceptionFilters and use RemoveExceptionFilter). The substrate numbers every kind
-    // from one sequence, so an id names one breakpoint. ADR-010 Increment 6 deliverable 3. Until 2026-12-15 exception
-    // filters had a sequence of their own, and this map, keyed by the bare id, mixed the kinds (DrHook audit, item 4).
-    private enum BreakpointKind { Source, Function, Exception }
-    private readonly Dictionary<int, BreakpointKind> _breakpointKinds = new();
 
     // The session's recent records, read for the snapshots the publisher sends (Peek): substrate anomalies (ADR-007
     // Phase 1), logpoint output and a launched debuggee's console output (ADR-011 D3). The drain tools read drhook-mcp's
@@ -972,8 +964,6 @@ public sealed class EngineSteppingSession : IDisposable
         (string moduleSubstr, string typeName, string methodName) = SplitFunction(functionName);
         int id = _session.SetBreakpoint(moduleSubstr, typeName, methodName, policy);
         if (id == 0) return Task.FromResult(Error($"Could not resolve function '{functionName}' (looked for type '{typeName}', method '{methodName}' in module '{moduleSubstr}')."));
-        _functionBreakpoints[functionName] = id;
-        _breakpointKinds[id] = BreakpointKind.Function;
         if (spec is not null) _policySpecs[id] = spec;
 
         JsonObject result = new()
@@ -1023,13 +1013,6 @@ public sealed class EngineSteppingSession : IDisposable
             return Task.FromResult(Error($"Policy compile failed: {policyError}"));
 
         int id = _session.ArmExceptionFilter(typeName, phaseFilter, policy);
-
-        // Track by ID-prefixed key so multiple distinct configurations of the same typeName don't
-        // clash in the dictionary. The canonical identifier for removal is the substrate-returned
-        // ID (surfaced in the prompt); Increment 6 deliverable 3 will switch the removal tool to
-        // accept ID directly.
-        _exceptionFilters[$"id={id}"] = id;
-        _breakpointKinds[id] = BreakpointKind.Exception;
         if (spec is not null) _policySpecs[id] = spec;
 
         JsonObject result = new()
@@ -1077,76 +1060,44 @@ public sealed class EngineSteppingSession : IDisposable
         _      => SuspendPolicy.All,
     };
 
-    /// <summary>Remove a breakpoint or exception filter by its substrate-assigned id. Dispatches
-    /// to the correct substrate path (source/function via <see cref="DebugSession.RemoveBreakpoint"/>;
-    /// exception via <see cref="DebugSession.RemoveExceptionFilter"/>) based on the per-id kind
-    /// tracker, and prunes the matching MCP-layer dictionary entry alongside the policy spec.
-    /// ADR-010 Increment 6 deliverable 3 — by-ID canonical, replacing the polymorphic
-    /// <c>(file+line | functionName | filter)</c> dispatch.</summary>
+    /// <summary>Remove a breakpoint or exception filter by its substrate-assigned id: the engine's lists say which kind
+    /// the id names, and it is removed by <see cref="DebugSession.RemoveBreakpoint"/> or
+    /// <see cref="DebugSession.RemoveExceptionFilter"/>. An id they do not list is refused. ADR-010 Increment 6
+    /// deliverable 3 — by-ID canonical.</summary>
     public Task<string> RemoveByIdAsync(int id, CancellationToken ct)
     {
         if (_session is null) return Task.FromResult(Error("No active stepping session."));
-        if (!_breakpointKinds.TryGetValue(id, out BreakpointKind kind))
-            return Task.FromResult(Error($"No breakpoint with id={id} is tracked at the MCP layer. Use drhook_break_list to discover armed ids."));
 
-        bool removed;
-        string typeLabel;
-        JsonObject result;
-        switch (kind)
+        JsonObject result = new() { ["status"] = "removed", ["id"] = id };
+        BreakpointInfo? breakpoint = _session.ListBreakpoints().FirstOrDefault(b => b.Id == id);
+        switch (breakpoint)
         {
-            case BreakpointKind.Source:
-                removed = _session.RemoveBreakpoint(id);
-                typeLabel = "source";
-                string? sourceKey = FindKey(_lineBreakpoints, id);
-                if (sourceKey is not null) _lineBreakpoints.Remove(sourceKey);
-                result = new JsonObject { ["status"] = removed ? "removed" : "stale", ["type"] = typeLabel, ["id"] = id };
-                if (sourceKey is not null)
-                {
-                    int colon = sourceKey.LastIndexOf(':');
-                    if (colon > 0)
-                    {
-                        result["file"] = sourceKey[..colon];
-                        if (int.TryParse(sourceKey[(colon + 1)..], NumberStyles.Integer, CultureInfo.InvariantCulture, out int ln)) result["line"] = ln;
-                    }
-                }
+            case LineBreakpointInfo line:
+                result["type"] = "source";
+                result["file"] = line.FilePath;
+                result["line"] = line.Line;
+                _session.RemoveBreakpoint(id);
                 break;
-            case BreakpointKind.Function:
-                removed = _session.RemoveBreakpoint(id);
-                typeLabel = "function";
-                string? funcKey = FindKey(_functionBreakpoints, id);
-                if (funcKey is not null) _functionBreakpoints.Remove(funcKey);
-                result = new JsonObject { ["status"] = removed ? "removed" : "stale", ["type"] = typeLabel, ["id"] = id };
-                if (funcKey is not null) result["function"] = funcKey;
+            case PendingLineBreakpointInfo pending:
+                result["type"] = "source";
+                result["file"] = pending.FilePath;
+                result["line"] = pending.Line;
+                _session.RemoveBreakpoint(id);
                 break;
-            case BreakpointKind.Exception:
-                removed = _session.RemoveExceptionFilter(id);
-                typeLabel = "exception";
-                string? excKey = FindKey(_exceptionFilters, id);
-                if (excKey is not null) _exceptionFilters.Remove(excKey);
-                result = new JsonObject { ["status"] = removed ? "removed" : "stale", ["type"] = typeLabel, ["id"] = id };
+            case FunctionBreakpointInfo function:
+                result["type"] = "function";
+                result["function"] = $"{function.TypeName}.{function.MethodName}";
+                _session.RemoveBreakpoint(id);
                 break;
             default:
-                return Task.FromResult(Error($"Unknown breakpoint kind for id={id}."));
+                if (!_session.ListExceptionFilters().Any(f => f.Id == id))
+                    return Task.FromResult(Error($"No breakpoint has id={id}. Use drhook_break_list to discover armed ids."));
+                result["type"] = "exception";
+                _session.RemoveExceptionFilter(id);
+                break;
         }
-
-        _breakpointKinds.Remove(id);
         _policySpecs.Remove(id);
-
-        if (!removed)
-        {
-            // The MCP layer thought we knew about this id but the substrate didn't have it. This
-            // is a stale-tracking situation (session was cleared at substrate level without going
-            // through the MCP path, or the kind tracker drifted). Report honestly.
-            result["prompt"] = $"id={id} was tracked at MCP layer but the substrate had no matching {typeLabel} entry. MCP-layer state pruned; verify with drhook_break_list.";
-        }
         return Task.FromResult(Render(result));
-    }
-
-    private static string? FindKey(Dictionary<string, int> map, int id)
-    {
-        foreach ((string key, int value) in map)
-            if (value == id) return key;
-        return null;
     }
 
     public string ListBreakpoints()
@@ -1254,31 +1205,40 @@ public sealed class EngineSteppingSession : IDisposable
     {
         if (_session is null) return Task.FromResult(Error("No active stepping session."));
 
-        int sourceCleared = 0, functionCleared = 0, exceptionCleared = 0;
-        bool clearSource    = category is null || category == "source";
-        bool clearFunction  = category is null || category == "function";
-        bool clearException = category is null || category == "exception";
+        // Until 2026-12-15 a category other than the three exact names cleared nothing and said "cleared" (DrHook audit,
+        // item 10). Case is not a reason to refuse one.
+        string chosen = category?.ToLowerInvariant() ?? "all";
+        if (chosen is not ("all" or "source" or "function" or "exception"))
+            return Task.FromResult(Error($"Unknown category '{category}': use 'source', 'function' or 'exception', or omit it to clear all."));
+        bool clearSource    = chosen is "all" or "source";
+        bool clearFunction  = chosen is "all" or "function";
+        bool clearException = chosen is "all" or "exception";
 
-        if (clearSource)
+        // Every breakpoint the engine lists, by its kind, pending ones included.
+        int sourceCleared = 0, functionCleared = 0, exceptionCleared = 0;
+        foreach (BreakpointInfo breakpoint in _session.ListBreakpoints())
         {
-            foreach (int id in _lineBreakpoints.Values) { if (_session.RemoveBreakpoint(id)) sourceCleared++; _policySpecs.Remove(id); }
-            _lineBreakpoints.Clear();
-        }
-        if (clearFunction)
-        {
-            foreach (int id in _functionBreakpoints.Values) { if (_session.RemoveBreakpoint(id)) functionCleared++; _policySpecs.Remove(id); }
-            _functionBreakpoints.Clear();
+            bool source = breakpoint is LineBreakpointInfo or PendingLineBreakpointInfo;
+            if (source ? !clearSource : !clearFunction) continue;
+            if (!_session.RemoveBreakpoint(breakpoint.Id)) continue;
+            _policySpecs.Remove(breakpoint.Id);
+            if (source) sourceCleared++;
+            else functionCleared++;
         }
         if (clearException)
         {
-            foreach (int id in _exceptionFilters.Values) { if (_session.RemoveExceptionFilter(id)) exceptionCleared++; _policySpecs.Remove(id); }
-            _exceptionFilters.Clear();
+            foreach (ExceptionFilterInfo filter in _session.ListExceptionFilters())
+            {
+                if (!_session.RemoveExceptionFilter(filter.Id)) continue;
+                _policySpecs.Remove(filter.Id);
+                exceptionCleared++;
+            }
         }
 
         return Task.FromResult(Render(new JsonObject
         {
             ["status"] = "cleared",
-            ["category"] = category ?? "all",
+            ["category"] = chosen,
             ["sourceCleared"] = sourceCleared,
             ["functionCleared"] = functionCleared,
             ["exceptionCleared"] = exceptionCleared,
@@ -1618,25 +1578,16 @@ public sealed class EngineSteppingSession : IDisposable
         return (module, typeName, method);
     }
 
-    /// <summary>Set a source-line breakpoint AND register it across the MCP tracking maps as ONE
-    /// atomic operation — the single registration point every source breakpoint goes through (the
-    /// launch + attach initial bp, and drhook_break_source). Keeping the maps in lockstep here makes
-    /// drift structurally impossible: a source bp cannot be set without also recording its kind. The
-    /// drift this collapses was a real bug — the launch/attach initial bp registered in
-    /// <c>_lineBreakpoints</c> but not <c>_breakpointKinds</c>, so <c>RemoveByIdAsync</c> (kind-gated)
-    /// rejected an id that <c>ListBreakpoints</c> showed (the ADR-013 finale finding). Returns the
-    /// substrate id, or 0 if the breakpoint could not be set (the caller renders its own 0 message).</summary>
+    /// <summary>Set a source-line breakpoint, and keep its policy's string form for drhook_break_list: the one
+    /// registration point every source breakpoint goes through (the launch and attach initial breakpoint, and
+    /// drhook_break_source). Returns the substrate id, or 0 if the breakpoint could not be set (the caller renders its
+    /// own 0 message).</summary>
     private int TrackSourceBreakpoint(string sourceFile, int line, BreakpointPolicy? policy = null, BreakpointPolicySpec? spec = null)
     {
         int id = _session!.SetBreakpointAtLine(sourceFile, line, policy);
-        if (id == 0) return 0;
-        _lineBreakpoints[KeyLine(sourceFile, line)] = id;
-        _breakpointKinds[id] = BreakpointKind.Source;
-        if (spec is not null) _policySpecs[id] = spec;
+        if (id != 0 && spec is not null) _policySpecs[id] = spec;
         return id;
     }
-
-    private static string KeyLine(string file, int line) => $"{file}:{line.ToString(CultureInfo.InvariantCulture)}";
 
     /// <summary>Emit the operator's verbatim hypothesis into the debug-state stream as the prediction half
     /// of the (hypothesis, observation) braid (ADR-012 Phase 3). Stated BEFORE the operation, so it lands in
@@ -1727,9 +1678,7 @@ public sealed class EngineSteppingSession : IDisposable
             }
             _session = null;
         }
-        _lineBreakpoints.Clear();
-        _functionBreakpoints.Clear();
-        _exceptionFilters.Clear();
+        _policySpecs.Clear(); // ids start again at 1 in the next session's engine
         _stepCount = 0;
         _targetPid = 0;
         _lastStop = null; // no current stop once the session ends (the next session starts fresh)

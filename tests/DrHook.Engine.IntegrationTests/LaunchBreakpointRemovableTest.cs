@@ -6,7 +6,8 @@
 // ("No breakpoint with id=N is tracked at the MCP layer"). The fix unified all source-breakpoint
 // registration (launch + attach initial bp, and break_source) through one method
 // (EngineSteppingSession.TrackSourceBreakpoint) that populates every tracking map atomically, so a
-// listed source breakpoint is always removable by id.
+// listed source breakpoint is always removable by id. Since the DrHook audit's item 10 (2026-12-15) the session keeps
+// no such maps: drhook_break_remove and drhook_break_clear read the engine's lists, so they cannot drift from them.
 //
 // This drives the real MCP-layer session (EngineSteppingSession) — launch the snapshot target, read
 // the initial breakpoint's id from ListBreakpoints (engine truth), then RemoveByIdAsync it. Pre-fix

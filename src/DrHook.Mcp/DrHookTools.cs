@@ -278,11 +278,10 @@ public sealed class DrHookTools
     }
 
     [McpServerTool(Name = "drhook_break_remove"), Description(
-        "Remove a breakpoint or exception filter by its substrate-assigned id. Use " +
-        "drhook_break_list first to discover ids. Dispatches to the right substrate path " +
-        "(source / function / exception) automatically based on the kind the id refers to. " +
-        "Returns status='removed' on success, 'stale' if MCP tracking knew about the id but the " +
-        "substrate had no matching entry (MCP-layer state is pruned either way).")]
+        "Remove a breakpoint or exception filter by its substrate-assigned id, a pending source " +
+        "breakpoint too. Use drhook_break_list first to discover ids. The substrate's lists say which " +
+        "kind (source / function / exception) the id names. Returns status='removed', or an error " +
+        "when no breakpoint has the id.")]
     public async Task<string> BreakRemove(
         [Description("Substrate-assigned breakpoint id, as returned by drhook_break_source, drhook_break_function, or drhook_break_exception, or as listed in drhook_break_list.")] int id,
         CancellationToken ct = default)
@@ -304,10 +303,10 @@ public sealed class DrHookTools
     }
 
     [McpServerTool(Name = "drhook_break_clear"), Description(
-        "Clear all breakpoints, or clear by category: 'source', 'function', or 'exception'. " +
-        "Omit category to clear everything.")]
+        "Clear all breakpoints, or clear by category: 'source' (pending ones included), 'function', or " +
+        "'exception'. Omit category, or pass 'all', to clear everything. Any other category is refused.")]
     public async Task<string> BreakClear(
-        [Description("Optional category: 'source', 'function', or 'exception'. Omit to clear all.")] string? category = null,
+        [Description("Optional category: 'source', 'function', 'exception' or 'all'. Omit to clear all.")] string? category = null,
         CancellationToken ct = default)
     {
         return await Session("drhook_break_clear", new JsonObject { ["category"] = category }, ct);
