@@ -103,13 +103,14 @@ try
 
     // Round 0: at the setup stop, set the breakpoint and remove it at once. The launch holds the target at the load of
     // System.Private.CoreLib, the first module, so the target's own module has not loaded and the breakpoint is
-    // pending: not listed, and bound when its module loads. One second of running follows, then a Pause; every stop on
+    // pending, and bound when its module loads. Until the DrHook audit's item 9 (2026-12-15) a pending breakpoint was not
+    // listed, and this probe told the two apart by the count; now the list gives each one's kind. One second of running follows, then a Pause; every stop on
     // the way is a hit of the removed breakpoint.
     if (failure is null)
     {
         Step("round 0");
         int early = session.SetBreakpointAtLine(source, marker);
-        string state = session.ListBreakpoints().Count == 1 ? "bound" : "pending (not listed)";
+        string state = session.ListBreakpoints() is [LineBreakpointInfo] ? "bound" : "pending";
         bool earlyRemoved = session.RemoveBreakpoint(early);
         long removedAt = clock.ElapsedMilliseconds;
         session.Resume();

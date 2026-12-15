@@ -51,7 +51,9 @@ public sealed class RemovedBreakpointTest
             int removed = session.SetBreakpointAtLine(source, removedLine);
             int kept = session.SetBreakpointAtLine(source, keptLine);
             Assert.IsTrue(removed != 0 && kept != 0, $"The breakpoints at Program.cs:{removedLine} and :{keptLine} were not registered.");
-            Assert.AreEqual(0, session.ListBreakpoints().Count, "Before their module loads, both breakpoints are pending: none is set.");
+            // Listed as pending, since the DrHook audit's item 9 (2026-12-15); until then a pending breakpoint was in no list.
+            Assert.IsTrue(session.ListBreakpoints() is [PendingLineBreakpointInfo, PendingLineBreakpointInfo],
+                $"Before their module loads, both breakpoints are pending: none is set. {string.Join(", ", session.ListBreakpoints())}");
             Assert.IsTrue(session.RemoveBreakpoint(removed), "A pending breakpoint is removed.");
 
             session.Resume();
@@ -60,7 +62,9 @@ public sealed class RemovedBreakpointTest
             Assert.AreEqual(StopReason.Breakpoint, first.Reason, "The first stop is a breakpoint's.");
             string top = session.GetStackFrames()[0];
             StringAssert.Contains(top, "Scan", $"The first stop is the kept breakpoint's, in Worker.Scan, not the removed one's in Worker.Compute: {top}");
-            Assert.AreEqual(kept, Assert.ContainsSingle(session.ListBreakpoints()).Id, "Only the kept breakpoint bound when the module loaded.");
+            BreakpointInfo bound = Assert.ContainsSingle(session.ListBreakpoints());
+            Assert.AreEqual(kept, bound.Id, "Only the kept breakpoint bound when the module loaded.");
+            Assert.IsInstanceOfType<LineBreakpointInfo>(bound, "The kept breakpoint is set, no longer pending.");
         }
         finally
         {

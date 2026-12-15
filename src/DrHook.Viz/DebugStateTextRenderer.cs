@@ -116,7 +116,7 @@ public static class DebugStateTextRenderer
     /// file NAME, like a stack frame's display — the full path carried on the wire would crowd out the line number and
     /// hit count in any pane), else Type.Method.</summary>
     public static string FormatBreakpoint(WireBreakpoint b)
-        => $"id={b.Id} {b.Kind} {(b.Kind == "line" ? $"{Path.GetFileName(b.File)}:{b.Line}" : $"{b.Type}.{b.Method}")} hits={b.HitCount}";
+        => $"id={b.Id} {b.Kind} {(b.Kind is "line" or "pending" ? $"{Path.GetFileName(b.File)}:{b.Line}" : $"{b.Type}.{b.Method}")} hits={b.HitCount}";
 
     /// <summary>A local/argument as "name=value": the rendered value when present (a primitive or string); else the
     /// runtime type for a non-null object (so `this` reads as `{Worker}`, not a bare "?"); else an expandable marker

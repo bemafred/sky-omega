@@ -413,7 +413,10 @@ public sealed class EngineSteppingSession : IDisposable
             if (stop is null)
             {
                 _watching = true;
-                return Task.FromResult(Error("Timed out waiting for the breakpoint to hit. The target runs on, watched: drhook_continue waits for its next stop, drhook_pause halts it."));
+                string unbound = _session.ListBreakpoints().Any(b => b.Id == id && b is PendingLineBreakpointInfo)
+                    ? $" The breakpoint has not bound: no module loaded so far has code at or after line {line} of {sourceFile} in its PDB; check the path."
+                    : "";
+                return Task.FromResult(Error($"Timed out waiting for the breakpoint to hit.{unbound} The target runs on, watched: drhook_continue waits for its next stop, drhook_pause halts it."));
             }
             if (stop.EndsSession)
                 return Task.FromResult(RenderSessionEnd("attach", stop,
@@ -499,7 +502,14 @@ public sealed class EngineSteppingSession : IDisposable
             _lastStop = null; // released — no current stop until the next one arrives
             _session.Resume();
             StopInfo? stop = WaitForStopShowingRunning(TimeSpan.FromMinutes(2), ct);
-            if (stop is null) { CleanupSession(); return Task.FromResult(Error("Timed out waiting for the breakpoint to hit.")); }
+            if (stop is null)
+            {
+                string unbound = _session.ListBreakpoints().Any(b => b.Id == id && b is PendingLineBreakpointInfo)
+                    ? $" The breakpoint never bound: no module the target loaded has code at or after line {line} of {sourceFile} in its PDB; check the path."
+                    : "";
+                CleanupSession();
+                return Task.FromResult(Error($"Timed out waiting for the breakpoint to hit.{unbound}"));
+            }
             if (stop.EndsSession)
                 return Task.FromResult(RenderSessionEnd("launch", stop,
                     end => $"{end} before reaching the breakpoint at {sourceFile}:{line}. Drain drhook_drain_log / drhook_drain_console for any output; start the next session with drhook_launch or drhook_attach.",
@@ -905,16 +915,20 @@ public sealed class EngineSteppingSession : IDisposable
         }
 
         int id = TrackSourceBreakpoint(sourceFile, line, policy, spec);
-        if (id == 0) return Task.FromResult(Error($"Could not set breakpoint at {sourceFile}:{line} — module/PDB unavailable or no sequence point at that line."));
+        if (id == 0) return Task.FromResult(Error($"Could not set a breakpoint at {sourceFile}:{line}: a loaded module's PDB names that file, and no statement starts at or after that line (or the runtime would not create the breakpoint there)."));
 
+        // Set where a statement starts, maybe a later line than asked; or pending, when no loaded module's PDB names the
+        // file. Until 2026-12-15 both were reported "added" at the line asked for (DrHook audit, item 9).
+        BreakpointInfo set = _session.ListBreakpoints().First(b => b.Id == id);
         JsonObject result = new()
         {
-            ["status"] = "added",
+            ["status"] = set is PendingLineBreakpointInfo ? "pending" : "added",
             ["type"] = "source",
             ["file"] = sourceFile,
             ["line"] = line,
             ["id"] = id,
         };
+        if (set is LineBreakpointInfo moved && moved.BoundLine != line) result["boundLine"] = moved.BoundLine;
         if (spec is not null)
         {
             JsonObject policyJson = new();
@@ -924,7 +938,17 @@ public sealed class EngineSteppingSession : IDisposable
             if (suspend is not null)    policyJson["suspend"] = ParseSuspend(suspend).ToString();
             result["policy"] = policyJson;
         }
-        result["prompt"] = $"Breakpoint added at {sourceFile}:{line} (id={id}{(policy is not null ? ", policy attached" : "")}). Use drhook_continue to run to it.";
+        string attached = policy is not null ? ", policy attached" : "";
+        result["prompt"] = set switch
+        {
+            PendingLineBreakpointInfo =>
+                $"No loaded module's PDB names {sourceFile}, so the breakpoint is pending (id={id}{attached}): it binds when a module " +
+                "built from that file loads. A wrong path never binds; drhook_break_list lists the breakpoint under pending until it binds.",
+            LineBreakpointInfo { BoundLine: var bound } when bound != line =>
+                $"No statement starts at line {line}, so the breakpoint is at line {bound} of {sourceFile}, where the next one does " +
+                $"(id={id}{attached}). Use drhook_continue to run to it.",
+            _ => $"Breakpoint added at {sourceFile}:{line} (id={id}{attached}). Use drhook_continue to run to it.",
+        };
         return Task.FromResult(Render(result));
     }
 
@@ -1134,6 +1158,7 @@ public sealed class EngineSteppingSession : IDisposable
         // dictionary supplies the string form for policy display.
         JsonArray source = new();
         JsonArray function = new();
+        JsonArray pending = new();
         foreach (BreakpointInfo info in _session.ListBreakpoints())
         {
             int hits = _session.GetBreakpointHits(info.Id);
@@ -1149,8 +1174,20 @@ public sealed class EngineSteppingSession : IDisposable
                         ["module"] = line.ModuleSubstring,
                         ["hits"] = hits,
                     };
+                    if (line.BoundLine != line.Line) sourceEntry["boundLine"] = line.BoundLine;
                     if (policyJson is not null) sourceEntry["policy"] = policyJson;
                     source.Add(sourceEntry);
+                    break;
+                case PendingLineBreakpointInfo waiting:
+                    // Not bound: no loaded module's PDB names the file (DrHook audit, item 9).
+                    JsonObject pendingEntry = new()
+                    {
+                        ["id"] = waiting.Id,
+                        ["file"] = waiting.FilePath,
+                        ["line"] = waiting.Line,
+                    };
+                    if (policyJson is not null) pendingEntry["policy"] = policyJson;
+                    pending.Add(pendingEntry);
                     break;
                 case FunctionBreakpointInfo func:
                     JsonObject funcEntry = new()
@@ -1193,7 +1230,8 @@ public sealed class EngineSteppingSession : IDisposable
             ["source"] = source,
             ["function"] = function,
             ["exception"] = exception,
-            ["count"] = source.Count + function.Count + exception.Count,
+            ["pending"] = pending,
+            ["count"] = source.Count + function.Count + exception.Count + pending.Count,
         });
     }
 
@@ -1371,6 +1409,9 @@ public sealed class EngineSteppingSession : IDisposable
         bool owned = _session?.OwnsTarget ?? false;
         TargetExit? exit = stop.Reason == StopReason.ProcessExited ? _session?.TargetExitWithin(TargetExitWait) : null;
         if (stop.Reason == StopReason.DebuggerLost) _lostCause = stop.DebuggerError is null ? "ExitNotDelivered" : "DebuggerError";
+        // A breakpoint still pending at the end never bound. Until 2026-12-15 a launch at a misspelled path ran the target to its
+        // end and said only that it ended (DrHook audit, item 9).
+        PendingLineBreakpointInfo[] neverBound = _session?.ListBreakpoints().OfType<PendingLineBreakpointInfo>().ToArray() ?? [];
         // The session's last picture: exited, with how (the record was waited for just above), or debugger lost.
         // Published before the teardown, which stops the transport; the transport sends it before it closes the views.
         PublishTransportSnapshot(stop);
@@ -1418,6 +1459,14 @@ public sealed class EngineSteppingSession : IDisposable
             TargetExit known = exit ?? TargetExit.Unknown($"no exit record within {TargetExitWait.TotalSeconds:0} s of the exit");
             ended["targetExit"] = TargetExitToJson(known);
             ended["prompt"] = exitNote($"The debuggee {known.Description}");
+        }
+        if (neverBound.Length > 0)
+        {
+            ended["neverBound"] = new JsonArray(neverBound
+                .Select(b => (JsonNode)new JsonObject { ["id"] = b.Id, ["file"] = b.FilePath, ["line"] = b.Line }).ToArray());
+            ended["prompt"] += $" {(neverBound.Length == 1 ? "This breakpoint" : "These breakpoints")} never bound: " +
+                string.Join(", ", neverBound.Select(b => $"{b.FilePath}:{b.Line} (id={b.Id})")) +
+                ". No module the target loaded in this session has code at or after that line of that file in its PDB; check the path.";
         }
         if (hypothesis is not null) ended["hypothesis"] = hypothesis;
         return Render(ended);

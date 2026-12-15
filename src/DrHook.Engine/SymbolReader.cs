@@ -184,11 +184,13 @@ public sealed class SymbolReader : IDisposable
 
     /// <summary>Reverse of <see cref="TryGetLine"/>: find the method + IL offset for a source
     /// <paramref name="line"/> in a document whose name contains <paramref name="fileHint"/>. Binds
-    /// to the nearest sequence point at or after the line (debugger convention). False if none.</summary>
-    public bool TryFindLine(string fileHint, int line, out int methodToken, out int ilOffset)
+    /// to the nearest sequence point at or after the line (debugger convention): <paramref name="boundLine"/> is its
+    /// line, the one a hit stops on. False if none.</summary>
+    public bool TryFindLine(string fileHint, int line, out int methodToken, out int ilOffset, out int boundLine)
     {
         methodToken = 0;
         ilOffset = 0;
+        boundLine = 0;
         int bestLine = int.MaxValue;
         foreach (MethodDebugInformationHandle handle in _pdb.MethodDebugInformation)
         {
@@ -205,9 +207,26 @@ public sealed class SymbolReader : IDisposable
                 bestLine = sp.StartLine;
                 methodToken = MetadataTokens.GetToken(handle.ToDefinitionHandle());
                 ilOffset = sp.Offset;
+                boundLine = sp.StartLine;
             }
         }
         return methodToken != 0;
+    }
+
+    /// <summary>Whether this PDB names a document whose name contains <paramref name="fileHint"/>: the module was built
+    /// from that file. Where <see cref="TryFindLine"/> then finds no line, the file has no code at or after it.</summary>
+    public bool HasDocument(string fileHint)
+    {
+        foreach (DocumentHandle handle in _pdb.Documents)
+        {
+            try
+            {
+                if (_pdb.GetString(_pdb.GetDocument(handle).Name).Contains(fileHint, StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+            catch (BadImageFormatException) { }
+        }
+        return false;
     }
 
     /// <summary>Local variable names (slot → name) for an <c>mdMethodDef</c> token. Empty if the

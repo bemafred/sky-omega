@@ -23,7 +23,7 @@ public sealed class DebugStateWireMapperTests
             },
             Locals: new[] { new LocalValue("count", 0x08, 7) },
             Arguments: new[] { new ArgumentValue(0x12, null, HasChildren: true, Name: "this", TypeName: "Acme.Worker"), new ArgumentValue(0x08, 1, Name: "n") }),
-        Breakpoints: new[] { new BreakpointStatus(new LineBreakpointInfo(1, "Acme", "Worker.cs", 42), HitCount: 3) },
+        Breakpoints: new[] { new BreakpointStatus(new LineBreakpointInfo(1, "Acme", "Worker.cs", 42, 42), HitCount: 3) },
         ExceptionFilters: new[] { new ExceptionFilterStatus(new ExceptionFilterInfo(1, "System.IOException", ExceptionStopKind.Unhandled), HitCount: 0) },
         Console: new ConsoleDrainResult(Array.Empty<ConsoleOutputRecord>(), 0),
         Logs: new DrainResult(Array.Empty<LogRecord>(), 0),

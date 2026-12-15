@@ -26,7 +26,7 @@ public sealed class DebugStateSnapshotTests
                 },
                 Locals: new[] { new LocalValue("count", 0, 7) },
                 Arguments: new[] { new ArgumentValue(0, null, Name: "this") }),
-            Breakpoints: new[] { new BreakpointStatus(new LineBreakpointInfo(1, "Acme", "Worker.cs", 42), HitCount: 3) },
+            Breakpoints: new[] { new BreakpointStatus(new LineBreakpointInfo(1, "Acme", "Worker.cs", 42, 42), HitCount: 3) },
             ExceptionFilters: new[] { new ExceptionFilterStatus(new ExceptionFilterInfo(1, "System.IOException", ExceptionStopKind.Unhandled), HitCount: 0) },
             Console: new ConsoleDrainResult(new[] { new ConsoleOutputRecord(DateTimeOffset.UnixEpoch, ConsoleStream.Stdout, "hello") }, 0),
             Logs: new DrainResult(Array.Empty<LogRecord>(), 0),

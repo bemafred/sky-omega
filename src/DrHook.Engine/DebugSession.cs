@@ -2176,14 +2176,14 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
         try
         {
             SymbolReader? symbols = SymbolsFor(RuntimeNavigation.ModuleName(pModule));
-            if (symbols is null || !symbols.TryFindLine(fileHint, line, out int token, out int ilOffset))
+            if (symbols is null || !symbols.TryFindLine(fileHint, line, out int token, out int ilOffset, out int boundLine))
                 return 0;
             if (!Breakpoints.TryCreateAtOffset(pModule, (uint)token, (uint)ilOffset, out nint function, out nint breakpoint))
                 return 0;
 
             int id = ++_nextBreakpointId;
             _breakpoints.Add(new BreakpointEntry(
-                new LineBreakpointInfo(id, moduleNameSubstring, fileHint, line),
+                new LineBreakpointInfo(id, moduleNameSubstring, fileHint, line, boundLine),
                 pModule, function, breakpoint, policy));
             pModule = 0; // ownership moved into _breakpoints
             return id;
@@ -2196,38 +2196,48 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// <paramref name="line"/>, instead of guessing the module from the file name. Fixes the case
     /// where the source file name differs from the assembly name (e.g. Program.cs in Launch.dll),
     /// which the file-stem heuristic the MCP layer used could not resolve (ADR-011 D3 smoke finding).
-    /// Returns the new breakpoint's id (positive) on the first module whose PDB binds the line,
-    /// <c>0</c> if none does. Binds to the nearest sequence point at or after the line.</summary>
+    /// Returns the new breakpoint's id (positive) on the first module whose PDB binds the line. Binds to the nearest
+    /// sequence point at or after the line. When no loaded module's PDB names the file, the breakpoint is pending
+    /// (<see cref="PendingLineBreakpointInfo"/>) and the id is returned all the same: it binds when a module built from the
+    /// file loads. <c>0</c> when a loaded module was built from the file but has no code at or after the line, or the
+    /// runtime would not create the breakpoint there: then it has nowhere to bind.</summary>
     public int SetBreakpointAtLine(string fileHint, int line, BreakpointPolicy? policy = null)
     {
         RefuseIfDebuggerLost(nameof(SetBreakpointAtLine));
+        bool builtFromFile = false;
         foreach (string moduleName in EnumerateModules())
         {
             nint pModule = RuntimeNavigation.FindModule(_pProcess, moduleName);
             if (pModule == 0) continue;
 
             SymbolReader? symbols = SymbolsFor(RuntimeNavigation.ModuleName(pModule));
-            if (symbols is null || !symbols.TryFindLine(fileHint, line, out int token, out int ilOffset))
+            if (symbols is null || !symbols.TryFindLine(fileHint, line, out int token, out int ilOffset, out int boundLine))
             {
+                builtFromFile |= symbols?.HasDocument(fileHint) == true;
                 RuntimeNavigation.Release(pModule);
                 continue;
             }
             if (!Breakpoints.TryCreateAtOffset(pModule, (uint)token, (uint)ilOffset, out nint function, out nint breakpoint))
             {
+                builtFromFile = true;
                 RuntimeNavigation.Release(pModule);
                 continue;
             }
 
             int id = ++_nextBreakpointId;
             _breakpoints.Add(new BreakpointEntry(
-                new LineBreakpointInfo(id, moduleName, fileHint, line),
+                new LineBreakpointInfo(id, moduleName, fileHint, line, boundLine),
                 pModule, function, breakpoint, policy));
             return id; // ownership of pModule moved into _breakpoints
         }
+        // A loaded module built from the file has no code at or after the line: refused, not left pending. Until
+        // 2026-12-15 it went pending, never bound, and was reported set (DrHook audit, item 9).
+        if (builtFromFile) return 0;
         // No loaded module references this file yet — register the breakpoint as PENDING. It binds
         // when its module loads (TryBindPending, called from the pump on each LoadModule). Returning a
         // real id lets the caller run to it; the launch hold-gate guarantees this registration happens
-        // before main runs, so the binding LoadModule is not missed.
+        // before main runs, so the binding LoadModule is not missed. A wrong path stays pending:
+        // ListBreakpoints shows it as a PendingLineBreakpointInfo.
         int pendingId = ++_nextBreakpointId;
         _pending.Add((pendingId, fileHint, line, policy));
         return pendingId;
@@ -2264,7 +2274,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
         for (int i = _pending.Count - 1; i >= 0; i--)
         {
             (int id, string fileHint, int line, BreakpointPolicy? policy) = _pending[i];
-            if (!symbols.TryFindLine(fileHint, line, out int token, out int ilOffset)) continue;
+            if (!symbols.TryFindLine(fileHint, line, out int token, out int ilOffset, out int boundLine)) continue;
             nint owned = RuntimeNavigation.FindModule(_pProcess, moduleName);
             if (owned == 0) continue;
             if (!Breakpoints.TryCreateAtOffset(owned, (uint)token, (uint)ilOffset, out nint function, out nint breakpoint))
@@ -2273,22 +2283,22 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                 continue;
             }
             _breakpoints.Add(new BreakpointEntry(
-                new LineBreakpointInfo(id, moduleName, fileHint, line),
+                new LineBreakpointInfo(id, moduleName, fileHint, line, boundLine),
                 owned, function, breakpoint, policy));
             _pending.RemoveAt(i);
         }
     }
 
-    /// <summary>The active breakpoints in registration order — id + descriptor (a
-    /// <see cref="LineBreakpointInfo"/> or <see cref="FunctionBreakpointInfo"/>). The MCP list /
+    /// <summary>Every breakpoint, set or pending, in registration order (by id) — id + descriptor: a
+    /// <see cref="LineBreakpointInfo"/> or <see cref="FunctionBreakpointInfo"/> for one that is set, a
+    /// <see cref="PendingLineBreakpointInfo"/> for one that has not bound. The MCP list /
     /// remove-by-natural-key flows pattern-match on the concrete subtype to recover file/line or
     /// type/method.</summary>
     public IReadOnlyList<BreakpointInfo> ListBreakpoints()
-    {
-        BreakpointInfo[] result = new BreakpointInfo[_breakpoints.Count];
-        for (int i = 0; i < _breakpoints.Count; i++) result[i] = _breakpoints[i].Info;
-        return result;
-    }
+        => _breakpoints.Select(e => e.Info)
+            .Concat(_pending.Select(p => (BreakpointInfo)new PendingLineBreakpointInfo(p.Id, p.FileHint, p.Line)))
+            .OrderBy(b => b.Id)
+            .ToArray();
 
     /// <summary>Deactivate (via <c>ICorDebugBreakpoint.Activate(FALSE)</c>) and release the
     /// breakpoint with <paramref name="id"/>, or forget it while it is pending (its module not yet loaded, so

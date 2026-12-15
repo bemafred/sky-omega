@@ -34,6 +34,14 @@ public sealed class SymbolReaderTests
         return sum;
     }
 
+    // A method with a blank line in it, where no statement starts. Its marker is on the statement after the blank line.
+    private static int GapFixture(int seed)
+    {
+        int first = seed + 1;
+
+        return first * 2;   // AFTER_THE_GAP
+    }
+
     [Fact]
     public void TryOpen_FindsThisAssemblysPortablePdb()
     {
@@ -118,6 +126,37 @@ public sealed class SymbolReaderTests
         (int start, int end) = Assert.Single(ranges);
         Assert.Equal(ilSize, end);
         Assert.True(start > 0 && start <= ilSize - 1, $"The last statement starts inside the method: {start}..{end} of {ilSize}.");
+    }
+
+    // DrHook audit 2026-12-15, item 9: a breakpoint on a line where no statement starts binds to the next line where one
+    // does, and the reply now gives that line. TryFindLine gives it as the bound line, the line a hit stops on.
+    [Fact]
+    public void TryFindLine_OnALineWhereNoStatementStarts_BindsToTheNextLineWhereOneDoes()
+    {
+        using SymbolReader? sym = SymbolReader.TryOpen(typeof(SymbolReaderTests).Assembly.Location);
+        Assert.NotNull(sym);
+        MethodInfo fixture = typeof(SymbolReaderTests).GetMethod(nameof(GapFixture), BindingFlags.NonPublic | BindingFlags.Static)!;
+        string source = sym!.TryGetLine(fixture.MetadataToken, ilOffset: 0)!.Value.File;
+        int marker = Array.FindIndex(File.ReadAllLines(source), l => l.Contains("AFTER_THE_" + "GAP", StringComparison.Ordinal)) + 1;
+        Assert.True(marker > 0, $"The marker is in {source}.");
+
+        Assert.True(sym.TryFindLine("SymbolReaderTests.cs", marker - 1, out int token, out _, out int boundLine));
+
+        Assert.Equal(marker, boundLine);
+        Assert.Equal(fixture.MetadataToken, token);
+    }
+
+    // A file this module was built from, at a line after its last statement: the PDB names the file, and TryFindLine finds
+    // no line. DebugSession refuses such a breakpoint, and leaves pending one at a file no loaded module's PDB names.
+    [Fact]
+    public void HasDocument_NamesTheFilesTheModuleWasBuiltFrom_ThoughTryFindLineFindsNoLineAfterTheLast()
+    {
+        using SymbolReader? sym = SymbolReader.TryOpen(typeof(SymbolReaderTests).Assembly.Location);
+        Assert.NotNull(sym);
+
+        Assert.True(sym!.HasDocument("SymbolReaderTests.cs"));
+        Assert.False(sym.TryFindLine("SymbolReaderTests.cs", 1_000_000, out _, out _, out _));
+        Assert.False(sym.HasDocument("NoSuchSourceFile.cs"));
     }
 
     [Fact]

@@ -53,6 +53,7 @@ public static class DebugStateWireMapper
     {
         LineBreakpointInfo line => new WireBreakpoint(b.Info.Id, b.HitCount, "line", line.FilePath, line.Line, null, null),
         FunctionBreakpointInfo fn => new WireBreakpoint(b.Info.Id, b.HitCount, "function", null, null, fn.TypeName, fn.MethodName),
+        PendingLineBreakpointInfo pending => new WireBreakpoint(b.Info.Id, b.HitCount, "pending", pending.FilePath, pending.Line, null, null),
         _ => new WireBreakpoint(b.Info.Id, b.HitCount, "unknown", null, null, null, null),
     };
 

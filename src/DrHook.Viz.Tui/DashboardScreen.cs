@@ -278,7 +278,7 @@ public static class DashboardScreen
         if (s is null) return [];
         // The hit count comes before the location: the location is the part a narrow pane cuts.
         var lines = s.Breakpoints.Select(b => $"id={b.Id} hits={b.HitCount} {b.Kind} " +
-            (b.Kind == "line" ? $"{Path.GetFileName(b.File)}:{b.Line}" : $"{b.Type}.{b.Method}")).ToList();
+            (b.Kind is "line" or "pending" ? $"{Path.GetFileName(b.File)}:{b.Line}" : $"{b.Type}.{b.Method}")).ToList();
         lines.AddRange(s.ExceptionFilters.Select(f => $"id={f.Id} hits={f.HitCount} exception {f.TypeName} ({f.Phase})"));
         if (lines.Count == 0) lines.Add("(none)");
         return lines;

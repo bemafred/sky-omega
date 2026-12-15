@@ -202,6 +202,10 @@ public sealed class DrHookTools
     [McpServerTool(Name = "drhook_break_source"), Description(
         "Add a source breakpoint at a specific file and line, optionally gated by a policy. " +
         "Multiple breakpoints per file are supported — each call adds to the set. " +
+        "A line where no statement starts binds to the next line where one does, given as boundLine. When no loaded " +
+        "module's PDB names the file, the status is 'pending': the breakpoint binds when a module built from that file " +
+        "loads, and a wrong path never binds. A file a loaded module was built from, with no statement at or after the " +
+        "line, is refused. " +
         "Optional policy parameters: 'condition' is a C# expression evaluated each hit (the breakpoint " +
         "only surfaces when it evaluates true); 'hitCount' fires only on the Nth matching hit; " +
         "'logMessage' is a template like 'v={value}' rendered per hit and emitted as a structured " +
@@ -287,8 +291,10 @@ public sealed class DrHookTools
     }
 
     [McpServerTool(Name = "drhook_break_list"), Description(
-        "List all active breakpoints with full descriptors — source, function, and exception. " +
-        "Each entry includes: id (use with drhook_break_remove), location (file:line / Type.Method / typeName+phase), " +
+        "List all breakpoints with full descriptors — source, function, exception, and pending (source breakpoints " +
+        "no loaded module has bound yet). " +
+        "Each entry includes: id (use with drhook_break_remove), location (file:line, with boundLine when the breakpoint " +
+        "is at a later line than asked / Type.Method / typeName+phase), " +
         "hits (running count of times the breakpoint's policy evaluator has been entered), and " +
         "policy (when one is attached — condition / hitCount / logMessage / suspend, as the agent originally supplied). " +
         "Use this to discover IDs and to verify what's armed before stepping.")]

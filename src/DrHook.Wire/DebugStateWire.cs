@@ -49,6 +49,9 @@ public sealed record WireFrame(string Display, string? File, int? Line);
 /// <c>?</c>.</summary>
 public sealed record WireVar(string Name, int ElementType, string? Value, bool HasChildren = false, string? TypeName = null);
 
+/// <summary>One breakpoint on the wire. <see cref="Kind"/> is <c>line</c>, or <c>pending</c> for a source breakpoint no
+/// loaded module has bound yet, each with <see cref="File"/> and <see cref="Line"/>; or <c>function</c>, with
+/// <see cref="Type"/> and <see cref="Method"/>.</summary>
 public sealed record WireBreakpoint(int Id, int HitCount, string Kind, string? File, int? Line, string? Type, string? Method);
 
 public sealed record WireExceptionFilter(int Id, int HitCount, string TypeName, string Phase);
