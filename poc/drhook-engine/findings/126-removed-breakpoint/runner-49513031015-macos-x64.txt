@@ -1,0 +1,68 @@
+platform: macOS 26.7.3 X64, .NET 10.0.16, 4 cores
+target: /Users/runner/Library/Application Support/dotnet/runfile/126-removed-breakpoint-target-8b2d18f410126a8cbd2723082f2ff82dbc02766cc9bd505f0827eb3b1935c6cf/bin/debug/126-removed-breakpoint-target.dll with 8 thread(s), ending by itself after 260 s; breakpoint at 126-removed-breakpoint-target.cs:26; 200 rounds
+round 0: set at the setup stop, pending (not listed); RemoveBreakpoint returned True; after the removal: no stop
+round 1: took 7314 ms, its first hit at +211 ms
+round 2: took 6425 ms, its first hit at +1 ms
+round 3: took 1933 ms, its first hit at +107 ms
+round 4: took 6427 ms, its first hit at +2 ms
+round 5: took 5168 ms, its first hit at +42 ms
+round 6: took 4566 ms, its first hit at +22 ms
+round 7: took 4786 ms, its first hit at +66 ms
+round 8: took 4269 ms, its first hit at +28 ms
+round 9: took 6543 ms, its first hit at +32 ms
+round 10: took 2312 ms, its first hit at +64 ms
+round 11: took 4391 ms, its first hit at +157 ms
+round 12: took 4741 ms, its first hit at +110 ms
+round 13: took 5085 ms, its first hit at +35 ms
+round 14: took 6373 ms, its first hit at +2 ms
+round 15: took 1880 ms, its first hit at +33 ms
+round 16: took 6337 ms, its first hit at +2 ms
+round 17: took 4817 ms, its first hit at +23 ms
+round 18: took 3142 ms, its first hit at +33 ms
+round 19: took 4983 ms, its first hit at +49 ms
+round 20: took 6000 ms, its first hit at +1 ms
+round 21: took 4165 ms, its first hit at +79 ms
+round 22: took 6582 ms, its first hit at +22 ms
+round 23: took 6791 ms, its first hit at +81 ms
+round 24: took 1711 ms, its first hit at +2 ms
+round 25: took 1625 ms, its first hit at +2 ms
+round 27: took 4648 ms, its first hit at +167 ms
+round 28: took 7051 ms, its first hit at +164 ms
+round 29: took 2007 ms, its first hit at +3 ms
+round 30: took 4221 ms, its first hit at +3 ms
+round 31: took 1300 ms, its first hit at +47 ms
+round 32: took 3046 ms, its first hit at +91 ms
+round 33: took 6438 ms, its first hit at +1 ms
+round 34: took 6704 ms, its first hit at +131 ms
+round 35: took 6651 ms, its first hit at +47 ms
+round 36: took 1500 ms, its first hit at +77 ms
+round 37: took 3873 ms, its first hit at +164 ms
+round 38: took 6878 ms, its first hit at +129 ms
+round 39: took 1730 ms, its first hit at +156 ms
+round 40: took 4860 ms, its first hit at +7 ms
+round 41: took 6794 ms, its first hit at +32 ms
+round 42: took 2968 ms, its first hit at +37 ms
+round 43: took 6699 ms, its first hit at +2 ms
+round 44: took 3683 ms, its first hit at +39 ms
+round 45: took 4052 ms, its first hit at +3 ms
+round 46: took 2836 ms, its first hit at +103 ms
+round 47: took 6807 ms, its first hit at +67 ms
+round 48: took 2341 ms, its first hit at +95 ms
+round 49: took 6418 ms, its first hit at +3 ms
+round 50: took 6667 ms, its first hit at +164 ms
+round 51: took 1523 ms, its first hit at +133 ms
+round 52: took 6746 ms, its first hit at +38 ms
+round 53: took 1305 ms, its first hit at +65 ms
+round 54: took 2071 ms, its first hit at +26 ms
+round 55: took 3123 ms, its first hit at +3 ms
+round 56: took 2126 ms, its first hit at +76 ms
+round 57: took 4742 ms, its first hit at +2 ms
+round 58: took 3382 ms, its first hit at +131 ms
+round 59: took 1500 ms, its first hit at +81 ms
+round 0: 0 stops after the removal; rounds completed 59 of 200; stops after a removal: 0 Breakpoint stops in 0 rounds, 0 of them on the first hit's thread; 0 other stops
+RESULT(2): round 60: the session ended: ProcessExited
+platform: macOS 26.7.3 X64, .NET 10.0.16, 4 cores
+target: /Users/runner/Library/Application Support/dotnet/runfile/126-removed-breakpoint-target-8b2d18f410126a8cbd2723082f2ff82dbc02766cc9bd505f0827eb3b1935c6cf/bin/debug/126-removed-breakpoint-target.dll with 1 thread(s), ending by itself after 80 s; breakpoint at 126-removed-breakpoint-target.cs:26; 20 rounds
+round 0: set at the setup stop, pending (not listed); RemoveBreakpoint returned True; after the removal: no stop
+round 0: 0 stops after the removal; rounds completed 20 of 20; stops after a removal: 0 Breakpoint stops in 0 rounds, 0 of them on the first hit's thread; 0 other stops
+RESULT(0): no stop came after a removal

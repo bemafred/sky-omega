@@ -1,0 +1,96 @@
+platform: Microsoft Windows 10.0.26100 X64, .NET 10.0.16, 4 cores
+target: C:\Users\runneradmin\AppData\Local\Temp\dotnet\runfile\126-removed-breakpoint-target-94daff32684bbde5bdcb477c66a39c65042ea27bc4f8065c4161d91564edb35e\bin\debug\126-removed-breakpoint-target.dll with 8 thread(s), ending by itself after 260 s; breakpoint at 126-removed-breakpoint-target.cs:26; 200 rounds
+round 0: set at the setup stop, pending (not listed); RemoveBreakpoint returned True; after the removal: no stop
+round 2: took 2872 ms, its first hit at +2 ms
+round 3: took 2881 ms, its first hit at +1 ms
+round 4: took 2837 ms, its first hit at +2 ms
+round 5: took 2867 ms, its first hit at +2 ms
+round 6: took 2848 ms, its first hit at +1 ms
+round 7: took 2854 ms, its first hit at +1 ms
+round 8: took 2900 ms, its first hit at +2 ms
+round 9: took 2833 ms, its first hit at +0 ms
+round 10: took 2879 ms, its first hit at +1 ms
+round 11: took 2869 ms, its first hit at +1 ms
+round 12: took 2888 ms, its first hit at +1 ms
+round 13: took 2858 ms, its first hit at +2 ms
+round 14: took 2852 ms, its first hit at +1 ms
+round 15: took 2851 ms, its first hit at +2 ms
+round 16: took 2851 ms, its first hit at +2 ms
+round 17: took 2902 ms, its first hit at +32 ms
+round 18: took 2884 ms, its first hit at +1 ms
+round 19: took 2868 ms, its first hit at +2 ms
+round 20: took 2861 ms, its first hit at +2 ms
+round 21: took 2891 ms, its first hit at +1 ms
+round 22: took 2818 ms, its first hit at +1 ms
+round 23: took 2878 ms, its first hit at +2 ms
+round 24: took 2868 ms, its first hit at +1 ms
+round 25: took 2862 ms, its first hit at +1 ms
+round 26: took 2877 ms, its first hit at +21 ms
+round 27: took 2850 ms, its first hit at +2 ms
+round 28: took 2895 ms, its first hit at +29 ms
+round 29: took 2868 ms, its first hit at +2 ms
+round 30: took 2859 ms, its first hit at +1 ms
+round 31: took 2912 ms, its first hit at +1 ms
+round 32: took 2866 ms, its first hit at +2 ms
+round 33: took 2859 ms, its first hit at +1 ms
+round 34: took 2847 ms, its first hit at +1 ms
+round 35: took 2853 ms, its first hit at +2 ms
+round 36: took 2896 ms, its first hit at +31 ms
+round 37: took 2882 ms, its first hit at +2 ms
+round 38: took 2926 ms, its first hit at +32 ms
+round 39: took 2837 ms, its first hit at +2 ms
+round 40: took 2881 ms, its first hit at +2 ms
+round 41: took 2838 ms, its first hit at +2 ms
+round 42: took 2863 ms, its first hit at +2 ms
+round 43: took 2851 ms, its first hit at +2 ms
+round 44: took 2927 ms, its first hit at +32 ms
+round 45: took 2878 ms, its first hit at +2 ms
+round 47: took 3199 ms, its first hit at +1 ms
+round 48: took 2859 ms, its first hit at +2 ms
+round 49: took 2845 ms, its first hit at +2 ms
+round 50: took 2913 ms, its first hit at +22 ms
+round 51: took 2871 ms, its first hit at +2 ms
+round 52: took 2842 ms, its first hit at +2 ms
+round 53: took 2853 ms, its first hit at +1 ms
+round 54: took 2852 ms, its first hit at +33 ms
+round 55: took 2867 ms, its first hit at +2 ms
+round 56: took 2890 ms, its first hit at +1 ms
+round 57: took 2843 ms, its first hit at +1 ms
+round 58: took 2836 ms, its first hit at +2 ms
+round 59: took 2854 ms, its first hit at +2 ms
+round 60: took 2849 ms, its first hit at +1 ms
+round 61: took 2938 ms, its first hit at +31 ms
+round 62: took 2909 ms, its first hit at +2 ms
+round 63: took 2904 ms, its first hit at +2 ms
+round 64: took 2863 ms, its first hit at +1 ms
+round 65: took 2856 ms, its first hit at +2 ms
+round 66: took 2907 ms, its first hit at +23 ms
+round 67: took 2857 ms, its first hit at +2 ms
+round 68: took 1489 ms, its first hit at +1 ms
+round 69: took 2880 ms, its first hit at +21 ms
+round 70: took 2913 ms, its first hit at +2 ms
+round 71: took 2978 ms, its first hit at +2 ms
+round 72: took 2919 ms, its first hit at +2 ms
+round 73: took 2867 ms, its first hit at +2 ms
+round 74: took 2865 ms, its first hit at +1 ms
+round 75: took 2897 ms, its first hit at +1 ms
+round 76: took 2914 ms, its first hit at +2 ms
+round 77: took 3010 ms, its first hit at +2 ms
+round 78: took 2898 ms, its first hit at +2 ms
+round 79: took 2867 ms, its first hit at +2 ms
+round 80: took 2914 ms, its first hit at +32 ms
+round 81: took 2899 ms, its first hit at +32 ms
+round 82: took 2898 ms, its first hit at +3 ms
+round 83: took 3569 ms, its first hit at +2 ms
+round 84: took 3093 ms, its first hit at +1 ms
+round 85: took 3966 ms, its first hit at +1 ms
+round 86: took 4820 ms, its first hit at +1 ms
+round 87: took 5187 ms, its first hit at +32 ms
+round 88: took 5657 ms, its first hit at +1 ms
+round 0: 0 stops after the removal; rounds completed 88 of 200; stops after a removal: 0 Breakpoint stops in 0 rounds, 0 of them on the first hit's thread; 0 other stops
+RESULT(2): round 89: the session ended: ProcessExited
+platform: Microsoft Windows 10.0.26100 X64, .NET 10.0.16, 4 cores
+target: C:\Users\runneradmin\AppData\Local\Temp\dotnet\runfile\126-removed-breakpoint-target-94daff32684bbde5bdcb477c66a39c65042ea27bc4f8065c4161d91564edb35e\bin\debug\126-removed-breakpoint-target.dll with 1 thread(s), ending by itself after 80 s; breakpoint at 126-removed-breakpoint-target.cs:26; 20 rounds
+round 0: set at the setup stop, pending (not listed); RemoveBreakpoint returned True; after the removal: no stop
+round 0: 0 stops after the removal; rounds completed 20 of 20; stops after a removal: 0 Breakpoint stops in 0 rounds, 0 of them on the first hit's thread; 0 other stops
+RESULT(0): no stop came after a removal
