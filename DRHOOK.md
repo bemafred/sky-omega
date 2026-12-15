@@ -54,7 +54,7 @@ The session's tools run in a debugger worker of the session's own, `drhook-worke
 | Tool | What it does | Former name |
 |------|---------------|-------------|
 | `drhook_continue` | Resume execution; optionally wait for next stop | `drhook_step_continue` |
-| `drhook_pause` | Pause running process (`ICorDebugController.Stop`) | `drhook_step_pause` |
+| `drhook_pause` | Halt the running process (`ICorDebugController.Stop`): every thread stops, and the stop names none, so it has no location, stack or locals and cannot be stepped | `drhook_step_pause` |
 | `drhook_step_over` | Step over (execute the current line without descending into calls) | `drhook_step_next` |
 | `drhook_step_into` | Step into the method call on the current line | *(unchanged)* |
 | `drhook_step_out` | Step out of the current method, back to the caller | *(unchanged)* |
@@ -275,7 +275,7 @@ Before scripting around a tool, read its flags — `--help`, or `/?` on Windows.
   - *A probe, a POC, a file-based app you launched* runs to completion: `drhook_continue` until `processExited`, or `drhook_detach` and let it finish.
   - *A failing test* ends when the run reports: `drhook_break_clear`, then `drhook_continue` until `processExited` ([finding 121](poc/drhook-engine/findings/121-test-run-end.md)).
   - *A running program you attached to* goes on after the session: `drhook_detach`, or `drhook_stop`, which only detaches a borrowed target. Never kill it to end a session.
-  - *A hang* does not end: `drhook_snapshot` first, which does not stop it, then `drhook_pause` and inspect, then `drhook_detach`. `drhook_kill` only as a deliberate act, and say why.
+  - *A hang* does not end: `drhook_snapshot`, which does not stop it, shows each thread's stack; then `drhook_detach`. A `drhook_pause` would show nothing more: it halts every thread, and its stop names none. `drhook_kill` only as a deliberate act, and say why.
   - *A crash you want to catch*: launch and arm `drhook_break_exception`; an unhandled exception stops the session before the process dies (a native fault and `abort()` give no stop, [finding 104](poc/drhook-engine/findings/104-crash-boundary.md)); then continue to `processExited`.
   - *An intermittent failure* (ADR-015): each run ends on its own; continue each to `processExited`.
   - *A program with a window* ends when its user closes it: `drhook_detach`; after a `drhook_capture_visual`, read `uiLiveness`.
@@ -294,6 +294,7 @@ Before scripting around a tool, read its flags — `--help`, or `/?` on Windows.
 - **`drhook_capture_visual` can — rarely — leave the captured app hung.** In 1 of 41 observed captures (2026-06-29) the app's UI thread was left deadlocked after detach: alive, but beachballing, and it had to be SIGKILLed. Every individual step (getter chain, Render, Save, detach) was shown safe in isolation, the MCP path and a direct poc path both ran clean, and a 30-capture catch-loop never reproduced it — so the root cause is unread (no stuck stack was ever captured). Treat a capture as **low-risk, not zero-risk**: prefer a target you can restart, and **if the app beachballs afterwards, sample it before killing it** (`sample <pid> 3`) — the stuck stack is the only path to the root cause. **Guard (2026-10-03):** after a capture, `drhook_detach` (and a Borrowed `drhook_stop`) queue a sentinel-deleting job on the app's UI dispatcher while still stopped, then report `uiLiveness` — `alive` if the UI thread ran it within 3 s, `unresponsive` (plus a `UiThreadUnresponsive` anomaly) if not, or `not-checked` with the reason (e.g. you released it with `drhook_continue` first, so there was no stop to queue from). Detach from the stop to get a verdict. (Probe 88: idle drains in < 50 ms; managed and native hangs never do.)
 
 - **A removed breakpoint does not stop the session again.** `drhook_break_remove` and `drhook_break_clear` remove any breakpoint, the launch's initial one included, whether it is bound or still pending (its module not yet loaded). Hits that other threads made just before the removal still reach the debugger after it. DrHook resumes them, so none of them surfaces as a stop ([finding 126](poc/drhook-engine/findings/126-removed-breakpoint.md)).
+- **Every stop halts every thread; a Pause stop names none.** A .NET debugger cannot stop one thread: a breakpoint, a step and a pause each halt all of the target's managed threads. A breakpoint's or a step's stop names the thread that made it, and `drhook_locals`, `drhook_expand` and the steps act on that thread. A `drhook_pause` stop names none, since no thread stopped the process: it has no location, stack or locals, and a step there is refused (until 2026-12-15 it ended the session's callback pump with a `NullReferenceException`, a `WorkerException` anomaly). To stop on a thread, set a breakpoint and continue to it; to see where each thread is, use `drhook_snapshot` while the target runs. A step runs on the stop's thread, and DrHook continues the whole process for it, so the other threads run too: a breakpoint one of them hits may be the next stop. Choosing a thread at a stop is not built.
 
 ## Running the tests
 

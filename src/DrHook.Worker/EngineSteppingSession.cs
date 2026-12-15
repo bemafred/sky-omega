@@ -747,7 +747,11 @@ public sealed class EngineSteppingSession : IDisposable
                 ["metrics"] = StubMetrics(),
             };
             if (hypothesis is not null) result["hypothesis"] = hypothesis;
-            result["prompt"] = "Execution interrupted. Inspect with drhook_locals or step through.";
+            // A Pause halts every thread, and no thread stopped the process: its stop has no location, stack or locals,
+            // and nothing to step. A stop that came before the Pause is that stop, with its thread.
+            result["prompt"] = stop.Reason == StopReason.Pause
+                ? "Execution halted: every thread stopped where it was, and no one thread stopped it, so this stop has no location, stack or locals, and cannot be stepped. drhook_continue resumes; to stop on a thread, set a breakpoint and continue to it; drhook_snapshot shows each thread's stack while the target runs."
+                : $"A {MapStopReason(stop)} stop came before the pause. Inspect it with drhook_locals or step from it.";
             return Task.FromResult(Render(result));
         }
         catch (Exception ex) { return Task.FromResult(Error($"Pause failed: {ex.Message}")); }
@@ -759,9 +763,9 @@ public sealed class EngineSteppingSession : IDisposable
         EmitHypothesis(hypothesis, HypothesisLens.Navigation);
         try
         {
+            step(_session); // a step the stop cannot take is refused here, and the target stays at the stop
             _stepCount++;
             _lastStop = null; // released — no current stop until the step completes
-            step(_session);
             StopInfo? stop = WaitForStopShowingRunning(TimeSpan.FromMinutes(2), ct);
             if (stop is null) return Task.FromResult(Error("Step did not complete within budget."));
             if (stop.EndsSession)

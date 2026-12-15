@@ -182,9 +182,10 @@ public sealed class DrHookTools
     }
 
     [McpServerTool(Name = "drhook_pause"), Description(
-        "Pause a running process immediately. Use after drhook_continue (waitForBreakpoint=false) when " +
-        "you need to interrupt execution — e.g. to inspect a tight loop or when " +
-        "no breakpoint was hit. Returns the current source location and metrics.")]
+        "Halt a running process: every thread stops where it is. No one thread stopped it, so a Pause stop " +
+        "has no location, stack or locals, and cannot be stepped; to stop on a thread, set a breakpoint and " +
+        "continue to it, and to see where each thread is, use drhook_snapshot while the process runs. If a " +
+        "breakpoint or another stop comes first, the result is that stop, with its thread.")]
     public async Task<string> Pause(
         [Description("What you expect to find when execution is interrupted (optional but valuable)")] string? hypothesis = null,
         CancellationToken ct = default)

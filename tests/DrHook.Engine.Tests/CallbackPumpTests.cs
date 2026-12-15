@@ -146,6 +146,36 @@ public sealed class CallbackPumpTests
             "worker should Continue exactly once after Resume from the Pause stop");
     }
 
+    // A Pause stop names no thread: every thread is halted, and no thread stopped the process. A step there is refused
+    // before anything resumes, and the worker stays parked at the stop. Until 2026-12-15 the step reached the resume
+    // handler with thread 0, and DebugSession's handler asked thread 0 for a stepper through a null pointer: a
+    // NullReferenceException that ended the worker (seen through drhook-mcp as a WorkerException anomaly).
+    [Fact]
+    public void AStepAtAPauseStop_IsRefused_AndTheWorkerStaysAtTheStop()
+    {
+        var sink = new RecordingSink();
+        using var pump = new CallbackPump(sink);
+
+        var resumed = new List<ResumeKind>();
+        pump.Start((kind, _) => { lock (resumed) resumed.Add(kind); return 0; }, () => { });
+
+        pump.RequestPause();
+        StopInfo? stop = pump.WaitForStop(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
+        Assert.NotNull(stop);
+        Assert.Equal(StopReason.Pause, stop!.Reason);
+
+        Assert.Throws<InvalidOperationException>(() => pump.StepOver());
+        Assert.Throws<InvalidOperationException>(() => pump.StepInto());
+        Assert.Throws<InvalidOperationException>(() => pump.StepOut());
+        Assert.True(pump.IsParked, "The refused steps leave the worker parked at the Pause stop.");
+
+        pump.Resume();
+        Assert.True(SpinWait.SpinUntil(() => { lock (resumed) return resumed.Count == 1; }, TimeSpan.FromSeconds(2)),
+            "The Resume should continue the Pause stop.");
+        lock (resumed) Assert.Equal(new[] { ResumeKind.Continue }, resumed.ToArray());
+        lock (sink.Anomalies) Assert.Empty(sink.Anomalies);
+    }
+
     // ADR-016 6.3: Abandon kills a target held at a stop without asking for a pause, which would queue behind that stop.
     // It reads IsParked: true from the moment a stop is published until the command that resumes it, at every kind of
     // stop, and false while the debuggee runs.

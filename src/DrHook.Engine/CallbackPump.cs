@@ -317,13 +317,26 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
     public void Resume() => Enqueue(ResumeKind.Continue);
 
     /// <summary>Step into calls; completion surfaces as a <see cref="StopReason.Step"/> stop.</summary>
-    public void StepInto() => Enqueue(ResumeKind.StepInto);
+    public void StepInto() => EnqueueStep(ResumeKind.StepInto);
 
     /// <summary>Step over calls; completion surfaces as a <see cref="StopReason.Step"/> stop.</summary>
-    public void StepOver() => Enqueue(ResumeKind.StepOver);
+    public void StepOver() => EnqueueStep(ResumeKind.StepOver);
 
     /// <summary>Step out of the current frame; completion surfaces as a <see cref="StopReason.Step"/> stop.</summary>
-    public void StepOut() => Enqueue(ResumeKind.StepOut);
+    public void StepOut() => EnqueueStep(ResumeKind.StepOut);
+
+    /// <summary>A step runs on one thread, the one the stop names. A Pause stop and the entry-module hold name none:
+    /// every thread is halted, and no thread stopped the process. A step there is refused, and the target stays at the
+    /// stop. Until 2026-12-15 it went on to the resume handler, which asked thread 0 for a stepper: a
+    /// <see cref="NullReferenceException"/> on this worker, which ended it.</summary>
+    private void EnqueueStep(ResumeKind kind)
+    {
+        if (_stopThread == 0)
+            throw new InvalidOperationException(
+                "This stop names no thread to step: a Pause halts every thread, and no thread stopped the process. "
+                + "Continue, or set a breakpoint and continue to it, to stop on a thread.");
+        Enqueue(kind);
+    }
 
     /// <summary>Request a caller-initiated synchronization (AsyncBreak). The worker calls the
     /// pause handler (<c>ICorDebugController.Stop</c>) and publishes a <see cref="StopReason.Pause"/>
