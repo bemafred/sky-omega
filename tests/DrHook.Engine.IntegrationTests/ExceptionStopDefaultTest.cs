@@ -127,4 +127,32 @@ public sealed class ExceptionStopDefaultTest
             try { if (!bootstrap.HasExited) bootstrap.Kill(entireProcessTree: true); } catch { }
         }
     }
+
+    // DrHook audit 2026-12-15, item 6: an exception breakpoint asks for more stops, never for fewer. Until then arming
+    // any filter resumed every exception that matched none, the unhandled ones included, so "launch and arm
+    // drhook_break_exception to catch a crash" lost the crash: the process died with no stop. The filter armed here
+    // matches no type; the target's unhandled exception still stops the session.
+    [TestMethod]
+    public void AnUnhandledException_StopsTheSession_ThoughAnExceptionBreakpointThatDoesNotMatchItIsArmed()
+    {
+        string targetDll = IntegrationTargetPaths.SnapshotTargetDll();
+        Assert.IsTrue(File.Exists(targetDll), $"Snapshot target DLL not found at {targetDll} — build dependency missing?");
+        DebugSession session = DebugSession.Launch(IntegrationTargetPaths.DotnetHost(), new[] { targetDll, "throw-unhandled" },
+            workingDirectory: null, sink: new BoundedAnomalySink(256), entryModule: "DrHookSnapshotTarget");
+        try
+        {
+            Assert.AreEqual(StopReason.EntryModuleLoaded, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The first stop is the entry-module hold.");
+            session.ArmExceptionFilter("NoSuchTypeWillMatch");
+            session.Resume();
+
+            StopInfo? stop = session.WaitForStop(TimeSpan.FromSeconds(20));
+            Assert.IsNotNull(stop, "No stop within 20 s: the unhandled exception should stop the session.");
+            Assert.AreEqual(StopReason.Exception, stop.Reason, $"The unhandled exception stops the session; it stopped at {stop.Reason}.");
+            Assert.AreEqual(ExceptionStopKind.Unhandled, stop.ExceptionKind, "The stop is the exception's unhandled phase.");
+        }
+        finally
+        {
+            session.Dispose();
+        }
+    }
 }

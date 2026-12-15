@@ -35,6 +35,13 @@ if (args is ["exit-with", string exitCode])
     Environment.Exit(code);   // EXIT_HERE
 }
 
+// `throw-unhandled`: the ExceptionStopDefaultTest mode for an unhandled exception. Nothing catches it, and the process
+// dies of it unless a debugger stops it first.
+if (args is ["throw-unhandled"])
+{
+    throw new InvalidOperationException("drhook-integration-unhandled");   // UNHANDLED_HERE
+}
+
 // `kill-self`: the TargetExitTest mode for a death the process does not choose. Process.Kill is SIGKILL on POSIX and
 // TerminateProcess with exit code -1 on Windows.
 if (args is ["kill-self"])

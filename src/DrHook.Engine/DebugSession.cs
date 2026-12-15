@@ -731,7 +731,8 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     ///
     /// When at least one exception filter has been armed via <see cref="ArmExceptionFilter"/>,
     /// non-matching <see cref="StopReason.Exception"/> stops are auto-resumed inside the wait
-    /// (the deadline budget is preserved across resumes). With no filter armed, only an unhandled
+    /// (the deadline budget is preserved across resumes), except an unhandled exception's, which surfaces as it does
+    /// with no filter. With no filter armed, only an unhandled
     /// exception surfaces; every phase of a caught one is resumed the same way (Martin's decision,
     /// 2026-11-30, finding 121). Until then every exception stop surfaced, which probes 26/27 recorded.</summary>
     public StopInfo? WaitForStop(TimeSpan timeout) => WaitForStop(timeout, CancellationToken.None);
@@ -800,7 +801,15 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                     continue;
                 }
                 ExceptionFilterInfo? match = FindMatchingExceptionFilter(stop.ExceptionKind);
-                if (match is null) { _pump.Resume(); continue; }
+                if (match is null)
+                {
+                    // An unhandled exception stops the session whether a filter is armed or not: an exception
+                    // breakpoint asks for more stops, never for fewer. Until 2026-12-15 arming any filter resumed an
+                    // unhandled exception that matched none, and the process died with no stop (DrHook audit, item 6).
+                    if (stop.ExceptionKind == ExceptionStopKind.Unhandled) return stop;
+                    _pump.Resume();
+                    continue;
+                }
 
                 ExceptionFilterState state = _exceptionFilterState[match.Id];
                 state.HitCount++; // every matching hit, policy or not
@@ -2352,8 +2361,8 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
         return ids.Length;
     }
 
-    /// <summary>Arm a persistent exception filter. Once armed, <see cref="WaitForStop"/> only
-    /// surfaces matching exception stops; non-matching ones are auto-resumed. <paramref name="typeName"/>
+    /// <summary>Arm a persistent exception filter. Once armed, <see cref="WaitForStop"/> surfaces
+    /// matching exception stops and an unhandled exception's; other non-matching ones are auto-resumed. <paramref name="typeName"/>
     /// is an exact match (or <see cref="ExceptionFilterInfo.AnyType"/> <c>"*"</c> for any type;
     /// subclass walking is a future refinement). <paramref name="phaseFilter"/> defaults to
     /// <see cref="ExceptionStopKind.None"/> meaning "any phase". Returns a positive id; pass to
@@ -2368,7 +2377,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     }
 
     /// <summary>The armed exception filters in registration order. With at least one armed,
-    /// <see cref="WaitForStop"/> auto-resumes non-matching exception stops.</summary>
+    /// <see cref="WaitForStop"/> auto-resumes non-matching exception stops, except an unhandled exception's.</summary>
     public IReadOnlyList<ExceptionFilterInfo> ListExceptionFilters()
     {
         ExceptionFilterInfo[] result = new ExceptionFilterInfo[_exceptionFilters.Count];
