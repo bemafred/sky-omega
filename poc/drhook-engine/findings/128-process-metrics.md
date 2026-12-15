@@ -65,7 +65,8 @@ from its locals, and evaluates `GC.CollectionCount(0, 1, 2)` and `GC.GetTotalMem
 
 - Which thread held `m_threadsAtUnsafePlaces` raised after the `Continue`, and why. The holders in `debugger.cpp` and
   `controller.cpp` that raise it lower it again in each path read so far.
-- Whether the stall needs the thread spinning with no call: every run had it.
+- Whether the stall needs the thread spinning with no call: every run had it. Probe 129 answered it: no. It needs a
+  thread started beside the GC, under a debugger ([finding 129](129-gc-stall.md)).
 - Whether it is DrHook's doing or the runtime's with any debugger. Rider, the oracle on macOS, has not been tried.
 - The BCL's private bytes on Linux and Windows, and every number here on any other platform.
 - Whether `ICorDebugProcess5::EnumerateHeapRegions` gives the GC heap by generation at a stop without running target code.

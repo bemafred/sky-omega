@@ -1,0 +1,6 @@
+platform: macOS 27.0.1 Arm64, .NET 10.0.9, 18 cores
+target: /Users/bemafred/Library/Application Support/dotnet/runfile/129-gc-stall-target-86cf2958b6519860a488fa4fb9fbe498c03c7764bd6c2aa39902270824a9e74a/bin/debug/129-gc-stall-target.dll; breakpoint at 129-gc-stall-target.cs:37; 1 runs of 30 beats a case
+no spinner, new threads, no stops, run 1: did not end within 60 s; killed; 29 of 30 beats reported, the longest 27113.3 ms, 3 over 1 s; 60797 ms
+
+no spinner, new threads, no stops: 1 of 1 runs stalled (a beat over 1 s, or beats missing); the longest beat 27113.3 ms
+RESULT(0): every run completed
