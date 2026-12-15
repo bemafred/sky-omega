@@ -26,7 +26,9 @@
 // Falsified by a Breakpoint stop after a removal with one thread, or by none in every round with several (ICorDebug
 // then drops a deactivated breakpoint's pending hits, or none were pending). Round 0 asks whether RemoveBreakpoint sees
 // a pending breakpoint; DebugSession keeps those apart from the set ones. Anomalies the engine raises are printed as
-// they come. When a step outlives 60 s, a watchdog prints it and ends this process with exit code 3.
+// they come. When a step outlives 60 s, a watchdog prints it with this process's managed stacks (EventPipe, through
+// DrHook's StackInspector on its own pid) and ends this process with exit code 3. A round that takes over 1 s is
+// printed. Linux, macOS and Windows.
 //
 // Arguments: <threads> <rounds>. Run from poc/drhook-engine: dotnet run --no-cache 126-removed-breakpoint-smoke.cs 8 200
 
@@ -34,6 +36,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using SkyOmega.DrHook.Engine;
+using SkyOmega.DrHook.Engine.Diagnostics;
 
 int threads = int.Parse(args[0], CultureInfo.InvariantCulture);
 int rounds = int.Parse(args[1], CultureInfo.InvariantCulture);
@@ -42,7 +45,7 @@ if (!File.Exists(source)) { Console.WriteLine($"no target at {source}: run from 
 int marker = Array.FindIndex(File.ReadAllLines(source), l => l.Contains("REMOVED_HERE", StringComparison.Ordinal)) + 1;
 // <root>/shared/Microsoft.NETCore.App/<version>/ -> <root>/dotnet, the host of this process's own runtime.
 string dotnetHost = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(
-    Path.TrimEndingDirectorySeparator(RuntimeEnvironment.GetRuntimeDirectory()))))!, "dotnet");
+    Path.TrimEndingDirectorySeparator(RuntimeEnvironment.GetRuntimeDirectory()))))!, OperatingSystem.IsWindows() ? "dotnet.exe" : "dotnet");
 
 var build = new ProcessStartInfo("dotnet") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
 foreach (string a in new[] { "build", source, "-c", "Debug", "-v:m" }) build.ArgumentList.Add(a);
@@ -74,6 +77,14 @@ new Thread(() =>
         Thread.Sleep(200);
         long ranMs = clock.ElapsedMilliseconds - Volatile.Read(ref stepAt);
         if (ranMs < 60_000) continue;
+        Console.WriteLine($"'{Volatile.Read(ref step)}' has not returned in {ranMs} ms; this process's managed stacks, sampled for 1 s:");
+        try
+        {
+            ObservationSnapshot snapshot = new StackInspector().CaptureAsync(Environment.ProcessId, 1000,
+                "probe 126: where the step that did not return is", CancellationToken.None).GetAwaiter().GetResult();
+            Console.WriteLine(snapshot.ToJson());
+        }
+        catch (Exception e) { Console.WriteLine($"the capture failed: {e.GetType().Name}: {e.Message}"); }
         Console.WriteLine($"RESULT(3): '{Volatile.Read(ref step)}' has not returned in {ranMs} ms");
         Console.Out.Flush();
         Environment.Exit(3);
@@ -129,16 +140,21 @@ try
 
     for (int round = 1; failure is null && round <= rounds; round++)
     {
+        long roundAt = clock.ElapsedMilliseconds;
         Step($"round {round}: set the breakpoint");
         int id = session.SetBreakpointAtLine(source, marker);
         if (id == 0) { failure = $"round {round}: the breakpoint did not bind"; break; }
+        Step($"round {round}: resume to the breakpoint");
         session.Resume();
         Step($"round {round}: its first hit");
         StopInfo? first = session.WaitForStop(TimeSpan.FromSeconds(10));
         if (first is not { Reason: StopReason.Breakpoint }) { failure = $"round {round}: the first stop was {first?.Reason.ToString() ?? "none within 10 s"}"; break; }
+        long firstAt = clock.ElapsedMilliseconds - roundAt;
+        Step($"round {round}: read the stop's thread and remove the breakpoint");
         object? firstWorker = session.GetArguments().FirstOrDefault(a => a.Name == "worker").RawValue;
         if (!session.RemoveBreakpoint(id) || session.ListBreakpoints().Count != 0) { failure = $"round {round}: the removal failed"; break; }
         long removedAt = clock.ElapsedMilliseconds;
+        Step($"round {round}: resume after the removal");
         session.Resume();
 
         // 300 ms with the breakpoint removed, then a Pause. Every Breakpoint stop on the way is a hit of the removed
@@ -149,7 +165,7 @@ try
         while (true)
         {
             long left = removedAt + 300 - clock.ElapsedMilliseconds;
-            if (!paused && left <= 0) { session.Pause(); paused = true; }
+            if (!paused && left <= 0) { Step($"round {round}: the Pause stop"); session.Pause(); paused = true; }
             StopInfo? stop = session.WaitForStop(paused ? TimeSpan.FromSeconds(10) : TimeSpan.FromMilliseconds(left));
             if (stop is null)
             {
@@ -174,6 +190,8 @@ try
         }
         if (failure is not null) break;
         completed++;
+        long roundMs = clock.ElapsedMilliseconds - roundAt;
+        if (roundMs > 1000) Console.WriteLine($"round {round}: took {roundMs} ms, its first hit at +{firstAt} ms");
         if (after.Count > 0)
         {
             roundsWithStrays++;
