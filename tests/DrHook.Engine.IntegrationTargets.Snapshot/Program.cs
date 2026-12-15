@@ -66,6 +66,20 @@ if (args is ["ignore-exit-request", string ignoredReport])
         File.WriteAllText(ignoredReport, $"attached={System.Diagnostics.Debugger.IsAttached}\n");
     });
 
+// `visit-on-threads <n>`: the RemovedBreakpointTest mode. n threads call Visitor.Visit in a loop with nothing between
+// the calls, so while a breakpoint is set in Visit every thread reaches it at once (probe 126). Ends after 60 s.
+if (args is ["visit-on-threads", string count])
+{
+    int threads = int.Parse(count, System.Globalization.CultureInfo.InvariantCulture);
+    for (int t = 0; t < threads; t++)
+    {
+        int visitor = t;
+        new Thread(() => { for (long i = 0; ; i++) Visitor.Visit(visitor, i); }) { IsBackground = true }.Start();
+    }
+    Thread.Sleep(TimeSpan.FromSeconds(60));
+    return;
+}
+
 var worker = new Worker();
 const string alphabet = "abcdefghij";
 for (int beat = 1; beat <= 600; beat++)
@@ -97,6 +111,16 @@ sealed class Worker
     public void Scan(ReadOnlySpan<char> value)
     {
         Scanned += value.Length;   // SPAN_HERE
+    }
+}
+
+static class Visitor
+{
+    public static long Sum;
+
+    public static void Visit(int visitor, long i)
+    {
+        Interlocked.Add(ref Sum, visitor + i);   // VISIT_HERE
     }
 }
 

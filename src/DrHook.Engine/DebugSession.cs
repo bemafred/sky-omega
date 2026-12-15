@@ -737,10 +737,15 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
             if (stop.Reason == StopReason.Breakpoint)
             {
                 BreakpointEntry? entry = FindBreakpointEntry(_pump.LastBreakpointPointer);
+                // A hit of a breakpoint that is no longer set: every breakpoint this session creates has an entry until
+                // it is removed. Another thread hit it before the removal, and ICorDebug delivered that hit at the
+                // Continue after it (probe 126: with 8 threads, 268 such hits in 46 of 50 removals, none on the thread
+                // of the stop it was removed at). The removal is kept: the hit is resumed, as one a policy declines.
+                if (entry is null) { _pump.Resume(); continue; }
                 // Count EVERY hit here, policy or not (dogfood finding 2026-10-03: a policy-less breakpoint read
                 // hits=0 on the dashboard while stopped at it — the count was only kept inside policy evaluation).
-                if (entry is not null) entry.HitCount++;
-                if (entry?.Policy is null) return stop;
+                entry.HitCount++;
+                if (entry.Policy is null) return stop;
 
                 PolicyOutcome outcome = EvaluatePolicy(entry.Policy, entry.HitCount);
                 switch (outcome)
@@ -2214,8 +2219,11 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     }
 
     /// <summary>Deactivate (via <c>ICorDebugBreakpoint.Activate(FALSE)</c>) and release the
-    /// breakpoint with <paramref name="id"/>. Returns <c>true</c> if a matching entry was found;
-    /// <c>false</c> otherwise. Valid only while stopped.</summary>
+    /// breakpoint with <paramref name="id"/>, or forget it while it is pending (its module not yet loaded, so
+    /// it never binds). Returns <c>true</c> if a breakpoint with that id was set or pending;
+    /// <c>false</c> otherwise. Valid only while stopped. A hit of it that comes after the removal is
+    /// resumed by <see cref="WaitForStop(TimeSpan, CancellationToken)"/>; a deactivation that fails raises
+    /// <see cref="AnomalyKind.UnexpectedHResult"/>, and the breakpoint is removed all the same.</summary>
     public bool RemoveBreakpoint(int id)
     {
         RefuseIfDebuggerLost(nameof(RemoveBreakpoint));
@@ -2224,11 +2232,27 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
             if (_breakpoints[i].Info.Id == id)
             {
                 BreakpointEntry e = _breakpoints[i];
-                Breakpoints.Deactivate(e.Breakpoint);
+                int hr = Breakpoints.Deactivate(e.Breakpoint);
+                if (hr < 0)
+                    _sink.OnAnomaly(new EngineAnomaly(
+                        DateTimeOffset.UtcNow, AnomalyKind.UnexpectedHResult, "mcp-request", "RemoveBreakpoint (ICorDebugBreakpoint::Activate(FALSE))",
+                        Observed: $"HRESULT 0x{hr:X8}",
+                        Expected: "S_OK: the breakpoint deactivated. It is removed all the same, and a hit of it is resumed",
+                        Context: new Dictionary<string, string> { ["hresult"] = $"0x{hr:X8}", ["breakpointId"] = id.ToString(System.Globalization.CultureInfo.InvariantCulture) }));
                 RuntimeNavigation.Release(e.Breakpoint);
                 RuntimeNavigation.Release(e.Function);
                 RuntimeNavigation.Release(e.Module);
                 _breakpoints.RemoveAt(i);
+                return true;
+            }
+        }
+        // A pending breakpoint left here would bind when its module loads, and stop the session (probe 126: one set and
+        // removed at a stop before its module loaded stopped it 6,654 times in the next second).
+        for (int i = 0; i < _pending.Count; i++)
+        {
+            if (_pending[i].Id == id)
+            {
+                _pending.RemoveAt(i);
                 return true;
             }
         }
@@ -2254,22 +2278,15 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     public int GetExceptionFilterHits(int id)
         => _exceptionFilterState.TryGetValue(id, out ExceptionFilterState? state) ? state.HitCount : 0;
 
-    /// <summary>Deactivate and release ALL active breakpoints; returns how many were cleared. Valid
-    /// only while stopped. <see cref="Dispose"/> releases the refs separately (after the runtime
+    /// <summary>Remove ALL breakpoints, set and pending, as <see cref="RemoveBreakpoint"/> removes each; returns how
+    /// many were cleared. Valid only while stopped. <see cref="Dispose"/> releases the refs separately (after the runtime
     /// has been terminated, so deactivation is moot).</summary>
     public int ClearBreakpoints()
     {
         RefuseIfDebuggerLost(nameof(ClearBreakpoints));
-        int count = _breakpoints.Count;
-        foreach (BreakpointEntry e in _breakpoints)
-        {
-            Breakpoints.Deactivate(e.Breakpoint);
-            RuntimeNavigation.Release(e.Breakpoint);
-            RuntimeNavigation.Release(e.Function);
-            RuntimeNavigation.Release(e.Module);
-        }
-        _breakpoints.Clear();
-        return count;
+        int[] ids = _breakpoints.Select(e => e.Info.Id).Concat(_pending.Select(p => p.Id)).ToArray();
+        foreach (int id in ids) RemoveBreakpoint(id);
+        return ids.Length;
     }
 
     /// <summary>Arm a persistent exception filter. Once armed, <see cref="WaitForStop"/> only
