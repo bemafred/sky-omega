@@ -255,7 +255,7 @@ public sealed class EngineSteppingSession : IDisposable
             ["assemblyVersion"] = _targetVersion,
             ["stoppedReason"] = MapStopReason(held),
             ["currentState"] = BuildCurrentState(),
-            ["metrics"] = StubMetrics(),
+            ["metrics"] = MeasureTarget(),
         };
         if (hypothesis is not null) result["hypothesis"] = hypothesis;
         result["prompt"] = $"A {MapStopReason(held)} stop came while the target ran with no request waiting, so this {operation} did nothing: the target is at that stop now. Inspect it, or step or continue from it.";
@@ -427,7 +427,7 @@ public sealed class EngineSteppingSession : IDisposable
                 ["hypothesis"] = hypothesis,
                 ["stoppedReason"] = MapStopReason(stop),
                 ["currentState"] = BuildCurrentState(),
-                ["metrics"] = StubMetrics(),
+                ["metrics"] = MeasureTarget(),
                 ["prompt"] = $"Attached and stopped at breakpoint. Compare state with hypothesis: \"{hypothesis}\""
             };
             return Task.FromResult(Render(result));
@@ -521,7 +521,7 @@ public sealed class EngineSteppingSession : IDisposable
                 ["hypothesis"] = hypothesis,
                 ["stoppedReason"] = MapStopReason(stop),
                 ["currentState"] = BuildCurrentState(),
-                ["metrics"] = StubMetrics(),
+                ["metrics"] = MeasureTarget(),
                 ["prompt"] = $"Launched and stopped at breakpoint. Compare state with hypothesis: \"{hypothesis}\""
             };
             return Task.FromResult(Render(result));
@@ -788,7 +788,7 @@ public sealed class EngineSteppingSession : IDisposable
                 ["assemblyVersion"] = _targetVersion,
                 ["stoppedReason"] = MapStopReason(stop),
                 ["currentState"] = BuildCurrentState(),
-                ["metrics"] = StubMetrics(),
+                ["metrics"] = MeasureTarget(),
             };
             if (hypothesis is not null) result["hypothesis"] = hypothesis;
             result["prompt"] = hypothesis is not null
@@ -831,7 +831,7 @@ public sealed class EngineSteppingSession : IDisposable
                 ["assemblyVersion"] = _targetVersion,
                 ["stoppedReason"] = MapStopReason(stop),
                 ["currentState"] = BuildCurrentState(),
-                ["metrics"] = StubMetrics(),
+                ["metrics"] = MeasureTarget(),
             };
             if (hypothesis is not null) result["hypothesis"] = hypothesis;
             // A Pause halts every thread, and no thread stopped the process: its stop has no location, stack or locals,
@@ -878,7 +878,7 @@ public sealed class EngineSteppingSession : IDisposable
                 ["currentState"] = BuildCurrentState(),
             };
             if (hypothesis is not null) result["hypothesis"] = hypothesis;
-            result["metrics"] = StubMetrics();
+            result["metrics"] = MeasureTarget();
             result["prompt"] = hypothesis is not null
                 ? $"Step {_stepCount} complete ({operationName}). Compare state with hypothesis: \"{hypothesis}\""
                 : $"Step {_stepCount} complete ({operationName}). Describe what you observe.";
@@ -1268,7 +1268,7 @@ public sealed class EngineSteppingSession : IDisposable
                 ["assemblyVersion"] = _targetVersion,
                 ["variableCount"] = vars.Count,
                 ["variables"] = vars,
-                ["metrics"] = StubMetrics(),
+                ["metrics"] = MeasureTarget(),
             };
             if (hypothesis is not null) result["hypothesis"] = hypothesis;
             result["prompt"] = hypothesis is not null
@@ -1483,8 +1483,46 @@ public sealed class EngineSteppingSession : IDisposable
         _ => stop.Reason.ToString().ToLowerInvariant(),
     };
 
-    private static JsonObject StubMetrics()
-        => new() { ["note"] = "no process metrics here: drhook_snapshot counts GC events and lock contention — this field is kept for shape compat" };
+    // The previous response's measure of the target, for the deltas; none at a session's start.
+    private readonly record struct TargetMeasure(long WorkingSet, long? PrivateBytes, int Threads);
+    private TargetMeasure? _previousMeasure;
+
+    /// <summary>The target's process metrics for a response: its working set, private bytes and thread count, each with
+    /// its change since the previous response of the session. Read with the BCL's <see cref="System.Diagnostics.Process"/>,
+    /// which reads a stopped process as a running one, in 0 to 3 ms on omega (probe 128). Private bytes are what the BCL
+    /// gives: <c>VmData</c> on Linux, the committed private bytes on Windows; on macOS it gives none and reads 0, so
+    /// they are left out there. The GC heap size and collection counts are not read: at a stop only a func-eval reads
+    /// them, and the target's other threads run while one does (finding 128). Until 2026-12-15 every response carried a
+    /// placeholder here, since the switch from netcoredbg at 1.8.1 (DrHook audit).</summary>
+    private JsonObject MeasureTarget()
+    {
+        JsonObject metrics = new();
+        if (_targetPid <= 0) return metrics;
+        try
+        {
+            using System.Diagnostics.Process target = System.Diagnostics.Process.GetProcessById(_targetPid);
+            long workingSet = target.WorkingSet64;
+            long? privateBytes = OperatingSystem.IsMacOS() ? null : target.PrivateMemorySize64;
+            int threads = target.Threads.Count;
+            metrics["workingSetMB"] = Math.Round(workingSet / 1048576.0, 1);
+            if (privateBytes is { } bytes) metrics["privateBytesMB"] = Math.Round(bytes / 1048576.0, 1);
+            metrics["threadCount"] = threads;
+            if (_previousMeasure is { } previous)
+            {
+                metrics["deltaWorkingSetMB"] = Math.Round((workingSet - previous.WorkingSet) / 1048576.0, 1);
+                if (privateBytes is { } now && previous.PrivateBytes is { } before)
+                    metrics["deltaPrivateBytesMB"] = Math.Round((now - before) / 1048576.0, 1);
+                metrics["deltaThreadCount"] = threads - previous.Threads;
+            }
+            _previousMeasure = new TargetMeasure(workingSet, privateBytes, threads);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            // ArgumentException: no process has the PID now; InvalidOperationException: it has exited.
+            metrics["error"] = $"the target could not be read: {ex.GetType().Name}: {ex.Message}";
+        }
+        return metrics;
+    }
 
     private static JsonNode LocalValueToJson(LocalValue l)
     {
@@ -1681,6 +1719,7 @@ public sealed class EngineSteppingSession : IDisposable
         _policySpecs.Clear(); // ids start again at 1 in the next session's engine
         _stepCount = 0;
         _targetPid = 0;
+        _previousMeasure = null;
         _lastStop = null; // no current stop once the session ends (the next session starts fresh)
         _watching = false;
         _heldStop = null;
