@@ -1,0 +1,5 @@
+platform: macOS 27.0.1 Arm64, .NET 10.0.9, 18 cores
+target: /Users/bemafred/Library/Application Support/dotnet/runfile/126-removed-breakpoint-target-a7b11790ef85b54e20b8023592e1efaaa4d41ce0716ce286b7d0d1d1dbfa4bda/bin/debug/126-removed-breakpoint-target.dll with 1 thread(s), ending by itself after 80 s; breakpoint at 126-removed-breakpoint-target.cs:26; 20 rounds
+round 0: set at the setup stop, pending (not listed); RemoveBreakpoint returned True; after the removal: no stop
+round 0: 0 stops after the removal; rounds completed 20 of 20; stops after a removal: 0 Breakpoint stops in 0 rounds, 0 of them on the first hit's thread; 0 other stops
+RESULT(0): no stop came after a removal

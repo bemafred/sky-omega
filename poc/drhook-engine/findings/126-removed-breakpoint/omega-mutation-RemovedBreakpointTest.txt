@@ -1,0 +1,33 @@
+Running tests from /Users/bemafred/diag/probe126/tests/DrHook.Engine.IntegrationTests/bin/Debug/net10.0/DrHook.Engine.IntegrationTests.dll (net10.0|arm64)
+failed ABreakpointRemovedAtAStop_StopsTheSessionNoMore_ThoughOtherThreadsHitItBeforeTheRemoval (661ms)
+  from /Users/bemafred/diag/probe126/tests/DrHook.Engine.IntegrationTests/bin/Debug/net10.0/DrHook.Engine.IntegrationTests.dll (net10.0|arm64)
+  Assertion failed. Expected value to be null.
+  Round 1: nothing should stop the session after the removal; it stopped at a Breakpoint.
+  
+  actual: StopInfo { Reason = Breakpoint, ExceptionKind = None, DebuggerError = , ExitNotDelivered = False, EndsSession = False }
+  
+  Assert.IsNull(after)
+    at DrHook.Engine.IntegrationTests.RemovedBreakpointTest.ABreakpointRemovedAtAStop_StopsTheSessionNoMore_ThoughOtherThreadsHitItBeforeTheRemoval() in /Users/bemafred/diag/probe126/tests/DrHook.Engine.IntegrationTests/RemovedBreakpointTest.cs:54
+    at System.Reflection.MethodBaseInvoker.InterpretedInvoke_Method(Object obj, IntPtr* args)
+    at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+failed APendingBreakpointRemoved_NeverBinds (577ms)
+  from /Users/bemafred/diag/probe126/tests/DrHook.Engine.IntegrationTests/bin/Debug/net10.0/DrHook.Engine.IntegrationTests.dll (net10.0|arm64)
+  Assertion failed. Expected condition to be true.
+  A pending breakpoint is removed.
+  
+  actual: false
+  
+  Assert.IsTrue(session.RemoveBreakpoint(removed))
+    at DrHook.Engine.IntegrationTests.RemovedBreakpointTest.APendingBreakpointRemoved_NeverBinds() in /Users/bemafred/diag/probe126/tests/DrHook.Engine.IntegrationTests/RemovedBreakpointTest.cs:99
+    at System.Reflection.MethodBaseInvoker.InterpretedInvoke_Method(Object obj, IntPtr* args)
+    at System.Reflection.MethodBaseInvoker.InvokeWithNoArgs(Object obj, BindingFlags invokeAttr)
+/Users/bemafred/diag/probe126/tests/DrHook.Engine.IntegrationTests/bin/Debug/net10.0/DrHook.Engine.IntegrationTests.dll (net10.0|arm64) failed with 2 error(s) (1s 559ms)
+Exit code: 2
+
+Test run summary: Failed!
+  total: 2
+  failed: 2
+  succeeded: 0
+  skipped: 0
+  duration: 1s 707ms
+Test run completed with non-success exit code: 2 (see: https://aka.ms/testingplatform/exitcodes)
