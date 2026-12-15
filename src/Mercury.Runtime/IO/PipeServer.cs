@@ -196,7 +196,13 @@ public sealed class PipeServer : IDisposable
             using (pipe)
             {
                 var reader = new StreamReader(pipe, Encoding.UTF8);
-                var writer = new StreamWriter(pipe) { AutoFlush = true };
+                // The writer's buffer collects what is written until the session waits for the client: an answer and the
+                // prompt after it are flushed once, before the next line is read, and what the last line was answered with
+                // once the session ends. A flush after each write made every cell of a table a write to the pipe of its
+                // own, about 1,800 for an answer of 300 rows, and on Windows that made a session of 400 such answers take
+                // 15 s, and 50 s beside the other tests. No flush is cancelled by a stop, as no write was before: the stop
+                // lets a command in progress run to its end, and its answer is written.
+                var writer = new StreamWriter(pipe);
 
                 // Send welcome
                 await writer.WriteLineAsync(_welcomeMessage).ConfigureAwait(false);
@@ -210,6 +216,7 @@ public sealed class PipeServer : IDisposable
                 while (!ct.IsCancellationRequested && pipe.IsConnected)
                 {
                     await writer.WriteAsync(_prompt).ConfigureAwait(false);
+                    await writer.FlushAsync().ConfigureAwait(false);
 
                     var line = await reader.ReadLineAsync(ct).ConfigureAwait(false);
 
@@ -234,6 +241,8 @@ public sealed class PipeServer : IDisposable
                     // Format output using shared formatter
                     FormatResult(result, writer, formatter);
                 }
+
+                await writer.FlushAsync().ConfigureAwait(false);
             }
         }
         catch (IOException)
