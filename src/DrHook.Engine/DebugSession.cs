@@ -685,12 +685,29 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
             pump.Start(
                 (kind, thread) =>
                 {
-                    Stepping.Arm(thread, kind);
+                    // A step over or into runs to the next statement with a line (StepRangesOf). An arm that fails
+                    // leaves no step: the Continue then runs the target freely, and the anomaly says why.
+                    IlRange[]? statement = kind is ResumeKind.StepInto or ResumeKind.StepOver ? session.StepRangesOf(thread) : null;
+                    int armed = Stepping.Arm(thread, kind, statement);
+                    if (armed < 0)
+                        sink.OnAnomaly(new EngineAnomaly(
+                            DateTimeOffset.UtcNow, AnomalyKind.UnexpectedHResult, "pump-worker", $"Stepping.Arm ({kind})",
+                            Observed: $"HRESULT 0x{armed:X8}",
+                            Expected: "S_OK: the step armed, and its StepComplete ends it",
+                            Context: new Dictionary<string, string>
+                            {
+                                ["hresult"] = $"0x{armed:X8}",
+                                ["ranges"] = statement is null ? "none" : string.Join(", ", statement.Select(r => $"IL {r.Start}..{r.End}")),
+                            }));
                     return controller.Continue(0);
                 },
                 () => controller.Stop(0),
                 moduleHold,
-                session.TryBindPending,
+                pModule =>
+                {
+                    session.MarkUserCode(pModule);
+                    session.TryBindPending(pModule);
+                },
                 targetProcess is null ? null : () => session.TargetHasExited);
             // First successful attach locks this PROCESS to the target's runtime major — dbgshim has now
             // loaded that version's mscordbi/DAC, and they never unload. Finding 86.
@@ -1101,6 +1118,21 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                 : new FrameLocation(frame.Method, null, null));
         }
         return result;
+    }
+
+    /// <summary>The IL ranges a step over or into from the thread's active frame runs through: its statement and the
+    /// method's hidden code (<see cref="SymbolReader.StepRanges"/>). Null when the frame has no PDB, no IL offset, or no
+    /// sequence point at or before it, and the step is then one IL instruction. Called on the pump's worker thread when
+    /// it arms a step, with the process synchronized; it reads the symbol cache there, as <see cref="TryBindPending"/>
+    /// does.</summary>
+    internal IlRange[]? StepRangesOf(nint pThread)
+    {
+        List<Interop.FrameInfo> frames = Frames.WalkManagedFrames(pThread);
+        if (frames.Count == 0 || frames[0] is not { IlOffset: >= 0, ModulePath.Length: > 0 } top) return null;
+        SymbolReader? symbols = SymbolsFor(top.ModulePath);
+        if (symbols is null) return null;
+        IReadOnlyList<(int Start, int End)> ranges = symbols.StepRanges(top.Token, top.IlOffset, Frames.ActiveMethodIlSize(pThread));
+        return ranges.Count == 0 ? null : ranges.Select(r => new IlRange((uint)r.Start, (uint)r.End)).ToArray();
     }
 
     /// <summary>Cached <see cref="SymbolReader"/> for a module (opened once; null if no PDB).</summary>
@@ -2176,6 +2208,23 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
         int pendingId = ++_nextBreakpointId;
         _pending.Add((pendingId, fileHint, line, policy));
         return pendingId;
+    }
+
+    /// <summary>Just My Code: a module with a PDB is the user's code, and a step over or into stops only in such
+    /// modules (<see cref="Stepping"/>). Called from the pump for each LoadModule, before it continues, with the
+    /// process synchronized. A module the runtime refuses to mark is reported, and a step stops in it as in any
+    /// other module with no PDB.</summary>
+    internal void MarkUserCode(nint pModule)
+    {
+        string moduleName = RuntimeNavigation.ModuleName(pModule);
+        if (SymbolsFor(moduleName) is null) return;
+        int hr = Stepping.MarkUserCode(pModule);
+        if (hr < 0)
+            _sink.OnAnomaly(new EngineAnomaly(
+                DateTimeOffset.UtcNow, AnomalyKind.UnexpectedHResult, "pump-worker", "MarkUserCode (ICorDebugModule2::SetJMCStatus)",
+                Observed: $"HRESULT 0x{hr:X8}",
+                Expected: "S_OK: the module, which has a PDB, is the user's code for Just My Code steps",
+                Context: new Dictionary<string, string> { ["hresult"] = $"0x{hr:X8}", ["module"] = moduleName }));
     }
 
     /// <summary>Bind any pending line breakpoints whose module just loaded — called from the pump

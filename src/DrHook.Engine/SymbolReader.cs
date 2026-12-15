@@ -147,6 +147,41 @@ public sealed class SymbolReader : IDisposable
         }
     }
 
+    /// <summary>The IL ranges <c>[start, end)</c> a step over or into runs through, in the method
+    /// <paramref name="methodToken"/> from <paramref name="ilOffset"/>: the statement that holds the offset, and every
+    /// hidden sequence point's code (compiler code with no line of its own, such as a loop's branch back). Each range
+    /// runs from its sequence point to the next one, or to <paramref name="ilSize"/> after the last. So the step ends on
+    /// the first statement with a line it reaches, or in the caller. Empty when the method has no sequence points, or
+    /// none at or before the offset.</summary>
+    public IReadOnlyList<(int Start, int End)> StepRanges(int methodToken, int ilOffset, int ilSize)
+    {
+        if ((methodToken >> 24) != 0x06) return []; // not an mdMethodDef
+        try
+        {
+            MethodDebugInformationHandle handle =
+                MetadataTokens.MethodDefinitionHandle(methodToken & 0x00FFFFFF).ToDebugInformationHandle();
+            MethodDebugInformation info = _pdb.GetMethodDebugInformation(handle);
+            if (info.SequencePointsBlob.IsNil) return [];
+
+            // A Portable PDB lists a method's sequence points in increasing IL offset.
+            List<SequencePoint> points = info.GetSequencePoints().ToList();
+            int statement = points.FindLastIndex(sp => sp.Offset <= ilOffset);
+            if (statement < 0) return [];
+            List<(int Start, int End)> ranges = new();
+            for (int i = 0; i < points.Count; i++)
+            {
+                if (i != statement && !points[i].IsHidden) continue;
+                int end = points.Skip(i + 1).Select(sp => sp.Offset).FirstOrDefault(o => o > points[i].Offset, ilSize);
+                if (end > points[i].Offset) ranges.Add((points[i].Offset, end));
+            }
+            return ranges;
+        }
+        catch (BadImageFormatException)
+        {
+            return [];
+        }
+    }
+
     /// <summary>Reverse of <see cref="TryGetLine"/>: find the method + IL offset for a source
     /// <paramref name="line"/> in a document whose name contains <paramref name="fileHint"/>. Binds
     /// to the nearest sequence point at or after the line (debugger convention). False if none.</summary>

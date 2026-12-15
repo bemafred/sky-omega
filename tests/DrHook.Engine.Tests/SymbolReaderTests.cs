@@ -25,6 +25,15 @@ public sealed class SymbolReaderTests
             .GetMethod(nameof(ComputeFixture), BindingFlags.NonPublic | BindingFlags.Static)!
             .MetadataToken;
 
+    // A loop: the branch back from its condition to its body is compiler code with no line, a hidden sequence point.
+    private static int LoopFixture(int count)
+    {
+        int sum = 0;
+        for (int i = 0; i < count; i++)
+            sum += i;
+        return sum;
+    }
+
     [Fact]
     public void TryOpen_FindsThisAssemblysPortablePdb()
     {
@@ -55,6 +64,69 @@ public sealed class SymbolReaderTests
         Assert.NotNull(loc);
         Assert.EndsWith("SymbolReaderTests.cs", loc!.Value.File);
         Assert.True(loc.Value.Line > 0, "entry should map to a positive source line");
+    }
+
+    // A step over or into runs through the IL ranges StepRanges gives: the current statement, and the method's hidden
+    // code, so that it ends on a statement with a line. ComputeFixture has no hidden code: from its entry, the one range
+    // is the entry's statement, starting at the entry.
+    [Fact]
+    public void StepRanges_InAMethodWithNoHiddenCode_AreTheStatementAlone()
+    {
+        using SymbolReader? sym = SymbolReader.TryOpen(typeof(SymbolReaderTests).Assembly.Location);
+        Assert.NotNull(sym);
+        MethodInfo fixture = typeof(SymbolReaderTests).GetMethod(nameof(ComputeFixture), BindingFlags.NonPublic | BindingFlags.Static)!;
+        int ilSize = fixture.GetMethodBody()!.GetILAsByteArray()!.Length;
+
+        IReadOnlyList<(int Start, int End)> ranges = sym!.StepRanges(fixture.MetadataToken, ilOffset: 0, ilSize);
+
+        (int start, int end) = Assert.Single(ranges);
+        Assert.Equal(0, start);
+        Assert.True(end > 0 && end < ilSize, $"The entry's statement ends before the method's last one: {start}..{end} of {ilSize}.");
+    }
+
+    // LoopFixture's loop has hidden code. From the entry, the step's ranges are the entry's statement and each hidden
+    // sequence point's code, in IL order and apart from one another.
+    [Fact]
+    public void StepRanges_AddTheMethodsHiddenCode()
+    {
+        using SymbolReader? sym = SymbolReader.TryOpen(typeof(SymbolReaderTests).Assembly.Location);
+        Assert.NotNull(sym);
+        MethodInfo fixture = typeof(SymbolReaderTests).GetMethod(nameof(LoopFixture), BindingFlags.NonPublic | BindingFlags.Static)!;
+        int ilSize = fixture.GetMethodBody()!.GetILAsByteArray()!.Length;
+
+        IReadOnlyList<(int Start, int End)> ranges = sym!.StepRanges(fixture.MetadataToken, ilOffset: 0, ilSize);
+
+        Assert.True(ranges.Count > 1, $"The loop's hidden code is in the ranges too: {string.Join(", ", ranges)}.");
+        Assert.Equal(0, ranges[0].Start);
+        for (int i = 1; i < ranges.Count; i++)
+            Assert.True(ranges[i].Start >= ranges[i - 1].End, $"The ranges are in IL order and apart: {string.Join(", ", ranges)}.");
+        Assert.True(ranges[^1].End <= ilSize, $"No range runs past the method's IL: {string.Join(", ", ranges)} of {ilSize}.");
+    }
+
+    // The last statement has no sequence point after it: its range runs to the end of the method's IL, so a step from it
+    // ends in the caller.
+    [Fact]
+    public void StepRanges_FromTheLastStatement_RunToTheEndOfTheMethod()
+    {
+        using SymbolReader? sym = SymbolReader.TryOpen(typeof(SymbolReaderTests).Assembly.Location);
+        Assert.NotNull(sym);
+        MethodInfo fixture = typeof(SymbolReaderTests).GetMethod(nameof(ComputeFixture), BindingFlags.NonPublic | BindingFlags.Static)!;
+        int ilSize = fixture.GetMethodBody()!.GetILAsByteArray()!.Length;
+
+        IReadOnlyList<(int Start, int End)> ranges = sym!.StepRanges(fixture.MetadataToken, ilOffset: ilSize - 1, ilSize);
+
+        (int start, int end) = Assert.Single(ranges);
+        Assert.Equal(ilSize, end);
+        Assert.True(start > 0 && start <= ilSize - 1, $"The last statement starts inside the method: {start}..{end} of {ilSize}.");
+    }
+
+    [Fact]
+    public void StepRanges_NonMethodToken_AreNone()
+    {
+        using SymbolReader? sym = SymbolReader.TryOpen(typeof(SymbolReaderTests).Assembly.Location);
+        Assert.NotNull(sym);
+
+        Assert.Empty(sym!.StepRanges(0x02000001, 0, 100));
     }
 
     [Fact]

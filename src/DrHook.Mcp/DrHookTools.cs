@@ -132,7 +132,9 @@ public sealed class DrHookTools
     }
 
     [McpServerTool(Name = "drhook_step_over"), Description(
-        "Step over the current line — execute it without descending into any method calls on it. " +
+        "Step over the current line — execute it without descending into any method calls on it, to the next " +
+        "statement with a source line; a line with two statements, as a for header, takes a step for each, and from " +
+        "a method's last line the step returns to the line that called it. " +
         "Returns the new stop's location and stack; drhook_locals reads its variables. This is the core inspection tool — " +
         "Claude Code narrates execution line by line in the terminal. Contrast with drhook_step_into, which " +
         "descends INTO the call on the current line.")]
@@ -144,10 +146,11 @@ public sealed class DrHookTools
     }
 
     [McpServerTool(Name = "drhook_step_into"), Description(
-        "Step INTO the method call on the current line. Descends into the callee. " +
+        "Step INTO the method call on the current line. Descends into the callee, stopping at its first line. " +
         "Use this to follow execution into a method — e.g. entering a recursive call " +
-        "or library method to see what happens inside. Contrast with drhook_step_over " +
-        "which steps OVER calls.")]
+        "or a library method to see what happens inside. A step stops only in code that has a PDB " +
+        "(Just My Code): a call into code without one, such as the framework's, is passed over, and the step " +
+        "goes on into your code. Contrast with drhook_step_over which steps OVER calls.")]
     public async Task<string> StepInto(
         [Description("What you expect inside the method (optional but valuable)")] string? hypothesis = null,
         CancellationToken ct = default)

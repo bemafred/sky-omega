@@ -34,9 +34,9 @@ threads of its own. A debugger of such programs meets their threads whether or n
   `ICorDebugController.Continue`: every thread runs while the step does. DrHook never calls
   `ICorDebugThread::SetDebugState`, so it freezes no thread. Its controller interface declares `EnumerateThreads` and
   `HasQueuedCallbacks` (`Interop/CorDebug.cs`), and nothing calls either.
-- **A step is one IL instruction,** not one source line: `Stepping` calls `ICorDebugStepper::Step`, not `StepRange`
-  (its header: "v1 is IL-granularity"). A step over `Total += contribution;` stays on its line. The tool
-  descriptions still promise source lines.
+- **A step runs to the next line of the user's code** since 2026-12-15 (finding 127): `StepRange` over the current
+  statement and the method's hidden code, as a Just My Code step that stops only in modules with a PDB. Before, every
+  step over or into was one IL instruction. The step runs on the stop's thread, with the whole process continued.
 - **Other threads' hits come one stop at a time.** When several threads reach a set breakpoint before the process is
   halted, ICorDebug delivers each hit at a later `Continue`. With the breakpoint still set, consecutive stops can be on
   different threads, and nothing in a reply tells them apart. With it removed, DrHook resumes them
@@ -86,8 +86,7 @@ macOS is DrHook's reference for ICorDebug behaviour.
 
 ## Related, decided separately
 
-- **Source-line stepping.** A step is one IL instruction today, while the tools promise a line. Whether to build line
-  stepping (`StepRange` over the line's IL range from the PDB) or to correct the promise is Martin's decision, apart
-  from this ADR.
+- **Source-line stepping.** Built 2026-12-15 on Martin's word ("Linestepping should work"), apart from this ADR:
+  finding 127. What a line step does while other threads run is question 3's.
 - **Frame selection** is ADR-010's Tier 2 (`drhook_frames`, `drhook_locals` with a frame). A thread choice and a frame
   choice would be read together.

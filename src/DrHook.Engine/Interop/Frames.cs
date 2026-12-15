@@ -82,6 +82,36 @@ internal static unsafe class Frames
         finally { RuntimeNavigation.Release(ilFrame); }
     }
 
+    private const int FunctionGetILCode = 6;      // ICorDebugFunction (GetModule3, GetClass4, GetToken5, GetILCode6)
+    private const int CodeGetSize = 6;            // ICorDebugCode (IsIL3, GetFunction4, GetAddress5, GetSize6)
+
+    /// <summary>The size in bytes of the IL of the method the thread's active frame runs, or -1 if unavailable: the
+    /// end of the IL range of a method's last statement.</summary>
+    public static int ActiveMethodIlSize(nint pThread)
+    {
+        if (pThread == 0) return -1;
+        nint frame = OutPtr(pThread, ThreadGetActiveFrame);
+        if (frame == 0) return -1;
+        try
+        {
+            nint function = OutPtr(frame, FrameGetFunction);
+            if (function == 0) return -1;
+            try
+            {
+                nint code = OutPtr(function, FunctionGetILCode);
+                if (code == 0) return -1;
+                try
+                {
+                    uint size = 0;
+                    return ((delegate* unmanaged[Cdecl]<nint, uint*, int>)Slot(code, CodeGetSize))(code, &size) < 0 ? -1 : (int)size;
+                }
+                finally { RuntimeNavigation.Release(code); }
+            }
+            finally { RuntimeNavigation.Release(function); }
+        }
+        finally { RuntimeNavigation.Release(frame); }
+    }
+
     private static nint OutPtr(nint pUnk, int slot)
     {
         nint outPtr;
