@@ -342,6 +342,92 @@ public sealed class WorkerTest
 
     // drhook_launch's arguments as drhook-mcp's tool passes them: dotnet exec the target, with a breakpoint at the line
     // that carries the marker.
+    // DrHook audit 2026-12-15, item 1: after a continue that did not wait, nobody waited for the target's next stop, and
+    // the stops the session resumes by itself were resumed only inside a wait. A logpoint's first hit held the target
+    // while the reply and the views said it ran: through drhook-mcp, no record in 2 s at the target's 50 ms beat. The
+    // worker now watches such a target between requests, on the thread that runs them.
+    [TestMethod]
+    public async Task ALogpoint_LogsItsHits_WhileTheTargetRunsAfterAContinueThatDoesNotWait()
+    {
+        string targetDll = IntegrationTargetPaths.SnapshotTargetDll();
+        string source = IntegrationTargetPaths.SnapshotTargetSource();
+        int snapshot = Array.FindIndex(File.ReadAllLines(source), l => l.Contains("SNAPSHOT_HERE", StringComparison.Ordinal)) + 1;
+        using var supervisor = new Supervisor(WorkerDirectory, _journal);
+        try
+        {
+            string launch = (await supervisor.CallAsync("drhook_launch", Launch(targetDll, source, "SPAN_HERE"), CancellationToken.None)).Result!;
+            StringAssert.Contains(launch, "\"stoppedReason\": \"breakpoint\"", $"launch: {launch}");
+            await supervisor.CallAsync("drhook_break_clear", new JsonObject(), CancellationToken.None);
+            string logpoint = (await supervisor.CallAsync("drhook_break_source", new JsonObject
+            {
+                ["sourceFile"] = source, ["line"] = snapshot, ["logMessage"] = "beat n={n}", ["suspend"] = "none",
+            }, CancellationToken.None)).Result!;
+            StringAssert.Contains(logpoint, "\"status\": \"added\"", $"logpoint: {logpoint}");
+
+            string running = (await supervisor.CallAsync("drhook_continue",
+                new JsonObject { ["hypothesis"] = "runs and logs", ["waitForBreakpoint"] = false }, CancellationToken.None)).Result!;
+            StringAssert.Contains(running, "\"status\": \"running\"", $"continue: {running}");
+            await Task.Delay(TimeSpan.FromSeconds(2));
+
+            // The target beats every 50 ms and a little more: about 35 hits in 2 s. 10 leaves room for a slow runner; a
+            // target held at its first hit gives none.
+            using (JsonDocument logs = JsonDocument.Parse(supervisor.DrainLogAsJson()))
+            {
+                int count = logs.RootElement.GetProperty("count").GetInt32();
+                Assert.IsTrue(count >= 10, $"The logpoint should log while the target runs: {count} records in 2 s. {logs.RootElement}");
+            }
+
+            string paused = (await supervisor.CallAsync("drhook_pause", new JsonObject { ["hypothesis"] = "it halts" }, CancellationToken.None)).Result!;
+            StringAssert.Contains(paused, "\"stoppedReason\": \"pause\"", $"pause: {paused}");
+        }
+        finally
+        {
+            await supervisor.CallAsync("drhook_stop", new JsonObject { ["hypothesis"] = "the session ends" }, CancellationToken.None);
+        }
+    }
+
+    // Audit items 1 and 2: a breakpoint's stop that comes while the target runs after a continue that did not wait is
+    // held, and the next continue reports it, resuming nothing. Until 2026-12-15 that continue resumed the target again,
+    // and the Continue released the breakpoint's stop as soon as it came: the reply described a stop the target had
+    // already left. And a pause asked at a stop is refused: it would queue, and halt the target at its next resume.
+    [TestMethod]
+    public async Task AStopThatComesWhileNoRequestWaits_IsHeld_AndTheNextContinueReportsIt()
+    {
+        string targetDll = IntegrationTargetPaths.SnapshotTargetDll();
+        string source = IntegrationTargetPaths.SnapshotTargetSource();
+        using var supervisor = new Supervisor(WorkerDirectory, _journal);
+        try
+        {
+            string launch = (await supervisor.CallAsync("drhook_launch", Launch(targetDll, source, "SNAPSHOT_HERE"), CancellationToken.None)).Result!;
+            StringAssert.Contains(launch, "\"stoppedReason\": \"breakpoint\"", $"launch: {launch}");
+
+            string pausedAtAStop = (await supervisor.CallAsync("drhook_pause", new JsonObject { ["hypothesis"] = "refused" }, CancellationToken.None)).Result!;
+            StringAssert.Contains(pausedAtAStop, "not running", $"A pause at a stop is refused: {pausedAtAStop}");
+
+            string running = (await supervisor.CallAsync("drhook_continue",
+                new JsonObject { ["hypothesis"] = "runs to the next beat", ["waitForBreakpoint"] = false }, CancellationToken.None)).Result!;
+            StringAssert.Contains(running, "\"status\": \"running\"", $"continue: {running}");
+            await Task.Delay(TimeSpan.FromSeconds(1)); // the next beat, 50 ms on, hits the breakpoint again
+
+            string continued = (await supervisor.CallAsync("drhook_continue",
+                new JsonObject { ["hypothesis"] = "reports the held stop", ["waitForBreakpoint"] = true }, CancellationToken.None)).Result!;
+            StringAssert.Contains(continued, "\"stoppedReason\": \"breakpoint\"", $"continue: {continued}");
+            StringAssert.Contains(continued, "came while the target ran", $"The continue reports the stop it found held: {continued}");
+
+            // The target is at the second beat's hit, n = 2, and has not run past it.
+            string locals = (await supervisor.CallAsync("drhook_locals", new JsonObject { ["hypothesis"] = "n is 2", ["depth"] = 0 }, CancellationToken.None)).Result!;
+            using JsonDocument doc = JsonDocument.Parse(locals);
+            int n = -1;
+            foreach (JsonElement v in doc.RootElement.GetProperty("variables").EnumerateArray())
+                if (v.GetProperty("name").GetString() == "n") n = v.GetProperty("value").GetInt32();
+            Assert.AreEqual(2, n, $"The held stop is the second beat's: {locals}");
+        }
+        finally
+        {
+            await supervisor.CallAsync("drhook_stop", new JsonObject { ["hypothesis"] = "the session ends" }, CancellationToken.None);
+        }
+    }
+
     private static JsonObject Launch(string targetDll, string source, string marker)
     {
         Assert.IsTrue(File.Exists(targetDll), $"Snapshot target DLL not found at {targetDll} — build dependency missing?");

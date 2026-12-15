@@ -739,6 +739,18 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// that has come is returned first. The debuggee then runs on, as after a timeout.</summary>
     public StopInfo? WaitForStop(TimeSpan timeout, CancellationToken cancel)
     {
+        StopInfo? stop = NextSurfacedStop(timeout, cancel);
+        // A stop that reaches the caller answers the pauses asked before it: a pause still queued behind it is dropped,
+        // not served at the next resume (CallbackPump.AnswerPauses).
+        if (stop is not null) _pump.AnswerPauses();
+        return stop;
+    }
+
+    /// <summary>The next stop for the caller, after the stops this session resumes by itself: a hit of a removed
+    /// breakpoint, a breakpoint or exception whose policy declines it, and a handled exception when no filter is armed.
+    /// Those are resumed only here, on the caller's thread, where a policy's evaluation can run the target.</summary>
+    private StopInfo? NextSurfacedStop(TimeSpan timeout, CancellationToken cancel)
+    {
         DateTimeOffset deadline = DateTimeOffset.UtcNow + timeout;
         while (true)
         {
@@ -995,8 +1007,8 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// <summary>Interrupt a RUNNING debuggee (AsyncBreak). Synchronizes the process via
     /// <c>ICorDebugController.Stop</c>; the next <see cref="WaitForStop"/> returns a
     /// <see cref="StopReason.Pause"/> stop. Resume via <see cref="Resume"/> like any other stop.
-    /// If a callback-driven stop is already in flight, that stop surfaces first and the requested
-    /// pause queues behind it (will fire after the user resumes the prior stop).</summary>
+    /// If a callback-driven stop is already in flight, that stop surfaces first and answers the pause: the target is
+    /// stopped. Asked while the caller is at a stop, the pause queues behind it and fires once the stop is resumed.</summary>
     public void Pause()
     {
         RefuseIfDebuggerLost(nameof(Pause));

@@ -86,6 +86,15 @@ public sealed class EngineSteppingSession : IDisposable
     // job require a real stop (func-eval needs a synchronized target).
     private StopInfo? _lastStop;
 
+    // A target that runs with no request waiting for its next stop: after a continue that did not wait, or a wait that
+    // ran out of time. The worker watches it between requests (WatchWhileRunning), on the thread that runs them, so the
+    // stops the session resumes by itself (a logpoint, a hit of a removed breakpoint, a handled exception with no
+    // filter armed) are resumed, and the target runs as the continue said. A stop for the operator that comes then is
+    // held, and the next continue, step or pause reports it instead of acting. Until 2026-12-15 nobody waited: the target
+    // stayed held at the first such stop, while the reply and the views said it ran (DrHook audit, item 1).
+    private bool _watching;
+    private StopInfo? _heldStop;
+
     // The UI-liveness plan to verify with when this session leaves its target running, set by a SUCCESSFUL
     // drhook_capture_visual whose framework the dispatcher-drain job is validated for (Avalonia — probe 88). Null =
     // no check owed. The post-capture UI-thread hang (1 in 41, root cause unreproduced) appeared AFTER detach, so
@@ -211,6 +220,56 @@ public sealed class EngineSteppingSession : IDisposable
     /// This is the wait whose length the target sets (a launch or attach to its breakpoint, a continue, a step), so it
     /// is the one the request's token ends: the worker cancels it when its end is asked for (ADR-016 6.7, finding 116),
     /// and the request fails with <see cref="OperationCanceledException"/>'s message.</summary>
+    /// <summary>Whether a target runs that the worker watches between requests (<see cref="_watching"/>).</summary>
+    public bool Watching => _watching;
+
+    /// <summary>Watch a running target for at most <paramref name="slice"/>: the session resumes the stops it resumes by
+    /// itself, and a stop for the operator is held for the next continue, step or pause. Run between requests, on the
+    /// thread that runs them, so the session has one caller.</summary>
+    public void WatchWhileRunning(TimeSpan slice)
+    {
+        if (!_watching || _session is null) return;
+        StopInfo? stop;
+        try { stop = _session.WaitForStop(slice); }
+        catch (Exception ex)
+        {
+            _watching = false;
+            _sink.OnAnomaly(new EngineAnomaly(
+                DateTimeOffset.UtcNow, AnomalyKind.WorkerException, "drhook-worker", "WatchWhileRunning",
+                Observed: $"{ex.GetType().Name}: {ex.Message}",
+                Expected: "the running target's next stop, or none within the slice; the watching ends here",
+                Context: new Dictionary<string, string> { ["exceptionType"] = ex.GetType().FullName ?? ex.GetType().Name }));
+            return;
+        }
+        if (stop is null) return;
+        _watching = false;
+        _heldStop = stop;
+        if (!stop.EndsSession) PublishTransportSnapshot(stop);
+    }
+
+    /// <summary>Report the stop held while the target ran (<see cref="_heldStop"/>) as <paramref name="operation"/>'s
+    /// result: the operation did nothing, and the target is at that stop.</summary>
+    private string ReportHeldStop(string operation, StopInfo held, string? hypothesis)
+    {
+        _heldStop = null;
+        if (held.EndsSession)
+            return RenderSessionEnd(operation, held,
+                end => $"{end} while the target ran with no request waiting, before this {operation}: the session is over. Drain drhook_drain_log / drhook_drain_console for any final output; start the next session with drhook_launch or drhook_attach.",
+                hypothesis);
+        JsonObject result = new()
+        {
+            ["operation"] = operation,
+            ["step"] = _stepCount,
+            ["assemblyVersion"] = _targetVersion,
+            ["stoppedReason"] = MapStopReason(held),
+            ["currentState"] = BuildCurrentState(),
+            ["metrics"] = StubMetrics(),
+        };
+        if (hypothesis is not null) result["hypothesis"] = hypothesis;
+        result["prompt"] = $"A {MapStopReason(held)} stop came while the target ran with no request waiting, so this {operation} did nothing: the target is at that stop now. Inspect it, or step or continue from it.";
+        return Render(result);
+    }
+
     private StopInfo? WaitForStopShowingRunning(TimeSpan budget, CancellationToken ct)
     {
         StopInfo? stop = _session!.WaitForStop(RunningNotice, ct);
@@ -351,7 +410,11 @@ public sealed class EngineSteppingSession : IDisposable
             _lastStop = null; // released — no current stop until the next one arrives
             _session.Resume();
             StopInfo? stop = WaitForStopShowingRunning(TimeSpan.FromMinutes(2), ct);
-            if (stop is null) return Task.FromResult(Error("Timed out waiting for the breakpoint to hit."));
+            if (stop is null)
+            {
+                _watching = true;
+                return Task.FromResult(Error("Timed out waiting for the breakpoint to hit. The target runs on, watched: drhook_continue waits for its next stop, drhook_pause halts it."));
+            }
             if (stop.EndsSession)
                 return Task.FromResult(RenderSessionEnd("attach", stop,
                     end => $"{end} before reaching the breakpoint at {sourceFile}:{line}. Drain drhook_drain_log / drhook_drain_console for any output; start the next session with drhook_launch or drhook_attach.",
@@ -678,21 +741,33 @@ public sealed class EngineSteppingSession : IDisposable
         EmitHypothesis(hypothesis, HypothesisLens.Navigation);
         try
         {
-            _lastStop = null; // released — no current stop until the next one arrives
-            _session.Resume();
+            if (_heldStop is { } held) return Task.FromResult(ReportHeldStop("continue", held, hypothesis));
+            // A target already running is not resumed again: a Continue sent to it would wait in the pump's queue and
+            // release the next stop the moment it came (DrHook audit, item 2).
+            if (!_watching)
+            {
+                _lastStop = null; // released — no current stop until the next one arrives
+                _session.Resume();
+            }
             if (!waitForBreakpoint)
             {
-                PublishTransportSnapshot(null); // the views show it running; nothing here waits for the next stop
+                _watching = true; // the worker watches it between requests
+                PublishTransportSnapshot(null); // the views show it running
                 return Task.FromResult(Render(new JsonObject
                 {
                     ["operation"] = "continue",
                     ["status"] = "running",
                     ["assemblyVersion"] = _targetVersion,
-                    ["prompt"] = "Process resumed without waiting. Use drhook_pause to interrupt or drhook_continue with waitForBreakpoint=true to block on a stop."
+                    ["prompt"] = "Process resumed without waiting. Logpoints log, and the stops DrHook resumes by itself are resumed, while it runs. Use drhook_pause to interrupt or drhook_continue with waitForBreakpoint=true to block on a stop; a stop that comes first is held, and either reports it."
                 }));
             }
+            _watching = false;
             StopInfo? stop = WaitForStopShowingRunning(TimeSpan.FromMinutes(2), ct);
-            if (stop is null) return Task.FromResult(Error("Timed out waiting for a stop."));
+            if (stop is null)
+            {
+                _watching = true;
+                return Task.FromResult(Error("Timed out waiting for a stop, after 2 minutes. The target runs on, watched: drhook_continue waits again, drhook_pause halts it."));
+            }
 
             // The debuggee can run to completion during continue (e.g. a suspend=none logpoint that
             // fires to the end of the program) — report the exit + tear down rather than walk a dead
@@ -728,9 +803,19 @@ public sealed class EngineSteppingSession : IDisposable
         EmitHypothesis(hypothesis, HypothesisLens.Navigation);
         try
         {
+            if (_heldStop is { } held) return Task.FromResult(ReportHeldStop("pause", held, hypothesis));
+            // At a stop the target is halted already. A pause asked there would queue behind the stop and halt the
+            // target the moment it is next resumed, ending the next step or continue at a Pause stop (audit, item 3).
+            if (!_watching)
+                return Task.FromResult(Error("The target is at a stop, not running: drhook_pause halts a running target. Inspect this stop, or step or continue from it."));
+            _watching = false;
             _session.Pause();
             StopInfo? stop = _session.WaitForStop(TimeSpan.FromSeconds(10));
-            if (stop is null) return Task.FromResult(Error("Pause timed out — the engine did not surface a stop within budget."));
+            if (stop is null)
+            {
+                _watching = true; // the pause stays asked: the watching holds its stop when it comes
+                return Task.FromResult(Error("Pause timed out: the target did not halt within 10 s. The pause stays asked, and the target is watched: drhook_continue (waiting) or drhook_pause again reports the stop when it comes."));
+            }
             if (stop.EndsSession)
                 return Task.FromResult(RenderSessionEnd("pause", stop,
                     end => $"{end} before the pause could synchronize — no stop to report; the session is over. Drain drhook_drain_log / drhook_drain_console for any final output; start the next session with drhook_launch or drhook_attach.",
@@ -763,11 +848,18 @@ public sealed class EngineSteppingSession : IDisposable
         EmitHypothesis(hypothesis, HypothesisLens.Navigation);
         try
         {
+            if (_heldStop is { } held) return Task.FromResult(ReportHeldStop(operationName, held, hypothesis));
+            if (_watching)
+                return Task.FromResult(Error($"The target is running: a step starts from a stop. drhook_pause halts it, or drhook_continue waits for its next stop."));
             step(_session); // a step the stop cannot take is refused here, and the target stays at the stop
             _stepCount++;
             _lastStop = null; // released — no current stop until the step completes
             StopInfo? stop = WaitForStopShowingRunning(TimeSpan.FromMinutes(2), ct);
-            if (stop is null) return Task.FromResult(Error("Step did not complete within budget."));
+            if (stop is null)
+            {
+                _watching = true;
+                return Task.FromResult(Error("Step did not complete within 2 minutes. The target runs on, watched: drhook_continue waits for its next stop, drhook_pause halts it."));
+            }
             if (stop.EndsSession)
                 return Task.FromResult(RenderSessionEnd(operationName, stop,
                     end => $"{end} during {operationName} — no further stops, the session is over. Drain drhook_drain_log / drhook_drain_console for any final output; start the next session with drhook_launch or drhook_attach.",
@@ -1592,6 +1684,8 @@ public sealed class EngineSteppingSession : IDisposable
         _stepCount = 0;
         _targetPid = 0;
         _lastStop = null; // no current stop once the session ends (the next session starts fresh)
+        _watching = false;
+        _heldStop = null;
         _uiLivenessPlan = null;
         _targetVersion = "unknown";
         _sessionHypothesis = "";

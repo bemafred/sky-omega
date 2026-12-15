@@ -109,9 +109,21 @@ namespace SkyOmega.DrHook.Worker
             AskEnd("drhook-mcp ended: the worker's stdin closed");
         }
 
+        /// <summary>How long the request thread watches a running target before it looks for a request again
+        /// (<see cref="EngineSteppingSession.WatchWhileRunning"/>): the most a request waits to start while it does.</summary>
+        private static readonly TimeSpan WatchSlice = TimeSpan.FromMilliseconds(100);
+
+        // The requests run one at a time, in order. Between them, a target that runs with no request waiting for its stop
+        // is watched on this same thread, so the session always has one caller.
         private void RunRequests()
         {
-            foreach (Action request in _requests.GetConsumingEnumerable()) request();
+            while (!_requests.IsCompleted)
+            {
+                if (_requests.TryTake(out Action? request, session.Watching ? WatchSlice : Timeout.InfiniteTimeSpan))
+                    request();
+                else
+                    session.WatchWhileRunning(WatchSlice);
+            }
         }
 
         private void Queue(Action request)

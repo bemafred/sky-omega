@@ -172,7 +172,9 @@ public sealed class DrHookTools
     [McpServerTool(Name = "drhook_continue"), Description(
         "Resume execution. If waitForBreakpoint is true (default), blocks until a " +
         "breakpoint is hit and returns the stopped state. If false, returns immediately " +
-        "with status 'running' — use drhook_pause to interrupt later.")]
+        "with status 'running' — use drhook_pause to interrupt later. While it runs, logpoints log and the stops " +
+        "DrHook resumes by itself are resumed; a stop that comes is held, and the next continue, step or pause " +
+        "reports it instead of acting.")]
     public async Task<string> Continue(
         [Description("What you expect at the next breakpoint (optional but valuable)")] string? hypothesis = null,
         [Description("If true (default), wait for a breakpoint hit. If false, return immediately for use with drhook_pause.")] bool waitForBreakpoint = true,
@@ -185,7 +187,8 @@ public sealed class DrHookTools
     }
 
     [McpServerTool(Name = "drhook_pause"), Description(
-        "Halt a running process: every thread stops where it is. No one thread stopped it, so a Pause stop " +
+        "Halt a running process: every thread stops where it is. At a stop it is refused: the target is halted " +
+        "already. No one thread stopped it, so a Pause stop " +
         "has no location, stack or locals, and cannot be stepped; to stop on a thread, set a breakpoint and " +
         "continue to it, and to see where each thread is, use drhook_snapshot while the process runs. If a " +
         "breakpoint or another stop comes first, the result is that stop, with its thread.")]

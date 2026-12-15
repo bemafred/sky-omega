@@ -42,6 +42,8 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
     private StopInfo? _lostStop;         // set once, when DebuggerError arrives or the session calls its debugger lost; never cleared
     private int _parked;                 // 1 while the worker holds the debuggee at a published stop (TakeResume)
     private int _detaching;              // 1 once the session's teardown has begun (ContinueUntilDetached); never cleared
+    private int _pausesAsked;            // RequestPause's count; each PauseRequest carries its number in Detail
+    private int _pausesAnswered;         // the pauses a stop that reached the caller has answered (AnswerPauses)
 
     /// <summary>True while the worker holds the debuggee at a stop it has published and waits for the command that
     /// resumes it: the process is synchronized, and no callback is being dispatched. A pause requested meanwhile queues
@@ -346,7 +348,7 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
     {
         try
         {
-            _events.Add(new CallbackEvent(CallbackKind.PauseRequest, "Pause", 0, 0, 0));
+            _events.Add(new CallbackEvent(CallbackKind.PauseRequest, "Pause", 0, 0, Interlocked.Increment(ref _pausesAsked)));
         }
         catch (Exception ex) when (ex is InvalidOperationException or ObjectDisposedException)
         {
@@ -357,6 +359,12 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
                 Expected: "queue accepting Adds (session live)"));
         }
     }
+
+    /// <summary>A stop has reached the caller: it answers every pause asked before it, since the target is stopped, as
+    /// they asked. A pause still queued behind that stop is then dropped, not served when the stop is resumed. Until
+    /// 2026-12-15 it was served: the next step or continue ended at a Pause stop, and a step's stepper stayed armed
+    /// for a later continue (DrHook audit, item 3).</summary>
+    public void AnswerPauses() => Volatile.Write(ref _pausesAnswered, Volatile.Read(ref _pausesAsked));
 
     /// <summary>ADR-016 6.6: the session's teardown has begun. From now on the worker continues the stop it is parked at,
     /// if any, and every callback it receives, and publishes no stop. It binds no pending breakpoint, holds at no module
@@ -481,6 +489,9 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
                     // Detaching (ADR-016 6.6): the session has synchronized the target itself, and a request is not a
                     // callback, so there is nothing to continue.
                     if (Detaching) continue;
+                    // A stop that reached the caller after this pause was asked has answered it (AnswerPauses): the
+                    // target was stopped, and has been resumed since on purpose. Nothing to continue: a request.
+                    if (e.Detail <= Volatile.Read(ref _pausesAnswered)) continue;
                     _pauseHandler!();
                     _stopThread = 0;
                     ResumeKind kind;

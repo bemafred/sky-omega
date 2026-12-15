@@ -146,6 +146,35 @@ public sealed class CallbackPumpTests
             "worker should Continue exactly once after Resume from the Pause stop");
     }
 
+    // A pause asked while the target runs can lose the race to a breakpoint: the breakpoint's stop reaches the caller,
+    // and the pause queues behind it. That stop answers the pause, since the target is stopped as the pause asked, so the
+    // pause is dropped when the stop is resumed. Until 2026-12-15 it was served then: the next step or continue ended at
+    // a Pause stop (DrHook audit, item 3). The informational event after it shows the pump got past the request.
+    [Fact]
+    public void APauseQueuedBehindAStopThatReachedTheCaller_IsDropped_NotServedAtTheResume()
+    {
+        var sink = new RecordingSink();
+        using var pump = new CallbackPump(sink);
+
+        int pauseCalls = 0;
+        int continues = 0;
+        pump.Start((_, _) => { Interlocked.Increment(ref continues); return 0; }, () => Interlocked.Increment(ref pauseCalls));
+
+        pump.OnCallback(CallbackKind.BreakpointHit, "Breakpoint", 0, 0xABCD, 0);
+        pump.RequestPause();
+        StopInfo? stop = pump.WaitForStop(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
+        Assert.NotNull(stop);
+        Assert.Equal(StopReason.Breakpoint, stop!.Reason);
+        pump.AnswerPauses(); // DebugSession.WaitForStop does this for every stop it returns
+
+        pump.Resume();
+        pump.OnCallback(CallbackKind.Informational, "AfterThePause", 0, 0, 0);
+        Assert.True(SpinWait.SpinUntil(() => { lock (sink.Events) return sink.Events.Contains("AfterThePause"); }, TimeSpan.FromSeconds(2)),
+            "The pump should get past the pause request to the event after it.");
+        Assert.Equal(0, Volatile.Read(ref pauseCalls));
+        Assert.Null(pump.WaitForStop(TimeSpan.FromMilliseconds(100), TestContext.Current.CancellationToken));
+    }
+
     // A Pause stop names no thread: every thread is halted, and no thread stopped the process. A step there is refused
     // before anything resumes, and the worker stays parked at the stop. Until 2026-12-15 the step reached the resume
     // handler with thread 0, and DebugSession's handler asked thread 0 for a stepper through a null pointer: a
