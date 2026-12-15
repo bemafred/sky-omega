@@ -603,7 +603,7 @@ public sealed class EngineSteppingSession : IDisposable
             summary["targetExit"] = TargetExitToJson(exit);
             ending = $"Owned: the target {exit.Description}";
         }
-        summary["prompt"] = $"Session ended after {steps} steps ({ending}). " +
+        summary["prompt"] = $"Session ended after {steps} step{(steps == 1 ? "" : "s")} ({ending}). " +
                             $"Did the observations confirm or challenge the hypothesis: \"{sessionHypothesis}\"?";
         if (sentinel is not null || livenessNote is not null) summary["uiLiveness"] = ReadUiLivenessVerdict(sentinel, livenessNote, pid);
         return Task.FromResult(Render(summary));
@@ -640,7 +640,7 @@ public sealed class EngineSteppingSession : IDisposable
             ["totalSteps"] = _stepCount,
             ["sessionHypothesis"] = _sessionHypothesis,
             ["assemblyVersion"] = _targetVersion,
-            ["prompt"] = $"Detached after {_stepCount} steps; the {(owned ? "launched" : "attached")} target keeps running. " +
+            ["prompt"] = $"Detached after {_stepCount} step{(_stepCount == 1 ? "" : "s")}; the {(owned ? "launched" : "attached")} target keeps running. " +
                          $"Did the observations confirm or challenge the hypothesis: \"{_sessionHypothesis}\"?"
         };
         CleanupSession();
@@ -692,7 +692,7 @@ public sealed class EngineSteppingSession : IDisposable
             ["totalSteps"] = steps,
             ["sessionHypothesis"] = hyp,
             ["assemblyVersion"] = ver,
-            ["prompt"] = $"Target {pid} killed after {steps} steps: it {exit.Description}. Reason given: \"{hypothesis}\". " +
+            ["prompt"] = $"Target {pid} killed after {steps} step{(steps == 1 ? "" : "s")}: it {exit.Description}. Reason given: \"{hypothesis}\". " +
                          $"drhook_kill is an anomaly path; a well-behaved target ends via drhook_stop."
         }));
     }
