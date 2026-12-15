@@ -94,7 +94,7 @@ The session's tools run in a debugger worker of the session's own, `drhook-worke
 | `drhook_drain_console` | Drain a LAUNCHED debuggee's captured stdout/stderr (isolated to a DrHook pipe per D2) — chunks tagged Stdout/Stderr, newest-last, with a dropped count. Pull while stepping a console app to see what it printed. | *(new — ADR-011 D3)* |
 | `drhook_drain_log` | Drain logpoint output — rendered `logMessage` templates from `suspend='none'` breakpoints (+ condition faults, `isFault`). Closes the gap where logpoint output was dropped at the MCP layer. | *(new — ADR-011 D3)* |
 
-**Every step, continue, and pause response includes process metrics** — working set, private bytes, thread count, GC heap size, collection counts with deltas from the previous capture. No extra tool call needed.
+**The step, continue, pause and locals responses carry no process metrics.** Their `metrics` field is a placeholder, kept for the response's shape. `drhook_snapshot` counts GC events and lock contention over its capture; working set, private bytes, GC heap size and collection counts are reported by no DrHook tool.
 
 ## Debug-State Visualization (ADR-012 Phase 2)
 

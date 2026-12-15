@@ -133,7 +133,7 @@ public sealed class DrHookTools
 
     [McpServerTool(Name = "drhook_step_over"), Description(
         "Step over the current line — execute it without descending into any method calls on it. " +
-        "Returns current source location, local variables, and their values. This is the core inspection tool — " +
+        "Returns the new stop's location and stack; drhook_locals reads its variables. This is the core inspection tool — " +
         "Claude Code narrates execution line by line in the terminal. Contrast with drhook_step_into, which " +
         "descends INTO the call on the current line.")]
     public async Task<string> StepOver(
@@ -302,8 +302,8 @@ public sealed class DrHookTools
     }
 
     [McpServerTool(Name = "drhook_locals"), Description(
-        "Inspect local variables + arguments at the current stop — names, values, types, and process " +
-        "metrics. Returns ONE level: each object/array node carries a hasChildren flag instead of being " +
+        "Inspect local variables + arguments at the current stop — names, values and types. " +
+        "Returns ONE level: each object/array node carries a hasChildren flag instead of being " +
         "walked deep (deep recursion faulted in the runtime's unwinder at scale, ADR-007). To look " +
         "inside a node, call drhook_expand with its name — expansion is lazy and navigable. Top frame " +
         "only (frame selection is ADR-010 Tier 2).")]

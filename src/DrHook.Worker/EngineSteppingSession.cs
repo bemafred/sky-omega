@@ -1383,7 +1383,7 @@ public sealed class EngineSteppingSession : IDisposable
     };
 
     private static JsonObject StubMetrics()
-        => new() { ["note"] = "metrics moved to drhook_snapshot (EventPipe) — this field is preserved for shape compat" };
+        => new() { ["note"] = "no process metrics here: drhook_snapshot counts GC events and lock contention — this field is kept for shape compat" };
 
     private static JsonNode LocalValueToJson(LocalValue l)
     {
