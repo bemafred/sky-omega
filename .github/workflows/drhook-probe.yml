@@ -47,15 +47,19 @@
 #                       breakpoint and stopped (detach, then the exit request), 400 attempts in one process, and a
 #                       watchdog that prints a hung step's stacks; on Linux with Mercury.Tests running beside it in a
 #                       loop, as when the test timed out on the Linux arm64 test runner (CI run 48956074871).
+#   126-removed-breakpoint  Finding 126: a breakpoint set at a stop and removed at its first hit, in a target whose
+#                       threads all call its line in a loop; whether a stop follows the removal. 200 rounds with 8
+#                       threads, then 20 with 1, and a watchdog that prints a hung step's stacks. RemovedBreakpointTest's
+#                       test of it timed out on the Windows arm64 test runner (CI run 49488563470), not on omega-windows.
 #   pause-flood-loop    Not a probe, Linux only: DrHook's integration test
 #                       AttachAndOwn_MtpTarget_PauseDuringStoppingFlood_PauseStopSurfaces, which hung in its session's
 #                       Dispose on the Linux x64 test runner (CI runs 45120151564 and 46346200592, 2 of about 29) and not
 #                       on elite in 130 runs, run alone 200 times, each in a test host of its own. Outcomes only (ADR-016
 #                       Step 0): each run's exit code and time, a failed run's output with the test's own timeline, and
 #                       the processes left after it.
-# Each runner uploads the probe's facts as JSON (probes 100, 106, 113, 117, 121, 122, 123, 124 and 125, and the loop:
-# their output as text; 121 and 122 also drhook-mcp's stderr). A Windows-only probe's step is skipped on macOS and
-# Linux, and probes 123's, 124's and 125's on Windows. Its own concurrency group, so a push never cancels it and it
+# Each runner uploads the probe's facts as JSON (probes 100, 106, 113, 117, 121, 122, 123, 124, 125 and 126, and the
+# loop: their output as text; 121 and 122 also drhook-mcp's stderr). A Windows-only probe's step is skipped on macOS
+# and Linux, and probes 123's, 124's and 125's on Windows. Its own concurrency group, so a push never cancels it and it
 # never cancels a test run.
 name: DrHook probe
 
@@ -82,6 +86,7 @@ on:
           - 123-dispose-in-the-flood
           - 124-exception-flood-pace
           - 125-teardown-order-loop
+          - 126-removed-breakpoint
           - pause-flood-loop
 
 permissions:
@@ -253,6 +258,17 @@ jobs:
             kill "$beside"; pkill -f Mercury.Tests || true
             cat beside.txt >> "probe-$PROBE-$FILE.txt" 2> /dev/null || echo "Mercury.Tests beside the probe: no run ended" >> "probe-$PROBE-$FILE.txt"
           fi
+          exit $status
+
+      - name: Probe 126, a breakpoint removed at a stop, with 8 threads and with 1
+        if: inputs.probe == '126-removed-breakpoint'
+        working-directory: poc/drhook-engine
+        shell: bash
+        run: |
+          set -o pipefail
+          status=0
+          dotnet run --no-cache 126-removed-breakpoint-smoke.cs 8 200 2>&1 | tee "probe-$PROBE-$FILE.txt" || status=$?
+          dotnet run 126-removed-breakpoint-smoke.cs 1 20 2>&1 | tee -a "probe-$PROBE-$FILE.txt" || status=$?
           exit $status
 
       # Each run's test host has the suite's 120 s limit per test (testconfig.json); the outer 300 s bound is for a host
