@@ -352,6 +352,37 @@ a mutation that undoes what it tests.
    tools are installed on each host after a run on a copy of a live store: the
    Mercury servers disabled in `/mcp` and mercuryd stopped first, then enabled
    and started again. elite's mercuryd is stopped and started once (R6).
+
+   Done, 2026-12-15, in two releases: 1.10.0 (`b0ab5528`, cut from
+   `d537592e`) and 1.10.1 (`63f937af`, cut from `4d90fe36`), each with CI
+   green on the six runners. sky-omega's run of 1.10.0 on a clone of omega's
+   live store found that an attached mercury lost the answer after a table
+   whose last cell holds an IRI or a typed literal. The defect is in the
+   client and dates from 1.3.6. It matters for Step 8, whose gardener
+   attaches with piped input. 1.10.1 fixes it. It also fixes a pipe server's
+   stop, and the client's flush after a `:detach` the server had read, which
+   CI found on Windows ([release notes](../../releases/1.10.1.md)).
+   - zbook:
+     - 1.10.0 was installed 2026-12-14, after a run on copies of the live
+       store. 1.9.0 and 1.10.0 gave identical answers, 3,187 lines, and each
+       read what the other wrote.
+     - 1.10.1 was installed 2026-12-15, after the same run at `4d90fe36`:
+       3,276 lines, and an attached 1.10.1 mercury wrote all six answers
+       against either server.
+     - Each install has a backup of the stopped live store, identical to it
+       by sha256 manifest.
+     - mercury-mcp serves `stores/mcp/mercury.sock`, and `mercury --attach`
+       reaches it.
+   - omega, by sky-omega:
+     - It went from 1.9.0 to 1.10.1, installed from `63f937af`, and never
+       ran 1.10.0.
+     - Before the install, runs on clones of the live store at `d0e971ed`
+       and `63f937af`.
+     - After it: 9,408 quads in 81 graphs, `mercury --attach` answers on
+       `stores/mcp/mercury.sock`, and the 1.9 pipe is gone.
+   - elite, by Martin: 1.10.0, then 1.10.1. Its mercuryd runs 1.10.1 since
+     2026-12-15 06:37 CET. With two releases it was stopped and started
+     twice, not once.
 8. **Sky's server**, before it first starts: Martin and Sky decide which Codex
    configuration belongs to Sky alone. On omega every Codex process reads
    `~/.codex/config.toml`, Rider's included, and a repository's
