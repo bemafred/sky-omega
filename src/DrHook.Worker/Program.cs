@@ -114,15 +114,21 @@ namespace SkyOmega.DrHook.Worker
         private static readonly TimeSpan WatchSlice = TimeSpan.FromMilliseconds(100);
 
         // The requests run one at a time, in order. Between them, a target that runs with no request waiting for its stop
-        // is watched on this same thread, so the session always has one caller.
+        // is watched on this same thread, so the session always has one caller. The watch has no break: a request that
+        // comes meanwhile is taken after the slice it came in, at most WatchSlice later. Until 2026-12-15 the watch took
+        // turns with a wait of a slice for a request, during which no one took the target's stops: a logpoint's hit then
+        // held the running target for up to a slice (CI 49562748912, macOS arm64: 9 records in 2 s at a 50 ms beat).
         private void RunRequests()
         {
             while (!_requests.IsCompleted)
             {
-                if (_requests.TryTake(out Action? request, session.Watching ? WatchSlice : Timeout.InfiniteTimeSpan))
+                if (session.Watching)
+                {
+                    if (_requests.TryTake(out Action? waiting)) waiting();
+                    else session.WatchWhileRunning(WatchSlice);
+                }
+                else if (_requests.TryTake(out Action? request, Timeout.InfiniteTimeSpan))
                     request();
-                else
-                    session.WatchWhileRunning(WatchSlice);
             }
         }
 

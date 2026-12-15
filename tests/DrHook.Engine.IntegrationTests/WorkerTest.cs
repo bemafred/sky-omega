@@ -367,15 +367,18 @@ public sealed class WorkerTest
             string running = (await supervisor.CallAsync("drhook_continue",
                 new JsonObject { ["hypothesis"] = "runs and logs", ["waitForBreakpoint"] = false }, CancellationToken.None)).Result!;
             StringAssert.Contains(running, "\"status\": \"running\"", $"continue: {running}");
-            await Task.Delay(TimeSpan.FromSeconds(2));
-
-            // The target beats every 50 ms and a little more: about 35 hits in 2 s. 10 leaves room for a slow runner; a
-            // target held at its first hit gives none.
-            using (JsonDocument logs = JsonDocument.Parse(supervisor.DrainLogAsJson()))
+            // A target held at the logpoint's first hit logs nothing. One that runs logs at its beat, every 50 ms and a
+            // little more: on omega about 35 records in 2 s, on a CI runner (macOS arm64, CI 49562748912) 9. So the test
+            // waits for 5 records, up to 10 s, rather than counting a fixed time.
+            int count = 0;
+            var waited = Stopwatch.StartNew();
+            while (count < 5 && waited.Elapsed < TimeSpan.FromSeconds(10))
             {
-                int count = logs.RootElement.GetProperty("count").GetInt32();
-                Assert.IsTrue(count >= 10, $"The logpoint should log while the target runs: {count} records in 2 s. {logs.RootElement}");
+                await Task.Delay(TimeSpan.FromMilliseconds(250));
+                using JsonDocument logs = JsonDocument.Parse(supervisor.DrainLogAsJson());
+                count += logs.RootElement.GetProperty("count").GetInt32();
             }
+            Assert.IsTrue(count >= 5, $"The logpoint should log while the target runs: {count} records in {waited.Elapsed.TotalSeconds:F1} s.");
 
             string paused = (await supervisor.CallAsync("drhook_pause", new JsonObject { ["hypothesis"] = "it halts" }, CancellationToken.None)).Result!;
             StringAssert.Contains(paused, "\"stoppedReason\": \"pause\"", $"pause: {paused}");
