@@ -312,6 +312,9 @@ public sealed class EngineSteppingSession : IDisposable
     {
         if (_session is null) return (null, "No active stepping session. Attach/launch, then break on the UI thread first.");
         if (_lastStop is null) return (null, "Not stopped — drhook_capture_visual needs an active stop on the UI thread (break at a UI-thread site, continue to it, then call this).");
+        if (_lastStop.Reason == StopReason.Pause)
+            return (null, "A Pause stop names no thread to run the capture on: every thread is halted, and none stopped the process. " +
+                          "Break at a UI-thread site (a timer tick, an event handler), continue to it, then call this.");
         if (width <= 0 || height <= 0) return (null, $"Invalid capture size {width}x{height} — width and height must be positive.");
         EmitHypothesis(hypothesis, HypothesisLens.Inspection);
 

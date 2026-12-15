@@ -37,9 +37,13 @@ internal static unsafe class Eval
         return get(pModule, methodToken, &function) < 0 ? 0 : function;
     }
 
-    /// <summary>Create an evaluation on the (stopped) thread. Owned; caller releases.</summary>
+    /// <summary>Create an evaluation on the (stopped) thread. Owned; caller releases. 0 when the stop names no thread (a
+    /// Pause stop, the entry-module hold), as when ICorDebug refuses: an eval runs on a thread, and none stopped the
+    /// process; every caller then reports <see cref="EvalStatus.SetupFailed"/>. Until 2026-12-15 it read thread 0's
+    /// vtable, a <see cref="NullReferenceException"/> (probe 128, finding 128).</summary>
     public static nint CreateEval(nint pThread)
     {
+        if (pThread == 0) return 0;
         var create = (delegate* unmanaged[Cdecl]<nint, nint*, int>)Slot(pThread, ThreadCreateEval);
         nint eval;
         return create(pThread, &eval) < 0 ? 0 : eval;
