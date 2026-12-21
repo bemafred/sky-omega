@@ -37,7 +37,8 @@ sudo systemctl enable --now mercuryd
 | `User=bemafred` | The store and its attach socket are that user's, under `~/.local/share/SkyOmega/stores/`. Whoever may read the store's directory may attach. |
 | `Environment=DOTNET_ROOT=…` | The tools' launcher finds the runtime by it. |
 | `ExecStart=… --store shared --profile Graph --listen 100.67.254.98 --listen elite.tail7f8646.ts.net` | The store of ADR-065 Q4. The profile applies only when the store is made; a store that exists keeps its own. Both addresses are the tailnet's (D4); requests are answered by the name they use. |
-| `Type=simple` | systemd counts it started when the process is; a store that fails to open shows as a quick exit, and a restart (Q6). |
+| `Type=notify` | systemd counts it started once the store is open and both endpoints listen: `systemctl start` waits for that, and fails, with the reason in the journal, when the start fails. `systemctl status` shows its status: its version and the .NET it runs on (Q6). From 1.10.2: an earlier mercuryd tells systemd nothing, and would stay `activating`. |
+| `TimeoutStartSec=infinity` | The start lasts as long as the store's open, which replays the store's log after a crash. With a limit, a start that took longer would be killed and started again, and never serve. While the store opens, `systemctl status` says `activating (start)`. |
 | `Restart=on-failure`, `RestartSec=5` | A start that fails exits 1 (D3), and is started again. |
 | `TimeoutStopSec=120` | A stop lets the queries in progress finish, and a query's SERVICE call may wait up to 105 seconds. After 120, SIGKILL; the store's next open replays its log (ADR-058). |
 
@@ -53,6 +54,18 @@ systemctl status mercuryd
 journalctl -u mercuryd -b                     # its standard error: the store, the endpoint, "Ready."
 tail ~/.local/share/SkyOmega/stores/shared/mercury.log
 ```
+
+`systemctl status` says `Active: active (running)` once it serves, and shows its status, from 1.10.2:
+
+```
+Status: "mercuryd 1.10.2+<commit> on .NET 10.0.16 at /home/bemafred/.dotnet/shared/Microsoft.NETCore.App/10.0.16"
+```
+
+The version with the commit it was built from, and the .NET it runs on, from where. That .NET should be Microsoft's,
+under the user's `~/.dotnet`, not the distribution's under `/usr/lib/dotnet`, and the newest patch installed there.
+A patch of .NET is most often a security fix, and mercuryd runs on it only from its next start: after a .NET patch
+is installed, `sudo systemctl restart mercuryd`, and the status names it. The journal keeps the `Runtime:` line of
+each start.
 
 From another machine on the tailnet:
 
@@ -83,6 +96,17 @@ sudo systemctl stop mercuryd
 sudo systemctl start mercuryd
 ```
 
+From 1.10.2 the unit is `Type=notify` (ADR-065 Q6). The upgrade from an earlier release copies the unit too, after
+the install: an earlier mercuryd tells systemd nothing, and under this unit its start would stay `activating`.
+
+```bash
+sudo systemctl stop mercuryd
+./tools/install-tools.sh
+sudo cp src/Mercury.Daemon/Service/mercuryd.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl start mercuryd
+```
+
 From 1.10.0 the attach socket is `<store>/mercury.sock`, the same for mercury-mcp and mercuryd (ADR-068 D3); before
 it, mercuryd's was `mercuryd.sock`. `mercury --attach` looks for the socket of its own version: `install-tools.sh`
 upgrades it with mercuryd.
@@ -109,3 +133,15 @@ on a transient user unit (`systemd-run --user`) and a store of its own:
   path may be, so it was `mercury-store` in the temporary directory (ADR-065 D6); on elite it is
   `~/.local/share/SkyOmega/stores/shared/mercuryd.sock`. From 1.10.0 (ADR-068 D3) it is `<store>/mercury.sock`,
   on elite `~/.local/share/SkyOmega/stores/shared/mercury.sock`, and a path too long fails the start, naming it.
+
+Measured on zbook, 2026-12-16, with `Type=notify` and `TimeoutStartSec=infinity` (Q6), on a transient user unit and
+a store of its own, a Debug build of the change on `5135317e`, on .NET 10.0.16:
+
+- **The start:** `systemd-run` returned once mercuryd said `Ready.`, 0.27 seconds after it was run, a start that made
+  the store; systemd logged `Started` at the same moment. `systemctl status` said `Active: active (running)` and
+  `Status: "mercuryd 1.10.1+5135317e… on .NET 10.0.16 at /home/bemafred/.dotnet/shared/Microsoft.NETCore.App/10.0.16"`.
+- **A stop:** the unit inactive, its result `success`, its exit 0; the store's log ends with `mercuryd stops`.
+- **A start that fails** (an address that is not the machine's): `systemd-run` ended 1 after 0.29 seconds, with
+  `Job for … failed because the control process exited with error code`, and the unit waited to be started again.
+- Under systemd the host's own lines are in systemd's format, each one line with its priority: the stack of a start
+  that fails is one line in the journal.

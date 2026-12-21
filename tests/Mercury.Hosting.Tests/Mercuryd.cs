@@ -10,7 +10,8 @@ namespace SkyOmega.Mercury.Hosting.Tests;
 
 /// <summary>
 /// A mercuryd process a test started, as a service manager starts it: no input, and its standard error read as it
-/// comes. Disposing it kills it if it still runs.
+/// comes; started by the test, or by a parent the test names, which starts it as its child. Disposing it kills it, and
+/// its parent, if it still runs.
 /// </summary>
 internal sealed class Mercuryd : IDisposable
 {
@@ -21,17 +22,18 @@ internal sealed class Mercuryd : IDisposable
     private readonly ConcurrentQueue<string> _errorLines = new();
     private readonly TaskCompletionSource _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    private Mercuryd(IReadOnlyDictionary<string, string> environment, string[] args)
+    private Mercuryd(IReadOnlyDictionary<string, string> environment, string[] args, string[] parent)
     {
         // The test project references mercuryd, so its launcher is beside the tests.
-        var start = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "mercuryd.exe" : "mercuryd"))
+        string[] command = [.. parent, Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "mercuryd.exe" : "mercuryd"), .. args];
+        var start = new ProcessStartInfo(command[0])
         {
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             UseShellExecute = false,
         };
-        foreach (var arg in args)
+        foreach (var arg in command[1..])
             start.ArgumentList.Add(arg);
         foreach (var (name, value) in environment)
             start.Environment[name] = value;
@@ -55,7 +57,7 @@ internal sealed class Mercuryd : IDisposable
     /// <summary>Starts mercuryd with <paramref name="args"/>, and <paramref name="environment"/> over this process's
     /// environment.</summary>
     public static Mercuryd Start(IReadOnlyDictionary<string, string> environment, params string[] args) =>
-        new(environment, args);
+        new(environment, args, []);
 
     /// <summary>
     /// Starts mercuryd with the arguments <paramref name="args"/> gives for a free port, with
@@ -63,10 +65,12 @@ internal sealed class Mercuryd : IDisposable
     /// ends saying that the port is in use, which another took after the system named it, it is started again on another
     /// port (<see cref="FreePort"/>). Fails, with what it said, when it ends for another reason.
     /// </summary>
+    /// <param name="parent">The command, and its arguments, of a process that starts mercuryd as its child, with
+    /// mercuryd's launcher and arguments after its own; none, and the test starts mercuryd.</param>
     public static Task<(Mercuryd Mercuryd, int Port)> Serve(IReadOnlyDictionary<string, string> environment,
-        Func<int, string[]> args, CancellationToken ct) => FreePort.Start(async port =>
+        Func<int, string[]> args, CancellationToken ct, params string[] parent) => FreePort.Start(async port =>
     {
-        var mercuryd = new Mercuryd(environment, args(port));
+        var mercuryd = new Mercuryd(environment, args(port), parent);
         if (await mercuryd.ReadyOrEnded(ct))
             return mercuryd;
         var (exitCode, errors) = (mercuryd._process.ExitCode, mercuryd.Errors);
@@ -76,7 +80,7 @@ internal sealed class Mercuryd : IDisposable
         return null;
     });
 
-    /// <summary>The process's id.</summary>
+    /// <summary>The process's id: its parent's, when it has one.</summary>
     public int Id => _process.Id;
 
     /// <summary>What it has written to standard error so far.</summary>
@@ -138,7 +142,7 @@ internal sealed class Mercuryd : IDisposable
     {
         if (!_process.HasExited)
         {
-            _process.Kill();
+            _process.Kill(entireProcessTree: true);
             _process.WaitForExit(10_000);
         }
         _process.Dispose();

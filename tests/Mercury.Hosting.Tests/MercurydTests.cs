@@ -5,6 +5,7 @@ using System.Globalization;
 using System.IO.Pipes;
 using System.Net;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using System.Text;
 using SkyOmega.Mercury.Runtime;
 using SkyOmega.Mercury.Runtime.IO;
@@ -16,7 +17,8 @@ namespace SkyOmega.Mercury.Hosting.Tests;
 
 /// <summary>
 /// mercuryd, run as its own process (ADR-065 Step 4): it serves one store over HTTP and its attach socket until it
-/// is stopped, and watches no directory; a stop signal closes the store and writes the stop to the log; a start that fails exits with 1; a second
+/// is stopped, and watches no directory; it says the .NET it runs on, and under systemd tells systemd so, and when it
+/// serves (Q6); a stop signal closes the store and writes the stop to the log; a start that fails exits with 1; a second
 /// process on the store is refused, and one on its port says that the port is in use; a killed one is followed by a
 /// start that serves the store.
 /// </summary>
@@ -117,6 +119,68 @@ public sealed class MercurydTests : IDisposable
 
         Assert.StartsWith($"Connected to mercuryd (store: {_store})", welcome);
         Assert.Contains(_store, store);
+    }
+
+    [Fact]
+    public async Task ItSaysTheDotNetItRunsOn_AsItStarts()
+    {
+        // A patch of .NET is most often a security fix, which a service has only once it is started again: what it
+        // says as it starts goes to the service manager's log, which keeps the .NET of each start. mercuryd's launcher
+        // finds the .NET this test runs on, from the same environment.
+        var ct = TestContext.Current.CancellationToken;
+        using var mercuryd = await ServeTheStore(ct);
+
+        Assert.Contains(
+            $"  Runtime: {RuntimeInformation.FrameworkDescription} at {Path.TrimEndingDirectorySeparator(RuntimeEnvironment.GetRuntimeDirectory())}",
+            mercuryd.Errors.Split(Environment.NewLine));
+    }
+
+    [Fact]
+    public async Task UnderSystemd_ItsStatusSaysItsVersionAndTheDotNetItRunsOn_ThenItSaysThatItServes()
+    {
+        // systemctl status shows the status a service sends to systemd: mercuryd's says its version and the .NET it
+        // runs on. A unit of Type=notify is started when the service sends READY=1, which mercuryd does once its
+        // endpoints serve (ADR-065 Q6). Microsoft.Extensions.Hosting.Systemd takes a process for a systemd service when
+        // its parent is named systemd, and sends to the socket that NOTIFY_SOCKET names. The test is that parent: the
+        // shell, by a link named systemd. "$@" is not the script's last command, so the shell starts mercuryd as its
+        // child and waits for it. The socket is the test's.
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "systemd is Linux's, and the package reads the parent's name from /proc.");
+        var ct = TestContext.Current.CancellationToken;
+        var notifyPath = Path.Combine(_dir.FullPath, "notify");
+        using var notify = new Socket(AddressFamily.Unix, SocketType.Dgram, ProtocolType.Unspecified);
+        notify.Bind(new UnixDomainSocketEndPoint(notifyPath));
+        var systemd = Path.Combine(_dir.FullPath, "systemd");
+        File.CreateSymbolicLink(systemd, "/bin/sh");
+        var environment = new Dictionary<string, string>(_environment) { ["NOTIFY_SOCKET"] = notifyPath };
+
+        (var mercuryd, _port) = await Mercuryd.Serve(environment, port => ["-d", _store, "-p", port.ToString()], ct,
+            systemd, "-c", "\"$@\"; exit $?", "systemd");
+        using (mercuryd)
+        {
+            var told = new List<string>();
+            var message = new byte[4096];
+            using var waiting = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            waiting.CancelAfter(TimeSpan.FromSeconds(30));
+            try
+            {
+                while (told.Count == 0 || told[^1] != "READY=1")
+                    told.Add(Encoding.UTF8.GetString(message, 0, await notify.ReceiveAsync(message, SocketFlags.None, waiting.Token)));
+            }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+            {
+                // No READY=1 in 30 s: the assert says what systemd was told.
+            }
+
+            // A start on a port that another took after the system named it tells systemd its status too, before it
+            // ends, and the next start is on another port: what counts is what the start that serves told.
+            Assert.Equal(
+                [
+                    $"STATUS=mercuryd {ToolVersion.Of(typeof(StoreHost).Assembly)} on {RuntimeInformation.FrameworkDescription} " +
+                    $"at {Path.TrimEndingDirectorySeparator(RuntimeEnvironment.GetRuntimeDirectory())}",
+                    "READY=1",
+                ],
+                told.TakeLast(2));
+        }
     }
 
     [Theory]

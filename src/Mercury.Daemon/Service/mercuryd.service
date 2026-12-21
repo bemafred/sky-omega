@@ -10,7 +10,11 @@ Wants=network-online.target
 After=network-online.target tailscaled.service
 
 [Service]
-Type=simple
+# systemd counts it started once the store is open and its endpoints serve, and systemctl status shows its status: its
+# version and the .NET it runs on (ADR-065 Q6). The start lasts as long as the store's open, which replays the store's
+# log, so it has no limit; a start that fails exits 1.
+Type=notify
+TimeoutStartSec=infinity
 User=bemafred
 # The tools run on Microsoft's .NET, not the distro's (CLAUDE.md), which the tools' launcher finds by DOTNET_ROOT
 Environment=DOTNET_ROOT=/home/bemafred/.dotnet

@@ -1,8 +1,10 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
+using System.Runtime.InteropServices;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Hosting.Systemd;
 using SkyOmega.Mercury;
 using SkyOmega.Mercury.Abstractions;
 using SkyOmega.Mercury.Hosting;
@@ -87,8 +89,12 @@ if (options.Store.ServiceConnectTimeout is { } serviceConnectTimeout)
 
 var storePath = options.Store.ResolvePath()!;
 var version = ToolVersion.Of(typeof(Program).Assembly);
+// The .NET it runs on, and from where: a patch of .NET is most often a security fix, which a service has only once it
+// is started again, and on Linux the distro's .NET is not the one to run on (the Linux .NET runbook).
+var runtime = $"{RuntimeInformation.FrameworkDescription} at {Path.TrimEndingDirectorySeparator(RuntimeEnvironment.GetRuntimeDirectory())}";
 
 Console.Error.WriteLine($"mercuryd {version} starting, process {Environment.ProcessId}");
+Console.Error.WriteLine($"  Runtime: {runtime}");
 Console.Error.WriteLine($"  Store:   {Path.GetFullPath(storePath)}");
 Console.Error.WriteLine($"  Log:     {StoreSession.LogPathFor(storePath)}");
 
@@ -118,6 +124,9 @@ Console.Error.WriteLine($"  Updates: {(options.ReadOnly ? "off (--read-only)" : 
 
 var builder = StoreHost.CreateBuilder(session);
 builder.Services.AddWindowsService(service => service.ServiceName = "mercuryd");
+// A systemd unit of Type=notify (Q6): systemd counts mercuryd started once its endpoints serve, and its stop begun when
+// it stops. Under no systemd this does nothing.
+builder.Services.AddSystemd();
 builder.AddStoreEndpoints(new StoreEndpointOptions
 {
     Hosts = options.Store.Hosts,
@@ -129,6 +138,8 @@ builder.AddStoreEndpoints(new StoreEndpointOptions
 });
 
 var host = builder.Build();
+// The status that systemctl status shows, from now until mercuryd ends: its version and the .NET it runs on.
+host.Services.GetService<ISystemdNotifier>()?.Notify(new ServiceState($"STATUS=mercuryd {version} on {runtime}"));
 var lifetime = host.Services.GetRequiredService<IHostApplicationLifetime>();
 lifetime.ApplicationStarted.Register(() => Console.Error.WriteLine("Ready."));
 lifetime.ApplicationStopping.Register(() =>

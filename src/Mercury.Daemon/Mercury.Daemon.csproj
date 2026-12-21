@@ -20,6 +20,9 @@
     <ItemGroup>
         <!-- Run as a Windows service by the service manager (D8); on Linux and macOS it does nothing. -->
         <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="10.0.0" />
+        <!-- Run as a systemd service of Type=notify (Q6): it tells systemd when it serves, and its status. Under no
+             systemd it does nothing. -->
+        <PackageReference Include="Microsoft.Extensions.Hosting.Systemd" Version="10.0.0" />
     </ItemGroup>
 
     <ItemGroup>

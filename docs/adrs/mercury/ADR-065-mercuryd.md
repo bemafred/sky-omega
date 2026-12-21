@@ -319,6 +319,12 @@ Each was answered as it proposed, when Martin accepted this ADR on 2026-11-20.
   `Microsoft.Extensions.Hosting.Systemd`, is "started" only once the store is open and the listeners are up, so
   `systemctl start` waits for that and reports a failed open. A unit of `Type=simple` is "started" when the process is,
   and `Restart=on-failure` still restarts it. Decided: `Type=simple`, and no package, until a need shows.
+  Revised 2026-12-16: `Type=notify`, through `Microsoft.Extensions.Hosting.Systemd` in mercuryd. The need is its
+  status, which `systemctl status` shows: mercuryd's version and the .NET it runs on, from where. Martin: "It's a good
+  thing to be able to have this, for security reasons if nothing else." The rest of the question comes with it:
+  `systemctl start` waits until the store is open and the endpoints listen, and fails with a start that fails. The
+  unit has `TimeoutStartSec=infinity`, as the start lasts as long as the store's open. `MercurydTests` holds the
+  status and the readiness, and the runbook's "What it looks like" the run under systemd.
 
 ## Steps
 
