@@ -3,7 +3,9 @@
 **Status:** OPEN — measured on omega (macOS 27.0.1 arm64, .NET 10.0.9, 18 cores) and on the six test runners (.NET
 10.0.16, 3 or 4 cores), 2026-12-15. On 2026-12-21 Rider, the oracle, stalled as DrHook does once its Monitoring was off.
 An EventPipe session of GC events keeps the stall away, under both debuggers (finding 130). What DrHook does about it
-is Martin's decision.
+is Martin's decision. Filed upstream on 2026-12-21, on Martin's word, as
+[dotnet/runtime#139676](https://github.com/dotnet/runtime/issues/139676): related to #66759 (2022, the same thread-start
+patch, count and loop, under VS Code) and #58471.
 
 ## The question
 

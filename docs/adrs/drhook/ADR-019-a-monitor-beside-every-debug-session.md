@@ -139,4 +139,6 @@ Two reasons meet here:
 - [ADR-012](ADR-012-debug-state-surfaces.md): the views could show the GC summary.
 - Finding 128: the GC numbers not built at a stop. Sky and Martin's research note of 2026-12-15 asked that a debugger
   tell its own effects from the target's behaviour; the back-off count in decision 3 does that.
-- Upstream: a dotnet/runtime issue about the back-off is Martin's call, apart from this ADR.
+- Upstream: filed 2026-12-21 as [dotnet/runtime#139676](https://github.com/dotnet/runtime/issues/139676), apart from
+  this ADR. A fix in the runtime would make the monitor's part in keeping the stall away unnecessary, though not its
+  other reasons.
