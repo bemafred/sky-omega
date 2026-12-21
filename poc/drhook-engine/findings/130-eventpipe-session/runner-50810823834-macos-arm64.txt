@@ -1,0 +1,28 @@
+platform: macOS 26.7.3 Arm64, .NET 10.0.16, 3 cores
+target: /Users/runner/Library/Application Support/dotnet/runfile/129-gc-stall-target-42d6d1c3cd90ea19a0288bc24c798ed41b6e9edac25fd5b4f8918de4128bf7b5/bin/debug/129-gc-stall-target.dll, none yes 30; 3 runs a case
+debugger, no session, run 1 (target on .NET 10.0.16): ended; 30 of 30 beats reported, the longest 297.6 ms, 0 over 1 s; no session; 4469 ms
+debugger, no session, run 2 (target on .NET 10.0.16): ended; 30 of 30 beats reported, the longest 280.1 ms, 0 over 1 s; no session; 4008 ms
+debugger, no session, run 3 (target on .NET 10.0.16): ended; 30 of 30 beats reported, the longest 819.9 ms, 0 over 1 s; no session; 6858 ms
+debugger, GC events, run 1 (target on .NET 10.0.16): ended; 30 of 30 beats reported, the longest 79.2 ms, 0 over 1 s; session: 1038 events, 30 collections, 17 of 33 suspensions backed off, 234 restarts, the most in one 213, the longest suspension 65.6 ms; 4228 ms
+debugger, GC events, run 2 (target on .NET 10.0.16): ended; 30 of 30 beats reported, the longest 209.1 ms, 0 over 1 s; session: 3420 events, 30 collections, 20 of 33 suspensions backed off, 1425 restarts, the most in one 743, the longest suspension 208.0 ms; 4326 ms
+debugger, GC events, run 3 (target on .NET 10.0.16): ended; 30 of 30 beats reported, the longest 49.0 ms, 0 over 1 s; session: 1952 events, 30 collections, 17 of 33 suspensions backed off, 691 restarts, the most in one 252, the longest suspension 47.4 ms; 4060 ms
+debugger, exception events only, run 1 (target on .NET 10.0.16): ended; 30 of 30 beats reported, the longest 223.3 ms, 0 over 1 s; session: 1 events, 0 collections, 0 of 0 suspensions backed off, 0 restarts, the most in one 0, the longest suspension 0.0 ms; 4861 ms
+debugger, exception events only, run 2 (target on .NET 10.0.16): ended; 30 of 30 beats reported, the longest 135.0 ms, 0 over 1 s; session: 1 events, 0 collections, 0 of 0 suspensions backed off, 0 restarts, the most in one 0, the longest suspension 0.0 ms; 4041 ms
+debugger, exception events only, run 3 (target on .NET 10.0.16): ended; 30 of 30 beats reported, the longest 145.9 ms, 0 over 1 s; session: 1 events, 0 collections, 0 of 0 suspensions backed off, 0 restarts, the most in one 0, the longest suspension 0.0 ms; 4681 ms
+debugger, event counters, run 1 (target on .NET 10.0.16): ended; 30 of 30 beats reported, the longest 223.1 ms, 0 over 1 s; session: 1 events, 0 collections, 0 of 0 suspensions backed off, 0 restarts, the most in one 0, the longest suspension 0.0 ms; 3878 ms
+debugger, event counters, run 2 (target on .NET 10.0.16): ended; 30 of 30 beats reported, the longest 328.9 ms, 0 over 1 s; session: 1 events, 0 collections, 0 of 0 suspensions backed off, 0 restarts, the most in one 0, the longest suspension 0.0 ms; 5453 ms
+debugger, event counters, run 3 (target on .NET 10.0.16): ended; 30 of 30 beats reported, the longest 935.6 ms, 0 over 1 s; session: 1 events, 0 collections, 0 of 0 suspensions backed off, 0 restarts, the most in one 0, the longest suspension 0.0 ms; 5528 ms
+no debugger, GC events, run 1 (target on .NET 10.0.16): ended, exit 0; 30 of 30 beats reported, the longest 12.3 ms, 0 over 1 s; session: 570 events, 30 collections, 0 of 33 suspensions backed off, 0 restarts, the most in one 0, the longest suspension 0.3 ms; 2458 ms
+no debugger, GC events, run 2 (target on .NET 10.0.16): ended, exit 0; 30 of 30 beats reported, the longest 24.0 ms, 0 over 1 s; session: 570 events, 30 collections, 0 of 33 suspensions backed off, 0 restarts, the most in one 0, the longest suspension 0.4 ms; 2434 ms
+no debugger, GC events, run 3 (target on .NET 10.0.16): ended, exit 0; 30 of 30 beats reported, the longest 17.3 ms, 0 over 1 s; session: 570 events, 30 collections, 0 of 33 suspensions backed off, 0 restarts, the most in one 0, the longest suspension 0.5 ms; 2579 ms
+no debugger, no session, run 1 (target on .NET 10.0.16): ended, exit 0; 30 of 30 beats reported, the longest 13.1 ms, 0 over 1 s; no session; 2056 ms
+no debugger, no session, run 2 (target on .NET 10.0.16): ended, exit 0; 30 of 30 beats reported, the longest 7.2 ms, 0 over 1 s; no session; 2374 ms
+no debugger, no session, run 3 (target on .NET 10.0.16): ended, exit 0; 30 of 30 beats reported, the longest 12.2 ms, 0 over 1 s; no session; 2150 ms
+
+debugger, no session: 0 of 3 runs stalled (a beat over 1 s, or beats missing); the longest beat 819.9 ms
+debugger, GC events: 0 of 3 runs stalled (a beat over 1 s, or beats missing); the longest beat 209.1 ms; 2350 back-off restarts seen
+debugger, exception events only: 0 of 3 runs stalled (a beat over 1 s, or beats missing); the longest beat 223.3 ms
+debugger, event counters: 0 of 3 runs stalled (a beat over 1 s, or beats missing); the longest beat 935.6 ms
+no debugger, GC events: 0 of 3 runs stalled (a beat over 1 s, or beats missing); the longest beat 24.0 ms; 0 back-off restarts seen
+no debugger, no session: 0 of 3 runs stalled (a beat over 1 s, or beats missing); the longest beat 13.1 ms
+RESULT(0): every run completed

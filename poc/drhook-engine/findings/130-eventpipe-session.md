@@ -58,6 +58,25 @@ A run stalled when a beat took over 1 s or beats were missing. The hypothesis he
 Two runs whose target was killed ended their session's stream mid-event (`FormatException: Read past end of stream`).
 One `LateCallback` anomaly came at the dispose of a session whose target had been killed, as in finding 129.
 
+## On the test runners (run 50810823834, 3 runs of 30 beats a case, .NET 10.0.16)
+
+No case stalled on any runner (3 or 4 cores), as finding 129 led us to expect. Under a debugger, every runner's
+collections backed off, as the session of GC events shows. On most runners the GC events shortened the longest wait:
+
+| Runner | Debugger, no session | Debugger, GC events | Back-off restarts seen | No debugger, GC events / none |
+|---|---|---|---|---|
+| Linux arm64 (4 cores) | 97.5 ms | 10.9 ms | 16,918 | 3.2 / 3.3 ms |
+| Linux x64 (4 cores) | 28.5 ms | 8.0 ms | 18,303 | 5.0 / 4.8 ms |
+| macOS arm64 (3 cores) | 819.9 ms | 209.1 ms | 2,350 | 24.0 / 13.1 ms |
+| macOS x64 (4 cores) | 318.5 ms | 340.4 ms | 3,399 | 102.8 / 131.8 ms |
+| Windows arm64 (4 cores) | 63.3 ms | 2.4 ms | 1,758 | 1.8 / 1.5 ms |
+| Windows x64 (4 cores) | 6.2 ms | 5.3 ms | 451 | 4.3 / 4.0 ms |
+
+The open session without GC events (exception events only, or the counters) was no better than no session: up to
+406.6 ms on macOS x64 and 935.6 ms on macOS arm64. So the back-off is on every platform. The GC events shortened it
+clearly on four runners: both Linux runners, Windows arm64 and macOS arm64. Windows x64 waited little either way, and
+on macOS x64 they did not shorten it. Only on omega does it last seconds.
+
 ## Why, as far as it is known
 
 Finding 129's reading of the runtime's source:
@@ -74,9 +93,11 @@ or whether enabling the keyword changes the path in some other way. Both fit the
 - Why the GC events end the back-off sooner (above).
 - What Rider's Monitoring asks for through its diagnostic port. Its target's environment showed the port, and its runs
   did not stall; that it asks for GC events is a reading, not an observation.
-- Whether the effect holds on the test runners, other machines and other runtime versions.
+- Why the GC events did not shorten the wait on the macOS x64 runner, as they did on the others; and whether the
+  effect holds on other machines and runtime versions.
 - How the event counters behave when they do flow; here they did not.
 
 ## Records
 
 `130-eventpipe-session/omega.txt`: the six cases, 3 runs each, with each run's session counts.
+`130-eventpipe-session/runner-50810823834-<platform>.txt`: the same on each test runner.

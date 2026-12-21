@@ -115,8 +115,11 @@ Two reasons meet here:
    lock contention, the thread pool. None is named yet.
 5. **Why the GC events shorten the back-off** (finding 130). Understood before relied on, or relied on with probe 130
    as the guard?
-6. **Windows and Linux.** The session goes over a named pipe or a socket, as `drhook_snapshot`'s does. Each is to be
-   verified under a debugger, and finding 130 on the runners (run 50810823834) says whether the effect holds there.
+6. **Windows and Linux.** The session goes over a named pipe or a socket, as `drhook_snapshot`'s does. Probe 130
+   opened it under a debugger on all six runners (run 50810823834). No case stalled there. Every runner's collections
+   backed off under a debugger: 451 to 18,303 restarts in 3 runs. The GC events shortened the longest wait on Linux
+   (97.5 to 10.9 ms on arm64), on Windows arm64 (63.3 to 2.4 ms) and on macOS arm64 (819.9 to 209.1 ms); not on macOS
+   x64 (318.5 to 340.4 ms). What remains is verifying the monitor in DrHook's own launch and attach on each.
 
 ## Analysis before Accepted
 
@@ -125,7 +128,8 @@ Two reasons meet here:
 - A probe of question 2: an attach, the session first, to a target starting threads as it collects.
 - The summary of question 3 compared with the target's own `GC.CollectionCount` and `GC.GetTotalMemory` over the same
   window.
-- Probe 130 on the six runners, dispatched 2026-12-21.
+- Probe 130 on the six runners: done (question 6). Under a debugger the back-off is on every platform. The GC events
+  shortened it clearly on four runners. Windows x64 waited little either way, and on macOS x64 they did not shorten it.
 
 ## Related
 
