@@ -617,7 +617,14 @@ public sealed class EngineSteppingSession : IDisposable
 
         CleanupSession();
         string ending = "Borrowed: target left running";
-        if (owned && session.TargetLeftRunning)
+        if (session.DetachRefused is { } refused)
+        {
+            summary["status"] = "detachRefused";
+            summary["pid"] = pid;
+            summary["disposition"] = $"{(owned ? "Owned" : "Borrowed")}: ICorDebug refused to detach (0x{refused:X8}), so the target can be left halted where it was, and nothing resumes it. End it through the operating system, by its pid.";
+            ending = $"the detach was refused; target {pid} can be left halted";
+        }
+        else if (owned && session.TargetLeftRunning)
         {
             // ADR-016 6.2: not killed. Kept so drhook_kill can end it after this session is gone.
             lock (_leftRunning) _leftRunning.Add(session);
@@ -650,6 +657,7 @@ public sealed class EngineSteppingSession : IDisposable
 
         bool owned = _session!.OwnsTarget;
         int pid = _targetPid;
+        DebugSession session = _session;
         (DispatcherDrainSentinel? sentinel, string? livenessNote) = QueueUiLivenessJob();
         if (owned)
         {
@@ -674,6 +682,13 @@ public sealed class EngineSteppingSession : IDisposable
                          $"Did the observations confirm or challenge the hypothesis: \"{_sessionHypothesis}\"?"
         };
         CleanupSession();
+        if (session.DetachRefused is { } refused)
+        {
+            summary["status"] = "detachRefused";
+            summary["pid"] = pid;
+            summary["disposition"] = $"ICorDebug refused to detach (0x{refused:X8}), so the target can be left halted where it was, and nothing resumes it. End it through the operating system, by its pid.";
+            summary["prompt"] = $"The detach from target {pid} was refused, and it can be left halted. Drain drhook_drain_anomalies for the record.";
+        }
         if (sentinel is not null || livenessNote is not null) summary["uiLiveness"] = ReadUiLivenessVerdict(sentinel, livenessNote, pid);
         return Task.FromResult(Render(summary));
     }

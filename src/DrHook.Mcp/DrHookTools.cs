@@ -153,8 +153,8 @@ public sealed class DrHookTools
         "Step INTO the method call on the current line. Descends into the callee, stopping at its first line. " +
         "Use this to follow execution into a method — e.g. entering a recursive call " +
         "or a library method to see what happens inside. A step stops only in code that has a PDB " +
-        "(Just My Code): a call into code without one, such as the framework's, is passed over, and the step " +
-        "goes on into your code. Contrast with drhook_step_over which steps OVER calls.")]
+        "and is not optimized (Just My Code): a call into other code, such as the framework's, is passed over, and the " +
+        "step goes on into your code. Contrast with drhook_step_over which steps OVER calls.")]
     public async Task<string> StepInto(
         [Description("What you expect inside the method (optional but valuable)")] string? hypothesis = null,
         CancellationToken ct = default)

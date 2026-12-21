@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Layer 3 — LAUNCHABLE INTEGRATION TARGET built optimized in every configuration, with a PDB, as a library from NuGet or
+    a Release build is. The runtime refuses to mark such a module as the user's code (finding 136), and the step tests need
+    one whether the suite is built Debug or Release. Located at test time by IntegrationTargetPaths.OptimizedTargetDll().
+  -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <Nullable>enable</Nullable>
+    <Optimize>true</Optimize>
+    <DebugType>portable</DebugType>
+    <AssemblyName>DrHookOptimizedTarget</AssemblyName>
+    <RootNamespace>DrHook.Engine.IntegrationTargets.Optimized</RootNamespace>
+  </PropertyGroup>
+
+</Project>

@@ -168,6 +168,18 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     private Microsoft.Win32.SafeHandles.SafeFileHandle? _consoleStdoutPipe, _consoleStderrPipe;
     private Thread? _consoleStdoutDrain, _consoleStderrDrain;
 
+    // The stepper of the last step, kept so that a step which has not completed can be cancelled: another stop came first,
+    // or the target still runs. ICorDebug refuses to detach while one is outstanding (finding 137). The gate keeps the
+    // pump's worker, which arms a step, apart from the caller's thread, which cancels one; once a detach has begun no step
+    // is armed.
+    private readonly object _stepGate = new();
+    private nint _stepper;
+    private bool _stepsEnded;
+
+    // The modules the runtime refused to mark as the user's code because they are optimized (MarkUserCode). Only the pump's
+    // worker reads and writes it.
+    private readonly HashSet<string> _optimizedModules = new(StringComparer.Ordinal);
+
     private DebugSession(int processId, DbgShim dbgShim, CallbackPump pump, ManagedCallbackHost callback,
                          ICorDebug cordbg, ICorDebugController controller, IDebugEventSink sink,
                          nint pUnknown, nint pProcess, bool ownsTarget, Process? targetProcess,
@@ -693,20 +705,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
             pump.Start(
                 (kind, thread) =>
                 {
-                    // A step over or into runs to the next statement with a line (StepRangesOf). An arm that fails
-                    // leaves no step: the Continue then runs the target freely, and the anomaly says why.
-                    IlRange[]? statement = kind is ResumeKind.StepInto or ResumeKind.StepOver ? session.StepRangesOf(thread) : null;
-                    int armed = Stepping.Arm(thread, kind, statement);
-                    if (armed < 0)
-                        sink.OnAnomaly(new EngineAnomaly(
-                            DateTimeOffset.UtcNow, AnomalyKind.UnexpectedHResult, "pump-worker", $"Stepping.Arm ({kind})",
-                            Observed: $"HRESULT 0x{armed:X8}",
-                            Expected: "S_OK: the step armed, and its StepComplete ends it",
-                            Context: new Dictionary<string, string>
-                            {
-                                ["hresult"] = $"0x{armed:X8}",
-                                ["ranges"] = statement is null ? "none" : string.Join(", ", statement.Select(r => $"IL {r.Start}..{r.End}")),
-                            }));
+                    if (kind != ResumeKind.Continue) session.ArmStep(thread, kind);
                     return controller.Continue(0);
                 },
                 () => controller.Stop(0),
@@ -849,10 +848,12 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
         return null;
     }
 
-    /// <summary>Resume a stopped debuggee so it runs to the next stop or exit.</summary>
+    /// <summary>Resume a stopped debuggee so it runs to the next stop or exit. A step that another stop came before is
+    /// given up: the target does not stop again where it would have ended.</summary>
     public void Resume()
     {
         RefuseIfDebuggerLost(nameof(Resume));
+        CancelUnfinishedStep();
         _pump.Resume();
     }
 
@@ -1149,17 +1150,65 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
         return result;
     }
 
+    /// <summary>Arm a step on the stopped thread, on the pump's worker, which Continues after it. A step over or into runs to
+    /// the next statement with a line (<see cref="StepRangesOf"/>). An arm that fails leaves no step: the Continue then runs
+    /// the target freely, and the anomaly says why.</summary>
+    private void ArmStep(nint pThread, ResumeKind kind)
+    {
+        lock (_stepGate)
+        {
+            if (_stepsEnded) return; // the session is detaching: the worker only continues the target
+            CancelUnfinishedStep();
+            bool inUserCode = false;
+            IlRange[]? statement = kind is ResumeKind.StepInto or ResumeKind.StepOver ? StepRangesOf(pThread, out inUserCode) : null;
+            int armed = Stepping.Arm(pThread, kind, statement, inUserCode, out _stepper);
+            if (armed < 0)
+                _sink.OnAnomaly(new EngineAnomaly(
+                    DateTimeOffset.UtcNow, AnomalyKind.UnexpectedHResult, "pump-worker", $"Stepping.Arm ({kind})",
+                    Observed: $"HRESULT 0x{armed:X8}",
+                    Expected: "S_OK: the step armed, and its StepComplete ends it",
+                    Context: new Dictionary<string, string>
+                    {
+                        ["hresult"] = $"0x{armed:X8}",
+                        ["ranges"] = statement is null ? "none" : string.Join(", ", statement.Select(r => $"IL {r.Start}..{r.End}")),
+                    }));
+        }
+    }
+
+    /// <summary>Cancel the last step if it has not completed: a breakpoint inside the call it steps over came first, or the
+    /// target still runs. Until 2026-12-21 it stayed armed. A detach was then refused
+    /// (<c>CORDBG_E_DETACH_FAILED_OUTSTANDING_STEPPERS</c>), which left an attached target halted for good and crashed the
+    /// debugger at a target's end, and a later continue stopped where the old step ended (finding 137).</summary>
+    private void CancelUnfinishedStep()
+    {
+        lock (_stepGate)
+        {
+            if (_stepper == 0 || IsDebuggerLost) return;
+            int hr = Stepping.Cancel(_stepper);
+            _stepper = 0;
+            if (hr < 0 && !TargetHasExited)
+                _sink.OnAnomaly(new EngineAnomaly(
+                    DateTimeOffset.UtcNow, AnomalyKind.UnexpectedHResult, "mcp-request", "Stepping.Cancel (ICorDebugStepper::Deactivate)",
+                    Observed: $"HRESULT 0x{hr:X8}",
+                    Expected: "S_OK: the last step is cancelled, or had completed",
+                    Context: new Dictionary<string, string> { ["hresult"] = $"0x{hr:X8}" }));
+        }
+    }
+
     /// <summary>The IL ranges a step over or into from the thread's active frame runs through: its statement and the
     /// method's hidden code (<see cref="SymbolReader.StepRanges"/>). Null when the frame has no PDB, no IL offset, or no
-    /// sequence point at or before it, and the step is then one IL instruction. Called on the pump's worker thread when
-    /// it arms a step, with the process synchronized; it reads the symbol cache there, as <see cref="TryBindPending"/>
-    /// does.</summary>
-    internal IlRange[]? StepRangesOf(nint pThread)
+    /// sequence point at or before it, and the step is then one IL instruction. <paramref name="inUserCode"/> tells
+    /// whether the frame's module is marked as the user's (<see cref="MarkUserCode"/>). Called on the pump's worker thread
+    /// when it arms a step, with the process synchronized; it reads the symbol cache there, as
+    /// <see cref="TryBindPending"/> does.</summary>
+    private IlRange[]? StepRangesOf(nint pThread, out bool inUserCode)
     {
+        inUserCode = false;
         List<Interop.FrameInfo> frames = Frames.WalkManagedFrames(pThread);
         if (frames.Count == 0 || frames[0] is not { IlOffset: >= 0, ModulePath.Length: > 0 } top) return null;
         SymbolReader? symbols = SymbolsFor(top.ModulePath);
         if (symbols is null) return null;
+        inUserCode = !_optimizedModules.Contains(top.ModulePath);
         IReadOnlyList<(int Start, int End)> ranges = symbols.StepRanges(top.Token, top.IlOffset, Frames.ActiveMethodIlSize(pThread));
         return ranges.Count == 0 ? null : ranges.Select(r => new IlRange((uint)r.Start, (uint)r.End)).ToArray();
     }
@@ -2249,20 +2298,21 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
         return pendingId;
     }
 
-    /// <summary>Just My Code: a module with a PDB is the user's code, and a step over or into stops only in such
-    /// modules (<see cref="Stepping"/>). Called from the pump for each LoadModule, before it continues, with the
-    /// process synchronized. A module the runtime refuses to mark is reported, and a step stops in it as in any
-    /// other module with no PDB.</summary>
+    /// <summary>Just My Code: a module with a PDB is the user's code, and a step over or into from such a module stops only
+    /// in such modules (<see cref="Stepping"/>). Called from the pump for each LoadModule, before it continues, with the
+    /// process synchronized. An optimized module is not the user's code: the runtime refuses to mark it, and the libraries
+    /// of a test run are such. A step from it may stop in any module (finding 136). Any other refusal is reported.</summary>
     internal void MarkUserCode(nint pModule)
     {
         string moduleName = RuntimeNavigation.ModuleName(pModule);
         if (SymbolsFor(moduleName) is null) return;
         int hr = Stepping.MarkUserCode(pModule);
-        if (hr < 0)
+        if (hr == Stepping.CORDBG_E_CANT_SET_TO_JMC) _optimizedModules.Add(moduleName);
+        else if (hr < 0)
             _sink.OnAnomaly(new EngineAnomaly(
                 DateTimeOffset.UtcNow, AnomalyKind.UnexpectedHResult, "pump-worker", "MarkUserCode (ICorDebugModule2::SetJMCStatus)",
                 Observed: $"HRESULT 0x{hr:X8}",
-                Expected: "S_OK: the module, which has a PDB, is the user's code for Just My Code steps",
+                Expected: "S_OK: the module, which has a PDB, is the user's code for Just My Code steps, or CORDBG_E_CANT_SET_TO_JMC: it is optimized",
                 Context: new Dictionary<string, string> { ["hresult"] = $"0x{hr:X8}", ["module"] = moduleName }));
     }
 
@@ -2427,6 +2477,10 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
         return count;
     }
 
+    /// <summary>The HRESULT ICorDebug refused the detach with, or null when it did not. The target is then still held by the
+    /// debugger, halted where it was, and nothing resumes it once the debugger has gone (finding 137).</summary>
+    public int? DetachRefused { get; private set; }
+
     /// <summary>Detach the debugger; the target resumes running without it. Idempotent.</summary>
     public void Detach()
     {
@@ -2467,6 +2521,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
         }
         else if (hr < 0)
         {
+            DetachRefused = hr;
             // EA capture (UnexpectedHResult): Detach failed for a reason OTHER than the target being
             // already gone. Engine continues teardown — this usually means mscordbi is in an
             // inconsistent state.
@@ -2510,10 +2565,11 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
 
     /// <summary>Detach a LIVE target from the synchronized state — the one detach sequence (finding 89 unified the
     /// Borrowed Dispose path onto the one probe 62 validated for Owned leave-running). ICorDebug refuses to detach
-    /// while breakpoints are active (CORDBG_E_DETACH_FAILED_OUTSTANDING_BREAKPOINTS) or while the process is running
+    /// while breakpoints are active (CORDBG_E_DETACH_FAILED_OUTSTANDING_BREAKPOINTS), while a step has not completed
+    /// (CORDBG_E_DETACH_FAILED_OUTSTANDING_STEPPERS, finding 137) or while the process is running
     /// (CORDBG_E_PROCESS_NOT_SYNCHRONIZED); either failure leaks the CordbProcess and lets a later target exit
     /// SEGV the host. So: synchronize (Quiesce — first, because Dispose can be reached with the target running and
-    /// breakpoint deactivation belongs on a synchronized process), deactivate breakpoints, then Detach — mscordbi
+    /// breakpoint deactivation belongs on a synchronized process), deactivate breakpoints, cancel an unfinished step, then Detach — mscordbi
     /// implicit-resumes the target on Detach, so it keeps running un-debugged.
     ///
     /// ADR-016 6.6: the callback pump still runs. Once the session's Stop has synchronized the target, the pump
@@ -2527,6 +2583,8 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
         Quiesce();
         _pump.ContinueUntilDetached();
         ClearBreakpoints();
+        lock (_stepGate) _stepsEnded = true;
+        CancelUnfinishedStep();
         Detach();
     }
 
@@ -2589,9 +2647,9 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     ///
     /// SCOPE: validated for the Pause-stop cell (probe 62) and the breakpoint-stop cell (probe 62b).
     /// ICorDebug refuses to Detach while breakpoints are active (CORDBG_E_DETACH_FAILED_OUTSTANDING_
-    /// BREAKPOINTS, 0x80131C21), so the live path deactivates them first (ClearBreakpoints). Steppers
-    /// and evals — the sibling OUTSTANDING_* errors — cannot be in flight at a stop, so they need no
-    /// handling here.
+    /// BREAKPOINTS, 0x80131C21), so the live path deactivates them first (ClearBreakpoints), and cancels a
+    /// step that has not completed (finding 137). An eval, the third OUTSTANDING_* error, is synchronous;
+    /// one that timed out is not handled here.
     ///
     /// CONSOLE PIPES (deferred second unknown): a launched target's stdout/stderr are DrHook-owned
     /// pipes (D2, BeginConsoleDrain). Unlike the Owned-kill path — where the target is dead and the
@@ -2640,10 +2698,9 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                     //     CORDBG_E_DETACH_FAILED_OUTSTANDING_BREAKPOINTS (0x80131C21) and the target hung at the
                     //     breakpoint (the Terminate that followed then failed CORDBG_E_ILLEGAL_SHUTDOWN_ORDER
                     //     0x80131C15). ICorDebug refuses to detach while breakpoints are active, so deactivate
-                    //     them first (ClearBreakpoints → ICorDebugBreakpoint.Activate(FALSE)). The sibling
-                    //     OUTSTANDING_* errors — evals (0x1c18) and steppers (0x1c19) — cannot be in flight at
-                    //     a stop: a func-eval is synchronous, and a stepper is consumed by the StepComplete
-                    //     that produced the stop.
+                    //     them first (ClearBreakpoints → ICorDebugBreakpoint.Activate(FALSE)). A stepper is
+                    //     outstanding (0x1c19) when another stop came before its StepComplete: DetachSynchronized
+                    //     cancels it (finding 137).
                     // The target is synchronized at the stop we were called from; DetachSynchronized keeps it
                     // synchronized (finding 14: RC thread not mid-flush) and Detach then detaches fully — mscordbi
                     // implicit-resumes the target on Detach, so it runs free un-debugged.
@@ -2675,6 +2732,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                     RuntimeNavigation.Release(e.Module);
                 }
                 _breakpoints.Clear();
+                if (_stepper != 0) { RuntimeNavigation.Release(_stepper); _stepper = 0; } // the target ended during its step
 
                 if (_pProcess != 0) { Marshal.Release(_pProcess); _pProcess = 0; }
                 if (_pUnknown != 0) { Marshal.Release(_pUnknown); _pUnknown = 0; }
@@ -2927,6 +2985,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                     RuntimeNavigation.Release(e.Module);
                 }
                 _breakpoints.Clear();
+                if (_stepper != 0) { RuntimeNavigation.Release(_stepper); _stepper = 0; } // the target ended during its step
 
                 if (_pProcess != 0) { Marshal.Release(_pProcess); _pProcess = 0; }
                 if (_pUnknown != 0) { Marshal.Release(_pUnknown); _pUnknown = 0; }

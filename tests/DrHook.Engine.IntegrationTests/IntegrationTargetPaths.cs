@@ -90,6 +90,18 @@ internal static class IntegrationTargetPaths
     public static string SnapshotTargetSource()
         => Path.Combine(TestsDir().FullName, "DrHook.Engine.IntegrationTargets.Snapshot", "Program.cs");
 
+    /// <summary>Resolve the target that is built optimized in every configuration, found as
+    /// <see cref="SnapshotTargetDll"/> is.</summary>
+    public static string OptimizedTargetDll()
+    {
+        var tfmDir = new DirectoryInfo(System.AppContext.BaseDirectory);
+        return Path.Combine(TestsDir().FullName, "DrHook.Engine.IntegrationTargets.Optimized", "bin", tfmDir.Parent?.Name ?? "Debug", tfmDir.Name, "DrHookOptimizedTarget.dll");
+    }
+
+    /// <summary>Resolve the optimized target's <c>Program.cs</c>, scanned for its line markers.</summary>
+    public static string OptimizedTargetSource()
+        => Path.Combine(TestsDir().FullName, "DrHook.Engine.IntegrationTargets.Optimized", "Program.cs");
+
     /// <summary>Resolve the MTP target's <c>IdleTarget.cs</c> — tests scan it for the TEST_RUNNING_HERE marker and
     /// break there to know the target is running its [TestMethod].</summary>
     public static string MtpTargetSource()

@@ -10,6 +10,7 @@
 
 using System;
 using System.IO;
+using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using SkyOmega.DrHook.Engine;
 
@@ -146,6 +147,47 @@ public sealed class LineSteppingTest
                 Assert.AreEqual(StopReason.Step, step?.Reason, $"A step over toward {where} completed.");
                 Assert.AreEqual(where, session.GetStackFrames()[0], "The step over stops at each statement, and passes over hidden code.");
             }
+        }
+        finally
+        {
+            session.Dispose();
+        }
+    }
+
+    // Finding 136: the runtime refuses to mark an optimized module as the user's code, and until 2026-12-21 a step there
+    // was a Just My Code step all the same, which stops in no such module: the target ran free.
+    [TestMethod]
+    public void AStepInAnOptimizedModule_StopsAtTheNextLine_AndTheModuleIsNoAnomaly()
+    {
+        string targetDll = IntegrationTargetPaths.OptimizedTargetDll();
+        Assert.IsTrue(File.Exists(targetDll), $"Optimized target DLL not found at {targetDll} — build dependency missing?");
+        string source = IntegrationTargetPaths.OptimizedTargetSource();
+        string[] lines = File.ReadAllLines(source);
+        int first = Array.FindIndex(lines, l => l.Contains("// FIRST_HERE", StringComparison.Ordinal)) + 1;
+        int second = Array.FindIndex(lines, l => l.Contains("// SECOND_HERE", StringComparison.Ordinal)) + 1;
+        int inAdd = Array.FindIndex(lines, l => l.Contains("// IN_ADD_HERE", StringComparison.Ordinal)) + 1;
+        Assert.IsTrue(first > 0 && second > 0 && inAdd > 0, $"A line was not found in {source}.");
+
+        var anomalies = new BoundedAnomalySink(256);
+        DebugSession session = DebugSession.Launch(IntegrationTargetPaths.DotnetHost(), new[] { targetDll },
+            workingDirectory: null, sink: anomalies, entryModule: "DrHookOptimizedTarget");
+        try
+        {
+            Assert.AreEqual(StopReason.EntryModuleLoaded, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The first stop is the entry-module hold.");
+            session.SetBreakpointAtLine(source, first);
+            session.Resume();
+            Assert.AreEqual(StopReason.Breakpoint, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The breakpoint at FIRST_HERE is hit.");
+            session.ClearBreakpoints();
+
+            session.StepOver();
+            Assert.AreEqual(StopReason.Step, session.WaitForStop(TimeSpan.FromSeconds(10))?.Reason, "The step over completed.");
+            Assert.AreEqual($"Optimized.Work @ Program.cs:{second}", session.GetStackFrames()[0], "The step over lands on the next line.");
+
+            session.StepInto();
+            Assert.AreEqual(StopReason.Step, session.WaitForStop(TimeSpan.FromSeconds(10))?.Reason, "The step into completed.");
+            Assert.AreEqual($"Optimized.Add @ Program.cs:{inAdd}", session.GetStackFrames()[0], "The step into stops at the called method's first line.");
+
+            Assert.AreEqual("", string.Join("; ", anomalies.Drain().Anomalies.Select(a => $"{a.Kind} {a.Operation}: {a.Observed}")), "An optimized module is no anomaly.");
         }
         finally
         {

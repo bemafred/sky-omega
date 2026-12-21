@@ -1,0 +1,218 @@
+// A step that has not completed when the session goes on or ends (finding 137). ICorDebug refuses to detach while a step is
+// outstanding, and one is whenever another stop came before the step's end: a breakpoint inside the call it steps over is
+// enough. Until 2026-12-21 nothing cancelled it. The detach was refused, an attached target stayed halted for good, the
+// debugger crashed in mscordbi when the target ended, and a continue stopped where the old step ended.
+
+using System;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using SkyOmega.DrHook.Engine;
+
+namespace DrHook.Engine.IntegrationTests;
+
+[TestClass]
+public sealed class UnfinishedStepTest
+{
+    [TestMethod]
+    public void ASessionEndedAtABreakpointInsideASteppedOverCall_DetachesAndTheTargetAnswersItsExitRequest()
+    {
+        string source = IntegrationTargetPaths.SnapshotTargetSource();
+        string[] lines = File.ReadAllLines(source);
+        int call = Array.FindIndex(lines, l => l.Contains("worker.Compute(beat, \"tick\");", StringComparison.Ordinal)) + 1;
+        int inside = Array.FindIndex(lines, l => l.Contains("// SNAPSHOT_HERE", StringComparison.Ordinal)) + 1;
+        string report = Path.Combine(Path.GetTempPath(), $"drhook-unfinished-step-{Guid.NewGuid():N}.txt");
+        var anomalies = new BoundedAnomalySink(256);
+        DebugSession session = DebugSession.Launch(IntegrationTargetPaths.DotnetHost(),
+            new[] { IntegrationTargetPaths.SnapshotTargetDll(), "report-attached-on-exit-request", report },
+            workingDirectory: null, sink: anomalies, entryModule: "DrHookSnapshotTarget");
+        try
+        {
+            Assert.AreEqual(StopReason.EntryModuleLoaded, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The first stop is the entry-module hold.");
+            session.SetBreakpointAtLine(source, call);
+            session.Resume();
+            Assert.AreEqual(StopReason.Breakpoint, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The breakpoint at the call is hit.");
+            session.SetBreakpointAtLine(source, inside);
+            session.StepOver();
+            Assert.AreEqual(StopReason.Breakpoint, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The breakpoint inside the call comes before the step's end.");
+        }
+        finally { session.Dispose(); }
+
+        Assert.AreEqual("", string.Join("; ", anomalies.Drain().Anomalies.Select(a => $"{a.Kind} {a.Operation}: {a.Observed}")), "The session ends with no anomaly.");
+        Assert.IsNull(session.DetachRefused, "The detach is not refused.");
+        Assert.IsNotNull(session.TargetExitWithin(TimeSpan.FromSeconds(10)), "The target ends on its exit request.");
+        Assert.AreEqual("attached=False", File.ReadAllText(report).Trim(), "Its handler ran, after the debugger had detached.");
+        File.Delete(report);
+    }
+
+    [TestMethod]
+    public void AnAttachedTarget_LeftAtABreakpointInsideASteppedOverCall_RunsOn()
+    {
+        string source = IntegrationTargetPaths.SnapshotTargetSource();
+        string targetDll = IntegrationTargetPaths.SnapshotTargetDll();
+        string[] lines = File.ReadAllLines(source);
+        int call = Array.FindIndex(lines, l => l.Contains("worker.Compute(beat, \"tick\");", StringComparison.Ordinal)) + 1;
+        int inside = Array.FindIndex(lines, l => l.Contains("// SNAPSHOT_HERE", StringComparison.Ordinal)) + 1;
+
+        // Not this host's child on Linux and macOS (finding 87): a shell starts it in the background, says its pid and ends.
+        int pid;
+        if (OperatingSystem.IsWindows())
+        {
+            var direct = new ProcessStartInfo(IntegrationTargetPaths.DotnetHost()) { UseShellExecute = false };
+            foreach (string a in new[] { "exec", targetDll }) direct.ArgumentList.Add(a);
+            using Process started = Process.Start(direct)!;
+            pid = started.Id;
+        }
+        else
+        {
+            var shell = new ProcessStartInfo("/bin/sh") { UseShellExecute = false, RedirectStandardOutput = true };
+            foreach (string a in new[] { "-c", "\"$0\" \"$@\" >/dev/null 2>&1 & echo $!", IntegrationTargetPaths.DotnetHost(), "exec", targetDll }) shell.ArgumentList.Add(a);
+            using Process started = Process.Start(shell)!;
+            pid = int.Parse(started.StandardOutput.ReadLine()!, CultureInfo.InvariantCulture);
+            started.WaitForExit();
+        }
+        try
+        {
+            Thread.Sleep(1000); // the target's runtime is up and its loop runs
+            var anomalies = new BoundedAnomalySink(256);
+            DebugSession session = DebugSession.Attach(pid, anomalies);
+            try
+            {
+                session.Pause();
+                Assert.AreEqual(StopReason.Pause, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The target is paused.");
+                session.SetBreakpointAtLine(source, call);
+                session.Resume();
+                Assert.AreEqual(StopReason.Breakpoint, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The breakpoint at the call is hit.");
+                session.SetBreakpointAtLine(source, inside);
+                session.StepOver();
+                Assert.AreEqual(StopReason.Breakpoint, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The breakpoint inside the call comes before the step's end.");
+            }
+            finally { session.Dispose(); }
+
+            Assert.IsNull(session.DetachRefused, "The detach is not refused.");
+            // A halted target never reaches its loop's next line; a second session's breakpoint there shows that this one does.
+            DebugSession again = DebugSession.Attach(pid, anomalies);
+            try
+            {
+                again.Pause();
+                Assert.AreEqual(StopReason.Pause, again.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The target can be attached to again.");
+                again.SetBreakpointAtLine(source, call);
+                again.Resume();
+                Assert.AreEqual(StopReason.Breakpoint, again.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The target runs its loop.");
+            }
+            finally { again.Dispose(); }
+            Assert.AreEqual("", string.Join("; ", anomalies.Drain().Anomalies.Where(a => a.Kind != AnomalyKind.TargetIsHostChild).Select(a => $"{a.Kind} {a.Operation}: {a.Observed}")), "Both sessions end with no anomaly.");
+        }
+        finally
+        {
+            try { Process.GetProcessById(pid).Kill(entireProcessTree: true); } catch { /* already gone */ }
+        }
+    }
+
+    [TestMethod]
+    public void AContinue_FromABreakpointInsideASteppedOverCall_DoesNotStopWhereTheStepWouldHaveEnded()
+    {
+        string source = IntegrationTargetPaths.SnapshotTargetSource();
+        string[] lines = File.ReadAllLines(source);
+        int call = Array.FindIndex(lines, l => l.Contains("worker.Compute(beat, \"tick\");", StringComparison.Ordinal)) + 1;
+        int inside = Array.FindIndex(lines, l => l.Contains("// SNAPSHOT_HERE", StringComparison.Ordinal)) + 1;
+        int sleep = Array.FindIndex(lines, l => l.Contains("Thread.Sleep(50);", StringComparison.Ordinal)) + 1;
+        DebugSession session = DebugSession.Launch(IntegrationTargetPaths.DotnetHost(), new[] { IntegrationTargetPaths.SnapshotTargetDll() },
+            workingDirectory: null, sink: new BoundedAnomalySink(256), entryModule: "DrHookSnapshotTarget");
+        try
+        {
+            Assert.AreEqual(StopReason.EntryModuleLoaded, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The first stop is the entry-module hold.");
+            session.SetBreakpointAtLine(source, call);
+            session.Resume();
+            Assert.AreEqual(StopReason.Breakpoint, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The breakpoint at the call is hit.");
+            session.SetBreakpointAtLine(source, inside);
+            session.SetBreakpointAtLine(source, sleep);
+            session.StepOver();
+            Assert.AreEqual(StopReason.Breakpoint, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The breakpoint inside the call comes before the step's end.");
+
+            session.Resume();
+
+            Assert.AreEqual(StopReason.Breakpoint, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The continue runs to the next breakpoint.");
+            Assert.AreEqual($"Program.<Main>$ @ Program.cs:{sleep}", session.GetStackFrames()[0], "It is the one at the Sleep, past the step's end.");
+        }
+        finally { session.Dispose(); }
+    }
+
+    [TestMethod]
+    public void ASessionEndedWhileAStepStillRuns_Detaches()
+    {
+        string source = IntegrationTargetPaths.SnapshotTargetSource();
+        int sleep = Array.FindIndex(File.ReadAllLines(source), l => l.Contains("Thread.Sleep(50);", StringComparison.Ordinal)) + 1;
+        var anomalies = new BoundedAnomalySink(256);
+        DebugSession session = DebugSession.Launch(IntegrationTargetPaths.DotnetHost(), new[] { IntegrationTargetPaths.SnapshotTargetDll() },
+            workingDirectory: null, sink: anomalies, entryModule: "DrHookSnapshotTarget");
+        try
+        {
+            Assert.AreEqual(StopReason.EntryModuleLoaded, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The first stop is the entry-module hold.");
+            session.SetBreakpointAtLine(source, sleep);
+            session.Resume();
+            Assert.AreEqual(StopReason.Breakpoint, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The breakpoint at the Sleep is hit.");
+            session.StepOver();
+            Thread.Sleep(10); // the target sleeps for 50 ms inside the step
+        }
+        finally { session.Dispose(); }
+
+        Assert.AreEqual("", string.Join("; ", anomalies.Drain().Anomalies.Select(a => $"{a.Kind} {a.Operation}: {a.Observed}")), "The session ends with no anomaly.");
+        Assert.IsNull(session.DetachRefused, "The detach is not refused.");
+        Assert.IsNotNull(session.TargetExitWithin(TimeSpan.FromSeconds(10)), "The target ends on its exit request.");
+    }
+
+    [TestMethod]
+    public void ATargetThatEndsDuringAStep_LeavesTheSessionToEndCleanly()
+    {
+        string source = IntegrationTargetPaths.SnapshotTargetSource();
+        int exit = Array.FindIndex(File.ReadAllLines(source), l => l.Contains("// EXIT_HERE", StringComparison.Ordinal)) + 1;
+        var anomalies = new BoundedAnomalySink(256);
+        DebugSession session = DebugSession.Launch(IntegrationTargetPaths.DotnetHost(), new[] { IntegrationTargetPaths.SnapshotTargetDll(), "exit-with", "7" },
+            workingDirectory: null, sink: anomalies, entryModule: "DrHookSnapshotTarget");
+        try
+        {
+            Assert.AreEqual(StopReason.EntryModuleLoaded, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The first stop is the entry-module hold.");
+            session.SetBreakpointAtLine(source, exit);
+            session.Resume();
+            Assert.AreEqual(StopReason.Breakpoint, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The breakpoint at the exit is hit.");
+            session.StepOver();
+            Assert.AreEqual(StopReason.ProcessExited, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The target ends inside the step.");
+        }
+        finally { session.Dispose(); }
+
+        Assert.AreEqual("", string.Join("; ", anomalies.Drain().Anomalies.Select(a => $"{a.Kind} {a.Operation}: {a.Observed}")), "The session ends with no anomaly.");
+        Assert.AreEqual(7, session.TargetExitWithin(TimeSpan.FromSeconds(10))?.Code, "The target's own exit code.");
+    }
+
+    [TestMethod]
+    public void AKillAtABreakpointInsideASteppedOverCall_EndsTheTargetAndTheSession()
+    {
+        string source = IntegrationTargetPaths.SnapshotTargetSource();
+        string[] lines = File.ReadAllLines(source);
+        int call = Array.FindIndex(lines, l => l.Contains("worker.Compute(beat, \"tick\");", StringComparison.Ordinal)) + 1;
+        int inside = Array.FindIndex(lines, l => l.Contains("// SNAPSHOT_HERE", StringComparison.Ordinal)) + 1;
+        var anomalies = new BoundedAnomalySink(256);
+        DebugSession session = DebugSession.Launch(IntegrationTargetPaths.DotnetHost(), new[] { IntegrationTargetPaths.SnapshotTargetDll() },
+            workingDirectory: null, sink: anomalies, entryModule: "DrHookSnapshotTarget");
+        try
+        {
+            Assert.AreEqual(StopReason.EntryModuleLoaded, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The first stop is the entry-module hold.");
+            session.SetBreakpointAtLine(source, call);
+            session.Resume();
+            Assert.AreEqual(StopReason.Breakpoint, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The breakpoint at the call is hit.");
+            session.SetBreakpointAtLine(source, inside);
+            session.StepOver();
+            Assert.AreEqual(StopReason.Breakpoint, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The breakpoint inside the call comes before the step's end.");
+
+            Assert.AreEqual(AbandonOutcome.KilledWhileStopped, session.Abandon(), "The target is killed while stopped.");
+        }
+        finally { session.Dispose(); }
+
+        Assert.IsNull(session.DetachRefused, "The detach is not refused.");
+        Assert.AreEqual("", string.Join("; ", anomalies.Drain().Anomalies.Select(a => $"{a.Kind} {a.Operation}: {a.Observed}")), "The session ends with no anomaly.");
+    }
+}

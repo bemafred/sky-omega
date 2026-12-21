@@ -1,7 +1,6 @@
 // Stepping via ICorDebugStepper. Raw V-table (slots from cordebug.idl order), validated by
 // probe 13. Called on the pump worker thread at a stop (process synchronized): create a stepper
-// on the stopped thread, arm the step, release our stepper ref (the runtime owns the active
-// step), then the worker Continues. Completion arrives as a StepComplete callback — which the
+// on the stopped thread, arm the step, then the worker Continues. Completion arrives as a StepComplete callback — which the
 // pump classifies as StopReason.Step — so stepping composes with the stopping model with no new
 // callback wiring, exactly like breakpoints.
 //
@@ -14,6 +13,12 @@
 // statements, and steps one IL instruction (Step). StepOut runs to the caller. Until
 // 2026-12-15 every step over or into was one IL instruction: the switch from netcoredbg, which
 // stepped by line, to this engine (1.8.1, 2026-05-23) left line stepping as "a later refinement".
+//
+// A step in an optimized module is not a Just My Code step: the runtime refuses to mark such a module
+// (CORDBG_E_CANT_SET_TO_JMC), and a JMC step stops in no module that is not marked, so it ran free (finding 136).
+//
+// The session keeps the stepper until its next step, to cancel a step that has not completed (Cancel): ICorDebug refuses
+// to detach while one is outstanding (finding 137).
 
 using System.Runtime.InteropServices;
 
@@ -26,6 +31,7 @@ internal readonly record struct IlRange(uint Start, uint End);
 internal static unsafe class Stepping
 {
     private const int ThreadCreateStepper = 12; // ICorDebugThread (IUnknown 0-2, own 3-)
+    private const int StepperDeactivate = 4;
     private const int StepperSetUnmappedStopMask = 6; // ICorDebugStepper (IsActive3, Deactivate4, SetInterceptMask5, SetUnmappedStopMask6)
     private const int StepperStep = 7;          // (Step7)
     private const int StepperStepRange = 8;     // (StepRange8, StepOut9, SetRangeIL10)
@@ -40,31 +46,36 @@ internal static unsafe class Stepping
 
     private static nint Slot(nint pUnk, int index) => ((nint*)*(nint*)pUnk)[index];
 
-    /// <summary>Arm a step on <paramref name="pThread"/> per <paramref name="kind"/>. A step over or into with
-    /// <paramref name="statement"/> ranges runs until the thread leaves them; without them it is one IL instruction.
-    /// No-op for <see cref="ResumeKind.Continue"/>. The caller Continues afterward. Returns the HRESULT of the call
-    /// that arms the step: a failure leaves no step armed, and the Continue then runs the target freely.</summary>
-    public static int Arm(nint pThread, ResumeKind kind, IlRange[]? statement)
-    {
-        if (kind == ResumeKind.Continue) return 0;
+    /// <summary>The runtime's answer for a module it will not mark as the user's code: "Cannot use JMC on this code (likely
+    /// wrong JIT settings)". An optimized module gets it.</summary>
+    public const int CORDBG_E_CANT_SET_TO_JMC = unchecked((int)0x80131323);
 
-        nint stepper = CreateStepper(pThread, out int created);
+    /// <summary>Arm a step on <paramref name="pThread"/> per <paramref name="kind"/>. A step over or into with
+    /// <paramref name="statement"/> ranges runs until the thread leaves them, and stops only in the user's code when the
+    /// statement is in it (<paramref name="inUserCode"/>); without ranges it is one IL instruction. The caller Continues
+    /// afterward. Returns the HRESULT of the call that arms the step: a failure leaves no step armed, and the Continue then
+    /// runs the target freely. <paramref name="stepper"/> is the caller's, to give to <see cref="Cancel"/>; 0 when none was
+    /// created.</summary>
+    public static int Arm(nint pThread, ResumeKind kind, IlRange[]? statement, bool inUserCode, out nint stepper)
+    {
+        stepper = CreateStepper(pThread, out int created);
         if (stepper == 0) return created;
-        try
+        int stepIn = kind == ResumeKind.StepInto ? 1 : 0;
+        return kind switch
         {
-            int stepIn = kind == ResumeKind.StepInto ? 1 : 0;
-            return kind switch
-            {
-                ResumeKind.StepOut => StepOut(stepper),
-                _ when statement is { Length: > 0 } ranges => StepRangeOfUserCode(stepper, stepIn, ranges),
-                _ => Step(stepper, stepIn),
-            };
-        }
-        finally
-        {
-            // The runtime holds the active step; drop our reference.
-            RuntimeNavigation.Release(stepper);
-        }
+            ResumeKind.StepOut => StepOut(stepper),
+            _ when statement is { Length: > 0 } ranges => inUserCode ? StepRangeOfUserCode(stepper, stepIn, ranges) : StepRange(stepper, stepIn, ranges),
+            _ => Step(stepper, stepIn),
+        };
+    }
+
+    /// <summary>Cancel the step of <paramref name="stepper"/> if it has not completed (<c>ICorDebugStepper::Deactivate</c>,
+    /// which does nothing to one that has), and release it. Returns the HRESULT.</summary>
+    public static int Cancel(nint stepper)
+    {
+        int hr = ((delegate* unmanaged[Cdecl]<nint, int>)Slot(stepper, StepperDeactivate))(stepper);
+        RuntimeNavigation.Release(stepper);
+        return hr;
     }
 
     private static nint CreateStepper(nint pThread, out int hr)
