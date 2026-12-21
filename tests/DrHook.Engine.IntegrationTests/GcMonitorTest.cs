@@ -77,6 +77,47 @@ public sealed class GcMonitorTest
     }
 
     [TestMethod]
+    public async Task ACollectionThatRunsInTheBackgroundAtAStop_IsCounted_AndSaidToBeRunning()
+    {
+        string targetDll = IntegrationTargetPaths.SnapshotTargetDll();
+        string source = IntegrationTargetPaths.SnapshotTargetSource();
+        string[] lines = File.ReadAllLines(source);
+        int running = Array.FindIndex(lines, l => l.Contains("// BACKGROUND_RUNNING_HERE", StringComparison.Ordinal)) + 1;
+        int over = Array.FindIndex(lines, l => l.Contains("// BACKGROUND_ENDED_HERE", StringComparison.Ordinal)) + 1;
+        Assert.IsTrue(running > 0 && over > 0, $"The markers were not found in {source}.");
+
+        using var session = new EngineSteppingSession(new CompositeEventSink());
+        int pid = 0;
+        try
+        {
+            string launch = await session.LaunchAsync(IntegrationTargetPaths.DotnetHost(), new[] { "exec", targetDll, "collect-in-background" }, cwd: null,
+                source, running, hypothesis: "a background collection has just begun", env: null, CancellationToken.None);
+            using (JsonDocument doc = JsonDocument.Parse(launch))
+            {
+                Assert.AreEqual("breakpoint", doc.RootElement.GetProperty("stoppedReason").GetString(), $"launch: {launch}");
+                pid = doc.RootElement.GetProperty("pid").GetInt32();
+                JsonElement gc = doc.RootElement.GetProperty("metrics").GetProperty("gc");
+                Assert.IsTrue(gc.GetProperty("gen2").GetInt32() >= 2, $"The blocking collection and the background one: {launch}");
+                Assert.IsTrue(gc.TryGetProperty("backgroundRunning", out _), $"Its thread is held at the stop, so it has not ended: {launch}");
+            }
+
+            await session.SetBreakpointAsync(source, over, condition: null, hitCount: null, logMessage: null, suspend: null, CancellationToken.None);
+            string ended = await session.ContinueAsync("the background collection has ended", waitForBreakpoint: true, CancellationToken.None);
+            using (JsonDocument doc = JsonDocument.Parse(ended))
+            {
+                JsonElement gc = doc.RootElement.GetProperty("metrics").GetProperty("gc");
+                Assert.IsFalse(gc.TryGetProperty("backgroundRunning", out _), $"ended: {ended}");
+                Assert.IsTrue(gc.GetProperty("heapMB").GetDouble() > 0, $"ended: {ended}");
+            }
+        }
+        finally
+        {
+            try { session.Dispose(); } catch { /* idempotent */ }
+            if (pid != 0) { try { Process.GetProcessById(pid).Kill(entireProcessTree: true); } catch { /* already gone */ } }
+        }
+    }
+
+    [TestMethod]
     public async Task ACollectionThatWaitedOnTheDebugger_IsToldApart()
     {
         string targetDll = IntegrationTargetPaths.SnapshotTargetDll();

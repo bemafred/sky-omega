@@ -90,6 +90,9 @@ Two reasons meet here:
    ```
 
    - The generations count as `GC.CollectionCount` does: `gen0` is every collection. None is reported as zeros.
+   - `backgroundRunning`, only while true: a collection of generation 2 that runs in the background is counted from its
+     start, and at a stop its thread is held too, so it has no heap size yet. Added after the first use of the built monitor,
+     where a step's reply counted such a collection and had no `heapMB`.
    - `waitedOnDebugger` is the debugger's own effect: the suspensions that the runtime began again, and how often. It is
      there only when there were some.
    - `notMeasured`, with the reason, stands in place of the numbers when the monitor does not run, so that none and not

@@ -7,9 +7,11 @@ namespace SkyOmega.DrHook.Engine.Monitoring;
 /// <param name="PauseMs">How long collections held the target's threads, from the start of each suspension until the
 /// threads ran again, the time spent waiting on the debugger included.</param>
 /// <param name="LongestPauseMs">The longest of those pauses.</param>
-/// <param name="HeapBytes">The heap's size after the last collection seen, in this window or before it; null before the
-/// first.</param>
+/// <param name="HeapBytes">The heap's size after the last collection that has ended, in this window or before it; null before
+/// the first.</param>
+/// <param name="BackgroundRunning">True when a collection of generation 2 runs in the background now, beside the target's
+/// threads. It is counted from its start, and the heap's size after it comes at its end.</param>
 /// <param name="DelayedByDebugger">Suspensions that the runtime gave up and began again because the debugger had a thread at
 /// an unsafe place, most often one just started (finding 129). This is the debugger's effect, not the target's.</param>
 /// <param name="Restarts">How many times it began again, over all of them.</param>
-public sealed record GcSummary(int Gen0, int Gen1, int Gen2, double PauseMs, double LongestPauseMs, long? HeapBytes, int DelayedByDebugger, long Restarts);
+public sealed record GcSummary(int Gen0, int Gen1, int Gen2, double PauseMs, double LongestPauseMs, long? HeapBytes, bool BackgroundRunning, int DelayedByDebugger, long Restarts);

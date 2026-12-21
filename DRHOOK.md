@@ -104,7 +104,8 @@ The session's tools run in a debugger worker of the session's own, `drhook-worke
 ```
 
 - `gen0` counts every collection, `gen1` those of generation 1 or above, `gen2` those of generation 2, as `GC.CollectionCount` does. None is reported as zeros.
-- `pauseMs` is how long collections held the target's threads, and `longestPauseMs` the longest of them. `heapMB` is the heap's size after the last collection.
+- `pauseMs` is how long collections held the target's threads, and `longestPauseMs` the longest of them. `heapMB` is the heap's size after the last collection that has ended.
+- `backgroundRunning` is there, and true, while a collection of generation 2 runs in the background. It is counted from its start; the stop holds its thread too, so its heap size comes in a later reply.
 - `waitedOnDebugger` is **the debugger's effect, not the target's**: suspensions the runtime had to begin again because the debugger had a thread at an unsafe place, and how often. It is there only when there were some. A pause that has it says nothing of the target without a debugger.
 - `notMeasured`, with the reason, stands in place of the numbers when the monitor does not run. The launch and attach replies say so in `monitor`. A target started with `DOTNET_EnableDiagnostics_IPC=0` cannot be watched; it is debugged as before.
 

@@ -19,8 +19,8 @@ public sealed class GcMonitor : IDisposable
 {
     private const string RuntimeProvider = "Microsoft-Windows-DotNETRuntime";
     private const long GcKeyword = 0x1;
-    private const int GCStart = 1, GCRestartEnd = 3, GCHeapStats = 4, GCRestartBegin = 7, GCSuspendEnd = 8, GCSuspendBegin = 9;
-    private const uint SuspendForGC = 1, SuspendForGCPrep = 6;
+    private const int GCStart = 1, GCEnd = 2, GCRestartEnd = 3, GCHeapStats = 4, GCRestartBegin = 7, GCSuspendEnd = 8, GCSuspendBegin = 9;
+    private const uint SuspendForGC = 1, SuspendForGCPrep = 6, BackgroundCollection = 1;
 
     // The target's buffer for events not yet sent. A back-off writes about 20 events a millisecond (finding 130), and a
     // batch leaves every 100 ms, so a batch is a few hundred KB at most.
@@ -48,6 +48,7 @@ public sealed class GcMonitor : IDisposable
     private long _restarts, _restartsNow;
     private double _pauseMs, _longestPauseMs;
     private long? _heapBytes;
+    private uint? _background;          // the number of the background collection that runs now
     private long _suspendingSince;      // the open suspension's begin, 0 when none is open
     private bool _suspended;            // that suspension has ended: the threads are held and the collection runs
     private string? _ended;
@@ -99,7 +100,7 @@ public sealed class GcMonitor : IDisposable
         lock (_lock)
         {
             Count(long.MaxValue);
-            var summary = new GcSummary(_gen0, _gen1, _gen2, _pauseMs, _longestPauseMs, _heapBytes, _delayed, _restarts);
+            var summary = new GcSummary(_gen0, _gen1, _gen2, _pauseMs, _longestPauseMs, _heapBytes, _background is not null, _delayed, _restarts);
             _gen0 = _gen1 = _gen2 = _delayed = 0;
             _restarts = 0;
             _pauseMs = _longestPauseMs = 0;
@@ -146,7 +147,7 @@ public sealed class GcMonitor : IDisposable
                     foreach (NettraceEvent e in block)
                     {
                         newest = Math.Max(newest, e.Timestamp);
-                        if (e.Provider == RuntimeProvider && e.EventId is GCStart or GCRestartEnd or GCHeapStats or GCRestartBegin or GCSuspendEnd or GCSuspendBegin) _pending.Add((e, _order++));
+                        if (e.Provider == RuntimeProvider && e.EventId is GCStart or GCEnd or GCRestartEnd or GCHeapStats or GCRestartBegin or GCSuspendEnd or GCSuspendBegin) _pending.Add((e, _order++));
                     }
                     // Count what is settled, so that a target that runs for hours with no reply keeps no list of its events.
                     Count(newest - SettledTicks);
@@ -176,6 +177,10 @@ public sealed class GcMonitor : IDisposable
                     _gen0++;
                     if (generation >= 1) _gen1++;
                     if (generation >= 2) _gen2++;
+                    if (BinaryPrimitives.ReadUInt32LittleEndian(payload[12..]) == BackgroundCollection) _background = BinaryPrimitives.ReadUInt32LittleEndian(payload);
+                    break;
+                case GCEnd when _background == BinaryPrimitives.ReadUInt32LittleEndian(payload):
+                    _background = null; // others start and end while it runs
                     break;
                 case GCSuspendBegin when BinaryPrimitives.ReadUInt32LittleEndian(payload) is SuspendForGC or SuspendForGCPrep:
                     (_suspendingSince, _suspended, _restartsNow) = (e.Timestamp, false, 0);

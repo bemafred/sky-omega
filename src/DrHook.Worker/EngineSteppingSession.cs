@@ -1538,9 +1538,10 @@ public sealed class EngineSteppingSession : IDisposable
             metrics["threadCount"] = threads;
             if (_previousMeasure is { } previous)
             {
-                metrics["deltaWorkingSetMB"] = Math.Round((workingSet - previous.WorkingSet) / 1048576.0, 1);
+                // + 0.0: a small decrease rounds to a negative zero, which JSON writes as -0.
+                metrics["deltaWorkingSetMB"] = Math.Round((workingSet - previous.WorkingSet) / 1048576.0, 1) + 0.0;
                 if (privateBytes is { } now && previous.PrivateBytes is { } before)
-                    metrics["deltaPrivateBytesMB"] = Math.Round((now - before) / 1048576.0, 1);
+                    metrics["deltaPrivateBytesMB"] = Math.Round((now - before) / 1048576.0, 1) + 0.0;
                 metrics["deltaThreadCount"] = threads - previous.Threads;
             }
             _previousMeasure = new TargetMeasure(workingSet, privateBytes, threads);
@@ -1594,6 +1595,7 @@ public sealed class EngineSteppingSession : IDisposable
             ["longestPauseMs"] = Math.Round(gc.LongestPauseMs, 1),
         };
         if (gc.HeapBytes is { } heap) summary["heapMB"] = Math.Round(heap / 1048576.0, 1);
+        if (gc.BackgroundRunning) summary["backgroundRunning"] = true;
         if (gc.DelayedByDebugger > 0)
             summary["waitedOnDebugger"] = new JsonObject { ["collections"] = gc.DelayedByDebugger, ["restarts"] = gc.Restarts };
         return summary;

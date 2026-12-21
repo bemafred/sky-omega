@@ -56,6 +56,21 @@ if (args is ["collect"])
     return;
 }
 
+// `collect-in-background`: the GcMonitorTest mode for a collection that runs beside the program. The heap is large enough
+// (three million objects) that marking it takes far longer than reaching the first marker; the second comes after its end.
+if (args is ["collect-in-background"])
+{
+    var chain = new List<object[]>();
+    for (int n = 0; n < 3_000_000; n++) chain.Add([n]);
+    GC.Collect(2, GCCollectionMode.Forced, blocking: true);
+    long earlier = GC.GetGCMemoryInfo(GCKind.Background).Index;   // filling the heap has had background collections already
+    GC.Collect(2, GCCollectionMode.Forced, blocking: false);
+    GC.KeepAlive(chain);   // BACKGROUND_RUNNING_HERE
+    while (GC.GetGCMemoryInfo(GCKind.Background).Index == earlier) Thread.Sleep(10);
+    GC.KeepAlive(chain);   // BACKGROUND_ENDED_HERE
+    return;
+}
+
 // `collect-beside-new-threads`: the GcMonitorTest mode for finding 129. Each collection comes as a thread starts, so under a
 // debugger the runtime gives up most of their suspensions and begins them again.
 if (args is ["collect-beside-new-threads"])
