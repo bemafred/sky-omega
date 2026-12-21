@@ -110,7 +110,7 @@ else
     echo "  log:     $WGPB_LOG"
     echo "  started: $(date -u +%FT%TZ)"
 
-    mercury --store "$STORE_NAME" --bulk-load "$WGPB_BZ2" --profile Reference \
+    mercury --store "$STORE_NAME" --create --bulk-load "$WGPB_BZ2" --profile Reference \
             --min-free-space 100 --metrics-out "$WGPB_BULK_JSONL" \
             --metrics-state-interval 30 --no-http --no-repl >> "$WGPB_LOG" 2>&1
     BULK_RC=$?

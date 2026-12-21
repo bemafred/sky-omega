@@ -94,7 +94,7 @@ echo "  rebuild metrics: $REBUILD_JSONL"
 echo "  run log:         $RUN_LOG (gitignored)"
 echo
 
-nohup bash -c "mercury --store $STORE_NAME --bulk-load $SOURCE --profile Reference --min-free-space 100 --metrics-out $BULK_JSONL --metrics-state-interval 30 --no-http --no-repl && mercury --store $STORE_NAME --rebuild-indexes --metrics-out $REBUILD_JSONL --metrics-state-interval 30 --no-http --no-repl" > "$RUN_LOG" 2>&1 &
+nohup bash -c "mercury --store $STORE_NAME --create --bulk-load $SOURCE --profile Reference --min-free-space 100 --metrics-out $BULK_JSONL --metrics-state-interval 30 --no-http --no-repl && mercury --store $STORE_NAME --rebuild-indexes --metrics-out $REBUILD_JSONL --metrics-state-interval 30 --no-http --no-repl" > "$RUN_LOG" 2>&1 &
 disown
 PID=$!
 

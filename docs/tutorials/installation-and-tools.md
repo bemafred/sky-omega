@@ -160,7 +160,7 @@ What `mercury --attach` attaches to is the server of a store, mercury-mcp or mer
 | Command | Attaches to |
 |------|-----------|
 | `mercury --attach`, `mercury --attach mcp` | the server of the default store, `<stores>/mcp/` |
-| `mercury --attach --store <name>` | the server of `<stores>/<name>/` |
+| `mercury --attach <name>`, `mercury --attach --store <name>` | the server of `<stores>/<name>/` |
 | `mercury --attach -d <path>` | the server of the store at `<path>` |
 
 A socket's path is at most 107 bytes on Linux and 103 on macOS, and a Windows

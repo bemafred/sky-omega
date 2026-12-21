@@ -28,12 +28,18 @@ public static class MercuryPaths
     /// (ADR-068 Step 3).
     /// </summary>
     /// <param name="name">Store name (e.g., "mcp", "cli").</param>
-    public static string Store(string name)
-    {
-        var basePath = OperatingSystem.IsMacOS()
-            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile, Environment.SpecialFolderOption.DoNotVerify), "Library")
-            : Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify);
+    public static string Store(string name) => Path.Combine(Stores, name);
 
-        return Path.Combine(basePath, "SkyOmega", "stores", name);
+    /// <summary>The directory of the stores that have a name, which may not exist.</summary>
+    public static string Stores
+    {
+        get
+        {
+            var basePath = OperatingSystem.IsMacOS()
+                ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile, Environment.SpecialFolderOption.DoNotVerify), "Library")
+                : Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify);
+
+            return Path.Combine(basePath, "SkyOmega", "stores");
+        }
     }
 }

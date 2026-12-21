@@ -101,7 +101,7 @@ unreachable only when its gardener attached.
 | Command | Reaches |
 | --- | --- |
 | `mercury --attach` or `mercury --attach mcp` | the default store's server |
-| `mercury --attach --store <name>` or `--attach -d <path>` | that store's server, mercury-mcp or mercuryd |
+| `mercury --attach <name>`, `--attach --store <name>` or `--attach -d <path>` | that store's server, mercury-mcp or mercuryd |
 | `mercury --attach <other name>` | a pipe by that name, as now (ADR-065 D7) |
 
 `--attach mcp` with a store is refused, as now: the store alone names the
@@ -716,3 +716,29 @@ the option; with it, an update and a query over MCP are answered.
 
 `--no-http` stays out. HTTP starts before the attach socket, and no launcher
 that refuses it has been met.
+
+### Amended by Martin, 2026-12-21: a store by its name in mercury
+
+Martin typed `mercury -a shared` on elite, where mercuryd serves `shared`. It
+looked for a pipe named `shared`, which nothing makes: since D3 every server's
+socket or pipe has its store's full path in its name, so a bare name other than
+`mcp` reached no server of ours. In mercury, from now on:
+
+- **`--attach <name>`** is the server of the store of that name, as
+  `--attach --store <name>` is, and so is `:attach <name>` in the REPL. A name
+  with a directory in it is a pipe's full name, as before.
+- **`--store <name>`** asks before it makes a store that does not exist, since
+  a name mistyped opened a new, empty store. With nobody to ask, it is refused,
+  unless `--create` is given. The option is not named `--force`, which would
+  promise to open a store in use. A directory alone is no store: versions
+  before Step 3 left empty ones.
+- **`--list`** names the stores in the stores' directory, and says which a
+  process holds. It opens no store. A store given by its path
+  is not listed: finding it would take a search of the disk, or a register that
+  is wrong once a store is moved. A link in the stores' directory gives it a
+  name on Linux and macOS.
+- **A store in use** is refused with the attach that reaches its server.
+
+mercury-mcp and mercuryd make their store at their first start, as before: a
+client or a service manager starts them, and nobody is there to ask. So does
+mercury with `-d`, whose path is written out, and with no store given.

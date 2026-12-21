@@ -28,14 +28,27 @@ public sealed class AttachAndVersionTests
     }
 
     [Theory]
-    [InlineData("cli")] // dropped (ADR-065 D7): the name of a pipe, as any other
-    [InlineData("my-pipe")]
-    public void AnyOtherTarget_IsThePipeOfThatName(string target)
+    [InlineData("shared")]
+    [InlineData("cli")]
+    public void AnyOtherName_IsTheServerOfTheStoreOfThatName(string name)
     {
-        var attached = AttachTarget.Named(target);
+        var store = MercuryPaths.Store(name);
 
-        Assert.Equal(target, attached.Description);
-        Assert.Equal(target, attached.PipeName);
+        var attached = AttachTarget.Named(name);
+
+        Assert.Equal($"the server of {store}", attached.Description);
+        Assert.Equal(MercuryPorts.StorePipeName(store), attached.PipeName);
+    }
+
+    [Fact]
+    public void APipesFullName_IsThatPipe()
+    {
+        var pipe = MercuryPorts.StorePipeName(Path.Combine(Path.GetTempPath(), "shared"));
+
+        var attached = AttachTarget.Named(pipe);
+
+        Assert.Equal(pipe, attached.Description);
+        Assert.Equal(pipe, attached.PipeName);
     }
 
     [Fact]
@@ -52,14 +65,15 @@ public sealed class AttachAndVersionTests
     [Fact]
     public async Task Attach_NothingThere_SaysSo_AndExitsWith1()
     {
-        var target = $"mt-{Guid.NewGuid():N}"[..16];
+        var name = $"mt-{Guid.NewGuid():N}"[..16];
+        var store = MercuryPaths.Store(name);
         using var output = new StringWriter();
 
-        int exitCode = await AttachClient.RunToExitCodeAsync(AttachTarget.Named(target), output);
+        int exitCode = await AttachClient.RunToExitCodeAsync(AttachTarget.Named(name), output);
 
         Assert.Equal(1, exitCode);
         var lines = output.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
-        Assert.Equal($"Attaching to {target} via pipe '{target}'...", lines[0]);
+        Assert.Equal($"Attaching to the server of {store} via pipe '{MercuryPorts.StorePipeName(store)}'...", lines[0]);
         Assert.StartsWith("Error: ", lines[^1]);
     }
 

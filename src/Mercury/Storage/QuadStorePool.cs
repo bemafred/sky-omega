@@ -866,6 +866,37 @@ public sealed class QuadStorePool : IDisposable
     }
 
     /// <summary>
+    /// Whether there is a store at <paramref name="basePath"/>: a pool, or a flat store from before pools, which an open
+    /// migrates. A directory alone is none: an open makes a new store in it.
+    /// </summary>
+    public static bool Exists(string basePath) =>
+        File.Exists(Path.Combine(basePath, PoolJsonFileName)) || File.Exists(Path.Combine(basePath, "gspo.tdb"));
+
+    /// <summary>
+    /// Whether a process holds the store at <paramref name="basePath"/>, as it was when asked. A lock file left by a
+    /// process that was killed is held by none.
+    /// </summary>
+    /// <remarks>The store is not opened and its lock not taken. Reading a lock file that is not held shares it for that
+    /// moment, as an open's own reading of the owner does.</remarks>
+    public static bool IsInUse(string basePath)
+    {
+        try
+        {
+            using var _ = new FileStream(Path.Combine(basePath, StoreLockFileName), FileMode.Open, FileAccess.Read,
+                FileShare.ReadWrite | FileShare.Delete);
+            return false;
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return false;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return true;
+        }
+    }
+
+    /// <summary>
     /// Detects a flat QuadStore directory (gspo.tdb directly in basePath) and migrates
     /// to pool directory structure by moving files into stores/{guid}/.
     /// </summary>

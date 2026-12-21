@@ -23,7 +23,9 @@ bool showHelp = false;
 bool showVersion = false;
 bool enableHttp = true;
 bool attach = false;
-string? attachPipe = null;
+string? attachTo = null;
+bool create = false;
+bool listStores = false;
 string? loadFile = null;
 string? bulkLoadFile = null;
 string? convertInput = null;
@@ -60,10 +62,16 @@ for (int i = 0; i < args.Length; i++)
             break;
         case "-a":
         case "--attach":
-            // A pipe's name may follow; an option that follows is read as an option, a store's among them (ADR-065 D7).
+            // A store's name may follow; an option that follows is read as an option, a store's among them (ADR-065 D7).
             attach = true;
             if (i + 1 < args.Length && !args[i + 1].StartsWith('-'))
-                attachPipe = args[++i];
+                attachTo = args[++i];
+            break;
+        case "--create":
+            create = true;
+            break;
+        case "--list":
+            listStores = true;
             break;
         case "--load":
             if (i + 1 < args.Length)
@@ -180,14 +188,16 @@ if (showHelp)
         Options:
           -v, --version              Show version information
           -h, --help                 Show this help message
-          -m, --memory               Use temporary in-memory store (deleted on exit)
+          -m, --memory               Use a temporary, empty store (deleted on exit)
           -d, --data <path>          Path to data directory
-          --store <name>             Named store (e.g., wikidata, fhir)
+          --store <name>             Named store (e.g., wikidata, fhir). Asks before it makes one that does not exist
+          --create                   Make the store --store names, if it does not exist, without asking: for a script
           -p, --port <port>          HTTP port (default: 3031)
           --no-http                  Disable HTTP endpoint
           --service-connect-timeout <seconds>  How long a SERVICE call waits to connect to its endpoint (default: 5)
-          -a, --attach [pipe]        Attach to the server of a store: with --store or -d that store's,
-                                     mercury-mcp or mercuryd; else the default store's (mcp), or a pipe
+          --list                     List the stores --store and --attach know by name, and which are in use
+          -a, --attach [name]        Attach to the server of the store of that name, mercury-mcp or mercuryd, or of
+                                     the store --store or -d gives; with none, the default store's (mcp)
           --load <file>              Load RDF file at startup, then enter REPL
           --bulk-load <file>         Bulk load (GSPO only, no fsync), then enter REPL
           --convert <in> <out>       Streaming format conversion (no store, exits after)
@@ -206,11 +216,11 @@ if (showHelp)
         Examples:
           mercury                                # Default store (cli)
           mercury --store wikidata               # Named store (wikidata)
-          mercury --store wikidata --bulk-load data.nt   # Bulk load into named store
+          mercury --store wikidata --create --bulk-load data.nt   # Bulk load into a new named store
           mercury --convert data.ttl data.nt     # Convert Turtle to N-Triples
           mercury --store wikidata --rebuild-indexes     # Build GPOS/GOSP/TGSP
           mercury -m                             # Temporary store (deleted on exit)
-          mercury --attach --store kb            # The REPL of the server of kb
+          mercury --attach kb                    # The REPL of the server of kb
           mercury --attach                       # The REPL of the server of the default store (mcp)
 
         Inside the REPL:
@@ -234,23 +244,29 @@ if (showHelp)
     return 0;
 }
 
+if (listStores)
+{
+    NamedStores.Write(MercuryPaths.Stores, Console.Out);
+    return 0;
+}
+
 // A SERVICE call's connect timeout is one for the process, set before the store opens (ADR-066 D5)
 if (store.ServiceConnectTimeout is { } serviceConnectTimeout)
     SparqlEngine.ServiceConnectTimeout = serviceConnectTimeout;
 
-// Attach: to the server of the store given, mercury-mcp or mercuryd; with none, to the default store's; or to a pipe
-// named (ADR-065 D7, ADR-068 D3). The store is not opened, nor its directory made: the process attached to holds it.
+// Attach: to the server of the store given or named, mercury-mcp or mercuryd; with none, to the default store's
+// (ADR-065 D7, ADR-068 D3). The store is not opened, nor its directory made: the process attached to holds it.
 if (attach)
 {
     var attachedStore = store.ResolvePath();
-    if (attachPipe != null && attachedStore != null)
+    if (attachTo != null && attachedStore != null)
     {
-        Console.Error.WriteLine($"Error: --attach names the pipe '{attachPipe}' and a store is given: attach to one of them.");
+        Console.Error.WriteLine($"Error: --attach names '{attachTo}' and a store is given too: attach to one of them.");
         Console.Error.WriteLine("Use --help for usage information.");
         return 1;
     }
     return await AttachClient.RunToExitCodeAsync(
-        attachedStore != null ? AttachTarget.ServerOf(attachedStore) : AttachTarget.Named(attachPipe ?? "mcp"),
+        attachedStore != null ? AttachTarget.ServerOf(attachedStore) : AttachTarget.Named(attachTo ?? "mcp"),
         Console.Out);
 }
 
@@ -341,6 +357,11 @@ if (inMemory)
 else
 {
     var storePath = store.ResolvePath("cli");
+    // A store given by its name is made only when that is asked for: a name mistyped would be a new, empty store.
+    if (store is { Path: null, Name: { } storeName } && !create && !QuadStorePool.Exists(storePath) &&
+        !NewStore.IsWanted(storeName, storePath, store.Profile ?? StoreProfile.Cognitive,
+            Console.IsInputRedirected ? null : Console.In, Console.Error))
+        return 1;
     try
     {
         // ADR-028 Stage 2 validation knob: when set, honor this exactly as the IAtomStore
@@ -371,7 +392,11 @@ else
     catch (StoreInUseException ex)
     {
         Console.Error.WriteLine($"Error: {ex.Message}");
-        Console.Error.WriteLine("Use -m for a temporary in-memory session, or -d to specify a different store path.");
+        // The default store, cli, is mercury's own, and a mercury that holds it has no attach pipe.
+        if (store.ResolvePath() is not null)
+            Console.Error.WriteLine("If a server holds it, mercury-mcp or mercuryd, attach to it: mercury --attach " +
+                                    (store.Path is { } path ? $"-d {path}" : $"--store {store.Name}"));
+        Console.Error.WriteLine("Use -m for a temporary, empty store, or --store or -d for another store.");
         return 1;
     }
 }

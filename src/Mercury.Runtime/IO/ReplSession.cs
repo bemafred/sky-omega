@@ -834,7 +834,7 @@ public sealed class ReplSession : IDisposable
           :history          Show query history
           :graphs           List named graphs
           :store            Show store folder path
-          :attach, :a [target]  Attach to running instance (default: mcp)
+          :attach, :a [name]    Attach to the server of the store of that name (default: mcp)
           :count [pattern]  Count triples (optionally matching pattern)
           :prune [options]  Compact the store: keep what is remembered, with its times (mercury --no-http)
           :load, :l [--bulk] <file>  Load RDF file into store

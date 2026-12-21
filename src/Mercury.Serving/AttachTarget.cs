@@ -11,13 +11,14 @@ namespace SkyOmega.Mercury.Serving;
 public sealed record AttachTarget(string Description, string PipeName)
 {
     /// <summary>
-    /// The target named: <c>mcp</c> (in any case) for the server of the default store, <c>mcp</c>, and any other target
-    /// for the pipe of that name, as it is. The CLI hosts no pipe, so there is no <c>cli</c> target (ADR-065 D7).
+    /// The target named: a store's name for the server of that store, <c>mcp</c>, the default store, in any case. A name
+    /// with a directory in it is a pipe's, as it is: every server's pipe has its store's full path in its name, so a bare
+    /// name is none of theirs (ADR-065 D7, ADR-068 D3).
     /// </summary>
     public static AttachTarget Named(string target) =>
-        string.Equals(target, "mcp", StringComparison.OrdinalIgnoreCase)
-            ? ServerOf(MercuryPaths.Store("mcp"))
-            : new(target, target);
+        target.Contains(Path.DirectorySeparatorChar) ? new(target, target)
+        : string.Equals(target, "mcp", StringComparison.OrdinalIgnoreCase) ? ServerOf(MercuryPaths.Store("mcp"))
+        : ServerOf(MercuryPaths.Store(target));
 
     /// <summary>
     /// The process that serves the store at <paramref name="storePath"/>, on the store's attach pipe

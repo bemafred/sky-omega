@@ -10,7 +10,7 @@ namespace SkyOmega.Mercury.Hosting.Tests;
 /// <summary>
 /// <c>mercury --attach</c> with a store given attaches to the server of that store, mercury-mcp or mercuryd, at the
 /// store's attach socket, and names the store (ADR-065 D7, ADR-068 D3); alone, or with <c>mcp</c>, to the server of the
-/// default store; with a pipe's name, to that pipe. Attaching makes no directory. mercury and the server each run as a
+/// default store; with a store's name, to that store's; with a pipe's full name, to that pipe. Attaching makes no directory. mercury and the server each run as a
 /// process of their own; mercury-mcp as the server is <c>MercuryMcpTests</c>'.
 /// </summary>
 /// <remarks>
@@ -51,6 +51,7 @@ public sealed class AttachToAStoresServerTests : IDisposable
     [InlineData("--attach --store <name>")]
     [InlineData("--store <name> --attach")]
     [InlineData("-a --store <name>")]
+    [InlineData("-a <name>")]
     [InlineData("--attach -d <path>")]
     [InlineData("<path> --attach")]
     public async Task WithAStoreGiven_ItAttachesToTheServerOfThatStore_AtItsSocket(string form)
@@ -151,7 +152,7 @@ public sealed class AttachToAStoresServerTests : IDisposable
     }
 
     [Fact]
-    public async Task APipesName_IsAttachedToAsBefore_MercurydsAmongThem()
+    public async Task APipesFullName_IsAttachedTo()
     {
         var ct = TestContext.Current.CancellationToken;
         using var mercuryd =
@@ -189,6 +190,7 @@ public sealed class AttachToAStoresServerTests : IDisposable
     [Theory]
     [InlineData("--attach -d <path>")]
     [InlineData("--attach --store <name>")]
+    [InlineData("--attach <name>")]
     public async Task AStoreNothingServes_IsSaidSo_AndItIsNotMade(string form)
     {
         bool byName = form.Contains("<name>");
@@ -206,14 +208,14 @@ public sealed class AttachToAStoresServerTests : IDisposable
     }
 
     [Fact]
-    public async Task APipesNameAndAStore_AreRefused()
+    public async Task ANameAndAStore_AreRefused()
     {
         var ct = TestContext.Current.CancellationToken;
 
         using var mercury = MercuryCli.Start(_environment, "--attach", "mcp", "-d", _store);
 
         Assert.Equal(1, await mercury.Ended(ct));
-        Assert.StartsWith("Error: --attach names the pipe 'mcp' and a store is given: attach to one of them.", mercury.Errors);
+        Assert.StartsWith("Error: --attach names 'mcp' and a store is given too: attach to one of them.", mercury.Errors);
         Assert.Equal("", mercury.Output);
     }
 

@@ -23,13 +23,13 @@ Opens (or creates) the default persistent store. Data survives between sessions.
 The store location is platform-dependent -- see [Store Management](#store-management)
 for details.
 
-### In-memory store
+### Temporary store
 
 ```bash
 mercury -m
 ```
 
-Creates a temporary store that is deleted when you exit the REPL. Useful for
+Creates a temporary, empty store that is deleted when you exit the REPL. Useful for
 experiments, demos, and throwaway exploration.
 
 ### Custom store path
@@ -45,6 +45,44 @@ creates it. You can also use the long-form flag:
 mercury -d /path/to/store
 ```
 
+### Store by name
+
+```bash
+mercury --store wikidata
+```
+
+Opens the store of that name in the stores' directory (see
+[Store Management](#store-management)). When there is none, Mercury asks before it
+makes one, since a name mistyped would open a new, empty store:
+
+```
+There is no store 'wikidta' at /home/you/.local/share/SkyOmega/stores/wikidta.
+Make it, with the Cognitive profile? [y/N]
+```
+
+In a script nobody is there to answer, and the command ends with exit 1. Give
+`--create` there:
+
+```bash
+mercury --store wikidata --create --profile Reference --bulk-load data.nt
+```
+
+`mercury --list` names the stores there are, and says which of them a process holds:
+
+```
+Stores in /home/you/.local/share/SkyOmega/stores:
+  cli
+  mcp       in use
+  wikidata
+```
+
+A store opened by its path (`-d`) can be anywhere, and is not listed. On Linux and
+macOS a link in the stores' directory gives it a name:
+`ln -s /data/wikidata ~/.local/share/SkyOmega/stores/wikidata`.
+
+One process holds a store at a time. When a server holds it, `--store` is refused, and
+the message says how to [attach](#attaching-to-a-stores-server) to the server instead.
+
 ### Full CLI reference
 
 ```
@@ -53,12 +91,15 @@ Usage: mercury [options] [store-path]
 Options:
   -v, --version            Show version information
   -h, --help               Show this help message
-  -m, --memory             Use temporary in-memory store (deleted on exit)
+  -m, --memory             Use a temporary, empty store (deleted on exit)
   -d, --data <path>        Path to data directory
+  --store <name>           Named store. Asks before it makes one that does not exist
+  --create                 Make the store --store names, if it does not exist, without asking
+  --list                   List the named stores, and which are in use
   -p, --port <port>        HTTP port (default: 3031)
   --no-http                Disable HTTP endpoint
-  -a, --attach [pipe]      Attach to the server of a store: with --store or -d that store's,
-                           mercury-mcp or mercuryd; else the default store's (mcp), or a pipe
+  -a, --attach [name]      Attach to the server of the store of that name, mercury-mcp or mercuryd,
+                           or of the store --store or -d gives; with none, the default store's (mcp)
 ```
 
 ---
@@ -460,20 +501,14 @@ This connects to the server of the default store, `mcp`: the store Claude reads
 and writes through mercury-mcp. `mercury --attach mcp` and `mercury -a` are the
 same.
 
-### Custom pipe name
-
-You can pass any pipe name directly:
-
-```bash
-mercury -a my-custom-pipe
-```
-
 ### Attach to another store's server
 
-With a store given, by `--store` or `-d`, `--attach` attaches to the server of that
-store, mercury-mcp or mercuryd ([ADR-065](../adrs/mercury/ADR-065-mercuryd.md) D7):
+With a store's name, or a store given by `--store` or `-d`, `--attach` attaches to the
+server of that store, mercury-mcp or mercuryd
+([ADR-065](../adrs/mercury/ADR-065-mercuryd.md) D7). The first two are the same:
 
 ```bash
+mercury -a sky
 mercury --attach --store sky
 mercury --attach -d /path/to/store
 ssh -t elite mercury --attach --store shared   # from another machine, over the tailnet

@@ -220,7 +220,8 @@ memory, with one writer. The profile is not this ADR's decision: mercuryd serves
 ### D7. The CLI attaches to a store — Accepted
 
 - `mercury --attach --store <name>` (or `-d <path>`) finds the socket from the store. `mercury --attach`, which is
-  `--attach mcp`, and `mercury --attach <pipe name>` work as today.
+  `--attach mcp`, and `mercury --attach <pipe name>` work as today. Amended 2026-12-21: a name after `--attach` is a
+  store's ([ADR-068](ADR-068-one-cognitive-store-per-individual-on-a-shared-host.md), its last section).
 - From another machine: `ssh elite mercury --attach --store <name>`, over the tailnet.
 - **`mercury --attach cli` is dropped** (Martin, 2026-11-20). Nothing listens on `mercury-cli` (Why), so
   `MercuryPorts.CliPipeName` goes with it, and so does the CLI tutorial's "Attach to another CLI instance". If a need
