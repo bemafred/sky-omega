@@ -186,6 +186,50 @@ public sealed class MercuryMcpTests : IDisposable
         Assert.Contains("the next's marker", await TheMarkersThroughAttach(["--attach", "-d", store], ct));
     }
 
+    [Fact]
+    public async Task AnAttachSocketThatIsRefused_FailsTheStart_NamingTheSocketAndNoPipe_AndExits1()
+    {
+        // A launcher's sandbox may refuse the socket, as one did on 2026-12-21. A directory with the socket's name has
+        // the system refuse it too: it cannot be removed as a socket left by a killed server is, and its name is taken.
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "The attach pipe on Windows is no file.");
+        var ct = TestContext.Current.CancellationToken;
+        var store = Path.Combine(_dir.FullPath, $"s{Guid.NewGuid():N}"[..9]);
+        var socket = Directory.CreateDirectory(Path.Combine(store, "mercury.sock")).FullName;
+
+        using var server = MercuryMcp.Start(_environment, "-d", store, "-p", FreePort.Name().ToString());
+
+        Assert.Equal(1, await server.Ended(ct));
+        Assert.Contains($"Error: The attach pipe {socket} cannot be made: ", server.Errors);
+        Assert.Contains("With --no-pipe the store is served without it.", server.Errors);
+        Assert.EndsWith($" INF mercury-mcp stops, process {server.Id}", LogLines(store)[^1]);
+    }
+
+    [Fact]
+    public async Task WithNoPipe_ItServesOverMcpAndHttp_WhereTheAttachSocketIsRefused_AndAnAttachDoesNotReachIt()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var store = Path.Combine(_dir.FullPath, $"s{Guid.NewGuid():N}"[..9]);
+        // The socket is refused here on Linux and macOS, as in the test above. On Windows nothing refuses the pipe, and
+        // the attach shows that there is none.
+        if (!OperatingSystem.IsWindows())
+            Directory.CreateDirectory(Path.Combine(store, "mercury.sock"));
+
+        var (server, port) = await MercuryMcp.Serve(_environment, port => ["-d", store, "-p", port.ToString(), "--no-pipe"], ct);
+        using var _ = server;
+        await server.Initialize(ct);
+
+        Assert.StartsWith("OK", await server.CallTool("mercury_update", new JsonObject { ["update"] = "INSERT DATA { <urn:marker> <urn:of> \"written with no pipe\" }" }, ct));
+        Assert.Contains("written with no pipe", await server.CallTool("mercury_query", new JsonObject { ["query"] = Markers }, ct));
+        Assert.Contains("written with no pipe", await TheMarkersOverHttp(port, ct));
+        using var mercury = MercuryCli.Start(_environment, "--attach", "-d", store);
+        Assert.Equal(1, await mercury.Ended(ct));
+        Assert.DoesNotContain("Connected to Mercury MCP", mercury.Output);
+        // Whoever looks for why the attach failed finds it in the store's log.
+        Assert.Contains(LogLines(store), line => line.EndsWith(" INF Serving no attach pipe (--no-pipe)", StringComparison.Ordinal));
+        server.EndInput();
+        Assert.Equal(0, await server.Ended(ct));
+    }
+
     // The markers as the server's HTTP endpoint answers them.
     private static async Task<string> TheMarkersOverHttp(int port, CancellationToken ct)
     {

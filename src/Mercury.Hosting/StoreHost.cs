@@ -20,8 +20,12 @@ public sealed class StoreEndpointOptions
     /// <summary>Whether the HTTP endpoint takes updates (<c>POST /sparql/update</c>).</summary>
     public bool EnableUpdates { get; init; }
 
-    /// <summary>The attach pipe's name.</summary>
-    public required string PipeName { get; init; }
+    /// <summary>The attach pipe's name; null when the store is served with no attach pipe (ADR-068 D3).</summary>
+    public required string? PipeName { get; init; }
+
+    /// <summary>The tool's option that serves the store with no attach pipe, which a pipe that cannot be made is said
+    /// with; null when the tool has none.</summary>
+    public string? NoPipeOption { get; init; }
 
     /// <summary>What a client of the attach pipe is told when it connects.</summary>
     public required string PipeWelcome { get; init; }
@@ -56,14 +60,18 @@ public static class StoreHost
         return builder;
     }
 
-    /// <summary>The store's HTTP endpoint and its attach pipe, each started and stopped with the host.</summary>
+    /// <summary>The store's HTTP endpoint and its attach pipe, when it has one, each started and stopped with the
+    /// host.</summary>
     public static HostApplicationBuilder AddStoreEndpoints(this HostApplicationBuilder builder, StoreEndpointOptions options)
     {
         builder.Services.AddSingleton(sp =>
             new HttpServerHostedService(sp.GetRequiredService<StoreSession>(), options.Hosts, options.Port, options.EnableUpdates));
         builder.Services.AddHostedService(sp => sp.GetRequiredService<HttpServerHostedService>());
+        if (options.PipeName is not { } pipeName)
+            return builder;
         builder.Services.AddSingleton(sp =>
-            new PipeServerHostedService(sp.GetRequiredService<StoreSession>(), options.PipeName, options.PipeWelcome, options.PipePrompt));
+            new PipeServerHostedService(sp.GetRequiredService<StoreSession>(), pipeName, options.PipeWelcome,
+                options.PipePrompt, options.NoPipeOption));
         builder.Services.AddHostedService(sp => sp.GetRequiredService<PipeServerHostedService>());
         return builder;
     }

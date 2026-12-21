@@ -18,6 +18,7 @@ using SkyOmega.Mercury.Serving;
 var store = new StoreArguments(StoreOptions.Path | StoreOptions.Name | StoreOptions.Port |
                                StoreOptions.ServiceConnectTimeout);
 bool enableHttpUpdates = false;
+bool noPipe = false;
 bool showHelp = false;
 bool showVersion = false;
 
@@ -35,6 +36,9 @@ for (int i = 0; i < args.Length; i++)
             break;
         case "--enable-http-updates":
             enableHttpUpdates = true;
+            break;
+        case "--no-pipe":
+            noPipe = true;
             break;
         default:
             switch (store.Read(args, ref i))
@@ -78,6 +82,8 @@ if (showHelp)
           -d, --data <path>       Path to data directory
           -p, --port <port>       HTTP port (default: 3030)
           --enable-http-updates   Allow SPARQL UPDATE via HTTP
+          --no-pipe               Make no attach socket, for a launcher whose sandbox refuses one;
+                                  mercury --attach does not reach the server then
           --service-connect-timeout <seconds>
                                   How long a SERVICE call waits to connect to its endpoint (default: 5)
 
@@ -96,7 +102,8 @@ if (showHelp)
           - MCP protocol on stdin/stdout (for Claude)
           - SPARQL HTTP endpoint at http://localhost:{port}/sparql
           - The REPL at the attach socket <store>/mercury.sock (mercury-<full path of the store> on Windows):
-            mercury --attach for the default store, mercury --attach --store <name> for another
+            mercury --attach for the default store, mercury --attach --store <name> for another;
+            none with --no-pipe
 
         SERVICE:
           A query's SERVICE makes mercury-mcp send it to any address this machine can
@@ -139,6 +146,12 @@ if (session.LogWarning is { } logWarning)
     Console.Error.WriteLine(logWarning);
 
 Console.Error.WriteLine($"  Updates: {(enableHttpUpdates ? "enabled" : "disabled")}");
+if (noPipe)
+{
+    // In the log too: a mercury --attach that does not reach the server says only that it could not connect.
+    Console.Error.WriteLine("  Pipe: none (--no-pipe)");
+    session.Log?.Log(SkyOmega.Mercury.Diagnostics.LogLevel.Info, "Serving no attach pipe (--no-pipe)");
+}
 
 var builder = StoreHost.CreateBuilder(session);
 builder.Services.AddSingleton(new StorePathHolder(session.Path));
@@ -176,7 +189,8 @@ builder.AddStoreEndpoints(new StoreEndpointOptions
     Hosts = store.Hosts,
     Port = httpPort,
     EnableUpdates = enableHttpUpdates,
-    PipeName = MercuryPorts.StorePipeName(session.Path),
+    PipeName = noPipe ? null : MercuryPorts.StorePipeName(session.Path),
+    NoPipeOption = "--no-pipe",
     PipeWelcome = $"Connected to Mercury MCP (store: {session.Path})",
     PipePrompt = "mcp> ",
 });

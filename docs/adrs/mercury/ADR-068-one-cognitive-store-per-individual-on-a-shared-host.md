@@ -91,6 +91,13 @@ the CLI:
 Nothing is left in `TMPDIR` for a second server to take over, and no launcher
 needs a `TMPDIR` of its own.
 
+`mercury-mcp --no-pipe` makes no attach socket (amended 2026-12-21), for a
+launcher whose sandbox refuses one. MCP and HTTP serve as before, and
+`mercury --attach` does not reach that server. Without the option, a socket
+that is refused fails the start, as before, with a message that names the
+socket and the option: a server that went on without it would be found
+unreachable only when its gardener attached.
+
 | Command | Reaches |
 | --- | --- |
 | `mercury --attach` or `mercury --attach mcp` | the default store's server |
@@ -147,6 +154,7 @@ Her gardener attaches with `mercury --attach --store sky`.
   `mercuryd.sock`, `--attach mcp --store`, SHA-256 pipe names, a per-user
   runtime directory, an identity check before writes, `--no-http` and
   `--no-pipe`. The Windows limit above is what the SHA-256 names addressed.
+  `--no-pipe` came back on 2026-12-21, when its requirement was found (D3).
 
 What changes in the code:
 
@@ -687,3 +695,24 @@ After evidence 6, sky-zbook proposed that on Windows the pipe be named by the
 store's full path, as the socket is on Linux and macOS, and that a server whose
 pipe name is taken fail at start. Martin: "Yes." D3 and the Windows consequence
 say so; Step 6 holds what is still to do.
+
+### Amended, 2026-12-21: `--no-pipe`
+
+R5 dropped `--no-pipe` "unless a requirement is found", and named a possible
+one: "a launcher whose sandbox forbids binding a socket". Martin met it on
+2026-12-21, running mercury-mcp in Dot, a feature of OpenAI's mobile app that
+runs in a cloud container (Debian 13, x64): the attach socket was refused, and
+`--no-pipe`, which this ADR's first text describes, was an unknown option. Such
+an installation is apart from Sky Omega's own hosts, with one individual on its
+machine, so it serves the default store.
+
+Reproduced on zbook the same day, with mercury-mcp 1.10.2 in a systemd unit
+that refuses Unix sockets (`RestrictAddressFamilies=AF_INET AF_INET6`): the
+HTTP endpoint listened, the attach socket was refused, and the server ended
+with exit 1, its MCP client unanswered. It said "Error: Address family not
+supported by protocol", which names nothing. With the option and the message of
+D3, in the same unit: without `--no-pipe` the start fails naming the socket and
+the option; with it, an update and a query over MCP are answered.
+
+`--no-http` stays out. HTTP starts before the attach socket, and no launcher
+that refuses it has been met.

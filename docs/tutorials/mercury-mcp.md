@@ -347,6 +347,21 @@ The server must be running before you attach. If it is not running, you
 will see: `Error: Could not connect to the server of <store>. Is it running?`
 Attaching makes no directory: a store that does not exist is not made.
 
+### A launcher that refuses the attach socket
+
+Some agents run their MCP servers in a sandbox that refuses Unix sockets. The
+server then fails to start, and says so on standard error and in the store's
+`mercury.log`: `The attach pipe <store>/mercury.sock cannot be made: ...`.
+Start it with `--no-pipe` there:
+
+```bash
+mercury-mcp --no-pipe
+```
+
+MCP and the HTTP endpoint serve as before. `mercury --attach` does not reach
+that server, and says that it could not connect; the store's `mercury.log` says
+`Serving no attach pipe (--no-pipe)`.
+
 ---
 
 ## Pruning
