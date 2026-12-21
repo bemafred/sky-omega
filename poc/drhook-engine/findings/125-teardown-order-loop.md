@@ -153,6 +153,8 @@ The rest follows from what each side then waits for:
 
 ## Not established
 
+- **That this window is the whole cause.** On 2026-12-21 an attach made while the target's runtime was held, which should have
+  kept every send out of the window, still had launches hang ([finding 134](134-launch-hang-rate.md)).
 - **That CI's hang was this race.** CI's hang left no record. Only its time matches.
 - **The window itself was not observed.** It is read from the source and fits every id and state in both dumps. The
   transport's message log and counters exist only in debug builds of the runtime, so the missing write was not seen

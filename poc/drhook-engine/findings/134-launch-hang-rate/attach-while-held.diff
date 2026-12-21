@@ -1,0 +1,122 @@
+diff --git a/src/DrHook.Engine/DebugSession.cs b/src/DrHook.Engine/DebugSession.cs
+index cb83b23..81e0b7b 100644
+--- a/src/DrHook.Engine/DebugSession.cs
++++ b/src/DrHook.Engine/DebugSession.cs
+@@ -430,9 +430,9 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
+     /// <summary>Launch a .NET process under debug control via dbgshim's RegisterForRuntimeStartup
+     /// flow: spawn suspended → register a startup callback → resume → await the callback. On return,
+     /// the debugger is attached BEFORE managed code has run, so a <c>Debugger.Break()</c> at the top
+-    /// of <c>Main</c> surfaces as the first stop (finding 42). On POSIX the runtime waits for the attach (a 1 s delay
+-    /// before it changed nothing on Linux or macOS); on Windows it does not, so there the attach is made while dbgshim's
+-    /// startup callback holds the runtime (finding 111). Backs <c>drhook_launch</c> in the
++    /// of <c>Main</c> surfaces as the first stop (finding 42). The attach is made while dbgshim's startup callback holds
++    /// the runtime: on Windows the runtime does not wait for a debugger after it (finding 111), and on Linux and macOS a
++    /// message sent as the debugger transport opens can be lost (finding 125). Backs <c>drhook_launch</c> in the
+     /// MCP rewrite. <paramref name="program"/> is typically the <c>dotnet</c> host with the target
+     /// DLL as an argument.</summary>
+     /// <exception cref="DebugEngineException">The launch failed or the runtime didn't initialize.</exception>
+@@ -476,15 +476,22 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
+                 // JSON-RPC channel. dbgshim's CreateProcessForLaunch offers no stdio redirection.
+                 // The launch starts the exit watch at the spawn, while the child is held (before any reaper), and on
+                 // failure throws LaunchFailedException having ended, read and reaped the child.
+-                dbgShim.LaunchWithDebuggerPosix(program, args, workingDirectory, env, TimeSpan.FromSeconds(30), whileRuntimeHeld,
+-                    out uint pidPosix, out pUnknown, out stdoutFd, out stderrFd, out Task<TargetExit> targetExit);
+-                posixPid = (int)pidPosix;
+-                try { targetProcess = Process.GetProcessById((int)pidPosix); } catch (ArgumentException) { /* exited already */ }
+-                DebugSession session = FromCordbg(dbgShim, sink, (int)pidPosix, pUnknown, ownsTarget: true,
+-                    targetProcess: targetProcess, naturalExitTimeout: naturalExitTimeout ?? DefaultNaturalExitTimeout, targetExit: targetExit,
+-                    entryModule: entryModule, imageBaseDir: launchedImageDir ?? ImageDirOf(targetProcess), targetRuntimeMajor: targetRuntimeMajor);
+-                session.BeginConsoleDrain(stdoutFd, stderrFd);
+-                return session;
++                // The attach runs inside the launch, while the target's runtime is held, as on Windows below: its debugger
++                // transport opens while the target can send nothing (finding 125).
++                DebugSession? posixSession = null;
++                dbgShim.LaunchWithDebuggerPosix(program, args, workingDirectory, env, TimeSpan.FromSeconds(30),
++                    (pCordb, pid, posixTargetExit) =>
++                    {
++                        posixPid = pid; // from here a failure is this method's to clean up (catch below)
++                        try { targetProcess = Process.GetProcessById(pid); } catch (ArgumentException) { /* exited already */ }
++                        whileRuntimeHeld?.Invoke(pid);
++                        posixSession = FromCordbg(dbgShim, sink, pid, pCordb, ownsTarget: true,
++                            targetProcess: targetProcess, naturalExitTimeout: naturalExitTimeout ?? DefaultNaturalExitTimeout, targetExit: posixTargetExit,
++                            entryModule: entryModule, imageBaseDir: launchedImageDir ?? ImageDirOf(targetProcess), targetRuntimeMajor: targetRuntimeMajor);
++                    },
++                    out pUnknown, out stdoutFd, out stderrFd);
++                posixSession!.BeginConsoleDrain(stdoutFd, stderrFd);
++                return posixSession;
+             }
+ 
+             // Windows (ADR-011 D2 on Windows / probe 64): OWN the spawn as on POSIX. dbgshim's
+diff --git a/src/DrHook.Engine/Interop/DbgShim.cs b/src/DrHook.Engine/Interop/DbgShim.cs
+index 2e7456c..020f71f 100644
+--- a/src/DrHook.Engine/Interop/DbgShim.cs
++++ b/src/DrHook.Engine/Interop/DbgShim.cs
+@@ -372,18 +372,20 @@ internal sealed unsafe class DbgShim : IDisposable
+     /// output therefore cannot reach the parent's fds, which under an MCP stdio server are the
+     /// JSON-RPC channel. On success <paramref name="pid"/> + <paramref name="pUnknown"/> are set and
+     /// the caller owns draining/closing <paramref name="stdoutFd"/> + <paramref name="stderrFd"/>;
+-    /// the caller still <c>DebugActiveProcess</c>es to complete the attach (same as the other paths).
+-    /// <paramref name="targetExit"/> is the exit watch, started at the spawn while the child is held, so it is in place
+-    /// before any reaper. On failure it throws <see cref="LaunchFailedException"/> and leaves no process behind: the
++    /// the attach is made in <paramref name="attachWhileHeld"/>. The exit watch given to it is started at the spawn while
++    /// the child is held, so it is in place before any reaper. On failure it throws <see cref="LaunchFailedException"/> and leaves no process behind: the
+     /// child is ended if it still runs, and reaped.</summary>
+-    /// <para><paramref name="whileRuntimeHeld"/>, when given, is called on this thread with the target's pid while dbgshim's
+-    /// startup callback holds the target's runtime: its diagnostics server is up, and neither a debugger nor managed code
+-    /// runs yet (probe 131). The runtime goes on when it returns.</para>
++    /// <para><paramref name="attachWhileHeld"/> is called on this thread with the <c>ICorDebug</c>, the target's pid and its
++    /// exit watch, while dbgshim's startup callback holds the target's runtime, as on Windows (finding 111). The runtime has
++    /// its debugger transport by then, so the attach opens it while the target can send nothing. Until 2026-12-21 the
++    /// attach was made as the runtime went on, and a message the target sent just as the transport opened was lost, with the
++    /// launch (finding 125, probe 134). If it throws, the caller ends and reaps the target; <paramref name="pUnknown"/> and
++    /// the pipes are set for it.</para>
+     public void LaunchWithDebuggerPosix(string program, IReadOnlyList<string> args, string? workingDirectory,
+-        IReadOnlyDictionary<string, string>? env, TimeSpan startupTimeout, Action<int>? whileRuntimeHeld, out uint pid, out nint pUnknown, out int stdoutFd, out int stderrFd,
+-        out Task<TargetExit> targetExit)
++        IReadOnlyDictionary<string, string>? env, TimeSpan startupTimeout, Action<nint, int, Task<TargetExit>> attachWhileHeld,
++        out nint pUnknown, out int stdoutFd, out int stderrFd)
+     {
+-        pid = 0;
++        ArgumentNullException.ThrowIfNull(attachWhileHeld);
+         pUnknown = 0;
+         stdoutFd = -1;
+         stderrFd = -1;
+@@ -405,11 +407,10 @@ internal sealed unsafe class DbgShim : IDisposable
+                 $"posix_spawn of {file} failed with errno {errno} ({Marshal.GetPInvokeErrorMessage(errno)})",
+                 processId: null, targetExit: null, stdout: "", stderr: "");
+         }
+-        pid = (uint)childPid;
+         // The child is held: its end is read from now on, before the debugger's PAL can reap it.
+         Task<TargetExit> ended = ProcessLifetime.ObserveEnd(childPid);
+ 
+-        var ctx = new StartupContext { HoldRuntime = whileRuntimeHeld is not null };
++        var ctx = new StartupContext { HoldRuntime = true };
+         GCHandle handle = GCHandle.Alloc(ctx);
+         nint pContext = GCHandle.ToIntPtr(handle);
+         nint unregisterToken = 0;
+@@ -433,12 +434,11 @@ internal sealed unsafe class DbgShim : IDisposable
+             if (ctx.HResult < 0)
+                 throw FailedAfterSpawn("runtime startup", ctx.HResult, $"dbgshim's runtime-startup callback reported HRESULT 0x{ctx.HResult:X8}");
+ 
+-            try { whileRuntimeHeld?.Invoke(childPid); }
+-            catch (Exception ex) { throw FailedAfterSpawn("while the runtime was held", E_FAIL, $"{ex.GetType().Name}: {ex.Message}"); }
++            // The runtime is held in the callback: attach now, then let it go (finally).
+             pUnknown = ctx.PCordb;
+             stdoutFd = oFd;
+             stderrFd = eFd;
+-            targetExit = ended;
++            attachWhileHeld(ctx.PCordb, childPid, ended);
+         }
+         finally
+         {
+@@ -474,8 +474,8 @@ internal sealed unsafe class DbgShim : IDisposable
+         public int HResult;
+         public readonly ManualResetEventSlim Signaled = new(false);
+ 
+-        /// <summary>True: the callback waits for <see cref="Released"/> before it returns, and the target's runtime with it: on
+-        /// Windows for the attach (finding 111), anywhere for what the caller does while the runtime is held (ADR-019).</summary>
++        /// <summary>True: the callback waits for <see cref="Released"/> before it returns, and the target's runtime with it, for
++        /// the attach (findings 111 and 125) and what the caller does before it (ADR-019).</summary>
+         public bool HoldRuntime;
+ 
+         /// <summary>Set by the launching thread once it is done with the held runtime, or has given up.</summary>

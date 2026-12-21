@@ -1,0 +1,116 @@
+=== long-after-1.txt
+platform: Ubuntu 26.04.1 LTS Arm64, .NET 10.0.14, 4 cores; 800 attempts a case; target /home/bemafred/.local/share/dotnet/runfile/133-monitor-latency-target-59cd38ab1020bac3f82f7950997009795a9067da8b0845bc1407869435a95fe3/bin/debug/133-monitor-latency-target.dll
+plain: 0 of 800 launches gave no stop; to the hold, median 18 ms
+held: 0 of 800 launches gave no stop; to the hold, median 20 ms
+monitor: 0 of 800 launches gave no stop; to the hold, median 61 ms; 0 without a monitor
+RESULT(0): every attempt made
+platform: Ubuntu 26.04.1 LTS Arm64, .NET 10.0.14, 4 cores; 800 attempts a case; target /home/bemafred/.local/share/dotnet/runfile/133-monitor-latency-target-59cd38ab1020bac3f82f7950997009795a9067da8b0845bc1407869435a95fe3/bin/debug/133-monitor-latency-target.dll
+=== long-after-2.txt
+platform: Ubuntu 26.04.1 LTS Arm64, .NET 10.0.14, 4 cores; 800 attempts a case; target /home/bemafred/.local/share/dotnet/runfile/133-monitor-latency-target-59cd38ab1020bac3f82f7950997009795a9067da8b0845bc1407869435a95fe3/bin/debug/133-monitor-latency-target.dll
+18:04:41 plain, attempt 667: no stop within 10 s (pid 398109)
+plain: 1 of 667 launches gave no stop; to the hold, median 19 ms
+held: 0 of 666 launches gave no stop; to the hold, median 20 ms
+monitor: 0 of 666 launches gave no stop; to the hold, median 65 ms; 0 without a monitor
+RESULT(4): a launch gave no stop, after 666 full rounds
+platform: Ubuntu 26.04.1 LTS Arm64, .NET 10.0.14, 4 cores; 800 attempts a case; target /home/bemafred/.local/share/dotnet/runfile/133-monitor-latency-target-59cd38ab1020bac3f82f7950997009795a9067da8b0845bc1407869435a95fe3/bin/debug/133-monitor-latency-target.dll
+18:06:06 held, attempt 89: no stop within 10 s (pid 441321)
+plain: 0 of 89 launches gave no stop; to the hold, median 17 ms
+held: 1 of 89 launches gave no stop; to the hold, median 19 ms
+monitor: 0 of 88 launches gave no stop; to the hold, median 53 ms; 0 without a monitor
+RESULT(4): a launch gave no stop, after 88 full rounds
+platform: Ubuntu 26.04.1 LTS Arm64, .NET 10.0.14, 4 cores; 800 attempts a case; target /home/bemafred/.local/share/dotnet/runfile/133-monitor-latency-target-59cd38ab1020bac3f82f7950997009795a9067da8b0845bc1407869435a95fe3/bin/debug/133-monitor-latency-target.dll
+=== long-after-3.txt
+platform: Ubuntu 26.04.1 LTS Arm64, .NET 10.0.14, 4 cores; 800 attempts a case; target /home/bemafred/.local/share/dotnet/runfile/133-monitor-latency-target-59cd38ab1020bac3f82f7950997009795a9067da8b0845bc1407869435a95fe3/bin/debug/133-monitor-latency-target.dll
+18:05:51 plain, attempt 749: no stop within 10 s (pid 433876)
+plain: 1 of 749 launches gave no stop; to the hold, median 19 ms
+held: 0 of 748 launches gave no stop; to the hold, median 20 ms
+monitor: 0 of 748 launches gave no stop; to the hold, median 64 ms; 0 without a monitor
+RESULT(4): a launch gave no stop, after 748 full rounds
+platform: Ubuntu 26.04.1 LTS Arm64, .NET 10.0.14, 4 cores; 800 attempts a case; target /home/bemafred/.local/share/dotnet/runfile/133-monitor-latency-target-59cd38ab1020bac3f82f7950997009795a9067da8b0845bc1407869435a95fe3/bin/debug/133-monitor-latency-target.dll
+=== long-after-4.txt
+platform: Ubuntu 26.04.1 LTS Arm64, .NET 10.0.14, 4 cores; 800 attempts a case; target /home/bemafred/.local/share/dotnet/runfile/133-monitor-latency-target-59cd38ab1020bac3f82f7950997009795a9067da8b0845bc1407869435a95fe3/bin/debug/133-monitor-latency-target.dll
+18:00:28 plain, attempt 373: no stop within 10 s (pid 267970)
+plain: 1 of 373 launches gave no stop; to the hold, median 20 ms
+held: 0 of 372 launches gave no stop; to the hold, median 22 ms
+monitor: 0 of 372 launches gave no stop; to the hold, median 69 ms; 0 without a monitor
+RESULT(4): a launch gave no stop, after 372 full rounds
+platform: Ubuntu 26.04.1 LTS Arm64, .NET 10.0.14, 4 cores; 800 attempts a case; target /home/bemafred/.local/share/dotnet/runfile/133-monitor-latency-target-59cd38ab1020bac3f82f7950997009795a9067da8b0845bc1407869435a95fe3/bin/debug/133-monitor-latency-target.dll
+18:07:10 held, attempt 458: no stop within 10 s (pid 474494)
+plain: 0 of 458 launches gave no stop; to the hold, median 18 ms
+held: 1 of 458 launches gave no stop; to the hold, median 20 ms
+monitor: 0 of 457 launches gave no stop; to the hold, median 47 ms; 0 without a monitor
+RESULT(4): a launch gave no stop, after 457 full rounds
+platform: Ubuntu 26.04.1 LTS Arm64, .NET 10.0.14, 4 cores; 800 attempts a case; target /home/bemafred/.local/share/dotnet/runfile/133-monitor-latency-target-59cd38ab1020bac3f82f7950997009795a9067da8b0845bc1407869435a95fe3/bin/debug/133-monitor-latency-target.dll
+=== long-before-1.txt
+platform: Ubuntu 26.04.1 LTS Arm64, .NET 10.0.14, 4 cores; 800 attempts a case; target /home/bemafred/.local/share/dotnet/runfile/133-monitor-latency-target-59cd38ab1020bac3f82f7950997009795a9067da8b0845bc1407869435a95fe3/bin/debug/133-monitor-latency-target.dll
+17:56:45 held, attempt 117: no stop within 10 s (pid 154389)
+plain: 0 of 117 launches gave no stop; to the hold, median 19 ms
+held: 1 of 117 launches gave no stop; to the hold, median 26 ms
+monitor: 0 of 116 launches gave no stop; to the hold, median 69 ms; 0 without a monitor
+RESULT(4): a launch gave no stop, after 116 full rounds
+platform: Ubuntu 26.04.1 LTS Arm64, .NET 10.0.14, 4 cores; 800 attempts a case; target /home/bemafred/.local/share/dotnet/runfile/133-monitor-latency-target-59cd38ab1020bac3f82f7950997009795a9067da8b0845bc1407869435a95fe3/bin/debug/133-monitor-latency-target.dll
+18:02:35 plain, attempt 393: no stop within 10 s (pid 333361)
+plain: 1 of 393 launches gave no stop; to the hold, median 19 ms
+held: 0 of 392 launches gave no stop; to the hold, median 23 ms
+monitor: 0 of 392 launches gave no stop; to the hold, median 49 ms; 0 without a monitor
+RESULT(4): a launch gave no stop, after 392 full rounds
+platform: Ubuntu 26.04.1 LTS Arm64, .NET 10.0.14, 4 cores; 800 attempts a case; target /home/bemafred/.local/share/dotnet/runfile/133-monitor-latency-target-59cd38ab1020bac3f82f7950997009795a9067da8b0845bc1407869435a95fe3/bin/debug/133-monitor-latency-target.dll
+=== long-before-2.txt
+platform: Ubuntu 26.04.1 LTS Arm64, .NET 10.0.14, 4 cores; 800 attempts a case; target /home/bemafred/.local/share/dotnet/runfile/133-monitor-latency-target-59cd38ab1020bac3f82f7950997009795a9067da8b0845bc1407869435a95fe3/bin/debug/133-monitor-latency-target.dll
+17:55:05 plain, attempt 3: no stop within 10 s (pid 103535)
+plain: 1 of 3 launches gave no stop; to the hold, median 67 ms
+held: 0 of 2 launches gave no stop; to the hold, median 21 ms
+monitor: 0 of 2 launches gave no stop; to the hold, median 102 ms; 0 without a monitor
+RESULT(4): a launch gave no stop, after 2 full rounds
+platform: Ubuntu 26.04.1 LTS Arm64, .NET 10.0.14, 4 cores; 800 attempts a case; target /home/bemafred/.local/share/dotnet/runfile/133-monitor-latency-target-59cd38ab1020bac3f82f7950997009795a9067da8b0845bc1407869435a95fe3/bin/debug/133-monitor-latency-target.dll
+17:57:10 plain, attempt 133: no stop within 10 s (pid 166909)
+plain: 1 of 133 launches gave no stop; to the hold, median 19 ms
+held: 0 of 132 launches gave no stop; to the hold, median 37 ms
+monitor: 0 of 132 launches gave no stop; to the hold, median 44 ms; 0 without a monitor
+RESULT(4): a launch gave no stop, after 132 full rounds
+platform: Ubuntu 26.04.1 LTS Arm64, .NET 10.0.14, 4 cores; 800 attempts a case; target /home/bemafred/.local/share/dotnet/runfile/133-monitor-latency-target-59cd38ab1020bac3f82f7950997009795a9067da8b0845bc1407869435a95fe3/bin/debug/133-monitor-latency-target.dll
+17:59:12 plain, attempt 130: no stop within 10 s (pid 229820)
+plain: 1 of 130 launches gave no stop; to the hold, median 20 ms
+held: 0 of 129 launches gave no stop; to the hold, median 19 ms
+monitor: 0 of 129 launches gave no stop; to the hold, median 63 ms; 0 without a monitor
+RESULT(4): a launch gave no stop, after 129 full rounds
+platform: Ubuntu 26.04.1 LTS Arm64, .NET 10.0.14, 4 cores; 800 attempts a case; target /home/bemafred/.local/share/dotnet/runfile/133-monitor-latency-target-59cd38ab1020bac3f82f7950997009795a9067da8b0845bc1407869435a95fe3/bin/debug/133-monitor-latency-target.dll
+18:05:40 held, attempt 438: no stop within 10 s (pid 428613)
+plain: 0 of 438 launches gave no stop; to the hold, median 19 ms
+held: 1 of 438 launches gave no stop; to the hold, median 21 ms
+monitor: 0 of 437 launches gave no stop; to the hold, median 48 ms; 0 without a monitor
+RESULT(4): a launch gave no stop, after 437 full rounds
+platform: Ubuntu 26.04.1 LTS Arm64, .NET 10.0.14, 4 cores; 800 attempts a case; target /home/bemafred/.local/share/dotnet/runfile/133-monitor-latency-target-59cd38ab1020bac3f82f7950997009795a9067da8b0845bc1407869435a95fe3/bin/debug/133-monitor-latency-target.dll
+=== long-before-3.txt
+platform: Ubuntu 26.04.1 LTS Arm64, .NET 10.0.14, 4 cores; 800 attempts a case; target /home/bemafred/.local/share/dotnet/runfile/133-monitor-latency-target-59cd38ab1020bac3f82f7950997009795a9067da8b0845bc1407869435a95fe3/bin/debug/133-monitor-latency-target.dll
+18:01:23 plain, attempt 437: no stop within 10 s (pid 296265)
+plain: 1 of 437 launches gave no stop; to the hold, median 20 ms
+held: 0 of 436 launches gave no stop; to the hold, median 21 ms
+monitor: 0 of 436 launches gave no stop; to the hold, median 66 ms; 0 without a monitor
+RESULT(4): a launch gave no stop, after 436 full rounds
+platform: Ubuntu 26.04.1 LTS Arm64, .NET 10.0.14, 4 cores; 800 attempts a case; target /home/bemafred/.local/share/dotnet/runfile/133-monitor-latency-target-59cd38ab1020bac3f82f7950997009795a9067da8b0845bc1407869435a95fe3/bin/debug/133-monitor-latency-target.dll
+18:03:05 monitor, attempt 108: no stop within 10 s (pid 348604)
+plain: 0 of 108 launches gave no stop; to the hold, median 16 ms
+held: 0 of 108 launches gave no stop; to the hold, median 23 ms
+monitor: 1 of 108 launches gave no stop; to the hold, median 45 ms; 0 without a monitor
+RESULT(4): a launch gave no stop, after 107 full rounds
+platform: Ubuntu 26.04.1 LTS Arm64, .NET 10.0.14, 4 cores; 800 attempts a case; target /home/bemafred/.local/share/dotnet/runfile/133-monitor-latency-target-59cd38ab1020bac3f82f7950997009795a9067da8b0845bc1407869435a95fe3/bin/debug/133-monitor-latency-target.dll
+18:07:17 held, attempt 284: no stop within 10 s (pid 478048)
+plain: 0 of 284 launches gave no stop; to the hold, median 17 ms
+held: 1 of 284 launches gave no stop; to the hold, median 19 ms
+monitor: 0 of 283 launches gave no stop; to the hold, median 45 ms; 0 without a monitor
+RESULT(4): a launch gave no stop, after 283 full rounds
+platform: Ubuntu 26.04.1 LTS Arm64, .NET 10.0.14, 4 cores; 800 attempts a case; target /home/bemafred/.local/share/dotnet/runfile/133-monitor-latency-target-59cd38ab1020bac3f82f7950997009795a9067da8b0845bc1407869435a95fe3/bin/debug/133-monitor-latency-target.dll
+18:07:58 held, attempt 37: no stop within 10 s (pid 499106)
+plain: 0 of 37 launches gave no stop; to the hold, median 16 ms
+held: 1 of 37 launches gave no stop; to the hold, median 18 ms
+monitor: 0 of 36 launches gave no stop; to the hold, median 42 ms; 0 without a monitor
+RESULT(4): a launch gave no stop, after 36 full rounds
+platform: Ubuntu 26.04.1 LTS Arm64, .NET 10.0.14, 4 cores; 800 attempts a case; target /home/bemafred/.local/share/dotnet/runfile/133-monitor-latency-target-59cd38ab1020bac3f82f7950997009795a9067da8b0845bc1407869435a95fe3/bin/debug/133-monitor-latency-target.dll
+=== long-before-4.txt
+platform: Ubuntu 26.04.1 LTS Arm64, .NET 10.0.14, 4 cores; 800 attempts a case; target /home/bemafred/.local/share/dotnet/runfile/133-monitor-latency-target-59cd38ab1020bac3f82f7950997009795a9067da8b0845bc1407869435a95fe3/bin/debug/133-monitor-latency-target.dll
+plain: 0 of 800 launches gave no stop; to the hold, median 18 ms
+held: 0 of 800 launches gave no stop; to the hold, median 20 ms
+monitor: 0 of 800 launches gave no stop; to the hold, median 61 ms; 0 without a monitor
+RESULT(0): every attempt made
+platform: Ubuntu 26.04.1 LTS Arm64, .NET 10.0.14, 4 cores; 800 attempts a case; target /home/bemafred/.local/share/dotnet/runfile/133-monitor-latency-target-59cd38ab1020bac3f82f7950997009795a9067da8b0845bc1407869435a95fe3/bin/debug/133-monitor-latency-target.dll
