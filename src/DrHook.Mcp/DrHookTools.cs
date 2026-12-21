@@ -75,6 +75,7 @@ public sealed class DrHookTools
         "DrHook owns the process (Owned session): it starts it, and drhook_stop or its own end finishes the session. " +
         "The process starts paused, breakpoints are set, then execution continues to the first hit. " +
         "Use this for console apps, prebuilt test wrappers, or any .NET executable. " +
+        "The reply's monitor field says whether the target's garbage collections are watched (metrics.gc). " +
         "To debug a test, attach to the testhost child with drhook_attach; project-aware launch directly from a " +
         ".csproj (dispatching MTP / VSTest internally) is planned — ADR-010 Tier 3. " +
         ASessionRunsInAWorker)]
@@ -117,6 +118,7 @@ public sealed class DrHookTools
         "on Windows the detach can, rarely, close one handle of a target that is opening handles at that moment, see drhook_detach). " +
         "Sets an initial breakpoint and runs to it. The process halts at the breakpoint — use drhook_step_over to advance. " +
         "Prefer drhook_launch when you control process startup. Use drhook_processes to discover PIDs. " +
+        "The reply's monitor field says whether the target's garbage collections are watched (metrics.gc). " +
         ASessionRunsInAWorker)]
     public async Task<string> Attach(
         [Description("Target process ID to attach to")] int pid,
@@ -314,7 +316,8 @@ public sealed class DrHookTools
 
     [McpServerTool(Name = "drhook_locals"), Description(
         "Inspect local variables + arguments at the current stop — names, values, types, and the target's process " +
-        "metrics (working set, private bytes, thread count, with deltas). " +
+        "metrics (working set, private bytes, thread count, with deltas; and gc, its garbage collections since the " +
+        "previous reply, with waitedOnDebugger when the debugger itself held some up). " +
         "Returns ONE level: each object/array node carries a hasChildren flag instead of being " +
         "walked deep (deep recursion faulted in the runtime's unwinder at scale, ADR-007). To look " +
         "inside a node, call drhook_expand with its name — expansion is lazy and navigable. Top frame " +

@@ -1,0 +1,5 @@
+platform: Ubuntu 26.04.1 LTS Arm64, .NET 10.0.14, 4 cores; 300 beats
+stops, by 10 ms after the stop: 70: 226, 80: 74
+stops: 300 of 300 collections were there while the target was held; after the stop: least 73.6, median 78.3, most 85.0 ms, 0 after more than 250 ms; 0 not within 1 s, 0 stops with more than one
+stall: the target ended; 300 collections, 297 delayed by the debugger with 45195 restarts; the longest pause 18 ms, of which the monitor told 100 ms while it lasted
+RESULT(0): both parts completed

@@ -1,7 +1,7 @@
 # ADR-019: A Monitor Beside Every Debug Session — a Standing EventPipe Session of GC Events, Summarized in Every Reply
 
-**Status:** Proposed — 2026-12-21. The direction is Martin's. The probes of the same day answer how the session is opened,
-for a launch and for an attach; what the replies carry, and under which names, is still to be decided.
+**Status:** Accepted — 2026-12-21. Proposed the same day in Martin's direction. Probes 131 to 133 answered how the session
+is opened and when its events are there; Martin accepted it with the reply's fields of decision 3 ("Do it.").
 
 ## The question
 
@@ -64,7 +64,7 @@ Two reasons meet here:
 - **With Monitoring "Never"** the variable was gone, and Rider's target stalled.
 - **What Rider asks for through the port is not observed.** That it includes GC events is a reading.
 
-## Decisions proposed
+## Decisions
 
 1. **Every debug session has a monitor.** A launch and an attach alike get an EventPipe session of GC events
    (`Microsoft-Windows-DotNETRuntime`, keyword `0x1`, informational):
@@ -81,20 +81,32 @@ Two reasons meet here:
      neither a debugger nor managed code runs yet. In 20 of 20 launches on macOS, Linux and Windows the session was open
      before the entry-module hold and saw the target's first collection (finding 131). The engine already holds that
      callback on Windows, for its attach (finding 111); on macOS and Linux it would hold it too.
-3. **Every reply summarizes, over a stated window** (since the previous reply):
-   - the collections, by generation;
-   - their pause time;
-   - the heap's size after the last one;
-   - the debugger's own effect: the suspensions that backed off, how often, and the longest.
+3. **Every reply summarizes, over the time since the previous reply,** in `metrics.gc`, wherever `metrics` is today and in the
+   reply that tells of the target's end:
 
-   Counts and lengths, never the events. These sit beside the `metrics` .NET's `Process` gives, and fill finding 128's
-   gap without a func-eval.
-4. **Every launch and attach reply says whether the monitor runs.** It names its providers when it does. When it could
-   not be opened, the reply gives the reason: the target's diagnostics disabled (`DOTNET_EnableDiagnostics=0`), or an
-   open that did not complete in its time. An open that fails is an anomaly, and the debug session goes on without the
+   ```json
+   "gc": { "gen0": 30, "gen1": 6, "gen2": 3, "pauseMs": 772.6, "longestPauseMs": 359.2, "heapMB": 116.4,
+           "waitedOnDebugger": { "collections": 30, "restarts": 9320 } }
+   ```
+
+   - The generations count as `GC.CollectionCount` does: `gen0` is every collection. None is reported as zeros.
+   - `waitedOnDebugger` is the debugger's own effect: the suspensions that the runtime began again, and how often. It is
+     there only when there were some.
+   - `notMeasured`, with the reason, stands in place of the numbers when the monitor does not run, so that none and not
+     measured cannot be taken for each other.
+   - Counts and lengths, never the events. They fill finding 128's gap without a func-eval.
+   - **A reply at a stop waits for the events from before it.** The runtime sends them in batches, also while the target
+     is held; the reply waits until 300 ms after the stop (probe 133). A step's reply takes that much longer. Without the
+     wait a collection just before a stop would be told of one reply late.
+   - **The engine reads the trace itself** (`NettraceReader`). TraceEvent, which `drhook_snapshot` uses, keeps the newest
+     events until later ones arrive, and at a stop none do: the last collection would always be missing.
+4. **Every launch and attach reply says whether the monitor runs,** in `monitor`. It names its events when it does. When it
+   could not be opened, the reply gives the reason: the target has no diagnostics server
+   (`DOTNET_EnableDiagnostics_IPC=0`), or an open that did not complete in its time. A wait that times out while a
+   collection waits on the debugger says that too. An open that fails is an anomaly, and the debug session goes on without the
    monitor. Nothing is silent.
-5. **Its resources are bounded at introduction:** a small circular buffer in the target, events read and dropped by
-   the worker, and the open bounded in time.
+5. **Its resources are bounded at introduction:** a buffer of 4 MB in the target; events counted and dropped within about a
+   second; 5 s for the open, 2 s for the close, and 1 s for the last events at the target's end.
 
 ## Consequences
 
@@ -119,14 +131,13 @@ Two reasons meet here:
    - (c) Asked at the hold, it missed the first collections in 8 of 10 launches on omega.
    - (d) Asked as the launch returns, it is a race the hold won in 10 of 10 on omega.
 2. **An attach: the session first.** Answered by probe 132: yes (decision 2).
-3. **What the replies carry, and under which names.** The session can give what decision 3 lists: where it saw every
-   collection, its counts by generation and heap size equal the target's own, and its pause is within 5 ms over 30
-   collections (finding 131). Open: in every reply, or in the step, continue, pause and locals
-   replies as `metrics` are today? Which window when the target ran watched between calls?
+3. **What the replies carry, and under which names.** Answered: decision 3. Where the session saw every collection, its
+   counts by generation and heap size equal the target's own, and its pause is within 5 ms over 30 collections (finding
+   131).
 4. **Which events beyond GC.** Only with a named consumer. Candidates: thread start and end (ADR-018's thread view),
    lock contention, the thread pool. None is named yet.
-5. **Why the GC events shorten the back-off** (finding 130). Understood before relied on, or relied on with probe 130
-   as the guard?
+5. **Why the GC events shorten the back-off** (finding 130). Not known. The monitor stands on its numbers; the shorter
+   stall is relied on with probes 130 and 131 as the guard.
 6. **Windows and Linux.** The session goes over a named pipe or a socket, as `drhook_snapshot`'s does. Probe 130
    opened it under a debugger on all six runners (run 50810823834). No case stalled there. Every runner's collections
    backed off under a debugger: 451 to 18,303 restarts in 3 runs. The GC events shortened the longest wait on Linux
@@ -134,12 +145,12 @@ Two reasons meet here:
    x64 (318.5 to 340.4 ms). Probes 131 and 132 opened it at a launch and
    before an attach on omega-ubuntu and omega-windows, both arm64. x64 remains, for the runners once it is built.
 
-## Analysis before Accepted
+## The analysis
 
 - A probe of each way in question 1, under DrHook's launch: done, probe 131 (finding 131).
 - A probe of question 2: done, probe 132 (finding 132).
 - The summary of question 3 compared with the target's own numbers: done for a whole run (finding 131). Over the window
-  between two replies it is not.
+  between two replies: done, probe 133 (finding 133) and `GcMonitorTest`.
 - Probe 130 on the six runners: done (question 6). Under a debugger the back-off is on every platform. The GC events
   shortened it clearly on four runners. Windows x64 waited little either way, and on macOS x64 they did not shorten it.
 

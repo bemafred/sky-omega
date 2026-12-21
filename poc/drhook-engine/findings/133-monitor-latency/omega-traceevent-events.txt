@@ -1,0 +1,35 @@
+Probe 133's first version on omega, 2026-12-21, reading the session with TraceEvent 3.1.30, with each arrival printed.
+Column 1 is this machine's tick count in ms (its last six digits) when the event was given to the probe; "stamped" is
+when it happened in the target (second.millisecond). Each stop comes just after collection n, and is held for 2 s.
+
+  303916 STOP 1 at 36.125, finished 0
+    304000 arrives GC/SuspendEEStart SuspendForGC stamped 36.102
+  305917 RESUME after 2000 ms, finished 0
+  305943 STOP 2 at 38.152, finished 0
+    306020 arrives GC/SuspendEEStop  stamped 36.102
+    306021 arrives GC/Start #1 stamped 36.102
+    306038 arrives GC/RestartEEStart  stamped 36.102
+    306038 arrives GC/RestartEEStop  stamped 36.102
+    306038 arrives GC/SuspendEEStart SuspendForGC stamped 38.150
+  307944 RESUME after 2000 ms, finished 1
+  307966 STOP 3 at 40.175, finished 1
+    308065 arrives GC/SuspendEEStop  stamped 38.150
+    308065 arrives GC/Start #2 stamped 38.150
+    308065 arrives GC/RestartEEStart  stamped 38.150
+    308065 arrives GC/RestartEEStop  stamped 38.150
+    308065 arrives GC/SuspendEEStart SuspendForGC stamped 40.172
+  309966 RESUME after 2000 ms, finished 2
+  309988 STOP 4 at 42.197, finished 2
+    310092 arrives GC/SuspendEEStop  stamped 40.172
+    310093 arrives GC/Start #3 stamped 40.172
+    310093 arrives GC/RestartEEStart  stamped 40.172
+    310093 arrives GC/RestartEEStop  stamped 40.172
+    310093 arrives GC/SuspendEEStart SuspendForGC stamped 42.195
+  311988 RESUME after 2000 ms, finished 3
+  312013 STOP 5 at 44.222, finished 3
+    312118 arrives GC/SuspendEEStop  stamped 42.195
+    312118 arrives GC/Start #4 stamped 42.195
+    312118 arrives GC/RestartEEStart  stamped 42.195
+    312118 arrives GC/RestartEEStop  stamped 42.195
+    312118 arrives GC/SuspendEEStart SuspendForGC stamped 44.220
+  314014 RESUME after 2000 ms, finished 4

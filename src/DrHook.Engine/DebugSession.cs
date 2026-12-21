@@ -443,7 +443,12 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// lifecycle); callers no longer manage kill-first themselves.</summary>
     /// <exception cref="DebugEngineException">The launch failed or the runtime didn't initialize.</exception>
     /// <param name="naturalExitTimeout">See <see cref="AttachAndOwn"/>'s parameter doc.</param>
-    public static DebugSession Launch(string program, IReadOnlyList<string> args, string? workingDirectory, IDebugEventSink sink, TimeSpan? naturalExitTimeout = null, string? entryModule = null, IReadOnlyDictionary<string, string>? env = null)
+    /// <param name="whileRuntimeHeld">Called on the calling thread with the target's process id, once, while dbgshim's startup
+    /// callback holds the target's runtime: its diagnostics server answers, no debugger is attached, and no managed code has
+    /// run. The one time to open an EventPipe session that sees the target's first collection (ADR-019, probe 131): a
+    /// runtime that a debugger holds does not answer. It must return within seconds. If it throws, the launch fails and the
+    /// target is ended.</param>
+    public static DebugSession Launch(string program, IReadOnlyList<string> args, string? workingDirectory, IDebugEventSink sink, TimeSpan? naturalExitTimeout = null, string? entryModule = null, IReadOnlyDictionary<string, string>? env = null, Action<int>? whileRuntimeHeld = null)
     {
         ArgumentNullException.ThrowIfNull(program);
         ArgumentNullException.ThrowIfNull(args);
@@ -471,7 +476,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                 // JSON-RPC channel. dbgshim's CreateProcessForLaunch offers no stdio redirection.
                 // The launch starts the exit watch at the spawn, while the child is held (before any reaper), and on
                 // failure throws LaunchFailedException having ended, read and reaped the child.
-                dbgShim.LaunchWithDebuggerPosix(program, args, workingDirectory, env, TimeSpan.FromSeconds(30),
+                dbgShim.LaunchWithDebuggerPosix(program, args, workingDirectory, env, TimeSpan.FromSeconds(30), whileRuntimeHeld,
                     out uint pidPosix, out pUnknown, out stdoutFd, out stderrFd, out Task<TargetExit> targetExit);
                 posixPid = (int)pidPosix;
                 try { targetProcess = Process.GetProcessById((int)pidPosix); } catch (ArgumentException) { /* exited already */ }
@@ -493,6 +498,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
             dbgShim.LaunchWithDebuggerWindows(program, args, workingDirectory, env, TimeSpan.FromSeconds(30),
                 (pCordb, pid, windowsTargetExit) =>
                 {
+                    whileRuntimeHeld?.Invoke(pid);
                     try { targetProcess = Process.GetProcessById(pid); } catch (ArgumentException) { /* exited already */ }
                     windowsSession = FromCordbg(dbgShim, sink, pid, pCordb, ownsTarget: true,
                         targetProcess: targetProcess, naturalExitTimeout: naturalExitTimeout ?? DefaultNaturalExitTimeout, targetExit: windowsTargetExit,

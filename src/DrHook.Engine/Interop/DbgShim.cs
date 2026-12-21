@@ -298,7 +298,7 @@ internal sealed unsafe class DbgShim : IDisposable
         // The child is suspended: its end is read from now on.
         Task<TargetExit> ended = ProcessLifetime.ObserveEnd(spawned.ProcessId);
 
-        var ctx = new StartupContext { HoldUntilAttached = true };
+        var ctx = new StartupContext { HoldRuntime = true };
         GCHandle handle = GCHandle.Alloc(ctx);
         nint pContext = GCHandle.ToIntPtr(handle);
         nint unregisterToken = 0;
@@ -333,11 +333,11 @@ internal sealed unsafe class DbgShim : IDisposable
         {
             // Release the held callback BEFORE unregistering: dbgshim's Unregister waits for its startup thread, which
             // waits here. After Unregister returns, that thread has left the callback, so the events can be disposed.
-            ctx.Attached.Set();
+            ctx.Released.Set();
             if (unregisterToken != 0) _unregisterForRuntimeStartup(unregisterToken);
             handle.Free();
             ctx.Signaled.Dispose();
-            ctx.Attached.Dispose();
+            ctx.Released.Dispose();
             if (!settled)
             {
                 // An unexpected exception: end and release the child as before.
@@ -376,8 +376,11 @@ internal sealed unsafe class DbgShim : IDisposable
     /// <paramref name="targetExit"/> is the exit watch, started at the spawn while the child is held, so it is in place
     /// before any reaper. On failure it throws <see cref="LaunchFailedException"/> and leaves no process behind: the
     /// child is ended if it still runs, and reaped.</summary>
+    /// <para><paramref name="whileRuntimeHeld"/>, when given, is called on this thread with the target's pid while dbgshim's
+    /// startup callback holds the target's runtime: its diagnostics server is up, and neither a debugger nor managed code
+    /// runs yet (probe 131). The runtime goes on when it returns.</para>
     public void LaunchWithDebuggerPosix(string program, IReadOnlyList<string> args, string? workingDirectory,
-        IReadOnlyDictionary<string, string>? env, TimeSpan startupTimeout, out uint pid, out nint pUnknown, out int stdoutFd, out int stderrFd,
+        IReadOnlyDictionary<string, string>? env, TimeSpan startupTimeout, Action<int>? whileRuntimeHeld, out uint pid, out nint pUnknown, out int stdoutFd, out int stderrFd,
         out Task<TargetExit> targetExit)
     {
         pid = 0;
@@ -406,7 +409,7 @@ internal sealed unsafe class DbgShim : IDisposable
         // The child is held: its end is read from now on, before the debugger's PAL can reap it.
         Task<TargetExit> ended = ProcessLifetime.ObserveEnd(childPid);
 
-        var ctx = new StartupContext();
+        var ctx = new StartupContext { HoldRuntime = whileRuntimeHeld is not null };
         GCHandle handle = GCHandle.Alloc(ctx);
         nint pContext = GCHandle.ToIntPtr(handle);
         nint unregisterToken = 0;
@@ -430,6 +433,8 @@ internal sealed unsafe class DbgShim : IDisposable
             if (ctx.HResult < 0)
                 throw FailedAfterSpawn("runtime startup", ctx.HResult, $"dbgshim's runtime-startup callback reported HRESULT 0x{ctx.HResult:X8}");
 
+            try { whileRuntimeHeld?.Invoke(childPid); }
+            catch (Exception ex) { throw FailedAfterSpawn("while the runtime was held", E_FAIL, $"{ex.GetType().Name}: {ex.Message}"); }
             pUnknown = ctx.PCordb;
             stdoutFd = oFd;
             stderrFd = eFd;
@@ -437,9 +442,12 @@ internal sealed unsafe class DbgShim : IDisposable
         }
         finally
         {
+            // Release the held callback before unregistering, as on Windows.
+            ctx.Released.Set();
             if (unregisterToken != 0) _unregisterForRuntimeStartup(unregisterToken);
             handle.Free();
             ctx.Signaled.Dispose();
+            ctx.Released.Dispose();
         }
 
         // No debugger is attached and no session will own the child: end it if it still runs, read how it ended and
@@ -466,11 +474,12 @@ internal sealed unsafe class DbgShim : IDisposable
         public int HResult;
         public readonly ManualResetEventSlim Signaled = new(false);
 
-        /// <summary>True: the callback waits for <see cref="Attached"/> before it returns (Windows, finding 111).</summary>
-        public bool HoldUntilAttached;
+        /// <summary>True: the callback waits for <see cref="Released"/> before it returns, and the target's runtime with it: on
+        /// Windows for the attach (finding 111), anywhere for what the caller does while the runtime is held (ADR-019).</summary>
+        public bool HoldRuntime;
 
-        /// <summary>Set by the launching thread once its attach is done, or given up; releases the held callback.</summary>
-        public readonly ManualResetEventSlim Attached = new(false);
+        /// <summary>Set by the launching thread once it is done with the held runtime, or has given up.</summary>
+        public readonly ManualResetEventSlim Released = new(false);
     }
 
     /// <summary>How long a held startup callback waits for the attach (finding 111). An attach takes milliseconds; the
@@ -481,7 +490,7 @@ internal sealed unsafe class DbgShim : IDisposable
     // SUBSTRATE RULE 1 — O(1)-stack thunk (ENG-STK-3, finding 55):
     // Runs on libdbgshim's internal startup thread, whose stack budget we do NOT own. Must
     // stay O(1) stack: GCHandle.FromIntPtr + field writes + Signaled.Set, and (Windows, finding 111) a bounded wait on
-    // Attached. NO stackalloc, NO recursion, NO synchronous user code: the attach itself runs on the launching thread.
+    // Released. NO stackalloc, NO recursion, NO synchronous user code: what the hold is for runs on the launching thread.
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static void StartupCallbackThunk(nint pCordb, nint parameter, int hr)
     {
@@ -496,7 +505,7 @@ internal sealed unsafe class DbgShim : IDisposable
             ctx.Signaled.Set();
             // FINDING 111: dbgshim lets the runtime continue as soon as this returns (on Windows it sets the runtime's
             // ContinueStartupEvent on the way out). Held here, the runtime waits until the launching thread has attached.
-            if (ctx.HoldUntilAttached && hr >= 0) ctx.Attached.Wait(StartupHold);
+            if (ctx.HoldRuntime && hr >= 0) ctx.Released.Wait(StartupHold);
         }
     }
 

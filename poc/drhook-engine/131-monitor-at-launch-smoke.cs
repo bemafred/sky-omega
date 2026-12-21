@@ -12,7 +12,7 @@
 // suspend (724), and only then starts its debugger (853), which waits for dbgshim.
 //
 // What: DebugSession.Launch of 131-monitor-at-launch-target.cs, whose first statement starts a thread and the second
-// collects, in six cases of <runs> runs each:
+// collects, in seven cases of <runs> runs each:
 // - "no session": the control.
 // - "after the launch": the session is requested as Launch returns, while the runtime loads its first modules. At the
 //   entry-module hold the probe waits up to 500 ms for it before it resumes.
@@ -21,6 +21,8 @@
 //   its environment, opens the session and resumes it, while Launch is still waiting for the runtime.
 // - "port suspend, cleared": the same, and before the resume the client sets the variable to 0 in the target.
 // - "environment": the session comes from DOTNET_EnableEventPipe and its companions, into a file read after the end.
+// - "startup callback": opened in Launch's whileRuntimeHeld, while dbgshim's startup callback holds the runtime. Added after
+//   the first runs, first in an engine variant (findings/131-monitor-at-launch/engine-variant.diff), then in the engine.
 // Per run: when the session was open against when the hold came; the first collection it saw (GCStart's Count, 1 for the
 // first); the first beat and the longest; whether the target's own .NET child ended; and the session's numbers beside the
 // target's own (collections by generation, pause, heap size).
@@ -90,7 +92,7 @@ new Thread(() =>
 }) { IsBackground = true, Name = "watchdog" }.Start();
 
 EventPipeProvider[] gcEvents = [new EventPipeProvider("Microsoft-Windows-DotNETRuntime", EventLevel.Informational, 0x1)];
-string[] cases = ["no session", "after the launch", "at the hold", "port suspend", "port suspend, cleared", "environment"];
+string[] cases = ["no session", "after the launch", "at the hold", "port suspend", "port suspend, cleared", "environment", "startup callback"];
 var summary = new List<string>();
 foreach (string c in cases)
 {
@@ -214,7 +216,12 @@ foreach (string c in cases)
 
         string outcome;
         DebugSession session = DebugSession.Launch(dotnetHost, ["exec", dll, beats.ToString(CultureInfo.InvariantCulture), report],
-            Path.GetDirectoryName(dll), new AnomalySink(clock), entryModule: "131-monitor-at-launch-target", env: env);
+            Path.GetDirectoryName(dll), new AnomalySink(clock), entryModule: "131-monitor-at-launch-target", env: env,
+            whileRuntimeHeld: c != "startup callback" ? null : heldPid =>
+            {
+                try { Open(heldPid); }
+                catch (Exception ex) { openError = $"{ex.GetType().Name}: {ex.Message}"; }
+            });
         launchedMs = runClock.Elapsed.TotalMilliseconds;
         int pid = session.ProcessId;
         try

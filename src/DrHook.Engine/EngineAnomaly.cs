@@ -168,6 +168,11 @@ public enum AnomalyKind
     /// target, not a fault of the debugger. Actionable: what follows is the target's answer to the event: a shutdown
     /// of its own, or that abrupt end.</summary>
     ConsoleControlEvent,
+
+    /// <summary>The session of GC events beside a debug session (<see cref="Monitoring.GcMonitor"/>, ADR-019) could not be
+    /// opened, or its events ended while the session went on. The debug session is not affected, but its replies have no
+    /// numbers of collections, and a target that starts threads as it collects can stall for longer (finding 129).</summary>
+    MonitorNotRunning,
 }
 
 /// <summary>A structured record of a substrate-correctness anomaly. Surfaced through

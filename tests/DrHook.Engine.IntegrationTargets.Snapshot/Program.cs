@@ -42,6 +42,34 @@ if (args is ["throw-unhandled"])
     throw new InvalidOperationException("drhook-integration-unhandled");   // UNHANDLED_HERE
 }
 
+// `collect`: the GcMonitorTest mode. Three collections, of generations 0, 1 and 2, before the first marker; none between
+// the markers; one of generation 0 after them, and the process ends.
+if (args is ["collect"])
+{
+    GC.Collect(0);
+    GC.Collect(1);
+    GC.Collect(2);
+    int collected = GC.CollectionCount(0);   // COLLECTED_HERE
+    int nothing = collected + 1;   // NOTHING_COLLECTED_HERE
+    GC.Collect(0);
+    GC.KeepAlive(nothing);
+    return;
+}
+
+// `collect-beside-new-threads`: the GcMonitorTest mode for finding 129. Each collection comes as a thread starts, so under a
+// debugger the runtime gives up most of their suspensions and begins them again.
+if (args is ["collect-beside-new-threads"])
+{
+    int beats = 20;   // THREADS_FROM_HERE
+    for (int beat = 1; beat <= beats; beat++)
+    {
+        new Thread(() => Thread.Sleep(200)) { IsBackground = true }.Start();
+        GC.Collect(0);
+        Thread.Sleep(5);
+    }
+    return;
+}
+
 // `kill-self`: the TargetExitTest mode for a death the process does not choose. Process.Kill is SIGKILL on POSIX and
 // TerminateProcess with exit code -1 on Windows.
 if (args is ["kill-self"])

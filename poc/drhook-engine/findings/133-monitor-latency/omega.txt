@@ -1,0 +1,5 @@
+platform: macOS 27.0.1 Arm64, .NET 10.0.16, 18 cores; 300 beats
+stops, by 10 ms after the stop: 40: 1, 70: 213, 80: 86
+stops: 300 of 300 collections were there while the target was held; after the stop: least 47.8, median 78.7, most 84.7 ms, 0 after more than 250 ms; 0 not within 1 s, 0 stops with more than one
+stall: the target ended; 300 collections, 296 delayed by the debugger with 20554 restarts; the longest pause 451 ms, of which the monitor told 525 ms while it lasted
+RESULT(0): both parts completed

@@ -2,7 +2,8 @@
 
 **Status:** OBSERVED — on omega (macOS 27.0.1 arm64, .NET 10.0.16, 18 cores), omega-ubuntu (Ubuntu 26.04.1 arm64,
 .NET 10.0.14, 4 cores) and omega-windows (Windows 11 arm64, .NET 10.0.16, 4 cores), 2026-12-21. x64 is not tried. The
-way that worked needs a change in the engine, tried in a scratch clone only; building it waits for ADR-019.
+way that worked needed a change in the engine, tried in a scratch clone first and built the same day with ADR-019
+(`DebugSession.Launch`'s `whileRuntimeHeld`).
 
 ## The question
 
@@ -22,7 +23,7 @@ collections, and starts itself as a .NET child. The cases are ways to open the s
 - **port suspend, cleared:** the same, and the client sets the variable to 0 in the target before it resumes it.
 - **environment:** `DOTNET_EnableEventPipe` and its companions, into a file.
 - **startup callback:** opened while dbgshim's runtime-startup callback holds the target's runtime. The engine has to
-  call out at that moment, so this case ran in a scratch clone (record `engine-variant.diff`).
+  call out at that moment, so for this finding the case ran in a scratch clone (record `engine-variant.diff`).
 
 The runtime's startup (release/10.0 77a1a81, `ceemain.cpp` `EEStartupHelper`) gives the order: the diagnostics server
 starts (line 723), waits there if its port is set to suspend (724), and only then does the runtime start its debugger
@@ -68,9 +69,7 @@ session opened only during that beat. With no session, 3 of 3 runs had beats of 
 
 ## Not known
 
-- x64: neither rig has it. The six runners can say once the engine can call out during the callback.
-- Whether the callback can hold the runtime that long without a cost elsewhere: the open is bounded by nothing yet, and
-  dbgshim waits meanwhile. ADR-019 bounds it.
+- x64: neither rig has it. The six runners can say (workflow choice `131-133-monitor`).
 
 ## Records
 
@@ -82,3 +81,5 @@ session opened only during that beat. With no session, 3 of 3 runs had beats of 
 - `omega-control-and-port-suspend.txt`: no session, and port suspend with 5 beats; 3 runs each.
 - `omega-ubuntu.txt`, `omega-windows.txt`: all seven, 5 runs each, at scratch commit 5fa757e (c9d8832 and the variant).
 - `engine-variant.diff`: the engine's and the probe's change for the startup callback.
+- `omega-startup-callback-in-the-engine.txt`, and the same for `omega-ubuntu` and `omega-windows`: the startup callback once
+  the engine had it, 10, 5 and 5 runs. Open before the hold, and collection 1 seen, in all 20.

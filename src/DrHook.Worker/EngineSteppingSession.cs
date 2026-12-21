@@ -26,6 +26,7 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using SkyOmega.DrHook.Engine;
 using SkyOmega.DrHook.Engine.Interop;
+using SkyOmega.DrHook.Engine.Monitoring;
 using SkyOmega.DrHook.Engine.Transport;
 using SkyOmega.DrHook.Viz;
 using SkyOmega.DrHook.Wire;
@@ -86,6 +87,20 @@ public sealed class EngineSteppingSession : IDisposable
     // stayed held at the first such stop, while the reply and the views said it ran (DrHook audit, item 1).
     private bool _watching;
     private StopInfo? _heldStop;
+
+    // The monitor beside the session (ADR-019): the target's GC events, summarized in every reply that carries metrics. Null
+    // when it could not be opened, and then _monitorWhyNot says why. _stoppedAt is when the target last stopped, for the
+    // summary to wait for the events from before it (GcMonitor.BatchArrival).
+    private GcMonitor? _monitor;
+    private string? _monitorWhyNot;
+    private long? _stoppedAt;
+
+    /// <summary>How long opening the monitor may take. It took up to 51 ms on omega (probes 131 and 132); at a launch the
+    /// target's runtime is held meanwhile, for at most 15 s (DbgShim).</summary>
+    private static readonly TimeSpan MonitorOpenBound = TimeSpan.FromSeconds(5);
+
+    /// <summary>How long a session's end waits for the monitor's last events, which the runtime sends as it exits.</summary>
+    private static readonly TimeSpan MonitorEndBound = TimeSpan.FromSeconds(1);
 
     // The UI-liveness plan to verify with when this session leaves its target running, set by a SUCCESSFUL
     // drhook_capture_visual whose framework the dispatcher-drain job is validated for (Avalonia — probe 88). Null =
@@ -185,6 +200,7 @@ public sealed class EngineSteppingSession : IDisposable
     private void PublishTransportSnapshot(StopInfo? stop)
     {
         _lastStop = stop; // track the current stop regardless of transport state (on-demand image capture)
+        _stoppedAt = stop is null ? null : Stopwatch.GetTimestamp();
         if (StopRecorded is { } recorded)
         {
             string? where = null;
@@ -366,6 +382,9 @@ public sealed class EngineSteppingSession : IDisposable
             _stepCount = 0;
             _targetPid = pid;
 
+            // The monitor first: a runtime that a debugger holds does not answer, and without the monitor an attach to a
+            // target that starts threads as it collects can fail for want of a synchronized stop (finding 132).
+            OpenMonitor(pid);
             _session = DebugSession.Attach(pid, _sink);
             _lostCause = null;
             TargetKnown?.Invoke(pid, _session.TargetStart, false);
@@ -411,7 +430,7 @@ public sealed class EngineSteppingSession : IDisposable
                 string unbound = _session.ListBreakpoints().Any(b => b.Id == id && b is PendingLineBreakpointInfo)
                     ? $" The breakpoint has not bound: no module loaded so far has code at or after line {line} of {sourceFile} in its PDB; check the path."
                     : "";
-                return Task.FromResult(Error($"Timed out waiting for the breakpoint to hit.{unbound} The target runs on, watched: drhook_continue waits for its next stop, drhook_pause halts it."));
+                return Task.FromResult(Error($"Timed out waiting for the breakpoint to hit.{unbound} The target runs on, watched: drhook_continue waits for its next stop, drhook_pause halts it.{SayIfWaitingOnDebugger()}"));
             }
             if (stop.EndsSession)
                 return Task.FromResult(RenderSessionEnd("attach", stop,
@@ -431,6 +450,7 @@ public sealed class EngineSteppingSession : IDisposable
                 ["stoppedReason"] = MapStopReason(stop),
                 ["currentState"] = BuildCurrentState(),
                 ["metrics"] = MeasureTarget(),
+                ["monitor"] = DescribeMonitor(),
                 ["prompt"] = $"Attached and stopped at breakpoint. Compare state with hypothesis: \"{hypothesis}\""
             };
             return Task.FromResult(Render(result));
@@ -461,7 +481,8 @@ public sealed class EngineSteppingSession : IDisposable
             // (modules loaded, before main) and we arm the breakpoint there — so launch works on
             // targets that don't self-stop (no Debugger.Break needed). env overrides are merged onto
             // the inherited environment by the POSIX spawn (BuildChildEnv) — Owned/launch only.
-            _session = DebugSession.Launch(program, args, cwd, _sink, entryModule: DeriveEntryModule(program, args), env: env);
+            // The monitor opens while dbgshim holds the target's runtime, before its first collection (ADR-019, probe 131).
+            _session = DebugSession.Launch(program, args, cwd, _sink, entryModule: DeriveEntryModule(program, args), env: env, whileRuntimeHeld: OpenMonitor);
             StartTransport(); // a view can now connect; it gets its first snapshot at the first stop below
             EmitHypothesis(hypothesis, HypothesisLens.Navigation); // the session's own hypothesis opens the braid
 
@@ -502,8 +523,9 @@ public sealed class EngineSteppingSession : IDisposable
                 string unbound = _session.ListBreakpoints().Any(b => b.Id == id && b is PendingLineBreakpointInfo)
                     ? $" The breakpoint never bound: no module the target loaded has code at or after line {line} of {sourceFile} in its PDB; check the path."
                     : "";
+                string waiting = SayIfWaitingOnDebugger();
                 CleanupSession();
-                return Task.FromResult(Error($"Timed out waiting for the breakpoint to hit.{unbound}"));
+                return Task.FromResult(Error($"Timed out waiting for the breakpoint to hit.{unbound}{waiting}"));
             }
             if (stop.EndsSession)
                 return Task.FromResult(RenderSessionEnd("launch", stop,
@@ -525,6 +547,7 @@ public sealed class EngineSteppingSession : IDisposable
                 ["stoppedReason"] = MapStopReason(stop),
                 ["currentState"] = BuildCurrentState(),
                 ["metrics"] = MeasureTarget(),
+                ["monitor"] = DescribeMonitor(),
                 ["prompt"] = $"Launched and stopped at breakpoint. Compare state with hypothesis: \"{hypothesis}\""
             };
             return Task.FromResult(Render(result));
@@ -771,7 +794,7 @@ public sealed class EngineSteppingSession : IDisposable
             if (stop is null)
             {
                 _watching = true;
-                return Task.FromResult(Error("Timed out waiting for a stop, after 2 minutes. The target runs on, watched: drhook_continue waits again, drhook_pause halts it."));
+                return Task.FromResult(Error($"Timed out waiting for a stop, after 2 minutes. The target runs on, watched: drhook_continue waits again, drhook_pause halts it.{SayIfWaitingOnDebugger()}"));
             }
 
             // The debuggee can run to completion during continue (e.g. a suspend=none logpoint that
@@ -819,7 +842,7 @@ public sealed class EngineSteppingSession : IDisposable
             if (stop is null)
             {
                 _watching = true; // the pause stays asked: the watching holds its stop when it comes
-                return Task.FromResult(Error("Pause timed out: the target did not halt within 10 s. The pause stays asked, and the target is watched: drhook_continue (waiting) or drhook_pause again reports the stop when it comes."));
+                return Task.FromResult(Error($"Pause timed out: the target did not halt within 10 s. The pause stays asked, and the target is watched: drhook_continue (waiting) or drhook_pause again reports the stop when it comes.{SayIfWaitingOnDebugger()}"));
             }
             if (stop.EndsSession)
                 return Task.FromResult(RenderSessionEnd("pause", stop,
@@ -863,7 +886,7 @@ public sealed class EngineSteppingSession : IDisposable
             if (stop is null)
             {
                 _watching = true;
-                return Task.FromResult(Error("Step did not complete within 2 minutes. The target runs on, watched: drhook_continue waits for its next stop, drhook_pause halts it."));
+                return Task.FromResult(Error($"Step did not complete within 2 minutes. The target runs on, watched: drhook_continue waits for its next stop, drhook_pause halts it.{SayIfWaitingOnDebugger()}"));
             }
             if (stop.EndsSession)
                 return Task.FromResult(RenderSessionEnd(operationName, stop,
@@ -1378,6 +1401,8 @@ public sealed class EngineSteppingSession : IDisposable
         // The session's last picture: exited, with how (the record was waited for just above), or debugger lost.
         // Published before the teardown, which stops the transport; the transport sends it before it closes the views.
         PublishTransportSnapshot(stop);
+        // The collections since the last reply, up to the target's own end: the runtime sends its last events as it exits.
+        JsonObject? lastCollections = stop.Reason == StopReason.ProcessExited ? SummarizeCollections(atTheEnd: true) : null;
         CleanupSession();
         JsonObject ended = new()
         {
@@ -1423,6 +1448,7 @@ public sealed class EngineSteppingSession : IDisposable
             ended["targetExit"] = TargetExitToJson(known);
             ended["prompt"] = exitNote($"The debuggee {known.Description}");
         }
+        if (lastCollections is not null) ended["metrics"] = new JsonObject { ["gc"] = lastCollections };
         if (neverBound.Length > 0)
         {
             ended["neverBound"] = new JsonArray(neverBound
@@ -1524,8 +1550,59 @@ public sealed class EngineSteppingSession : IDisposable
             // ArgumentException: no process has the PID now; InvalidOperationException: it has exited.
             metrics["error"] = $"the target could not be read: {ex.GetType().Name}: {ex.Message}";
         }
+        metrics["gc"] = SummarizeCollections(atTheEnd: false);
         return metrics;
     }
+
+    // Called with the target's pid at the one time when its runtime answers and has not collected yet. What goes wrong here
+    // is told in the reply and as an anomaly; the debug session goes on without a monitor.
+    private void OpenMonitor(int pid)
+    {
+        _monitor = GcMonitor.TryOpen(pid, MonitorOpenBound, out _monitorWhyNot);
+        if (_monitor is not null) return;
+        _sink.OnAnomaly(new EngineAnomaly(
+            DateTimeOffset.UtcNow, AnomalyKind.MonitorNotRunning, "drhook-worker", "GcMonitor.TryOpen",
+            Observed: $"no session of GC events on process {pid}: {_monitorWhyNot}",
+            Expected: "a session open before the target's first collection under the debugger"));
+    }
+
+    private string DescribeMonitor() => _monitor is not null ? $"running: {GcMonitor.Events}" : $"not running: {_monitorWhyNot}";
+
+    // The collections since the previous reply (ADR-019). No collection is reported as zeros; a monitor that does not run is
+    // said, so that the two cannot be taken for each other. The generations count as GC.CollectionCount does.
+    private JsonObject SummarizeCollections(bool atTheEnd)
+    {
+        if (_monitor is null) return new JsonObject { ["notMeasured"] = _monitorWhyNot ?? "no monitor" };
+        GcSummary gc = atTheEnd ? _monitor.SummarizeAtTheEnd(MonitorEndBound) : _monitor.Summarize(_stoppedAt);
+        if (_monitor.Ended is { } ended)
+        {
+            _sink.OnAnomaly(new EngineAnomaly(
+                DateTimeOffset.UtcNow, AnomalyKind.MonitorNotRunning, "drhook-gc-monitor", "GcMonitor.Read",
+                Observed: $"the target's GC events ended: {ended}",
+                Expected: "events until the session or the target ends"));
+            _monitorWhyNot = $"its events ended: {ended}";
+            _monitor.Dispose();
+            _monitor = null;
+            return new JsonObject { ["notMeasured"] = _monitorWhyNot };
+        }
+        JsonObject summary = new()
+        {
+            ["gen0"] = gc.Gen0,
+            ["gen1"] = gc.Gen1,
+            ["gen2"] = gc.Gen2,
+            ["pauseMs"] = Math.Round(gc.PauseMs, 1),
+            ["longestPauseMs"] = Math.Round(gc.LongestPauseMs, 1),
+        };
+        if (gc.HeapBytes is { } heap) summary["heapMB"] = Math.Round(heap / 1048576.0, 1);
+        if (gc.DelayedByDebugger > 0)
+            summary["waitedOnDebugger"] = new JsonObject { ["collections"] = gc.DelayedByDebugger, ["restarts"] = gc.Restarts };
+        return summary;
+    }
+
+    // For a reply that a wait ran out of time: a collection that waits on the debugger now is a likely reason (finding 129).
+    private string SayIfWaitingOnDebugger() => _monitor?.WaitingOnDebugger is { } wait
+        ? string.Create(CultureInfo.InvariantCulture, $" A garbage collection of the target's has been waiting on the debugger for {wait.TotalSeconds:F1} s: a thread that has just started holds it up, as under any .NET debugger (finding 129). It ends by itself.")
+        : "";
 
     private static JsonNode LocalValueToJson(LocalValue l)
     {
@@ -1719,6 +1796,11 @@ public sealed class EngineSteppingSession : IDisposable
             }
             _session = null;
         }
+        // After the debugger has let go: the runtime does not answer while it is held.
+        _monitor?.Dispose();
+        _monitor = null;
+        _monitorWhyNot = null;
+        _stoppedAt = null;
         _policySpecs.Clear(); // ids start again at 1 in the next session's engine
         _stepCount = 0;
         _targetPid = 0;
