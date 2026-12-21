@@ -1,0 +1,138 @@
+# ADR-019: A Monitor Beside Every Debug Session — a Standing EventPipe Session of GC Events, Summarized in Every Reply
+
+**Status:** Proposed — 2026-12-21. The direction is Martin's; how the session is opened, and what the replies carry, need
+the analysis below before anything is built.
+
+## The question
+
+Martin, 2026-12-21, after findings 129 and 130: "I see no issue with DrHook being both a capable debugger and a
+monitor, for an agent that ought to be easier to use, I suspect. More thorough runtime inspectability. Faster results
+due to more insights."
+
+Two reasons meet here:
+- **A stall that every debugger brings on.** A debugged target that starts a thread while it collects can stall for
+  seconds to tens of seconds. An EventPipe session of GC events beside the debugger keeps the stall away.
+- **What an agent cannot see between two stops.** Collections, their pauses, the heap's size. Today an agent has to
+  think to ask for them, and at a stop only a func-eval reads them (finding 128).
+
+## Context
+
+### What is established (findings 128 to 130, omega, runtime 10.0.16)
+
+- **The stall is the runtime's, under any debugger.**
+  - Every new thread's first managed code is a patch of the runtime's own debugger. Until the thread's event is sent,
+    the runtime counts the thread as stopped at an unsafe place.
+  - A collection that suspends the runtime meanwhile restarts it and tries again (`ThreadSuspend::SuspendEE`).
+  - On omega that took 4 to 47 s under DrHook in every run. Under Rider it was as long once Rider's Monitoring was off:
+    3 of 3, up to 36.8 s. With Monitoring on, Rider's runs did not stall: 0 of 5, longest beats 158 to 379 ms.
+  - On the six test runners (3 or 4 cores) it stalls at most 2 s
+    ([finding 129](../../../poc/drhook-engine/findings/129-gc-stall.md)).
+- **GC events keep it away; an open session does not.** Under DrHook
+  ([finding 130](../../../poc/drhook-engine/findings/130-eventpipe-session.md)):
+  - A session of `Microsoft-Windows-DotNETRuntime`, keyword GC (`0x1`), informational: 0 of 3 stalled, longest beats
+    146 to 976 ms.
+  - A session that was open and wrote no GC events stalled as no session did: 3 of 3, up to 23.1 s.
+  - Every collection still backed off, up to 9,068 restarts in one suspension. The events shorten the wait; they do
+    not remove it.
+  - Why they shorten it is not established.
+- **Its cost without a debugger** is about a millisecond a collection: beats of 3.4 ms against 2.2 ms.
+- **The same events show the debugger's own effect.** A restart between a suspension's begin and end is the GC waiting
+  on the debugger. In the traces each run's longest suspension was its longest beat.
+
+### What DrHook does today (verified 2026-12-21)
+
+- **No session runs during a debug session.** `drhook_snapshot` opens one, in drhook-mcp, for its capture only:
+  - the sample profiler, and the runtime's exception, GC and contention events, at informational;
+  - a rundown, and a trace bounded at 64 MiB (`StackInspector`).
+- **The replies' `metrics`** are what .NET's `Process` reads of the target, in the worker (`MeasureTarget`):
+  - working set, private bytes (none on macOS) and thread count, with their changes;
+  - no GC numbers (finding 128).
+- **A session cannot be opened while the debugger holds the target.** With the target at a breakpoint stop,
+  `dotnet-trace collect` waited for 5 s and more. It completed within 2 s of the continue, and the beats then did not
+  stall (longest 673 ms).
+- **The public diagnostics client** (`Microsoft.Diagnostics.NETCore.Client` 0.2) opens sessions by process id and can
+  `ResumeRuntime`. Its reversed server, which Rider's way of starting a target needs, is not public.
+
+### What Rider does (observed 2026-12-21)
+
+- **Monitoring "On Debug or Run" was the setting.** Its target was started with
+  `DOTNET_DiagnosticPorts=<a socket of Rider's>,connect,suspend`: the runtime connects to Rider at its start and waits
+  until Rider resumes it.
+- **With Monitoring "Never"** the variable was gone, and Rider's target stalled.
+- **What Rider asks for through the port is not observed.** That it includes GC events is a reading.
+
+## Decisions proposed
+
+1. **Every debug session has a monitor.** A launch and an attach alike get an EventPipe session of GC events
+   (`Microsoft-Windows-DotNETRuntime`, keyword `0x1`, informational):
+   - opened by the session's worker, beside its `DebugSession`;
+   - read on a thread of its own;
+   - ended with the debug session.
+
+   It is the debugger's, not an option: no flag turns it off (no behaviour flags).
+2. **It is open before the target can start threads.**
+   - For an attach, before the debugger attaches. The attach to a target starting threads failed today for want of a
+     synchronized stop.
+   - For a launch, at the runtime's start; which way is question 1.
+3. **Every reply summarizes, over a stated window** (since the previous reply):
+   - the collections, by generation;
+   - their pause time;
+   - the heap's size after the last one;
+   - the debugger's own effect: the suspensions that backed off, how often, and the longest.
+
+   Counts and lengths, never the events. These sit beside the `metrics` .NET's `Process` gives, and fill finding 128's
+   gap without a func-eval.
+4. **Every launch and attach reply says whether the monitor runs.** It names its providers when it does. When it could
+   not be opened, the reply gives the reason: the target's diagnostics disabled (`DOTNET_EnableDiagnostics=0`), or an
+   open that did not complete in its time. An open that fails is an anomaly, and the debug session goes on without the
+   monitor. Nothing is silent.
+5. **Its resources are bounded at introduction:** a small circular buffer in the target, events read and dropped by
+   the worker, and the open bounded in time.
+
+## Consequences
+
+- The stall's tens of seconds become, on omega, hundreds of milliseconds at most in these runs. A collection while a
+  thread starts still waits on the debugger, and the replies would say how long.
+- The monitor changes the target's timing, about a millisecond a collection without a debugger. The replies say it
+  runs, so a measurement through DrHook is read with it in mind.
+- It rests on an effect whose reason is not known. A runtime version could change it. Probe 130 is its guard, run on
+  omega and the runners at each runtime update.
+- A target with its diagnostics disabled gets no monitor and stalls as before; the replies say so.
+- drhook-mcp's `drhook_snapshot` opens a session of its own; the runtime allows several at once.
+
+## Questions
+
+1. **A launch: how the session is open before `main`.** Three ways, none tried under DrHook's launch:
+   - (a) `DOTNET_DefaultDiagnosticPortSuspend=1`: the runtime waits at its start on its own port, DrHook opens the
+     session and calls `ResumeRuntime`. How this wait meets dbgshim's start of a debugged process is not known.
+   - (b) A session from the environment (`DOTNET_EnableEventPipe`, `DOTNET_EventPipeConfig`, an output file), read by
+     the worker as it grows.
+   - (c) The open asked at the launch's hold. It completes as the target resumes, racing the target's first threads.
+2. **An attach: the session first.** Does the attach then succeed on a target that starts threads as it collects?
+3. **What the replies carry, and under which names.** In every reply, or in the step, continue, pause and locals
+   replies as `metrics` are today? Which window when the target ran watched between calls?
+4. **Which events beyond GC.** Only with a named consumer. Candidates: thread start and end (ADR-018's thread view),
+   lock contention, the thread pool. None is named yet.
+5. **Why the GC events shorten the back-off** (finding 130). Understood before relied on, or relied on with probe 130
+   as the guard?
+6. **Windows and Linux.** The session goes over a named pipe or a socket, as `drhook_snapshot`'s does. Each is to be
+   verified under a debugger, and finding 130 on the runners (run 50810823834) says whether the effect holds there.
+
+## Analysis before Accepted
+
+- A probe of each way in question 1, under DrHook's launch: is the session open before a thread started first thing
+  in `main`, and does that thread's collection stall?
+- A probe of question 2: an attach, the session first, to a target starting threads as it collects.
+- The summary of question 3 compared with the target's own `GC.CollectionCount` and `GC.GetTotalMemory` over the same
+  window.
+- Probe 130 on the six runners, dispatched 2026-12-21.
+
+## Related
+
+- [ADR-016](ADR-016-debugger-resilience-and-recovery.md): the worker per session. The monitor lives and ends with it,
+  and a lost monitor is an anomaly, not a lost session.
+- [ADR-018](ADR-018-debugging-a-multi-threaded-target.md): a thread view could use thread events from the same session.
+- [ADR-012](ADR-012-debug-state-surfaces.md): the views could show the GC summary.
+- Finding 128: the GC numbers not built at a stop. Sky and Martin's research note of 2026-12-15 asked that a debugger
+  tell its own effects from the target's behaviour; the back-off count in decision 3 does that.
+- Upstream: a dotnet/runtime issue about the back-off is Martin's call, apart from this ADR.
