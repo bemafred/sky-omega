@@ -1,7 +1,9 @@
-# Finding 130 — an EventPipe session of GC events keeps finding 129's stall away; an open session does not
+# Finding 130 — an EventPipe session of GC events shortens finding 129's stall; an open session does not
 
-**Status:** OBSERVED — on omega (macOS 27.0.1 arm64, .NET 10.0.16, 18 cores), 2026-12-21. Why the GC events end
-the back-off sooner is not established. What DrHook does about it is Martin's decision.
+**Status:** OBSERVED — on omega (macOS 27.0.1 arm64, .NET 10.0.16, 18 cores), 2026-12-21. Corrected the same day: this
+finding first said that the GC events keep the stall away, from the 3 runs below. In probe 131's 50 launches with such a
+session, 5 had a beat over 1 s, the longest 2.1 s ([finding 131](131-monitor-at-launch.md)). So they shorten the
+stall, on omega from tens of seconds to about 2 s at most; they do not end it. Why they shorten it is not established. What DrHook does about it is Martin's decision.
 
 ## The question
 
@@ -45,8 +47,8 @@ events cost no beat over 10 ms.
 
 A run stalled when a beat took over 1 s or beats were missing. The hypothesis held:
 
-- The session of GC events kept the stall away in every run, as the dotnet-trace session had (finding 129). It did not
-  take the wait away: every collection still backed off, 30 of 30 in each run. In each run the longest suspension the
+- With the session of GC events no beat of these 3 runs took over 1 s, as with the dotnet-trace session (finding 129).
+  Later runs had some, up to 2.1 s (finding 131). It did not take the wait away: every collection still backed off, 30 of 30 in each run. In each run the longest suspension the
   events show is the longest beat (334.0/334.7, 144.5/145.9, 974.7/975.7 ms). One run's longest beat was 976 ms, close
   to the line.
 - A session that was open and wrote no GC events stalled as no session did, 3 of 3.

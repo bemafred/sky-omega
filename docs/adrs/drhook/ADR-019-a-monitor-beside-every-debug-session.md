@@ -1,7 +1,7 @@
 # ADR-019: A Monitor Beside Every Debug Session — a Standing EventPipe Session of GC Events, Summarized in Every Reply
 
-**Status:** Proposed — 2026-12-21. The direction is Martin's; how the session is opened, and what the replies carry, need
-the analysis below before anything is built.
+**Status:** Proposed — 2026-12-21. The direction is Martin's. The probes of the same day answer how the session is opened,
+for a launch and for an attach; what the replies carry, and under which names, is still to be decided.
 
 ## The question
 
@@ -11,13 +11,14 @@ due to more insights."
 
 Two reasons meet here:
 - **A stall that every debugger brings on.** A debugged target that starts a thread while it collects can stall for
-  seconds to tens of seconds. An EventPipe session of GC events beside the debugger keeps the stall away.
+  seconds to tens of seconds. An EventPipe session of GC events beside the debugger shortens it to about 2 s at
+  most.
 - **What an agent cannot see between two stops.** Collections, their pauses, the heap's size. Today an agent has to
   think to ask for them, and at a stop only a func-eval reads them (finding 128).
 
 ## Context
 
-### What is established (findings 128 to 130, omega, runtime 10.0.16)
+### What is established (findings 128 to 132, omega, runtime 10.0.16)
 
 - **The stall is the runtime's, under any debugger.**
   - Every new thread's first managed code is a patch of the runtime's own debugger. Until the thread's event is sent,
@@ -27,11 +28,13 @@ Two reasons meet here:
     3 of 3, up to 36.8 s. With Monitoring on, Rider's runs did not stall: 0 of 5, longest beats 158 to 379 ms.
   - On the six test runners (3 or 4 cores) it stalls at most 2 s
     ([finding 129](../../../poc/drhook-engine/findings/129-gc-stall.md)).
-- **GC events keep it away; an open session does not.** Under DrHook
+- **GC events shorten it; an open session does not.** Under DrHook
   ([finding 130](../../../poc/drhook-engine/findings/130-eventpipe-session.md)):
   - A session of `Microsoft-Windows-DotNETRuntime`, keyword GC (`0x1`), informational: 0 of 3 stalled, longest beats
     146 to 976 ms.
   - A session that was open and wrote no GC events stalled as no session did: 3 of 3, up to 23.1 s.
+  - In 50 more launches with such a session 5 had a beat over 1 s, the longest 2.1 s
+    ([finding 131](../../../poc/drhook-engine/findings/131-monitor-at-launch.md)).
   - Every collection still backed off, up to 9,068 restarts in one suspension. The events shorten the wait; they do
     not remove it.
   - Why they shorten it is not established.
@@ -71,9 +74,13 @@ Two reasons meet here:
 
    It is the debugger's, not an option: no flag turns it off (no behaviour flags).
 2. **It is open before the target can start threads.**
-   - For an attach, before the debugger attaches. The attach to a target starting threads failed today for want of a
-     synchronized stop.
-   - For a launch, at the runtime's start; which way is question 1.
+   - For an attach, before the debugger attaches. With no session 2 of 5 attaches to a target starting threads failed on
+     omega for want of a synchronized stop; with the session first none of 5 did
+     ([finding 132](../../../poc/drhook-engine/findings/132-monitor-at-attach.md)).
+   - For a launch, while dbgshim's runtime-startup callback holds the target's runtime: its diagnostics server is up, and
+     neither a debugger nor managed code runs yet. In 20 of 20 launches on macOS, Linux and Windows the session was open
+     before the entry-module hold and saw the target's first collection (finding 131). The engine already holds that
+     callback on Windows, for its attach (finding 111); on macOS and Linux it would hold it too.
 3. **Every reply summarizes, over a stated window** (since the previous reply):
    - the collections, by generation;
    - their pause time;
@@ -91,8 +98,10 @@ Two reasons meet here:
 
 ## Consequences
 
-- The stall's tens of seconds become, on omega, hundreds of milliseconds at most in these runs. A collection while a
-  thread starts still waits on the debugger, and the replies would say how long.
+- The stall's tens of seconds become, on omega, about 2 s at most in the runs so far (findings 130 to 132), mostly
+  hundreds of milliseconds. A collection while a thread starts still waits on the debugger, and the replies would say
+  how long.
+- A launch takes the time of the open: 11 to 29 ms on omega, less on the 4-core machines.
 - The monitor changes the target's timing, about a millisecond a collection without a debugger. The replies say it
   runs, so a measurement through DrHook is read with it in mind.
 - It rests on an effect whose reason is not known. A runtime version could change it. Probe 130 is its guard, run on
@@ -102,14 +111,17 @@ Two reasons meet here:
 
 ## Questions
 
-1. **A launch: how the session is open before `main`.** Three ways, none tried under DrHook's launch:
-   - (a) `DOTNET_DefaultDiagnosticPortSuspend=1`: the runtime waits at its start on its own port, DrHook opens the
-     session and calls `ResumeRuntime`. How this wait meets dbgshim's start of a debugged process is not known.
-   - (b) A session from the environment (`DOTNET_EnableEventPipe`, `DOTNET_EventPipeConfig`, an output file), read by
-     the worker as it grows.
-   - (c) The open asked at the launch's hold. It completes as the target resumes, racing the target's first threads.
-2. **An attach: the session first.** Does the attach then succeed on a target that starts threads as it collects?
-3. **What the replies carry, and under which names.** In every reply, or in the step, continue, pause and locals
+1. **A launch: how the session is open before `main`.** Answered by probe 131: in dbgshim's startup callback (decision
+   2). The ways not taken:
+   - (a) `DOTNET_DefaultDiagnosticPortSuspend=1` works, but the target's own .NET children inherit it and never start,
+     unless DrHook clears it in the target first; and `Launch` has no pid yet when the runtime waits.
+   - (b) A session from the environment works, but every .NET process the target starts writes a trace of its own.
+   - (c) Asked at the hold, it missed the first collections in 8 of 10 launches on omega.
+   - (d) Asked as the launch returns, it is a race the hold won in 10 of 10 on omega.
+2. **An attach: the session first.** Answered by probe 132: yes (decision 2).
+3. **What the replies carry, and under which names.** The session can give what decision 3 lists: where it saw every
+   collection, its counts by generation and heap size equal the target's own, and its pause is within 5 ms over 30
+   collections (finding 131). Open: in every reply, or in the step, continue, pause and locals
    replies as `metrics` are today? Which window when the target ran watched between calls?
 4. **Which events beyond GC.** Only with a named consumer. Candidates: thread start and end (ADR-018's thread view),
    lock contention, the thread pool. None is named yet.
@@ -119,15 +131,15 @@ Two reasons meet here:
    opened it under a debugger on all six runners (run 50810823834). No case stalled there. Every runner's collections
    backed off under a debugger: 451 to 18,303 restarts in 3 runs. The GC events shortened the longest wait on Linux
    (97.5 to 10.9 ms on arm64), on Windows arm64 (63.3 to 2.4 ms) and on macOS arm64 (819.9 to 209.1 ms); not on macOS
-   x64 (318.5 to 340.4 ms). What remains is verifying the monitor in DrHook's own launch and attach on each.
+   x64 (318.5 to 340.4 ms). Probes 131 and 132 opened it at a launch and
+   before an attach on omega-ubuntu and omega-windows, both arm64. x64 remains, for the runners once it is built.
 
 ## Analysis before Accepted
 
-- A probe of each way in question 1, under DrHook's launch: is the session open before a thread started first thing
-  in `main`, and does that thread's collection stall?
-- A probe of question 2: an attach, the session first, to a target starting threads as it collects.
-- The summary of question 3 compared with the target's own `GC.CollectionCount` and `GC.GetTotalMemory` over the same
-  window.
+- A probe of each way in question 1, under DrHook's launch: done, probe 131 (finding 131).
+- A probe of question 2: done, probe 132 (finding 132).
+- The summary of question 3 compared with the target's own numbers: done for a whole run (finding 131). Over the window
+  between two replies it is not.
 - Probe 130 on the six runners: done (question 6). Under a debugger the back-off is on every platform. The GC events
   shortened it clearly on four runners. Windows x64 waited little either way, and on macOS x64 they did not shorten it.
 
@@ -140,5 +152,5 @@ Two reasons meet here:
 - Finding 128: the GC numbers not built at a stop. Sky and Martin's research note of 2026-12-15 asked that a debugger
   tell its own effects from the target's behaviour; the back-off count in decision 3 does that.
 - Upstream: filed 2026-12-21 as [dotnet/runtime#139676](https://github.com/dotnet/runtime/issues/139676), apart from
-  this ADR. A fix in the runtime would make the monitor's part in keeping the stall away unnecessary, though not its
+  this ADR. A fix in the runtime would make the monitor's part in shortening the stall unnecessary, though not its
   other reasons.

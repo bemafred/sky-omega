@@ -1,0 +1,16 @@
+platform: macOS 27.0.1 Arm64, .NET 10.0.16, 18 cores
+target: /Users/bemafred/Library/Application Support/dotnet/runfile/131-monitor-at-launch-target-f42bf0f02cf5bec3a7933b12542cb375bb91ac7e6454c43186d1ee994a426331/bin/debug/131-monitor-at-launch-target.dll, 30 beats; 3 runs a case
+no session, run 1: ended; launch returned at 534 ms, hold at 549 ms; first collection seen 0; 30 of 30 beats, the first 0.5 ms, the longest 13249.0 ms, 3 over 1 s; 0 suspensions backed off, 0 restarts; session gen0/1/2 0/0/0, pause 0.0 ms, heap 0; own 30/4/3, pause 21523.3 ms, heap 121787032; child ended in 42 ms, exit 0; 23137 ms
+no session, run 2: ended; launch returned at 542 ms, hold at 562 ms; first collection seen 0; 30 of 30 beats, the first 376.1 ms, the longest 11060.0 ms, 5 over 1 s; 0 suspensions backed off, 0 restarts; session gen0/1/2 0/0/0, pause 0.0 ms, heap 0; own 30/5/3, pause 31151.5 ms, heap 121713224; child ended in 79 ms, exit 0; 32838 ms
+no session, run 3: ended; launch returned at 550 ms, hold at 571 ms; first collection seen 0; 30 of 30 beats, the first 0.9 ms, the longest 18369.6 ms, 5 over 1 s; 0 suspensions backed off, 0 restarts; session gen0/1/2 0/0/0, pause 0.0 ms, heap 0; own 30/5/3, pause 51268.3 ms, heap 121713272; child ended in 38 ms, exit 0; 52945 ms
+
+no session: 3 of 3 runs stalled; the longest first beat 376.1 ms, the longest beat 18369.6 ms; open before the hold 0, saw collection 1 0, same counts as the target's own 0, the target's child ended 3, each of 3
+RESULT(0): every run completed
+platform: macOS 27.0.1 Arm64, .NET 10.0.16, 18 cores
+target: /Users/bemafred/Library/Application Support/dotnet/runfile/131-monitor-at-launch-target-f42bf0f02cf5bec3a7933b12542cb375bb91ac7e6454c43186d1ee994a426331/bin/debug/131-monitor-at-launch-target.dll, 5 beats; 3 runs a case
+port suspend, run 1: ended; launch returned at 642 ms, hold at 671 ms; requested at 85 ms, open at 97 ms, before the hold; first collection seen 1; 5 of 5 beats, the first 0.8 ms, the longest 598.6 ms, 0 over 1 s; 5 suspensions backed off, 19543 restarts; session gen0/1/2 5/2/1, pause 991.9 ms, heap 17132240; own 5/2/1, pause 991.8 ms, heap 17132240; child did not end within 10 s; killed; 12164 ms
+port suspend, run 2: ended; launch returned at 666 ms, hold at 705 ms; requested at 116 ms, open at 126 ms, before the hold; first collection seen 1; 5 of 5 beats, the first 1.2 ms, the longest 287.6 ms, 0 over 1 s; 5 suspensions backed off, 7083 restarts; session gen0/1/2 5/2/1, pause 380.4 ms, heap 17140504; own 5/2/1, pause 380.2 ms, heap 17140504; child did not end within 10 s; killed; 11578 ms
+port suspend, run 3: ended; launch returned at 669 ms, hold at 707 ms; requested at 121 ms, open at 135 ms, before the hold; first collection seen 1; 5 of 5 beats, the first 551.2 ms, the longest 551.2 ms, 0 over 1 s; 5 suspensions backed off, 13088 restarts; session gen0/1/2 5/2/1, pause 552.8 ms, heap 17132192; own 5/2/1, pause 552.7 ms, heap 17132192; child did not end within 10 s; killed; 11749 ms
+
+port suspend: 0 of 3 runs stalled; the longest first beat 551.2 ms, the longest beat 598.6 ms; open before the hold 3, saw collection 1 3, same counts as the target's own 3, the target's child ended 0, each of 3
+RESULT(0): every run completed

@@ -1,0 +1,65 @@
+diff --git a/src/DrHook.Engine/DebugSession.cs b/src/DrHook.Engine/DebugSession.cs
+index 654f80f..05e4a4b 100644
+--- a/src/DrHook.Engine/DebugSession.cs
++++ b/src/DrHook.Engine/DebugSession.cs
+@@ -436,6 +436,9 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
+     /// MCP rewrite. <paramref name="program"/> is typically the <c>dotnet</c> host with the target
+     /// DLL as an argument.</summary>
+     /// <exception cref="DebugEngineException">The launch failed or the runtime didn't initialize.</exception>
++    /// <summary>Probe 131 only: called with the target's pid while dbgshim's startup callback holds its runtime.</summary>
++    public static Action<int>? ProbeWhileRuntimeHeld;
++
+     /// <summary>Launch a .NET process under debug control via dbgshim's RegisterForRuntimeStartup
+     /// flow as an OWNED session. Substrate spawns the target, acquires its <see cref="Process"/>
+     /// handle, and kills the target before Dispose's substrate teardown. Use case: drhook_launch
+diff --git a/src/DrHook.Engine/Interop/DbgShim.cs b/src/DrHook.Engine/Interop/DbgShim.cs
+index a8f1da2..ec0744c 100644
+--- a/src/DrHook.Engine/Interop/DbgShim.cs
++++ b/src/DrHook.Engine/Interop/DbgShim.cs
+@@ -324,6 +324,7 @@ internal sealed unsafe class DbgShim : IDisposable
+ 
+             // The runtime is held in the callback: attach now, then let it go (finally).
+             pUnknown = ctx.PCordb;
++            DebugSession.ProbeWhileRuntimeHeld?.Invoke(spawned.ProcessId);
+             attachWhileHeld(ctx.PCordb, spawned.ProcessId, ended);
+             child = spawned;
+             targetExit = ended;
+@@ -406,7 +407,7 @@ internal sealed unsafe class DbgShim : IDisposable
+         // The child is held: its end is read from now on, before the debugger's PAL can reap it.
+         Task<TargetExit> ended = ProcessLifetime.ObserveEnd(childPid);
+ 
+-        var ctx = new StartupContext();
++        var ctx = new StartupContext { HoldUntilAttached = DebugSession.ProbeWhileRuntimeHeld is not null };
+         GCHandle handle = GCHandle.Alloc(ctx);
+         nint pContext = GCHandle.ToIntPtr(handle);
+         nint unregisterToken = 0;
+@@ -430,6 +431,7 @@ internal sealed unsafe class DbgShim : IDisposable
+             if (ctx.HResult < 0)
+                 throw FailedAfterSpawn("runtime startup", ctx.HResult, $"dbgshim's runtime-startup callback reported HRESULT 0x{ctx.HResult:X8}");
+ 
++            DebugSession.ProbeWhileRuntimeHeld?.Invoke(childPid);
+             pUnknown = ctx.PCordb;
+             stdoutFd = oFd;
+             stderrFd = eFd;
+@@ -437,9 +439,11 @@ internal sealed unsafe class DbgShim : IDisposable
+         }
+         finally
+         {
++            ctx.Attached.Set();
+             if (unregisterToken != 0) _unregisterForRuntimeStartup(unregisterToken);
+             handle.Free();
+             ctx.Signaled.Dispose();
++            ctx.Attached.Dispose();
+         }
+ 
+         // No debugger is attached and no session will own the child: end it if it still runs, read how it ended and
+93c93
+< string[] cases = ["no session", "after the launch", "at the hold", "port suspend", "port suspend, cleared", "environment"];
+---
+> string[] cases = ["no session", "after the launch", "at the hold", "port suspend", "port suspend, cleared", "environment", "startup callback"];
+214a215,219
+>         DebugSession.ProbeWhileRuntimeHeld = c != "startup callback" ? null : heldPid =>
+>         {
+>             try { Open(heldPid); }
+>             catch (Exception ex) { openError = $"{ex.GetType().Name}: {ex.Message}"; }
+>         };

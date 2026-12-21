@@ -1,0 +1,12 @@
+platform: Ubuntu 26.04.1 LTS Arm64, .NET 10.0.14, 4 cores
+target: /home/bemafred/.local/share/dotnet/runfile/132-monitor-at-attach-target-18524706b14847e86f28896ddcf1c46dd9f20cda588bd2a0feb8f3c792aa5726/bin/debug/132-monitor-at-attach-target.dll, 8 s of beats; breakpoint at line 23; 3 runs a case
+no session, run 1: reached its breakpoint; attach 39 ms, first stop at 5041 ms (a pause, asked after 5 s), breakpoint at 5064 ms, detach 262 ms; 293 beats, the longest before 1.2 ms, attached 68.9 ms, after 0.0 ms; the target ran to its own end
+no session, run 2: reached its breakpoint; attach 12 ms, first stop at 5013 ms (a pause, asked after 5 s), breakpoint at 5031 ms, detach 256 ms; 286 beats, the longest before 1.1 ms, attached 57.5 ms, after 0.0 ms; the target ran to its own end
+no session, run 3: reached its breakpoint; attach 10 ms, first stop at 5013 ms (a pause, asked after 5 s), breakpoint at 5017 ms, detach 257 ms; 292 beats, the longest before 1.2 ms, attached 50.8 ms, after 0.0 ms; the target ran to its own end
+session first, run 1: reached its breakpoint; attach 4 ms, first stop at 5005 ms (a pause, asked after 5 s), breakpoint at 5028 ms, detach 261 ms; 340 beats, the longest before 1.0 ms, attached 12.8 ms, after 0.0 ms; the target ran to its own end; session open in 38 ms, 104807 events
+session first, run 2: reached its breakpoint; attach 4 ms, first stop at 5004 ms (a pause, asked after 5 s), breakpoint at 5008 ms, detach 261 ms; 345 beats, the longest before 0.6 ms, attached 10.9 ms, after 0.0 ms; the target ran to its own end; session open in 14 ms, 122302 events
+session first, run 3: reached its breakpoint; attach 8 ms, first stop at 5008 ms (a pause, asked after 5 s), breakpoint at 5017 ms, detach 255 ms; 341 beats, the longest before 1.2 ms, attached 11.6 ms, after 0.0 ms; the target ran to its own end; session open in 37 ms, 76081 events
+
+no session: 3 of 3 attaches reached the breakpoint; 0 of 3 had a beat over 1 s while attached, the longest 68.9 ms; the slowest first stop 5041 ms; 3 of 3 targets ran to their own end
+session first: 3 of 3 attaches reached the breakpoint; 0 of 3 had a beat over 1 s while attached, the longest 12.8 ms; the slowest first stop 5008 ms; 3 of 3 targets ran to their own end
+RESULT(0): every run completed
