@@ -42,6 +42,27 @@ if (args is ["throw-unhandled"])
     throw new InvalidOperationException("drhook-integration-unhandled");   // UNHANDLED_HERE
 }
 
+// `work-once-attached <report>`: the AttachFirstStopTest mode for a target that waits for a debugger. It says in the report
+// that it waits, and the moment a debugger is attached it does its only work, and ends.
+if (args is ["work-once-attached", string waitingReport])
+{
+    File.WriteAllText(waitingReport, "waiting\n");
+    while (!System.Diagnostics.Debugger.IsAttached) Thread.Sleep(20);
+    File.AppendAllText(waitingReport, "worked\n");   // ONLY_WORK_HERE
+    return;
+}
+
+// `break-once-attached <report>`: the same with a Debugger.Break() of its own before the work, as a test host has that waits
+// for a debugger (VSTEST_HOST_DEBUG=1).
+if (args is ["break-once-attached", string breakingReport])
+{
+    File.WriteAllText(breakingReport, "waiting\n");
+    while (!System.Diagnostics.Debugger.IsAttached) Thread.Sleep(500);
+    System.Diagnostics.Debugger.Break();
+    File.AppendAllText(breakingReport, "worked\n");   // WORK_AFTER_BREAK_HERE
+    return;
+}
+
 // `collect`: the GcMonitorTest mode. Three collections, of generations 0, 1 and 2, before the first marker; none between
 // the markers; one of generation 0 after them, and the process ends.
 if (args is ["collect"])

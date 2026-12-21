@@ -1,0 +1,113 @@
+// What drhook_attach does before its breakpoint is set (finding 135). Until 2026-12-21 it waited 5 s for a stop of the
+// target's own before it asked for a pause, and the target ran on meanwhile with no breakpoint: one that waited for a
+// debugger and then worked once had its work missed in every attach.
+
+using System;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using SkyOmega.DrHook.Engine;
+using SkyOmega.DrHook.Worker;
+
+namespace DrHook.Engine.IntegrationTests;
+
+[TestClass]
+public sealed class AttachFirstStopTest
+{
+    [TestMethod]
+    public async Task WorkDoneOnce_AsSoonAsADebuggerIsAttached_IsStoppedAt()
+    {
+        string targetDll = IntegrationTargetPaths.SnapshotTargetDll();
+        string source = IntegrationTargetPaths.SnapshotTargetSource();
+        int marker = Array.FindIndex(File.ReadAllLines(source), l => l.Contains("// ONLY_WORK_HERE", StringComparison.Ordinal)) + 1;
+        string report = Path.Combine(Path.GetTempPath(), $"drhook-attach-{Guid.NewGuid():N}.txt");
+
+        // Not this host's child on Linux and macOS (finding 87): a shell starts it in the background, says its pid and ends.
+        int pid;
+        if (OperatingSystem.IsWindows())
+        {
+            var direct = new ProcessStartInfo(IntegrationTargetPaths.DotnetHost()) { UseShellExecute = false };
+            foreach (string a in new[] { "exec", targetDll, "work-once-attached", report }) direct.ArgumentList.Add(a);
+            using Process started = Process.Start(direct)!;
+            pid = started.Id;
+        }
+        else
+        {
+            var shell = new ProcessStartInfo("/bin/sh") { UseShellExecute = false, RedirectStandardOutput = true };
+            foreach (string a in new[] { "-c", "\"$0\" \"$@\" >/dev/null 2>&1 & echo $!", IntegrationTargetPaths.DotnetHost(), "exec", targetDll, "work-once-attached", report }) shell.ArgumentList.Add(a);
+            using Process started = Process.Start(shell)!;
+            pid = int.Parse(started.StandardOutput.ReadLine()!, CultureInfo.InvariantCulture);
+            started.WaitForExit();
+        }
+        using var session = new EngineSteppingSession(new CompositeEventSink());
+        try
+        {
+            Assert.IsTrue(SpinWait.SpinUntil(() => File.Exists(report) && new FileInfo(report).Length > 0, TimeSpan.FromSeconds(30)), "the target did not start within 30 s");
+
+            string attached = await session.AttachAsync(pid, source, marker, "stops at the target's only work", CancellationToken.None);
+
+            using JsonDocument doc = JsonDocument.Parse(attached);
+            Assert.AreEqual("attached", doc.RootElement.GetProperty("status").GetString(), $"attached: {attached}");
+            Assert.AreEqual("breakpoint", doc.RootElement.GetProperty("stoppedReason").GetString(), $"attached: {attached}");
+        }
+        finally
+        {
+            try { session.Dispose(); } catch { /* idempotent */ }
+            try { Process.GetProcessById(pid).Kill(entireProcessTree: true); } catch { /* already gone */ }
+            try { File.Delete(report); } catch (IOException) { }
+        }
+    }
+
+    [TestMethod]
+    public async Task ABreakOfTheTargetsOwn_BeforeTheBreakpoint_IsReported_AndAContinueReachesTheBreakpoint()
+    {
+        string targetDll = IntegrationTargetPaths.SnapshotTargetDll();
+        string source = IntegrationTargetPaths.SnapshotTargetSource();
+        int marker = Array.FindIndex(File.ReadAllLines(source), l => l.Contains("// WORK_AFTER_BREAK_HERE", StringComparison.Ordinal)) + 1;
+        string report = Path.Combine(Path.GetTempPath(), $"drhook-attach-{Guid.NewGuid():N}.txt");
+
+        // Not this host's child on Linux and macOS (finding 87): a shell starts it in the background, says its pid and ends.
+        int pid;
+        if (OperatingSystem.IsWindows())
+        {
+            var direct = new ProcessStartInfo(IntegrationTargetPaths.DotnetHost()) { UseShellExecute = false };
+            foreach (string a in new[] { "exec", targetDll, "break-once-attached", report }) direct.ArgumentList.Add(a);
+            using Process started = Process.Start(direct)!;
+            pid = started.Id;
+        }
+        else
+        {
+            var shell = new ProcessStartInfo("/bin/sh") { UseShellExecute = false, RedirectStandardOutput = true };
+            foreach (string a in new[] { "-c", "\"$0\" \"$@\" >/dev/null 2>&1 & echo $!", IntegrationTargetPaths.DotnetHost(), "exec", targetDll, "break-once-attached", report }) shell.ArgumentList.Add(a);
+            using Process started = Process.Start(shell)!;
+            pid = int.Parse(started.StandardOutput.ReadLine()!, CultureInfo.InvariantCulture);
+            started.WaitForExit();
+        }
+        using var session = new EngineSteppingSession(new CompositeEventSink());
+        try
+        {
+            Assert.IsTrue(SpinWait.SpinUntil(() => File.Exists(report) && new FileInfo(report).Length > 0, TimeSpan.FromSeconds(30)), "the target did not start within 30 s");
+
+            string attached = await session.AttachAsync(pid, source, marker, "stops first at the target's own Break", CancellationToken.None);
+
+            using JsonDocument first = JsonDocument.Parse(attached);
+            Assert.AreEqual("debuggerBreak", first.RootElement.GetProperty("stoppedReason").GetString(), $"attached: {attached}");
+            StringAssert.Contains(first.RootElement.GetProperty("prompt").GetString(), "drhook_continue", $"attached: {attached}");
+
+            string continued = await session.ContinueAsync("the work after the Break", true, CancellationToken.None);
+
+            using JsonDocument second = JsonDocument.Parse(continued);
+            Assert.AreEqual("breakpoint", second.RootElement.GetProperty("stoppedReason").GetString(), $"continued: {continued}");
+        }
+        finally
+        {
+            try { session.Dispose(); } catch { /* idempotent */ }
+            try { Process.GetProcessById(pid).Kill(entireProcessTree: true); } catch { /* already gone */ }
+            try { File.Delete(report); } catch (IOException) { }
+        }
+    }
+}

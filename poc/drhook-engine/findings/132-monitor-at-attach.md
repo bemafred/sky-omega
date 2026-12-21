@@ -42,10 +42,11 @@ stop 4 to 82 ms later where the target did not stall. `EngineSteppingSession.Att
 break on attach"; none of these did. So a `drhook_attach` to a running target takes 5 s more than it needs. Whether any
 target gives a stop of its own, and which, is to be observed before the wait is changed.
 
+Answered the same day by [finding 135](135-attach-first-stop.md): the wait is gone.
+
 ## Not known
 
 - The beats after a detach: the targets' time was up before it.
-- Which targets break on attach by themselves.
 
 ## Records
 

@@ -31,6 +31,12 @@ entry-module hold. The first launch without a stop ends the process, since a lat
   without it. The first run had looked otherwise, 3 against 0, and was read as a cause at first; it was too small.
 - **The rate is finding 125's:** 10 of 11,626 launches on the engine as built, about 1 in 1,200.
 - **A process's age is not needed.** The hangs came at launches 7 to 2,245 of their process.
+- **Ubuntu's own .NET build, not Microsoft's.** These runs were started over ssh with the `dotnet` on the PATH there, Ubuntu's
+  package (`/usr/lib/dotnet`, 10.0.14). Finding 125's ran on Microsoft's build. Launches hang on both. The two were not
+  compared.
+- **The suite's hang was finding 125's.** The target of the integration test that hung was still held two hours later:
+  no work done, its debugger thread idle, its transport thread waiting for a debugger to connect. Its dump is kept on
+  omega-ubuntu (`~/diag/finding134-hung-launch-4056139.dmp`, sha256 `61d56075…`), not yet read further.
 
 ## Attaching while the runtime is held
 

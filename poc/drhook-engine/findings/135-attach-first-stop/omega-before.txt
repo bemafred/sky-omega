@@ -1,0 +1,35 @@
+beats: macOS 27.0.1 Arm64, .NET 10.0.16, 18 cores; breakpoint at line 44; 5 runs
+beats, run 1: attach replied in 5578 ms; works before the attach 14, by the reply 236; stops: breakpoint; ran to its own end; anomalies: UnexpectedHResult: SocketException: Address already in use
+beats, run 2: attach replied in 5397 ms; works before the attach 13, by the reply 230; stops: breakpoint; ran to its own end; anomalies: none
+beats, run 3: attach replied in 5365 ms; works before the attach 14, by the reply 229; stops: breakpoint; ran to its own end; anomalies: none
+beats, run 4: attach replied in 5371 ms; works before the attach 15, by the reply 231; stops: breakpoint; ran to its own end; anomalies: none
+beats, run 5: attach replied in 5375 ms; works before the attach 15, by the reply 231; stops: breakpoint; ran to its own end; anomalies: none
+beats: 5 of 5 stopped at the work, 0 did not; the attach took 5365 to 5578 ms
+collects: macOS 27.0.1 Arm64, .NET 10.0.16, 18 cores; breakpoint at line 54; 5 runs
+collects, run 1: attach replied in 5377 ms; works before the attach 13, by the reply 98; stops: breakpoint; ran to its own end; anomalies: none
+collects, run 2: attach replied in 5413 ms; works before the attach 13, by the reply 95; stops: breakpoint; ran to its own end; anomalies: none
+collects, run 3: attach replied in 5417 ms; works before the attach 14, by the reply 104; stops: breakpoint; ran to its own end; anomalies: none
+collects, run 4: attach replied in 5501 ms; works before the attach 14, by the reply 115; stops: breakpoint; ran to its own end; anomalies: none
+collects, run 5: attach replied in 5387 ms; works before the attach 13, by the reply 91; stops: breakpoint; ran to its own end; anomalies: none
+collects: 5 of 5 stopped at the work, 0 did not; the attach took 5377 to 5501 ms
+idle: macOS 27.0.1 Arm64, .NET 10.0.16, 18 cores; breakpoint at line 44; 5 runs
+idle, run 1: attach replied in 7999 ms; works before the attach 0, by the reply 0; stops: breakpoint; ran to its own end; anomalies: UnexpectedHResult: SocketException: Address already in use
+idle, run 2: attach replied in 7980 ms; works before the attach 0, by the reply 0; stops: breakpoint; ran to its own end; anomalies: none
+idle, run 3: attach replied in 8003 ms; works before the attach 0, by the reply 0; stops: breakpoint; ran to its own end; anomalies: none
+idle, run 4: attach replied in 7995 ms; works before the attach 0, by the reply 0; stops: breakpoint; ran to its own end; anomalies: none
+idle, run 5: attach replied in 7976 ms; works before the attach 0, by the reply 0; stops: breakpoint; ran to its own end; anomalies: none
+idle: 5 of 5 stopped at the work, 0 did not; the attach took 7976 to 8003 ms
+holds: macOS 27.0.1 Arm64, .NET 10.0.16, 18 cores; breakpoint at line 44; 5 runs
+holds, run 1: attach replied in 1717 ms; works before the attach 0, by the reply 1; stops: processExited; not at the breakpoint, no detach; ran to its own end; anomalies: none
+holds, run 2: attach replied in 1506 ms; works before the attach 0, by the reply 1; stops: processExited; not at the breakpoint, no detach; ran to its own end; anomalies: none
+holds, run 3: attach replied in 1484 ms; works before the attach 0, by the reply 1; stops: processExited; not at the breakpoint, no detach; ran to its own end; anomalies: none
+holds, run 4: attach replied in 1479 ms; works before the attach 0, by the reply 1; stops: processExited; not at the breakpoint, no detach; ran to its own end; anomalies: none
+holds, run 5: attach replied in 1486 ms; works before the attach 0, by the reply 1; stops: processExited; not at the breakpoint, no detach; ran to its own end; anomalies: none
+holds: 0 of 5 stopped at the work, 5 did not; the attach took 1479 to 1717 ms
+holds-then-breaks: macOS 27.0.1 Arm64, .NET 10.0.16, 18 cores; breakpoint at line 44; 5 runs
+holds-then-breaks, run 1: attach replied in 1001 ms; works before the attach 0, by the reply 0; stops: breakpoint; ran to its own end; anomalies: none
+holds-then-breaks, run 2: attach replied in 1002 ms; works before the attach 0, by the reply 0; stops: breakpoint; ran to its own end; anomalies: none
+holds-then-breaks, run 3: attach replied in 983 ms; works before the attach 0, by the reply 0; stops: breakpoint; ran to its own end; anomalies: none
+holds-then-breaks, run 4: attach replied in 1001 ms; works before the attach 0, by the reply 0; stops: breakpoint; ran to its own end; anomalies: none
+holds-then-breaks, run 5: attach replied in 1006 ms; works before the attach 0, by the reply 0; stops: breakpoint; ran to its own end; anomalies: none
+holds-then-breaks: 5 of 5 stopped at the work, 0 did not; the attach took 983 to 1006 ms

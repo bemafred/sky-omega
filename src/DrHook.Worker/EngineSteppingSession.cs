@@ -390,17 +390,12 @@ public sealed class EngineSteppingSession : IDisposable
             TargetKnown?.Invoke(pid, _session.TargetStart, false);
             StartTransport(); // a view can now connect; it gets its first snapshot at the first stop below
             EmitHypothesis(hypothesis, HypothesisLens.Navigation); // the session's own hypothesis opens the braid
-            // Setup stop: most targets break on attach (the Debugger.IsAttached transition) and we drain it. But an
-            // IDLE target — e.g. a GUI app blocked in its native message pump between events — may never reach a
-            // managed safe-point on its own, so if the organic stop does not arrive, force synchronization with an
-            // async-break (Pause), which mscordbi delivers regardless of what the target is doing. Without this,
-            // drhook_attach to a quiescent GUI debuggee times out (surfaced dogfooding drhook_capture_visual, 2026-06-29).
-            StopInfo? setup = _session.WaitForStop(TimeSpan.FromSeconds(5));
-            if (setup is null)
-            {
-                _session.Pause();
-                setup = _session.WaitForStop(TimeSpan.FromSeconds(5));
-            }
+            // Halt the target at once, so it runs on with no breakpoint for as short a time as can be. Until 2026-12-21 this
+            // waited 5 s for a stop of the target's own first: every attach to a running target took 5 s, and one that waits
+            // for a debugger and then works once had its work missed (finding 135). An async-break also halts a target that
+            // is idle, as a GUI app in its native message pump (2026-06-29).
+            _session.Pause();
+            StopInfo? setup = _session.WaitForStop(TimeSpan.FromSeconds(10));
 
             // The target must be synchronized before ICorDebug inspection (SetBreakpointAtLine ->
             // EnumerateAppDomains). If the attached process exited or never broke within the window,
@@ -421,9 +416,14 @@ public sealed class EngineSteppingSession : IDisposable
             int id = TrackSourceBreakpoint(sourceFile, line);
             if (id == 0) return Task.FromResult(Error($"Could not set breakpoint at {sourceFile}:{line}."));
 
-            _lastStop = null; // released — no current stop until the next one arrives
-            _session.Resume();
-            StopInfo? stop = WaitForStopShowingRunning(TimeSpan.FromMinutes(2), ct);
+            // A stop of the target's own that came before the pause, such as its Debugger.Break(), is the attach's stop.
+            StopInfo? stop = setup;
+            if (setup.Reason == StopReason.Pause)
+            {
+                _lastStop = null; // released — no current stop until the next one arrives
+                _session.Resume();
+                stop = WaitForStopShowingRunning(TimeSpan.FromMinutes(2), ct);
+            }
             if (stop is null)
             {
                 _watching = true;
@@ -451,7 +451,9 @@ public sealed class EngineSteppingSession : IDisposable
                 ["currentState"] = BuildCurrentState(),
                 ["metrics"] = MeasureTarget(),
                 ["monitor"] = DescribeMonitor(),
-                ["prompt"] = $"Attached and stopped at breakpoint. Compare state with hypothesis: \"{hypothesis}\""
+                ["prompt"] = stop.Reason == StopReason.Breakpoint
+                    ? $"Attached and stopped at breakpoint. Compare state with hypothesis: \"{hypothesis}\""
+                    : $"Attached, and stopped ({MapStopReason(stop)}) before the breakpoint at {sourceFile}:{line}, which is set: drhook_continue runs on towards it. Compare state with hypothesis: \"{hypothesis}\""
             };
             return Task.FromResult(Render(result));
         }
@@ -548,7 +550,9 @@ public sealed class EngineSteppingSession : IDisposable
                 ["currentState"] = BuildCurrentState(),
                 ["metrics"] = MeasureTarget(),
                 ["monitor"] = DescribeMonitor(),
-                ["prompt"] = $"Launched and stopped at breakpoint. Compare state with hypothesis: \"{hypothesis}\""
+                ["prompt"] = stop.Reason == StopReason.Breakpoint
+                    ? $"Launched and stopped at breakpoint. Compare state with hypothesis: \"{hypothesis}\""
+                    : $"Launched, and stopped ({MapStopReason(stop)}) before the breakpoint at {sourceFile}:{line}, which is set: drhook_continue runs on towards it. Compare state with hypothesis: \"{hypothesis}\""
             };
             return Task.FromResult(Render(result));
         }

@@ -117,6 +117,8 @@ public sealed class DrHookTools
         "Attach to an ALREADY-RUNNING .NET process by PID (Borrowed session — the target survives when the session ends; " +
         "on Windows the detach can, rarely, close one handle of a target that is opening handles at that moment, see drhook_detach). " +
         "Sets an initial breakpoint and runs to it. The process halts at the breakpoint — use drhook_step_over to advance. " +
+        "A target that waits for a debugger, as a test host under VSTEST_HOST_DEBUG=1, can stop first at a Debugger.Break() of " +
+        "its own: stoppedReason is then debuggerBreak, and drhook_continue goes on to the breakpoint. " +
         "Prefer drhook_launch when you control process startup. Use drhook_processes to discover PIDs. " +
         "The reply's monitor field says whether the target's garbage collections are watched (metrics.gc). " +
         ASessionRunsInAWorker)]

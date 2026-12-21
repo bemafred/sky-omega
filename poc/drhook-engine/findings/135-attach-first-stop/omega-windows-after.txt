@@ -1,0 +1,49 @@
+beats: Microsoft Windows 10.0.26300 Arm64, .NET 10.0.16, 4 cores; breakpoint at line 54; 3 runs
+beats, run 1: attach replied in 422 ms; works before the attach 7, by the reply 10; stops: breakpoint; ran to its own end; anomalies: none
+beats, run 2: attach replied in 410 ms; works before the attach 9, by the reply 9; stops: breakpoint; ran to its own end; anomalies: none
+beats, run 3: attach replied in 376 ms; works before the attach 7, by the reply 8; stops: breakpoint; ran to its own end; anomalies: none
+beats: 3 of 3 stopped at the work, 0 did not; the attach took 376 to 422 ms
+idle: Microsoft Windows 10.0.26300 Arm64, .NET 10.0.16, 4 cores; breakpoint at line 54; 3 runs
+idle, run 1: attach replied in 7975 ms; works before the attach 0, by the reply 0; stops: breakpoint; ran to its own end; anomalies: none
+idle, run 2: attach replied in 7979 ms; works before the attach 0, by the reply 0; stops: breakpoint; ran to its own end; anomalies: none
+idle, run 3: attach replied in 8051 ms; works before the attach 0, by the reply 0; stops: breakpoint; ran to its own end; anomalies: none
+idle: 3 of 3 stopped at the work, 0 did not; the attach took 7975 to 8051 ms
+collects: Microsoft Windows 10.0.26300 Arm64, .NET 10.0.16, 4 cores; breakpoint at line 54; 3 runs
+collects, run 1: attach replied in 401 ms; works before the attach 8, by the reply 10; stops: breakpoint; ran to its own end; anomalies: none
+collects, run 2: attach replied in 361 ms; works before the attach 6, by the reply 7; stops: breakpoint; ran to its own end; anomalies: none
+collects, run 3: attach replied in 366 ms; works before the attach 6, by the reply 7; stops: breakpoint; ran to its own end; anomalies: none
+collects: 3 of 3 stopped at the work, 0 did not; the attach took 361 to 401 ms
+holds: Microsoft Windows 10.0.26300 Arm64, .NET 10.0.16, 4 cores; breakpoint at line 54; 15 runs
+holds, run 1: attach replied in 468 ms; works before the attach 0, by the reply 0; stops: breakpoint; ran to its own end; anomalies: none
+holds, run 2: attach replied in 453 ms; works before the attach 0, by the reply 0; stops: breakpoint; ran to its own end; anomalies: none
+holds, run 3: attach replied in 350 ms; works before the attach 0, by the reply 0; stops: breakpoint; ran to its own end; anomalies: none
+holds, run 4: attach replied in 453 ms; works before the attach 0, by the reply 0; stops: breakpoint; ran to its own end; anomalies: none
+holds, run 5: attach replied in 366 ms; works before the attach 0, by the reply 0; stops: breakpoint; ran to its own end; anomalies: none
+holds, run 6: attach replied in 474 ms; works before the attach 0, by the reply 0; stops: breakpoint; ran to its own end; anomalies: none
+holds, run 7: attach replied in 462 ms; works before the attach 0, by the reply 0; stops: breakpoint; ran to its own end; anomalies: none
+holds, run 8: attach replied in 478 ms; works before the attach 0, by the reply 0; stops: breakpoint; ran to its own end; anomalies: none
+holds, run 9: attach replied in 487 ms; works before the attach 0, by the reply 0; stops: breakpoint; ran to its own end; anomalies: none
+holds, run 10: attach replied in 510 ms; works before the attach 0, by the reply 0; stops: breakpoint; ran to its own end; anomalies: none
+holds, run 11: attach replied in 427 ms; works before the attach 0, by the reply 0; stops: breakpoint; ran to its own end; anomalies: none
+holds, run 12: attach replied in 386 ms; works before the attach 0, by the reply 0; stops: breakpoint; ran to its own end; anomalies: none
+holds, run 13: attach replied in 492 ms; works before the attach 0, by the reply 0; stops: breakpoint; ran to its own end; anomalies: none
+holds, run 14: attach replied in 519 ms; works before the attach 0, by the reply 0; stops: breakpoint; ran to its own end; anomalies: none
+holds, run 15: attach replied in 342 ms; works before the attach 0, by the reply 0; stops: breakpoint; ran to its own end; anomalies: none
+holds: 15 of 15 stopped at the work, 0 did not; the attach took 342 to 519 ms
+holds-then-breaks: Microsoft Windows 10.0.26300 Arm64, .NET 10.0.16, 4 cores; breakpoint at line 54; 15 runs
+holds-then-breaks, run 1: attach replied in 994 ms; works before the attach 0, by the reply 0; stops: debuggerBreak -> breakpoint; ran to its own end; anomalies: none
+holds-then-breaks, run 2: attach replied in 991 ms; works before the attach 0, by the reply 0; stops: debuggerBreak -> breakpoint; ran to its own end; anomalies: none
+holds-then-breaks, run 3: attach replied in 951 ms; works before the attach 0, by the reply 0; stops: debuggerBreak -> breakpoint; ran to its own end; anomalies: none
+holds-then-breaks, run 4: attach replied in 941 ms; works before the attach 0, by the reply 0; stops: debuggerBreak -> breakpoint; ran to its own end; anomalies: none
+holds-then-breaks, run 5: attach replied in 1038 ms; works before the attach 0, by the reply 0; stops: debuggerBreak -> breakpoint; ran to its own end; anomalies: none
+holds-then-breaks, run 6: attach replied in 1003 ms; works before the attach 0, by the reply 0; stops: debuggerBreak -> breakpoint; ran to its own end; anomalies: none
+holds-then-breaks, run 7: attach replied in 988 ms; works before the attach 0, by the reply 0; stops: debuggerBreak -> breakpoint; ran to its own end; anomalies: none
+holds-then-breaks, run 8: attach replied in 965 ms; works before the attach 0, by the reply 0; stops: debuggerBreak -> breakpoint; ran to its own end; anomalies: none
+holds-then-breaks, run 9: attach replied in 987 ms; works before the attach 0, by the reply 0; stops: debuggerBreak -> breakpoint; ran to its own end; anomalies: none
+holds-then-breaks, run 10: attach replied in 1008 ms; works before the attach 0, by the reply 0; stops: debuggerBreak -> breakpoint; ran to its own end; anomalies: none
+holds-then-breaks, run 11: attach replied in 992 ms; works before the attach 0, by the reply 0; stops: debuggerBreak -> breakpoint; ran to its own end; anomalies: none
+holds-then-breaks, run 12: attach replied in 982 ms; works before the attach 0, by the reply 0; stops: debuggerBreak -> breakpoint; ran to its own end; anomalies: none
+holds-then-breaks, run 13: attach replied in 1062 ms; works before the attach 0, by the reply 0; stops: debuggerBreak -> breakpoint; ran to its own end; anomalies: none
+holds-then-breaks, run 14: attach replied in 969 ms; works before the attach 0, by the reply 0; stops: debuggerBreak -> breakpoint; ran to its own end; anomalies: none
+holds-then-breaks, run 15: attach replied in 1032 ms; works before the attach 0, by the reply 0; stops: debuggerBreak -> breakpoint; ran to its own end; anomalies: none
+holds-then-breaks: 15 of 15 stopped at the work, 0 did not; the attach took 941 to 1062 ms
