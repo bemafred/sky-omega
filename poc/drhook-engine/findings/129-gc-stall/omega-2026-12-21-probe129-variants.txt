@@ -1,0 +1,273 @@
+Probe 129 (129-gc-stall-smoke.cs), case 'no spinner, new threads, no stops', on omega, runtime 10.0.16, 2026-12-21, with one
+thing changed per run set.
+
+=== As committed at 5135317e, 3 runs
+platform: macOS 27.0.1 Arm64, .NET 10.0.16, 18 cores
+target: /Users/bemafred/Library/Application Support/dotnet/runfile/129-gc-stall-target-86cf2958b6519860a488fa4fb9fbe498c03c7764bd6c2aa39902270824a9e74a/bin/debug/129-gc-stall-target.dll; breakpoint at 129-gc-stall-target.cs:38; 3 runs of 30 beats a case
+no spinner, new threads, no stops, run 1 (target on .NET 10.0.16): ended; 30 of 30 beats reported, the longest 19171.4 ms, 4 over 1 s; 42705 ms
+no spinner, new threads, no stops, run 2 (target on .NET 10.0.16): ended; 30 of 30 beats reported, the longest 7906.7 ms, 4 over 1 s; 17624 ms
+no spinner, new threads, no stops, run 3 (target on .NET 10.0.16): ended; 30 of 30 beats reported, the longest 20739.9 ms, 6 over 1 s; 58582 ms
+no spinner, new threads, no stops: 3 of 3 runs stalled (a beat over 1 s, or beats missing); the longest beat 20739.9 ms
+RESULT(0): every run completed
+
+=== The engine without the Just My Code marking: in a scratch clone at the same DrHook code, DebugSession's module-load
+    handler with 'session.MarkUserCode(pModule);' commented out, nothing else changed; 3 runs
+platform: macOS 27.0.1 Arm64, .NET 10.0.16, 18 cores
+target: /Users/bemafred/Library/Application Support/dotnet/runfile/129-gc-stall-target-5f3278b2798acf2464fd456c6a568fd26b2420f27f20bde6fbef2f415769f12f/bin/debug/129-gc-stall-target.dll; breakpoint at 129-gc-stall-target.cs:38; 3 runs of 30 beats a case
+no spinner, new threads, no stops, run 1 (target on .NET 10.0.16): ended; 30 of 30 beats reported, the longest 10166.7 ms, 3 over 1 s; 19849 ms
+no spinner, new threads, no stops, run 2 (target on .NET 10.0.16): ended; 30 of 30 beats reported, the longest 12696.9 ms, 4 over 1 s; 27877 ms
+no spinner, new threads, no stops, run 3 (target on .NET 10.0.16): ended; 30 of 30 beats reported, the longest 6877.5 ms, 4 over 1 s; 25031 ms
+no spinner, new threads, no stops: 3 of 3 runs stalled (a beat over 1 s, or beats missing); the longest beat 12696.9 ms
+RESULT(0): every run completed
+
+=== Run under 'taskpolicy -a' (the resource policies macOS gives applications), 3 runs
+platform: macOS 27.0.1 Arm64, .NET 10.0.16, 18 cores
+target: /Users/bemafred/Library/Application Support/dotnet/runfile/129-gc-stall-target-86cf2958b6519860a488fa4fb9fbe498c03c7764bd6c2aa39902270824a9e74a/bin/debug/129-gc-stall-target.dll; breakpoint at 129-gc-stall-target.cs:38; 3 runs of 30 beats a case
+no spinner, new threads, no stops, run 1 (target on .NET 10.0.16): ended; 30 of 30 beats reported, the longest 18895.8 ms, 5 over 1 s; 45438 ms
+no spinner, new threads, no stops, run 2 (target on .NET 10.0.16): ended; 30 of 30 beats reported, the longest 19063.1 ms, 5 over 1 s; 46891 ms
+no spinner, new threads, no stops, run 3 (target on .NET 10.0.16): ended; 30 of 30 beats reported, the longest 14354.2 ms, 3 over 1 s; 34052 ms
+no spinner, new threads, no stops: 3 of 3 runs stalled (a beat over 1 s, or beats missing); the longest beat 19063.1 ms
+RESULT(0): every run completed
+
+=== The engine timestamped, 1 run: in the scratch clone, CallbackPump.OnCallback writes 'T <ms> cb <name>' as mscordbi
+    delivers a callback, the pump writes 'T <ms> pump <name>' as it takes it, and the resume handler 'T <ms> continued'
+    after ICorDebugController::Continue returns. The probe's own lines first, then the timestamps.
+platform: macOS 27.0.1 Arm64, .NET 10.0.16, 18 cores
+target: /Users/bemafred/Library/Application Support/dotnet/runfile/129-gc-stall-target-5f3278b2798acf2464fd456c6a568fd26b2420f27f20bde6fbef2f415769f12f/bin/debug/129-gc-stall-target.dll; breakpoint at 129-gc-stall-target.cs:38; 1 runs of 30 beats a case
+no spinner, new threads, no stops, run 1 (target on .NET 10.0.16): ended; 30 of 30 beats reported, the longest 8096.2 ms, 4 over 1 s; 22117 ms
+no spinner, new threads, no stops: 1 of 1 runs stalled (a beat over 1 s, or beats missing); the longest beat 8096.2 ms
+RESULT(0): every run completed
+T 0.0 cb CreateProcess
+T 1.5 pump CreateProcess
+T 1.9 continued
+T 2.2 cb CreateAppDomain
+T 2.2 pump CreateAppDomain
+T 2.2 continued
+T 8.1 cb LoadAssembly
+T 8.1 pump LoadAssembly
+T 8.1 continued
+T 8.1 cb LoadModule
+T 8.2 pump LoadModule
+T 11.2 continued
+T 11.3 cb NameChange
+T 11.4 pump NameChange
+T 11.4 continued
+T 11.8 cb CreateThread
+T 11.8 pump CreateThread
+T 11.8 continued
+T 13.9 cb LoadAssembly
+T 13.9 pump LoadAssembly
+T 13.9 continued
+T 13.9 cb LoadModule
+T 13.9 pump LoadModule
+T 15.2 continued
+T 15.6 cb LoadAssembly
+T 15.6 pump LoadAssembly
+T 15.6 continued
+T 15.6 cb LoadModule
+T 15.7 pump LoadModule
+T 15.8 continued
+T 17.5 cb LoadAssembly
+T 17.5 pump LoadAssembly
+T 17.5 continued
+T 17.5 cb LoadModule
+T 17.5 pump LoadModule
+T 17.7 continued
+T 18.4 cb LoadAssembly
+T 18.4 pump LoadAssembly
+T 18.4 continued
+T 18.4 cb LoadModule
+T 18.5 pump LoadModule
+T 18.6 continued
+T 3254.0 cb CreateThread
+T 3254.1 pump CreateThread
+T 3254.1 continued
+T 3279.5 cb NameChange
+T 3279.5 pump NameChange
+T 3279.5 continued
+T 3279.8 cb CreateThread
+T 3279.8 pump CreateThread
+T 3279.9 continued
+T 7340.9 cb CreateThread
+T 7341.0 pump CreateThread
+T 7341.0 continued
+T 7366.3 cb NameChange
+T 7366.4 pump NameChange
+T 7366.4 continued
+T 8319.9 cb CreateThread
+T 8320.0 pump CreateThread
+T 8320.1 continued
+T 8320.4 cb ExitThread
+T 8320.5 pump ExitThread
+T 8320.5 continued
+T 8321.0 cb NameChange
+T 8321.0 pump NameChange
+T 8321.1 continued
+T 8345.8 cb CreateThread
+T 8345.9 pump CreateThread
+T 8345.9 continued
+T 8346.3 cb NameChange
+T 8346.3 pump NameChange
+T 8346.3 continued
+T 8368.9 cb CreateThread
+T 8369.0 pump CreateThread
+T 8369.0 continued
+T 8394.4 cb NameChange
+T 8394.4 pump NameChange
+T 8394.5 continued
+T 8501.6 cb CreateThread
+T 8501.6 pump CreateThread
+T 8501.6 continued
+T 8502.1 cb NameChange
+T 8502.1 pump NameChange
+T 8502.1 continued
+T 8784.5 cb CreateThread
+T 8784.6 pump CreateThread
+T 8784.6 continued
+T 8784.9 cb NameChange
+T 8785.0 pump NameChange
+T 8785.0 continued
+T 8810.7 cb CreateThread
+T 8810.7 pump CreateThread
+T 8810.7 continued
+T 8811.0 cb NameChange
+T 8811.0 pump NameChange
+T 8811.0 continued
+T 8836.7 cb CreateThread
+T 8836.7 pump CreateThread
+T 8836.7 continued
+T 8836.9 cb NameChange
+T 8837.0 pump NameChange
+T 8837.0 continued
+T 8862.7 cb CreateThread
+T 8862.8 pump CreateThread
+T 8862.8 continued
+T 8863.1 cb NameChange
+T 8863.2 pump NameChange
+T 8863.2 continued
+T 8888.8 cb CreateThread
+T 8888.8 pump CreateThread
+T 8888.8 continued
+T 8889.2 cb NameChange
+T 8889.2 pump NameChange
+T 8889.2 continued
+T 8911.5 cb CreateThread
+T 8911.5 pump CreateThread
+T 8911.5 continued
+T 8912.0 cb NameChange
+T 8912.0 pump NameChange
+T 8912.0 continued
+T 8937.7 cb CreateThread
+T 8937.7 pump CreateThread
+T 8937.8 continued
+T 8938.2 cb NameChange
+T 8938.2 pump NameChange
+T 8938.3 continued
+T 8964.2 cb CreateThread
+T 8964.2 pump CreateThread
+T 8964.2 continued
+T 8964.7 cb NameChange
+T 8964.7 pump NameChange
+T 8964.7 continued
+T 8991.0 cb CreateThread
+T 8991.0 pump CreateThread
+T 8991.0 continued
+T 8991.7 cb NameChange
+T 8991.7 pump NameChange
+T 8991.7 continued
+T 9019.0 cb CreateThread
+T 9019.1 pump CreateThread
+T 9019.2 continued
+T 9042.0 cb NameChange
+T 9042.1 pump NameChange
+T 9042.1 continued
+T 9068.1 cb CreateThread
+T 9068.2 pump CreateThread
+T 9068.3 continued
+T 9069.8 cb NameChange
+T 9069.8 pump NameChange
+T 9069.9 continued
+T 9095.7 cb CreateThread
+T 9095.8 pump CreateThread
+T 9095.8 continued
+T 9096.7 cb NameChange
+T 9096.8 pump NameChange
+T 9096.8 continued
+T 9119.8 cb CreateThread
+T 9119.9 pump CreateThread
+T 9120.0 continued
+T 9121.8 cb NameChange
+T 9121.8 pump NameChange
+T 9121.8 continued
+T 9145.9 cb CreateThread
+T 9145.9 pump CreateThread
+T 9146.0 continued
+T 9147.3 cb NameChange
+T 9147.3 pump NameChange
+T 9147.4 continued
+T 9174.5 cb CreateThread
+T 9174.6 pump CreateThread
+T 9174.7 continued
+T 9176.0 cb NameChange
+T 9176.1 pump NameChange
+T 9176.1 continued
+T 9199.6 cb CreateThread
+T 9199.7 pump CreateThread
+T 9199.7 continued
+T 9201.6 cb NameChange
+T 9201.7 pump NameChange
+T 9201.7 continued
+T 9227.6 cb CreateThread
+T 9227.6 pump CreateThread
+T 9227.7 continued
+T 9254.5 cb NameChange
+T 9254.6 pump NameChange
+T 9254.6 continued
+T 9281.1 cb CreateThread
+T 9281.2 pump CreateThread
+T 9281.2 continued
+T 9282.7 cb NameChange
+T 9282.7 pump NameChange
+T 9282.8 continued
+T 17374.7 cb CreateThread
+T 17374.7 pump CreateThread
+T 17374.7 continued
+T 17400.0 cb ExitThread
+T 17400.0 pump ExitThread
+T 17400.0 continued
+T 17400.2 cb NameChange
+T 17400.2 pump NameChange
+T 17400.2 continued
+T 17426.0 cb CreateThread
+T 17426.0 pump CreateThread
+T 17426.0 continued
+T 17426.6 cb NameChange
+T 17426.6 pump NameChange
+T 17426.6 continued
+T 17452.3 cb CreateThread
+T 17452.3 pump CreateThread
+T 17452.3 continued
+T 17452.8 cb NameChange
+T 17452.8 pump NameChange
+T 17452.8 continued
+T 17478.6 cb CreateThread
+T 17478.6 pump CreateThread
+T 17478.6 continued
+T 17479.2 cb NameChange
+T 17479.2 pump NameChange
+T 17479.2 continued
+T 17505.3 cb CreateThread
+T 17505.3 pump CreateThread
+T 17505.4 continued
+T 17506.1 cb NameChange
+T 17506.2 pump NameChange
+T 17506.2 continued
+T 21311.8 cb CreateThread
+T 21311.8 pump CreateThread
+T 21311.9 continued
+T 21337.5 cb NameChange
+T 21337.5 pump NameChange
+T 21337.5 continued
+T 21367.6 cb ExitProcess
+T 21367.7 pump ExitProcess
+T 21367.7 continued

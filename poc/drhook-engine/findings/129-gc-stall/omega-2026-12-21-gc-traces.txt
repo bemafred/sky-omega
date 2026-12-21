@@ -1,0 +1,6 @@
+== probe129-eventpipe-1.nettrace: 30 collections, 32 suspensions, 30 of them backed off, 13329 restarts inside them
+   longest: 413.6 ms, 5290 restarts; 181.7 ms, 2233 restarts; 177.9 ms, 1229 restarts; 152.8 ms, 1455 restarts; 102.7 ms, 1365 restarts
+== probe129-eventpipe-2.nettrace: 30 collections, 33 suspensions, 30 of them backed off, 4053 restarts inside them
+   longest: 289.8 ms, 2438 restarts; 128.6 ms, 829 restarts; 75.2 ms, 483 restarts; 29.5 ms, 224 restarts; 4.3 ms, 16 restarts
+== probe129-eventpipe-3.nettrace: 30 collections, 33 suspensions, 30 of them backed off, 14212 restarts inside them
+   longest: 500.2 ms, 6034 restarts; 288.9 ms, 3358 restarts; 256.1 ms, 2105 restarts; 184.4 ms, 1677 restarts; 80.3 ms, 389 restarts

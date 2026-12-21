@@ -1,0 +1,29 @@
+platform: macOS 27.0.1 Arm64, .NET 10.0.16, 18 cores
+target: /Users/bemafred/Library/Application Support/dotnet/runfile/129-gc-stall-target-86cf2958b6519860a488fa4fb9fbe498c03c7764bd6c2aa39902270824a9e74a/bin/debug/129-gc-stall-target.dll, none yes 30; 3 runs a case
+debugger, no session, run 1 (target on .NET 10.0.16): ended; 30 of 30 beats reported, the longest 22120.1 ms, 4 over 1 s; no session; 36151 ms
+debugger, no session, run 2 (target on .NET 10.0.16): did not end within 60 s; killed; 24 of 30 beats reported, the longest 47282.6 ms, 1 over 1 s; no session; 60822 ms
+debugger, no session, run 3 (target on .NET 10.0.16): ended; 30 of 30 beats reported, the longest 2260.3 ms, 1 over 1 s; no session; 3966 ms
+debugger, GC events, run 1 (target on .NET 10.0.16): ended; 30 of 30 beats reported, the longest 334.7 ms, 0 over 1 s; session: 14992 events, 30 collections, 30 of 33 suspensions backed off, 7210 restarts, the most in one 6169, the longest suspension 334.0 ms; 2506 ms
+debugger, GC events, run 2 (target on .NET 10.0.16): ended; 30 of 30 beats reported, the longest 145.9 ms, 0 over 1 s; session: 4184 events, 30 collections, 30 of 33 suspensions backed off, 1807 restarts, the most in one 1740, the longest suspension 144.5 ms; 2220 ms
+debugger, GC events, run 3 (target on .NET 10.0.16): ended; 30 of 30 beats reported, the longest 975.7 ms, 0 over 1 s; session: 25862 events, 30 collections, 30 of 33 suspensions backed off, 12645 restarts, the most in one 9068, the longest suspension 974.7 ms; 3253 ms
+  anomaly at 169746 ms: LateCallback OnCallback: InvalidOperationException after queue completed
+debugger, exception events only, run 1 (target on .NET 10.0.16): did not end within 60 s; killed; 13 of 30 beats reported, the longest 23112.6 ms, 3 over 1 s; session: 0 events, 0 collections, 0 of 0 suspensions backed off, 0 restarts, the most in one 0, the longest suspension 0.0 ms, read error FormatException: Read past end of stream.; 61029 ms
+debugger, exception events only, run 2 (target on .NET 10.0.16): ended; 30 of 30 beats reported, the longest 15566.1 ms, 2 over 1 s; session: 1 events, 0 collections, 0 of 0 suspensions backed off, 0 restarts, the most in one 0, the longest suspension 0.0 ms; 20723 ms
+debugger, exception events only, run 3 (target on .NET 10.0.16): ended; 30 of 30 beats reported, the longest 14099.2 ms, 1 over 1 s; session: 1 events, 0 collections, 0 of 0 suspensions backed off, 0 restarts, the most in one 0, the longest suspension 0.0 ms; 16720 ms
+debugger, event counters, run 1 (target on .NET 10.0.16): ended; 30 of 30 beats reported, the longest 8674.6 ms, 2 over 1 s; session: 1 events, 0 collections, 0 of 0 suspensions backed off, 0 restarts, the most in one 0, the longest suspension 0.0 ms; 16254 ms
+debugger, event counters, run 2 (target on .NET 10.0.16): did not end within 60 s; killed; 26 of 30 beats reported, the longest 12358.5 ms, 4 over 1 s; session: 0 events, 0 collections, 0 of 0 suspensions backed off, 0 restarts, the most in one 0, the longest suspension 0.0 ms, read error FormatException: Read past end of stream.; 61053 ms
+debugger, event counters, run 3 (target on .NET 10.0.16): ended; 30 of 30 beats reported, the longest 7139.4 ms, 3 over 1 s; session: 1 events, 0 collections, 0 of 0 suspensions backed off, 0 restarts, the most in one 0, the longest suspension 0.0 ms; 19683 ms
+no debugger, GC events, run 1 (target on .NET 10.0.16): ended, exit 0; 30 of 30 beats reported, the longest 3.4 ms, 0 over 1 s; session: 570 events, 30 collections, 0 of 33 suspensions backed off, 0 restarts, the most in one 0, the longest suspension 1.6 ms; 1171 ms
+no debugger, GC events, run 2 (target on .NET 10.0.16): ended, exit 0; 30 of 30 beats reported, the longest 3.3 ms, 0 over 1 s; session: 570 events, 30 collections, 0 of 33 suspensions backed off, 0 restarts, the most in one 0, the longest suspension 0.4 ms; 1169 ms
+no debugger, GC events, run 3 (target on .NET 10.0.16): ended, exit 0; 30 of 30 beats reported, the longest 3.4 ms, 0 over 1 s; session: 570 events, 30 collections, 0 of 33 suspensions backed off, 0 restarts, the most in one 0, the longest suspension 0.3 ms; 1161 ms
+no debugger, no session, run 1 (target on .NET 10.0.16): ended, exit 0; 30 of 30 beats reported, the longest 2.0 ms, 0 over 1 s; no session; 827 ms
+no debugger, no session, run 2 (target on .NET 10.0.16): ended, exit 0; 30 of 30 beats reported, the longest 2.0 ms, 0 over 1 s; no session; 831 ms
+no debugger, no session, run 3 (target on .NET 10.0.16): ended, exit 0; 30 of 30 beats reported, the longest 2.2 ms, 0 over 1 s; no session; 868 ms
+
+debugger, no session: 3 of 3 runs stalled (a beat over 1 s, or beats missing); the longest beat 47282.6 ms
+debugger, GC events: 0 of 3 runs stalled (a beat over 1 s, or beats missing); the longest beat 975.7 ms; 21662 back-off restarts seen
+debugger, exception events only: 3 of 3 runs stalled (a beat over 1 s, or beats missing); the longest beat 23112.6 ms
+debugger, event counters: 3 of 3 runs stalled (a beat over 1 s, or beats missing); the longest beat 12358.5 ms
+no debugger, GC events: 0 of 3 runs stalled (a beat over 1 s, or beats missing); the longest beat 3.4 ms; 0 back-off restarts seen
+no debugger, no session: 0 of 3 runs stalled (a beat over 1 s, or beats missing); the longest beat 2.2 ms
+RESULT(0): every run completed

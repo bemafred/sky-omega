@@ -55,6 +55,9 @@
 #                       beats stall. Eight cases (a thread spinning with no call, with a call, or none; a new thread each
 #                       beat or none; a breakpoint stop each beat, none, or no debugger), 3 runs of 30 beats each. On
 #                       omega every case with a new thread each beat stalled, 4 s to 41 s; none without one.
+#   130-eventpipe-session  Finding 130: whether an EventPipe session of GC events keeps finding 129's stall away. Six
+#                       cases (DrHook or no debugger; a session of GC events, of exception events only, of the event
+#                       counters, or none), 3 runs of 30 beats each. On omega only the GC events kept it away, 0 of 3.
 #   pause-flood-loop    Not a probe, Linux only: DrHook's integration test
 #                       AttachAndOwn_MtpTarget_PauseDuringStoppingFlood_PauseStopSurfaces, which hung in its session's
 #                       Dispose on the Linux x64 test runner (CI runs 45120151564 and 46346200592, 2 of about 29) and not
@@ -92,6 +95,7 @@ on:
           - 125-teardown-order-loop
           - 126-removed-breakpoint
           - 129-gc-stall
+          - 130-eventpipe-session
           - pause-flood-loop
 
 permissions:
@@ -105,7 +109,7 @@ jobs:
   probe:
     name: ${{ inputs.probe }} on ${{ matrix.platform }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: ${{ (inputs.probe == '100-crash-boundary' || inputs.probe == '106-worker-process') && 120 || (inputs.probe == '120-freeze' || inputs.probe == '123-dispose-in-the-flood' || inputs.probe == '124-exception-flood-pace' || inputs.probe == '125-teardown-order-loop' || inputs.probe == '129-gc-stall' || inputs.probe == 'pause-flood-loop') && 75 || 30 }}
+    timeout-minutes: ${{ (inputs.probe == '100-crash-boundary' || inputs.probe == '106-worker-process') && 120 || (inputs.probe == '120-freeze' || inputs.probe == '123-dispose-in-the-flood' || inputs.probe == '124-exception-flood-pace' || inputs.probe == '125-teardown-order-loop' || inputs.probe == '129-gc-stall' || inputs.probe == '130-eventpipe-session' || inputs.probe == 'pause-flood-loop') && 75 || 30 }}
     strategy:
       fail-fast: false
       matrix:
@@ -283,6 +287,14 @@ jobs:
         run: |
           set -o pipefail
           dotnet run --no-cache 129-gc-stall-smoke.cs 3 30 2>&1 | tee "probe-$PROBE-$FILE.txt"
+
+      - name: Probe 130, which part of an EventPipe session keeps finding 129's stall away
+        if: inputs.probe == '130-eventpipe-session'
+        working-directory: poc/drhook-engine
+        shell: bash
+        run: |
+          set -o pipefail
+          dotnet run --no-cache 130-eventpipe-session-smoke.cs 3 30 2>&1 | tee "probe-$PROBE-$FILE.txt"
 
       # Each run's test host has the suite's 120 s limit per test (testconfig.json); the outer 300 s bound is for a host
       # that does not end after it. A target left after a failed run is recorded, then ended, so the next run starts

@@ -1,0 +1,82 @@
+# Finding 130 — an EventPipe session of GC events keeps finding 129's stall away; an open session does not
+
+**Status:** OBSERVED — on omega (macOS 27.0.1 arm64, .NET 10.0.16, 18 cores), 2026-12-21. Why the GC events end
+the back-off sooner is not established. What DrHook does about it is Martin's decision.
+
+## The question
+
+Finding 129: a debugged target that starts a thread as it collects stalls on omega for seconds to tens of seconds,
+under DrHook and under Rider alike. Rider with its Monitoring on did not stall: it starts the target through a
+diagnostic port. Nor did DrHook with a `dotnet-trace` session of GC events opened before the beats. Is it the GC events
+that keep the stall away, or an open session? A mitigation in DrHook would have to be one or the other.
+
+## The probe
+
+`130-eventpipe-session-smoke.cs [runs] [beats] [case]`, with probe 129's target, "none yes 30" (a new thread each
+beat, no spinner). The target waits at a go-file before its first beat. Six cases:
+- Under DrHook (`DebugSession`, no breakpoint after the launch's hold):
+  - with no session;
+  - with a session of GC events (`Microsoft-Windows-DotNETRuntime`, keyword `0x1`, informational);
+  - with a session of exception events only (keyword `0x8000`; open, and writing nothing, as the target throws none);
+  - with the `System.Runtime` event counters once a second.
+- With no debugger:
+  - with the session of GC events;
+  - with none.
+
+The session is opened with DrHook's `DiagnosticsClient` before the go-file is made, and read on a thread of its own,
+which counts the runtime's GC events by id (1 GCStart, 9 GCSuspendEEBegin, 8 GCSuspendEEEnd, 7 GCRestartEEBegin). A
+restart between a suspension's begin and its end is the runtime backing off.
+
+Its hypothesis, written before the run: the GC events keep the stall away, not the open session. Each back-off writes
+events, so the retries slow enough for the new thread to get through. So the session of GC events gives no stall; the
+session of exception events and the counters stall as no session does. With no debugger no case stalls, and the GC
+events cost no beat over 10 ms.
+
+## Observed, 3 runs of 30 beats a case
+
+| Case | Runs that stalled | Longest beats | Back-off restarts |
+|---|---|---|---|
+| Debugger, no session | 3 of 3 | 22.1 s, 47.3 s (killed at 60 s, 24 beats), 2.3 s | — |
+| Debugger, GC events | 0 of 3 | 335, 146, 976 ms | 7,210, 1,807, 12,645; up to 9,068 in one suspension |
+| Debugger, exception events only | 3 of 3 | 23.1 s (killed at 60 s, 13 beats), 15.6 s, 14.1 s | — |
+| Debugger, event counters | 3 of 3 | 8.7 s, 12.4 s (killed at 60 s, 26 beats), 7.1 s | — |
+| No debugger, GC events | 0 of 3 | 3.4, 3.3, 3.4 ms | 0 |
+| No debugger, no session | 0 of 3 | 2.0, 2.0, 2.2 ms | — |
+
+A run stalled when a beat took over 1 s or beats were missing. The hypothesis held:
+
+- The session of GC events kept the stall away in every run, as the dotnet-trace session had (finding 129). It did not
+  take the wait away: every collection still backed off, 30 of 30 in each run. In each run the longest suspension the
+  events show is the longest beat (334.0/334.7, 144.5/145.9, 974.7/975.7 ms). One run's longest beat was 976 ms, close
+  to the line.
+- A session that was open and wrote no GC events stalled as no session did, 3 of 3.
+- The counters case is weaker than it looks. Its session delivered 1 event in about 16 s, not one a second, so it tested
+  an open session, as the exception case did, and not the counters.
+- Without a debugger nothing backed off, and the session of GC events cost about a millisecond a beat (3.4 ms against
+  2.2 ms).
+
+Two runs whose target was killed ended their session's stream mid-event (`FormatException: Read past end of stream`).
+One `LateCallback` anomaly came at the dispose of a session whose target had been killed, as in finding 129.
+
+## Why, as far as it is known
+
+Finding 129's reading of the runtime's source:
+- `ThreadSuspend::SuspendEE` restarts the runtime and tries again while a debugger is attached and a thread is counted
+  at an unsafe place.
+- A new thread at the runtime debugger's patch at its first managed code is counted there until its event is sent.
+
+The events show that loop: thousands of restarts within one suspension. With GC events enabled, each restart writes a
+GCRestartEEBegin and a GCRestartEEEnd. Not established: whether the time that takes is what lets the new thread through,
+or whether enabling the keyword changes the path in some other way. Both fit the numbers.
+
+## Not known
+
+- Why the GC events end the back-off sooner (above).
+- What Rider's Monitoring asks for through its diagnostic port. Its target's environment showed the port, and its runs
+  did not stall; that it asks for GC events is a reading, not an observation.
+- Whether the effect holds on the test runners, other machines and other runtime versions.
+- How the event counters behave when they do flow; here they did not.
+
+## Records
+
+`130-eventpipe-session/omega.txt`: the six cases, 3 runs each, with each run's session counts.

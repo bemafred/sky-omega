@@ -1,7 +1,9 @@
 # Finding 129 — a debugged target's GC stalls beside a thread that has just started
 
 **Status:** OPEN — measured on omega (macOS 27.0.1 arm64, .NET 10.0.9, 18 cores) and on the six test runners (.NET
-10.0.16, 3 or 4 cores), 2026-12-15. Another debugger (Rider) not tried yet.
+10.0.16, 3 or 4 cores), 2026-12-15. On 2026-12-21 Rider, the oracle, stalled as DrHook does once its Monitoring was off.
+An EventPipe session of GC events keeps the stall away, under both debuggers (finding 130). What DrHook does about it
+is Martin's decision.
 
 ## The question
 
@@ -99,13 +101,67 @@ runs between a restart and the next suspension. That fits stalls that end by cha
 as soon as `sample` suspended and resumed the target's threads. Every piece of it is the runtime's own debugger inside
 the target, which every .NET debugger uses; nothing in it is a call DrHook makes.
 
+## Rider, the oracle (2026-12-21)
+
+Probe 129's target, made into a project (record `rider-project/`): its beat loop byte-identical, run "none yes 30",
+Debug build, runtime 10.0.16, on omega. Martin ran it under Rider with no breakpoint; DrHook ran it through drhook-mcp:
+a launch, `drhook_break_clear`, `drhook_continue`.
+
+| Debugger | Runs that stalled | Longest beats |
+|---|---|---|
+| None | 0 of 1 | 2.1 ms |
+| Rider, Monitoring "On Debug or Run" (its setting until then) | 0 of 5 | 164, 248, 379, 158, 318 ms |
+| DrHook | 6 of 6 | 14.0, 12.9, 12.4, 9.1, 6.2, 33.9 s |
+| Rider, Monitoring "Never" | 3 of 3 | 1.5, 28.7, 36.8 s |
+
+At first Rider did not stall and DrHook did, so it looked as if DrHook did something Rider does not. The target wrote out
+what it could see of its debugger. Rider's runs had:
+- `DOTNET_DiagnosticPorts=…,connect,suspend`: Rider starts the target held at a diagnostic port;
+- `DOTNET_MODIFIABLE_ASSEMBLIES=debug`;
+- the apphost rather than `dotnet exec`;
+- about 240 methods compiled by the JIT, against DrHook's 55 to 90.
+
+Each was put to DrHook in turn, along with what else DrHook could be doing. One at a time, every one of these still
+stalled under DrHook (records `omega-2026-12-21-rider-and-drhook.txt` and `omega-2026-12-21-probe129-variants.txt`):
+
+- **Just My Code marking:** the engine with `MarkUserCode` removed, 3 of 3 (up to 12.7 s).
+- **How fast DrHook continues:** the engine timestamped. DrHook continues every callback within 0.1 ms. Each long gap
+  comes before the new thread's `CreateThread` reaches DrHook, so the wait is inside the target, before the event is
+  sent.
+- **The priority the target inherits:** the probe under `taskpolicy -a`, the resource policies macOS gives
+  applications, 3 of 3 (up to 19.1 s).
+- **The apphost** instead of `dotnet exec`: 21.1 s.
+- **`DOTNET_MODIFIABLE_ASSEMBLIES=debug`:** 11.3 s.
+- **An attach** instead of a launch: the target waited for a debugger, and DrHook attached. The third beat took 25.9 s.
+  The attach failed for want of a synchronized stop within 10 s, and once DrHook had detached every beat took about
+  1 ms.
+
+The JIT's compile time, 6.7 to 29.9 s in stalled runs, followed the stall. Under `DOTNET_MODIFIABLE_ASSEMBLIES=debug` it
+was 17 ms while the target still stalled, so it was a bystander.
+
+What remained was the diagnostic port. Rider's Monitoring pane, set to "Never", took it away, and Rider stalled. A
+session of GC events under DrHook (`dotnet-trace`, `Microsoft-Windows-DotNETRuntime:0x1:4`, opened before the beats)
+took the stall away: 0 of 3, longest beats 414, 290 and 501 ms; the same setup with no session, 2 of 2. Probe 130 then
+separated the session's events from its being open (finding 130).
+
+## The back-off in the traces
+
+Read by event id (`gc-trace-reader.cs`, record `omega-2026-12-21-gc-traces.txt`), the three `dotnet-trace` sessions
+show the loop the source reading describes. In each run every collection backed off, 30 of 30. Within each run's
+suspensions the runtime restarted 13,329, 4,053 and 14,212 times, up to 6,034 times in one. Each run's longest
+suspension is its longest beat: 413.6/414.3, 289.8/290.4, 500.2/500.7 ms. So a beat's length is the GC's
+suspension, spent restarting while the debugger's count of threads at unsafe places is raised. The traces themselves
+(about 0.5 MB each) are kept on omega in `~/diag/probe129-rider/traces/` until this finding closes.
+
 ## Not known
 
 - Which of omega's differences from the runners makes its stalls last seconds to tens of seconds: the 18 cores the
   operating system schedules on, or macOS 27. Not the runtime's version, nor the processor count the runtime sees.
-- Whether Rider, debugging the same target, sees the same stalls: the oracle for whether any debugger does.
+- Why a session of GC events ends the back-off sooner (finding 130), and what Rider's Monitoring asks for through
+  its diagnostic port.
 - Where in `DispatchPatchOrSingleStep` the new thread waits (offset +764 has no line here).
-- How often ordinary code meets it: a thread starting while a GC suspends the runtime, under a debugger.
+- How often ordinary code meets it: a thread starting while a GC suspends the runtime, under a debugger. Probe 128's
+  target, not built for it, met it.
 
 One anomaly in the seven-case run: `LateCallback` (`ObjectDisposedException after queue disposed`) at the dispose of a
 session whose stalled target the probe had killed.
@@ -121,3 +177,10 @@ session whose stalled target the probe had killed.
 - `omega-10.0.16-eight-cases.txt`: the eight cases on omega under .NET 10.0.16, 5 runs each.
 - `omega-10.0.16-processor-count-4.txt`: the case with no spinning thread, a new thread each beat and no stop, with
   `DOTNET_PROCESSOR_COUNT=4`, 5 runs; its target reports the runtime it ran on.
+- `rider-project/`: probe 129's target as the project Rider ran, with its `global.json`.
+- `omega-2026-12-21-rider-and-drhook.txt`: every run of that project on 2026-12-21, under no debugger, Rider (Monitoring
+  on and off) and DrHook (as is, and each variant), each report with its context.
+- `omega-2026-12-21-probe129-variants.txt`: probe 129's minimal case as committed, with the engine's Just My Code
+  marking removed, under `taskpolicy -a`, and with the engine timestamped (each callback's arrival, take and continue).
+- `gc-trace-reader.cs` and `omega-2026-12-21-gc-traces.txt`: the reader of the three `dotnet-trace` sessions, and what
+  it read.

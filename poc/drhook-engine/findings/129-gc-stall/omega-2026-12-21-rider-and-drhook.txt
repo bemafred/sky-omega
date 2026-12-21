@@ -1,0 +1,780 @@
+Probe 129's target as a project (rider-project/), its beat loop byte-identical to 129-gc-stall-target.cs; omega, macOS 27.0.1
+arm64, runtime 10.0.16, 2026-12-21. Each report: the runtime, then each beat's time. A context file, where one was written,
+comes from lines the project ran after its beats. Rider runs were Martin's (Debug, no breakpoint); DrHook runs were through
+drhook-mcp: a launch with a breakpoint before the beats, drhook_break_clear, drhook_continue.
+
+=== No debugger (dotnet run): probe129-context-nodebugger.txt, written 13:22:43
+runtime 10.0.16
+beat 1 0.7 ms
+beat 2 0.5 ms
+beat 3 0.5 ms
+beat 4 0.4 ms
+beat 5 0.5 ms
+beat 6 0.4 ms
+beat 7 0.5 ms
+beat 8 0.5 ms
+beat 9 0.5 ms
+beat 10 0.5 ms
+beat 11 0.6 ms
+beat 12 0.4 ms
+beat 13 0.5 ms
+beat 14 0.5 ms
+beat 15 0.5 ms
+beat 16 0.6 ms
+beat 17 0.6 ms
+beat 18 0.6 ms
+beat 19 0.8 ms
+beat 20 0.9 ms
+beat 21 1.3 ms
+beat 22 1.4 ms
+beat 23 1.7 ms
+beat 24 2.2 ms
+beat 25 1.7 ms
+beat 26 1.8 ms
+beat 27 1.4 ms
+beat 28 1.1 ms
+beat 29 0.9 ms
+beat 30 0.5 ms
+--- its context (written after the beats)
+env DOTNET_ROOT_ARM64=/usr/local/share/dotnet
+debugger attached False
+jit methods 49, IL bytes 5791, time 19.6 ms
+process /Users/bemafred/diag/probe129-rider/bin/Debug/net10.0/Probe129Rider; args /Users/bemafred/diag/probe129-rider/bin/Debug/net10.0/Probe129Rider.dll none yes 30 /tmp/probe129-context-nodebugger.txt
+
+=== Rider, Monitoring 'On Debug or Run': probe129-rider-20261221-130324.txt, written 13:03:25
+runtime 10.0.16
+beat 1 112.9 ms
+beat 2 1.5 ms
+beat 3 15.2 ms
+beat 4 80.2 ms
+beat 5 14.7 ms
+beat 6 1.2 ms
+beat 7 68.5 ms
+beat 8 1.3 ms
+beat 9 22.7 ms
+beat 10 1.3 ms
+beat 11 1.0 ms
+beat 12 1.3 ms
+beat 13 1.3 ms
+beat 14 1.3 ms
+beat 15 1.4 ms
+beat 16 1.1 ms
+beat 17 1.2 ms
+beat 18 1.1 ms
+beat 19 1.2 ms
+beat 20 1.2 ms
+beat 21 1.3 ms
+beat 22 1.3 ms
+beat 23 1.6 ms
+beat 24 1.7 ms
+beat 25 1.5 ms
+beat 26 1.3 ms
+beat 27 1.3 ms
+beat 28 35.0 ms
+beat 29 164.4 ms
+beat 30 1.3 ms
+
+=== Rider, Monitoring 'On Debug or Run': probe129-rider-20261221-130354.txt, written 13:03:56
+runtime 10.0.16
+beat 1 1.5 ms
+beat 2 165.1 ms
+beat 3 13.2 ms
+beat 4 91.3 ms
+beat 5 247.5 ms
+beat 6 1.6 ms
+beat 7 33.6 ms
+beat 8 61.3 ms
+beat 9 1.1 ms
+beat 10 1.3 ms
+beat 11 175.9 ms
+beat 12 1.5 ms
+beat 13 1.3 ms
+beat 14 64.4 ms
+beat 15 1.1 ms
+beat 16 1.1 ms
+beat 17 1.1 ms
+beat 18 22.1 ms
+beat 19 1.4 ms
+beat 20 1.2 ms
+beat 21 31.6 ms
+beat 22 1.5 ms
+beat 23 1.4 ms
+beat 24 1.5 ms
+beat 25 1.5 ms
+beat 26 1.8 ms
+beat 27 1.5 ms
+beat 28 2.1 ms
+beat 29 67.8 ms
+beat 30 180.1 ms
+
+=== Rider, Monitoring 'On Debug or Run': probe129-rider-20261221-130421.txt, written 13:04:22
+runtime 10.0.16
+beat 1 102.7 ms
+beat 2 1.6 ms
+beat 3 1.3 ms
+beat 4 1.2 ms
+beat 5 47.1 ms
+beat 6 379.1 ms
+beat 7 81.8 ms
+beat 8 161.8 ms
+beat 9 1.2 ms
+beat 10 93.8 ms
+beat 11 1.3 ms
+beat 12 1.2 ms
+beat 13 1.4 ms
+beat 14 1.4 ms
+beat 15 22.6 ms
+beat 16 1.2 ms
+beat 17 56.9 ms
+beat 18 1.2 ms
+beat 19 1.1 ms
+beat 20 8.7 ms
+beat 21 1.4 ms
+beat 22 1.2 ms
+beat 23 1.4 ms
+beat 24 1.6 ms
+beat 25 1.4 ms
+beat 26 1.4 ms
+beat 27 1.7 ms
+beat 28 1.7 ms
+beat 29 1.5 ms
+beat 30 1.7 ms
+
+=== Rider, Monitoring 'On Debug or Run': probe129-rider-20261221-132739.txt, written 13:27:40
+runtime 10.0.16
+beat 1 1.8 ms
+beat 2 58.9 ms
+beat 3 1.1 ms
+beat 4 158.4 ms
+beat 5 1.2 ms
+beat 6 37.4 ms
+beat 7 82.6 ms
+beat 8 1.1 ms
+beat 9 1.1 ms
+beat 10 139.6 ms
+beat 11 81.4 ms
+beat 12 1.2 ms
+beat 13 1.2 ms
+beat 14 1.8 ms
+beat 15 1.7 ms
+beat 16 38.6 ms
+beat 17 1.4 ms
+beat 18 1.3 ms
+beat 19 1.4 ms
+beat 20 1.3 ms
+beat 21 1.4 ms
+beat 22 33.8 ms
+beat 23 43.2 ms
+beat 24 1.3 ms
+beat 25 1.6 ms
+beat 26 2.0 ms
+beat 27 1.3 ms
+beat 28 1.4 ms
+beat 29 1.6 ms
+beat 30 45.8 ms
+--- its context (written after the beats)
+env DOTNET_DiagnosticPorts=/var/folders/hd/hcv1b7fj7xg507z17s4c9kyh0000gn/T/DPA-DiagPort-c4a0aec1-0f85-4133-aec4-263ba1869cff,connect,suspend
+env DOTNET_MODIFIABLE_ASSEMBLIES=debug
+env DOTNET_STARTUP_HOOKS=
+debugger attached True
+jit methods 239, IL bytes 19517, time 72.3 ms
+process /Users/bemafred/diag/probe129-rider/bin/Debug/net10.0/Probe129Rider; args /Users/bemafred/diag/probe129-rider/bin/Debug/net10.0/Probe129Rider.dll
+
+=== Rider, Monitoring 'On Debug or Run': probe129-rider-20261221-134642.txt, written 13:46:45
+runtime 10.0.16
+beat 1 1.3 ms
+beat 2 77.4 ms
+beat 3 1.4 ms
+beat 4 1.0 ms
+beat 5 36.2 ms
+beat 6 106.4 ms
+beat 7 95.9 ms
+beat 8 1.0 ms
+beat 9 1.0 ms
+beat 10 43.7 ms
+beat 11 1.3 ms
+beat 12 258.1 ms
+beat 13 1.6 ms
+beat 14 162.5 ms
+beat 15 1.2 ms
+beat 16 1.3 ms
+beat 17 1.2 ms
+beat 18 317.7 ms
+beat 19 1.5 ms
+beat 20 115.4 ms
+beat 21 42.0 ms
+beat 22 1.3 ms
+beat 23 93.0 ms
+beat 24 1.4 ms
+beat 25 1.8 ms
+beat 26 1.3 ms
+beat 27 1.3 ms
+beat 28 1.4 ms
+beat 29 1.5 ms
+beat 30 1.5 ms
+--- its context (written after the beats)
+env DOTNET_STARTUP_HOOKS=
+env DOTNET_DiagnosticPorts=/var/folders/hd/hcv1b7fj7xg507z17s4c9kyh0000gn/T/DPA-DiagPort-30a59a04-6c19-4c59-9b3a-bbba1feec00a,connect,suspend
+env DOTNET_MODIFIABLE_ASSEMBLIES=debug
+debugger attached True
+jit methods 241, IL bytes 19651, time 56.1 ms
+process /Users/bemafred/diag/probe129-rider/bin/Debug/net10.0/Probe129Rider; args /Users/bemafred/diag/probe129-rider/bin/Debug/net10.0/Probe129Rider.dll
+
+=== Rider, Monitoring 'Never': probe129-rider-20261221-134758.txt, written 13:48:03
+runtime 10.0.16
+beat 1 1.1 ms
+beat 2 1.5 ms
+beat 3 293.8 ms
+beat 4 1.3 ms
+beat 5 1.0 ms
+beat 6 1476.2 ms
+beat 7 1.3 ms
+beat 8 1.0 ms
+beat 9 1.1 ms
+beat 10 1.0 ms
+beat 11 1.1 ms
+beat 12 1.3 ms
+beat 13 859.2 ms
+beat 14 0.8 ms
+beat 15 1315.8 ms
+beat 16 1.0 ms
+beat 17 1.2 ms
+beat 18 1.2 ms
+beat 19 1.0 ms
+beat 20 1.4 ms
+beat 21 1.3 ms
+beat 22 1.4 ms
+beat 23 1.9 ms
+beat 24 1.7 ms
+beat 25 2.1 ms
+beat 26 2.9 ms
+beat 27 3.3 ms
+beat 28 3.8 ms
+beat 29 3.2 ms
+beat 30 591.6 ms
+--- its context (written after the beats)
+env DOTNET_MODIFIABLE_ASSEMBLIES=debug
+env DOTNET_STARTUP_HOOKS=
+debugger attached True
+jit methods 223, IL bytes 19178, time 865.3 ms
+process /Users/bemafred/diag/probe129-rider/bin/Debug/net10.0/Probe129Rider; args /Users/bemafred/diag/probe129-rider/bin/Debug/net10.0/Probe129Rider.dll
+
+=== Rider, Monitoring 'Never': probe129-rider-20261221-134926.txt, written 13:50:29
+runtime 10.0.16
+beat 1 1.6 ms
+beat 2 28728.6 ms
+beat 3 0.9 ms
+beat 4 1.0 ms
+beat 5 0.9 ms
+beat 6 1.3 ms
+beat 7 1.2 ms
+beat 8 1.3 ms
+beat 9 483.4 ms
+beat 10 1.0 ms
+beat 11 1.0 ms
+beat 12 1.1 ms
+beat 13 1.1 ms
+beat 14 1.2 ms
+beat 15 1.2 ms
+beat 16 12904.4 ms
+beat 17 4793.3 ms
+beat 18 1.8 ms
+beat 19 1.2 ms
+beat 20 3719.5 ms
+beat 21 1.1 ms
+beat 22 11517.5 ms
+beat 23 1.2 ms
+beat 24 1.3 ms
+beat 25 1.3 ms
+beat 26 1.4 ms
+beat 27 2.1 ms
+beat 28 1.5 ms
+beat 29 1.5 ms
+beat 30 1.7 ms
+--- its context (written after the beats)
+env DOTNET_STARTUP_HOOKS=
+env DOTNET_MODIFIABLE_ASSEMBLIES=debug
+debugger attached True
+jit methods 224, IL bytes 19215, time 543.4 ms
+process /Users/bemafred/diag/probe129-rider/bin/Debug/net10.0/Probe129Rider; args /Users/bemafred/diag/probe129-rider/bin/Debug/net10.0/Probe129Rider.dll
+
+=== Rider, Monitoring 'Never': probe129-rider-20261221-135052.txt, written 13:52:26
+runtime 10.0.16
+beat 1 1.1 ms
+beat 2 776.7 ms
+beat 3 0.9 ms
+beat 4 0.8 ms
+beat 5 1.5 ms
+beat 6 1.0 ms
+beat 7 9327.3 ms
+beat 8 1.4 ms
+beat 9 1422.8 ms
+beat 10 1.0 ms
+beat 11 1.4 ms
+beat 12 36833.5 ms
+beat 13 1.1 ms
+beat 14 1.4 ms
+beat 15 1.4 ms
+beat 16 1.0 ms
+beat 17 1.2 ms
+beat 18 1.1 ms
+beat 19 1.2 ms
+beat 20 4127.0 ms
+beat 21 1.1 ms
+beat 22 1.0 ms
+beat 23 1.7 ms
+beat 24 1.8 ms
+beat 25 19458.8 ms
+beat 26 1.2 ms
+beat 27 1.2 ms
+beat 28 1.9 ms
+beat 29 1.5 ms
+beat 30 21640.5 ms
+--- its context (written after the beats)
+env DOTNET_MODIFIABLE_ASSEMBLIES=debug
+env DOTNET_STARTUP_HOOKS=
+debugger attached True
+jit methods 229, IL bytes 19405, time 95.8 ms
+process /Users/bemafred/diag/probe129-rider/bin/Debug/net10.0/Probe129Rider; args /Users/bemafred/diag/probe129-rider/bin/Debug/net10.0/Probe129Rider.dll
+
+=== DrHook, dotnet exec: probe129-drhook-project-1.txt, written 13:08:15
+runtime 10.0.16
+beat 1 7252.7 ms
+beat 2 0.8 ms
+beat 3 0.7 ms
+beat 4 1.0 ms
+beat 5 1.1 ms
+beat 6 1.3 ms
+beat 7 13995.3 ms
+beat 8 0.9 ms
+beat 9 0.9 ms
+beat 10 1.0 ms
+beat 11 1.1 ms
+beat 12 1.1 ms
+beat 13 1.5 ms
+beat 14 2.4 ms
+beat 15 5416.2 ms
+beat 16 7876.4 ms
+beat 17 5579.1 ms
+beat 18 0.9 ms
+beat 19 1.1 ms
+beat 20 1.4 ms
+beat 21 1.4 ms
+beat 22 1.4 ms
+beat 23 1.4 ms
+beat 24 2.8 ms
+beat 25 516.1 ms
+beat 26 1.1 ms
+beat 27 100.4 ms
+beat 28 1.2 ms
+beat 29 1.5 ms
+beat 30 1.1 ms
+
+=== DrHook, dotnet exec: probe129-drhook-project-2.txt, written 13:08:52
+runtime 10.0.16
+beat 1 1.7 ms
+beat 2 0.9 ms
+beat 3 0.9 ms
+beat 4 0.8 ms
+beat 5 1.0 ms
+beat 6 457.8 ms
+beat 7 12925.5 ms
+beat 8 1.0 ms
+beat 9 0.8 ms
+beat 10 4542.0 ms
+beat 11 3150.0 ms
+beat 12 104.1 ms
+beat 13 0.9 ms
+beat 14 1.1 ms
+beat 15 1023.6 ms
+beat 16 1.2 ms
+beat 17 1.1 ms
+beat 18 1.1 ms
+beat 19 2381.3 ms
+beat 20 0.9 ms
+beat 21 1.0 ms
+beat 22 1.0 ms
+beat 23 2591.7 ms
+beat 24 1531.8 ms
+beat 25 0.9 ms
+beat 26 0.9 ms
+beat 27 1.0 ms
+beat 28 330.7 ms
+beat 29 1.2 ms
+beat 30 2.2 ms
+
+=== DrHook, dotnet exec: probe129-drhook-project-3.txt, written 13:09:15
+runtime 10.0.16
+beat 1 1.3 ms
+beat 2 1156.0 ms
+beat 3 0.7 ms
+beat 4 0.9 ms
+beat 5 0.8 ms
+beat 6 1.2 ms
+beat 7 1.1 ms
+beat 8 1.3 ms
+beat 9 2.7 ms
+beat 10 2.4 ms
+beat 11 2.6 ms
+beat 12 2.7 ms
+beat 13 3.4 ms
+beat 14 2833.4 ms
+beat 15 1.0 ms
+beat 16 1.1 ms
+beat 17 1.1 ms
+beat 18 1821.6 ms
+beat 19 1.0 ms
+beat 20 12413.3 ms
+beat 21 124.6 ms
+beat 22 1.1 ms
+beat 23 1.2 ms
+beat 24 1.2 ms
+beat 25 1.7 ms
+beat 26 1.4 ms
+beat 27 2.9 ms
+beat 28 3.3 ms
+beat 29 3.7 ms
+beat 30 3.5 ms
+
+=== DrHook, dotnet exec: probe129-context-drhook.txt, written 13:23:10
+runtime 10.0.16
+beat 1 1.7 ms
+beat 2 646.3 ms
+beat 3 1.1 ms
+beat 4 0.9 ms
+beat 5 147.5 ms
+beat 6 7.6 ms
+beat 7 143.1 ms
+beat 8 1.1 ms
+beat 9 1147.9 ms
+beat 10 1.0 ms
+beat 11 743.0 ms
+beat 12 1763.0 ms
+beat 13 1.0 ms
+beat 14 1927.4 ms
+beat 15 1.1 ms
+beat 16 0.9 ms
+beat 17 1.2 ms
+beat 18 1.3 ms
+beat 19 1.6 ms
+beat 20 1.6 ms
+beat 21 4145.1 ms
+beat 22 1.0 ms
+beat 23 1.3 ms
+beat 24 1.3 ms
+beat 25 1.4 ms
+beat 26 9114.4 ms
+beat 27 1.1 ms
+beat 28 2412.9 ms
+beat 29 1.2 ms
+beat 30 1.9 ms
+--- its context (written after the beats)
+env DOTNET_ROOT_ARM64=/usr/local/share/dotnet
+debugger attached True
+jit methods 90, IL bytes 11028, time 6751.4 ms
+process /usr/local/share/dotnet/dotnet; args /Users/bemafred/diag/probe129-rider/bin/Debug/net10.0/Probe129Rider.dll none yes 30 /tmp/probe129-context-drhook.txt
+
+=== DrHook, dotnet exec, beats released by a go-file (PROBE129_WAIT_FOR_FILE), no other session: probe129-drhook-noeventpipe-1.txt, written 13:33:51
+runtime 10.0.16
+beat 1 3.6 ms
+beat 2 2.5 ms
+beat 3 2.7 ms
+beat 4 2.7 ms
+beat 5 6237.9 ms
+beat 6 0.9 ms
+beat 7 0.9 ms
+beat 8 1.0 ms
+beat 9 1.1 ms
+beat 10 1.5 ms
+beat 11 2.0 ms
+beat 12 2.1 ms
+beat 13 2.6 ms
+beat 14 3.0 ms
+beat 15 3.0 ms
+beat 16 3.1 ms
+beat 17 2.9 ms
+beat 18 2.4 ms
+beat 19 3.7 ms
+beat 20 416.9 ms
+beat 21 0.8 ms
+beat 22 0.8 ms
+beat 23 1.0 ms
+beat 24 1.9 ms
+beat 25 1.8 ms
+beat 26 2.5 ms
+beat 27 912.7 ms
+beat 28 120.3 ms
+beat 29 0.9 ms
+beat 30 1.0 ms
+--- its context (written after the beats)
+env DOTNET_ROOT_ARM64=/usr/local/share/dotnet
+debugger attached True
+jit methods 114, IL bytes 15656, time 6870.2 ms
+process /usr/local/share/dotnet/dotnet; args /Users/bemafred/diag/probe129-rider/bin/Debug/net10.0/Probe129Rider.dll none yes 30 /tmp/probe129-drhook-noeventpipe-1.txt
+
+=== DrHook, dotnet exec, beats released by a go-file (PROBE129_WAIT_FOR_FILE), no other session: probe129-drhook-noeventpipe-2.txt, written 13:35:41
+runtime 10.0.16
+beat 1 2103.8 ms
+beat 2 0.8 ms
+beat 3 0.8 ms
+beat 4 1.0 ms
+beat 5 1.0 ms
+beat 6 1.4 ms
+beat 7 4269.4 ms
+beat 8 9940.3 ms
+beat 9 1.1 ms
+beat 10 0.8 ms
+beat 11 1.0 ms
+beat 12 1.2 ms
+beat 13 1.4 ms
+beat 14 2.2 ms
+beat 15 2.2 ms
+beat 16 1.6 ms
+beat 17 2.6 ms
+beat 18 361.6 ms
+beat 19 1.1 ms
+beat 20 0.8 ms
+beat 21 0.8 ms
+beat 22 1.1 ms
+beat 23 1.4 ms
+beat 24 1.4 ms
+beat 25 2.4 ms
+beat 26 33853.7 ms
+beat 27 0.9 ms
+beat 28 1.2 ms
+beat 29 28740.7 ms
+beat 30 1.2 ms
+--- its context (written after the beats)
+env DOTNET_ROOT_ARM64=/usr/local/share/dotnet
+debugger attached True
+jit methods 114, IL bytes 15656, time 4296.8 ms
+process /usr/local/share/dotnet/dotnet; args /Users/bemafred/diag/probe129-rider/bin/Debug/net10.0/Probe129Rider.dll none yes 30 /tmp/probe129-drhook-noeventpipe-2.txt
+
+=== DrHook, the apphost instead of dotnet exec: probe129-drhook-apphost-1.txt, written 13:29:24
+runtime 10.0.16
+beat 1 10851.0 ms
+beat 2 0.9 ms
+beat 3 1.1 ms
+beat 4 1.0 ms
+beat 5 1.5 ms
+beat 6 1.9 ms
+beat 7 2.1 ms
+beat 8 3.1 ms
+beat 9 2.9 ms
+beat 10 14616.3 ms
+beat 11 1.0 ms
+beat 12 0.9 ms
+beat 13 1.0 ms
+beat 14 1.2 ms
+beat 15 0.9 ms
+beat 16 0.9 ms
+beat 17 15307.3 ms
+beat 18 1.0 ms
+beat 19 0.9 ms
+beat 20 1.1 ms
+beat 21 1.4 ms
+beat 22 1.6 ms
+beat 23 2.7 ms
+beat 24 3.7 ms
+beat 25 3.2 ms
+beat 26 3.1 ms
+beat 27 3.0 ms
+beat 28 2.4 ms
+beat 29 3.1 ms
+beat 30 21136.6 ms
+--- its context (written after the beats)
+env DOTNET_ROOT_ARM64=/usr/local/share/dotnet
+debugger attached True
+jit methods 80, IL bytes 9904, time 29870.3 ms
+process /Users/bemafred/diag/probe129-rider/bin/Debug/net10.0/Probe129Rider; args /Users/bemafred/diag/probe129-rider/bin/Debug/net10.0/Probe129Rider.dll none yes 30 /tmp/probe129-drhook-apphost-1.txt
+
+=== DrHook, DOTNET_MODIFIABLE_ASSEMBLIES=debug: probe129-drhook-modifiable-1.txt, written 13:30:03
+runtime 10.0.16
+beat 1 1.5 ms
+beat 2 1.1 ms
+beat 3 1622.3 ms
+beat 4 0.8 ms
+beat 5 6520.1 ms
+beat 6 0.9 ms
+beat 7 1.1 ms
+beat 8 1.0 ms
+beat 9 5686.9 ms
+beat 10 0.9 ms
+beat 11 1.1 ms
+beat 12 1.0 ms
+beat 13 1.3 ms
+beat 14 1.6 ms
+beat 15 11254.3 ms
+beat 16 1.0 ms
+beat 17 0.9 ms
+beat 18 1.1 ms
+beat 19 45.8 ms
+beat 20 0.8 ms
+beat 21 1.0 ms
+beat 22 1.0 ms
+beat 23 1.3 ms
+beat 24 1.5 ms
+beat 25 1.7 ms
+beat 26 2.3 ms
+beat 27 2115.5 ms
+beat 28 1.0 ms
+beat 29 0.9 ms
+beat 30 0.9 ms
+--- its context (written after the beats)
+env DOTNET_ROOT_ARM64=/usr/local/share/dotnet
+env DOTNET_MODIFIABLE_ASSEMBLIES=debug
+debugger attached True
+jit methods 55, IL bytes 6357, time 17.3 ms
+process /usr/local/share/dotnet/dotnet; args /Users/bemafred/diag/probe129-rider/bin/Debug/net10.0/Probe129Rider.dll none yes 30 /tmp/probe129-drhook-modifiable-1.txt
+
+=== DrHook attached (drhook_attach) to the running target, which waited for a debugger (PROBE129_WAIT_FOR_DEBUGGER); the attach failed for want of a synchronized stop in 10 s, and DrHook detached: probe129-drhook-attach-1.txt, written 13:31:28
+runtime 10.0.16
+beat 1 1.1 ms
+beat 2 0.8 ms
+beat 3 25919.7 ms
+beat 4 0.6 ms
+beat 5 0.5 ms
+beat 6 0.5 ms
+beat 7 0.5 ms
+beat 8 0.5 ms
+beat 9 0.5 ms
+beat 10 0.5 ms
+beat 11 0.6 ms
+beat 12 0.6 ms
+beat 13 0.6 ms
+beat 14 0.7 ms
+beat 15 0.8 ms
+beat 16 0.9 ms
+beat 17 1.2 ms
+beat 18 1.4 ms
+beat 19 1.9 ms
+beat 20 1.4 ms
+beat 21 1.7 ms
+beat 22 1.4 ms
+beat 23 1.3 ms
+beat 24 2.0 ms
+beat 25 2.0 ms
+beat 26 2.1 ms
+beat 27 2.1 ms
+beat 28 1.9 ms
+beat 29 1.4 ms
+beat 30 1.9 ms
+--- its context (written after the beats)
+debugger attached False
+jit methods 90, IL bytes 10652, time 42.9 ms
+process /usr/local/share/dotnet/dotnet; args /Users/bemafred/diag/probe129-rider/bin/Debug/net10.0/Probe129Rider.dll none yes 30 /tmp/probe129-drhook-attach-1.txt
+
+=== DrHook, go-file, and a dotnet-trace session of Microsoft-Windows-DotNETRuntime:0x1:4 opened before the beats: probe129-drhook-eventpipe-1.txt, written 13:33:18
+runtime 10.0.16
+beat 1 3.7 ms
+beat 2 1.7 ms
+beat 3 1.8 ms
+beat 4 27.2 ms
+beat 5 62.8 ms
+beat 6 0.9 ms
+beat 7 0.9 ms
+beat 8 1.2 ms
+beat 9 103.4 ms
+beat 10 0.9 ms
+beat 11 0.9 ms
+beat 12 0.8 ms
+beat 13 414.3 ms
+beat 14 182.3 ms
+beat 15 1.0 ms
+beat 16 0.9 ms
+beat 17 0.9 ms
+beat 18 1.1 ms
+beat 19 64.5 ms
+beat 20 0.9 ms
+beat 21 1.0 ms
+beat 22 153.5 ms
+beat 23 1.0 ms
+beat 24 1.3 ms
+beat 25 1.4 ms
+beat 26 1.2 ms
+beat 27 2.0 ms
+beat 28 2.7 ms
+beat 29 179.1 ms
+beat 30 1.0 ms
+--- its context (written after the beats)
+env DOTNET_ROOT_ARM64=/usr/local/share/dotnet
+debugger attached True
+jit methods 155, IL bytes 19742, time 501.4 ms
+process /usr/local/share/dotnet/dotnet; args /Users/bemafred/diag/probe129-rider/bin/Debug/net10.0/Probe129Rider.dll none yes 30 /tmp/probe129-drhook-eventpipe-1.txt
+
+=== DrHook, go-file, and a dotnet-trace session of Microsoft-Windows-DotNETRuntime:0x1:4 opened before the beats: probe129-drhook-eventpipe-2.txt, written 13:34:08
+runtime 10.0.16
+beat 1 2.6 ms
+beat 2 2.9 ms
+beat 3 2.7 ms
+beat 4 2.1 ms
+beat 5 4.1 ms
+beat 6 2.7 ms
+beat 7 2.6 ms
+beat 8 2.9 ms
+beat 9 3.3 ms
+beat 10 2.5 ms
+beat 11 2.7 ms
+beat 12 3.5 ms
+beat 13 3.2 ms
+beat 14 3.2 ms
+beat 15 2.5 ms
+beat 16 1.9 ms
+beat 17 1.8 ms
+beat 18 5.5 ms
+beat 19 76.3 ms
+beat 20 1.1 ms
+beat 21 1.0 ms
+beat 22 1.4 ms
+beat 23 1.8 ms
+beat 24 2.1 ms
+beat 25 3.2 ms
+beat 26 129.9 ms
+beat 27 1.1 ms
+beat 28 1.1 ms
+beat 29 30.0 ms
+beat 30 290.4 ms
+--- its context (written after the beats)
+env DOTNET_ROOT_ARM64=/usr/local/share/dotnet
+debugger attached True
+jit methods 155, IL bytes 19742, time 175.0 ms
+process /usr/local/share/dotnet/dotnet; args /Users/bemafred/diag/probe129-rider/bin/Debug/net10.0/Probe129Rider.dll none yes 30 /tmp/probe129-drhook-eventpipe-2.txt
+
+=== DrHook, go-file, and a dotnet-trace session of Microsoft-Windows-DotNETRuntime:0x1:4 opened before the beats: probe129-drhook-eventpipe-3.txt, written 13:35:56
+runtime 10.0.16
+beat 1 3.3 ms
+beat 2 3.6 ms
+beat 3 3.1 ms
+beat 4 3.1 ms
+beat 5 3.1 ms
+beat 6 70.5 ms
+beat 7 1.1 ms
+beat 8 1.2 ms
+beat 9 1.3 ms
+beat 10 1.6 ms
+beat 11 2.7 ms
+beat 12 2.8 ms
+beat 13 3.4 ms
+beat 14 3.2 ms
+beat 15 290.0 ms
+beat 16 500.7 ms
+beat 17 1.0 ms
+beat 18 1.1 ms
+beat 19 1.0 ms
+beat 20 1.0 ms
+beat 21 1.1 ms
+beat 22 1.9 ms
+beat 23 2.6 ms
+beat 24 81.4 ms
+beat 25 185.0 ms
+beat 26 0.8 ms
+beat 27 1.0 ms
+beat 28 1.1 ms
+beat 29 1.2 ms
+beat 30 256.7 ms
+--- its context (written after the beats)
+env DOTNET_ROOT_ARM64=/usr/local/share/dotnet
+debugger attached True
+jit methods 155, IL bytes 19742, time 323.9 ms
+process /usr/local/share/dotnet/dotnet; args /Users/bemafred/diag/probe129-rider/bin/Debug/net10.0/Probe129Rider.dll none yes 30 /tmp/probe129-drhook-eventpipe-3.txt
+
