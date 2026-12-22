@@ -40,9 +40,12 @@ The native stack is always the same: `IL_Throw` → `SoftwareExceptionFrame::Ini
 ```bash
 curl -sSL https://dot.net/v1/dotnet-install.sh -o dotnet-install.sh
 bash dotnet-install.sh --channel 10.0 --install-dir "$HOME/.dotnet"
+bash dotnet-install.sh --channel 11.0 --install-dir "$HOME/.dotnet"
 ```
 
-The repo's `global.json` pins SDK 10.0.100 with `rollForward: latestMinor`, so any 10.0.x SDK works.
+The repo builds with the newest SDK installed and runs on .NET 10
+([ADR-011](../adrs/ADR-011-dotnet-11-sdk-builds-for-dotnet-10.md)), so a machine with SDK 11 needs both lines. SDK 10
+alone is enough, and is all that an x64 CPU older than `x86-64-v2` can run: leave out the second line there.
 
 ### 2. Point both `PATH` and `DOTNET_ROOT` at it
 

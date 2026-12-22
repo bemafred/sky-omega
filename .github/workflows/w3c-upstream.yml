@@ -25,10 +25,12 @@ jobs:
 
       # Microsoft's build of .NET: the distribution's package links the system libunwind and crashes
       # intermittently (docs/operations/runbook-linux-dotnet-runtime.md).
-      - name: Install .NET 10
+      - name: Install SDK 11 and .NET 10
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: |
+            10.0.x
+            11.0.x
 
       - name: Compare with upstream, and run the W3C suite against it
         run: tools/check-w3c-upstream.sh --run

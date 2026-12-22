@@ -134,10 +134,12 @@ jobs:
         with:
           submodules: ${{ (inputs.probe == '123-dispose-in-the-flood' && matrix.file == 'linux-x64' || inputs.probe == '125-teardown-order-loop' && runner.os == 'Linux') && 'recursive' || 'false' }}
 
-      - name: Install .NET 10
+      - name: Install SDK 11 and .NET 10
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: |
+            10.0.x
+            11.0.x
 
       - name: Probe
         if: >-

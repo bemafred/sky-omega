@@ -21,4 +21,10 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
+
+  <!-- A single-file app (dotnet run x.cs) is built for .NET 10 with every SDK, as the projects are (ADR-011). Its own
+       #:property TargetFramework still decides. -->
+  <PropertyGroup Condition="'$(FileBasedProgram)' == 'true'">
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
 </Project>

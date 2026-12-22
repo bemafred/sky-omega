@@ -2,7 +2,7 @@
 # The five machines in STATISTICS.md cover macOS arm64, Linux x64 and arm64, and Windows arm64;
 # these runners add Windows x64 and macOS x64, and a second Linux distribution version. Linux x64 runs with /tmp in
 # memory, as a personal Linux machine does.
-# A separate job checks that SkyOmega.sln lists every ADR in docs/adrs.
+# A separate job checks that SkyOmega.sln lists every ADR in docs/adrs, and two run with one .NET alone (ADR-011).
 name: Build and test
 
 on:
@@ -32,10 +32,12 @@ jobs:
       - name: Check out
         uses: actions/checkout@v4
 
-      - name: Install .NET 10
+      - name: Install SDK 11 and .NET 10
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: |
+            10.0.x
+            11.0.x
 
       - name: Check SkyOmega.sln against docs/adrs
         run: dotnet run tools/check-solution-adrs.cs
@@ -78,10 +80,13 @@ jobs:
 
       # Microsoft's build of .NET on every platform. On Linux the distribution's package links
       # the system libunwind and crashes intermittently (docs/operations/runbook-linux-dotnet-runtime.md).
-      - name: Install .NET 10
+      # global.json picks SDK 11, and the tests run on .NET 10 (ADR-011).
+      - name: Install SDK 11 and .NET 10
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: |
+            10.0.x
+            11.0.x
 
       - name: Show .NET
         run: dotnet --info
@@ -165,3 +170,45 @@ jobs:
           name: drhook-hang-${{ matrix.runner }}
           path: ${{ runner.temp }}/drhook-hang
           if-no-files-found: ignore
+
+  # The repository builds with SDK 10 and with SDK 11, for .NET 10 (ADR-011). The jobs above have both. Each of these has
+  # one alone, in a directory of its own, so no other .NET on the runner can take its place: .NET 10, as on a machine
+  # whose CPU is too old for .NET 11, and .NET 11, where a test can only run on the .NET 11 runtime.
+  one-dotnet:
+    name: Linux x64, .NET ${{ matrix.channel }} alone
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - channel: '10.0'
+            roll-forward: Minor
+          - channel: '11.0'
+            roll-forward: LatestMajor
+    env:
+      DOTNET_ROLL_FORWARD: ${{ matrix.roll-forward }}
+    steps:
+      - name: Check out, with the W3C test suites
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install .NET ${{ matrix.channel }} alone
+        run: |
+          curl -sSL --fail --retry 3 https://dot.net/v1/dotnet-install.sh -o "$RUNNER_TEMP/dotnet-install.sh"
+          bash "$RUNNER_TEMP/dotnet-install.sh" --channel "${{ matrix.channel }}" --install-dir "$RUNNER_TEMP/dotnet"
+          echo "DOTNET_ROOT=$RUNNER_TEMP/dotnet" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/dotnet" >> "$GITHUB_PATH"
+
+      - name: Show .NET
+        run: dotnet --info
+
+      - name: Build the solution
+        run: dotnet build SkyOmega.sln
+
+      - name: Test Mercury
+        run: |
+          for project in Mercury.Tests Mercury.Hosting.Tests Mercury.Mcp.Tests Mercury.Solid.Tests SkyOmega.Bcl.Tests; do
+            dotnet test --no-build --project "tests/$project"
+          done

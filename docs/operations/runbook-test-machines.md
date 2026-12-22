@@ -111,5 +111,8 @@ The fetch by hash needs all forty characters of it; a short hash is refused as a
   tests on omega that depend on timing can fail meanwhile.
 - **elite stays on .NET 10.** .NET 11 needs an x64 CPU of `x86-64-v2`, and elite's Athlon II X4 640 has no SSSE3, SSE4.1
   or SSE4.2: runtime 11.0.1 stopped there at once with "The current CPU is missing one or more of the following
-  instruction sets" (2026-12-22). Its SDK is .NET 11 itself, so elite also builds with SDK 10.
+  instruction sets" (2026-12-22). Its SDK is .NET 11 itself, so elite also builds with SDK 10, until C# 15 is allowed
+  ([ADR-011](../adrs/ADR-011-dotnet-11-sdk-builds-for-dotnet-10.md)).
+- **On the other machines SDK 11 goes beside the .NET 10 runtime,** and does not replace it: the tests and the tools run
+  on .NET 10.
 - **Linux machines.** Use Microsoft's .NET build ([Linux .NET runbook](runbook-linux-dotnet-runtime.md)).

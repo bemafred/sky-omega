@@ -19,6 +19,7 @@ Foundational decisions affecting the entire repository:
 | [ADR-008](ADR-008-workload-profiles-and-validation-attribution.md) | Workload Profiles and Validation Attribution | Completed |
 | [ADR-009](ADR-009-substrate-dependency-policy.md) | Substrate Dependency Policy — Four-Axis Admission Rule | Accepted |
 | [ADR-010](ADR-010-shared-semantic-environment.md) | The Shared Semantic Environment — Collective Knowledge and Autonomous Participants | Proposed |
+| [ADR-011](ADR-011-dotnet-11-sdk-builds-for-dotnet-10.md) | SDK 11 Builds for .NET 10 — One Repository, Two SDKs | Accepted |
 
 ## Substrate-Specific ADRs
 
