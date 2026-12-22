@@ -1,0 +1,18 @@
+probe 138: getter=Native ending=stop mode=launch
+[  0,16 s]   ANOMALY UnexpectedHResult DebugStateServer.Start: SocketException: Normalt till†ts bara en anv„ndare f”r varje socketadress (protokoll/n„tverkadress/port).
+[  0,82 s] launch: status=launched | stoppedReason=breakpoint | prompt=Launched and stopped at breakpoint. Compare state with hypothesis: "stops in Use" | topFrame=Program.<<Main>$>g__Use|0_0 @ 138-eval-timeout-target.cs:34
+[  0,86 s] conditional breakpoint: status=added | prompt=Breakpoint added at C:\Users\bemafred\diag\eval-timeout\poc\drhook-engine\138-eval-timeout-target.cs:34 (id=2, policy attached). Use drhook_continue to run to it.
+[ 11,04 s]   log: P138 halted (Stop hr=0x00000000) at 1 ms; the eval thread: 
+[ 11,55 s]   log: P138 abort hr=0x00000000 at 506 ms
+[ 11,55 s]   log: P138 continued (hr=0x00000000)
+[ 19,08 s]   log: P138 after the abort: nothing
+[ 19,08 s]   log: condition fault: member eval 'holder.Native' did not complete: TimedOut
+[ 19,38 s] continue: stoppedReason=conditionError | prompt=Continued to a stop. Compare state with hypothesis: "the condition is evaluated" | topFrame=(no frame)
+[ 22,48 s] 3 s later; heartbeat 1 -> 1, side 182 -> 215
+[ 22,48 s]   ANOMALY UnexpectedHResult Detach: HRESULT 0x80131C18
+[ 24,54 s]   ANOMALY TargetStuckAtDispose DebugSession.Dispose (exit request unanswered): target 320 was still running 2000ms after CTRL+BREAK, sent after the detach; left running, not killed (ADR-016 6.2)
+[ 24,54 s]   ANOMALY UnexpectedHResult Terminate: HRESULT 0x80131C15
+[ 28,59 s] stop: status=detachRefused | disposition=Owned: ICorDebug refused to detach (0x80131C18), so the target can be left halted where it was, and nothing resumes it. End it through the operating system, by its pid. | prompt=Session ended after 0 steps (the detach was refused; target 320 can be left halted). Did the observations confirm or challenge the hypothesis: "stops in Use"?
+[ 28,59 s] target 320 still alive at the end; killed
+done
+exit 

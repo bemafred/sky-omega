@@ -23,4 +23,4 @@ Intent and rationale: [ADR-004 — DrHook: Runtime Observation Substrate](../ADR
 | [ADR-017](ADR-017-debugging-a-process-tree.md)                   | Debugging a Process Tree — a Breakpoint in a Worker, from the Supervisor's Session | Accepted |
 | [ADR-018](ADR-018-debugging-a-multi-threaded-target.md)          | Debugging a Multi-Threaded Target — What a Stop Shows of Each Thread, Choosing One, and What a Step Does to the Others | Proposed |
 | [ADR-019](ADR-019-a-monitor-beside-every-debug-session.md)       | A Monitor Beside Every Debug Session — a Standing EventPipe Session of GC Events, Summarized in Every Reply | Accepted |
-| [ADR-020](ADR-020-an-evaluation-the-target-does-not-return-from.md) | An Evaluation the Target Does Not Return From — Report Where It Is Held, Abort What Can Be, End the Session Cleanly | Proposed |
+| [ADR-020](ADR-020-an-evaluation-the-target-does-not-return-from.md) | An Evaluation the Target Does Not Return From — Report Where It Is Held, Abort What Can Be, End the Session Cleanly | Accepted · decision 5 (attached) and 7 open again |

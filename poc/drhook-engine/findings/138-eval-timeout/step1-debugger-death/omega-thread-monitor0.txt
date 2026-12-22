@@ -1,0 +1,11 @@
+probe 138: getter=None ending=vanish mode=attach
+[  1.13 s]   ANOMALY MonitorNotRunning GcMonitor.TryOpen: no session of GC events on process 19791: its runtime has no diagnostics server to ask (DOTNET_EnableDiagnostics_IPC=0 turns it off): Unable to connect to Process 19791. Please verify that /var/folders/hd/hcv1b7fj7xg507z17s4c9kyh0000gn/T/ is writable by the current user. If the target process has environment variable TMPDIR set, please set TMPDIR to the same directory. Please also ensure that the target process has {TMPDIR}/dotnet-diagnostic-{pid}-{disambiguation_key}-socket shorter than 108 characters. Please see https://aka.ms/dotnet-diagnostics-port for more information.
+[  1.15 s]   ANOMALY UnexpectedHResult DebugStateServer.Start: SocketException: Address already in use
+[  1.19 s] attach: status=attached | stoppedReason=breakpoint | prompt=Attached and stopped at breakpoint. Compare state with hypothesis: "stops in Use" | topFrame=Program.<<Main>$>g__Use|0_0 @ 138-eval-timeout-target.cs:34
+[  1.20 s] continue, no breakpoint: status=running | prompt=Process resumed without waiting. Logpoints log, and the stops DrHook resumes by itself are resumed, while it runs. Use drhook_pause to interrupt or drhook_continue with waitForBreakpoint=true to block on a stop; a stop that comes first is held, and either reports it.
+[  4.20 s] 3 s later; heartbeat 18 -> 71, side 20 -> 78
+VANISH pid=19791 beat=/var/folders/hd/hcv1b7fj7xg507z17s4c9kyh0000gn/T/drhook-138-d6beceb10ca14b2391921226978131d8.txt
+exit 137
+after the debugger vanished: target 19791 state 'SN  ', side 78 -> 80 (runs), main beat 73
+8 s later: main beat 73, side 80, state 'SN  '
+SIGTERM: ended

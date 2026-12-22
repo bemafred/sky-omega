@@ -1,0 +1,9 @@
+probe 138: getter=None ending=vanish mode=attach
+[  1.47 s] attach: status=attached | stoppedReason=breakpoint | prompt=Attached and stopped at breakpoint. Compare state with hypothesis: "stops in Use" | topFrame=Program.<<Main>$>g__Use|0_0 @ 138-eval-timeout-target.cs:34
+[  1.47 s] continue, no breakpoint: status=running | prompt=Process resumed without waiting. Logpoints log, and the stops DrHook resumes by itself are resumed, while it runs. Use drhook_pause to interrupt or drhook_continue with waitForBreakpoint=true to block on a stop; a stop that comes first is held, and either reports it.
+[  4.48 s] 3 s later; heartbeat 19 -> 71, side 21 -> 78
+VANISH pid=19789 beat=/var/folders/hd/hcv1b7fj7xg507z17s4c9kyh0000gn/T/drhook-138-54303c06ae58458e8ce1cb6f140d1a7a.txt
+exit 137
+after the debugger vanished: target 19789 state 'SN  ', side 79 -> 82 (runs), main beat 74
+8 s later: main beat 74, side 82, state 'SN  '
+SIGTERM: ended

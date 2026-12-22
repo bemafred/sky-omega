@@ -1,7 +1,8 @@
 # ADR-020: An Evaluation the Target Does Not Return From — Report Where It Is Held, Abort What Can Be, End the Session Cleanly
 
-**Status:** Proposed — 2026-12-22. Martin: 1.11.0 waits for this ("Yes"), and "a debugging session is intended to find
-flaws gracefully".
+**Status:** Accepted — 2026-12-22, decisions 1 to 4 and 6. Proposed the same day; Martin: 1.11.0 waits for this
+("Yes"), and "a debugging session is intended to find flaws gracefully". Martin chose (c) for an attached target; step 1
+falsified its premise the same day, so decision 5's attached ending is open again, with decision 7, which step 1 found.
 
 ## The question
 
@@ -24,7 +25,7 @@ condition fault. Nothing waits for the abort to end. The timeout is handled in e
 (`RunToComplete`, with 11 callers) and seven copies of it inline, one of which (`TryEvalStaticCall`) does not abort at all.
 Since conditions came (ADR-010), every installed DrHook has done this.
 
-### What is established (probe 138, 2026-12-22; omega, omega-ubuntu, omega-windows; runtime 10.0.16)
+### What is established (probe 138 and its step 1, 2026-12-22; omega, omega-ubuntu, omega-windows; runtime 10.0.16)
 
 The target: getters that sleep for ever (`Sleeps`), wait for a lock another thread holds for ever (`Waits`), and spin
 (`Spins`).
@@ -47,11 +48,29 @@ The target: getters that sleep for ever (`Sleeps`), wait for a lock another thre
 - **A wait cannot be aborted.** For `Sleeps` and `Waits`, neither `Abort` nor `ICorDebugEval2::RudeAbort` ended the eval
   within 5 s each, on all three platforms. Both returned `S_OK`. The runtime's abort waits 0.5 s for the thread and counts
   its timeout as success (`Debugger::FuncEvalAbort`, release/10.0).
+- **A getter that returns after the timeout ends as aborted.** For `Late` (15 s) the abort waited until the sleep
+  returned; then the same three exception stops and `EvalComplete` came, with the thread back at the breakpoint, on all
+  three platforms.
+- **Whether an eval can be aborted is not known before trying.**
+  - A getter in native code (P/Invoke `sleep(3)`) was aborted within 10 ms on Linux and macOS, where the abort's signal
+    made the call return into managed code. On Windows (`Sleep`) it was not.
+  - A getter that spins inside a `finally` block was not aborted on any of the three: an abort waits for a `finally` to end.
+- **On Windows the frames of a thread waiting in native code are not read.** For `Late` and `Native` the eval thread's
+  stack came back empty. The engine's walk starts at the thread's active frame, and a thread whose newest frame is native
+  has none; on Linux and macOS the same walk gave `Thread.Sleep ← Holder.get_Late`.
+- **A stop of another thread during an eval is taken for the eval's failure.** While a condition's getter ran (1 s),
+  another thread hit its breakpoint. The reply was `conditionError` with the other thread's frame, and the eval was left
+  outstanding, so the next `drhook_stop` was refused its detach. On all three platforms.
 - **While such an eval is pending the target runs.** Its other threads go on.
-- **A debugger that ends without detaching** (its process killed):
-  - on Linux and macOS, a target that runs then runs on, and answers SIGTERM; one that is stopped stays halted;
-  - on Windows, the target dies with it, eval or not
-    ([finding 106](../../../poc/drhook-engine/findings/106-worker-process.md): the Win32 debugging API).
+- **A debugger that ends without detaching** (its process killed) preserves no target:
+  - On Linux and macOS a target that is stopped stays halted. One that runs is held at its next debugger event:
+    - a thread that started and ended held it at once, with no eval in it;
+    - with DrHook's GC monitor, its next GC held it too: the monitor's EventPipe thread ends when its stream breaks.
+    [Finding 106](../../../poc/drhook-engine/findings/106-worker-process.md) saw running targets held within seconds, and
+    read it so. Step 1's native sample of a held target shows it: a thread ending in `Debugger::DetachThread`, waiting for
+    the debugger that is gone, and every other thread waiting for it. Without such an event, a target ran on, and with
+    its debugger gone no debugger can take it over (finding 106).
+  - On Windows the target dies with its debugger, eval or not (finding 106: the Win32 debugging API).
 
 ## Decisions
 
@@ -80,24 +99,31 @@ The target: getters that sleep for ever (`Sleeps`), wait for a lock another thre
 5. **A session with a held eval ends without a crash, and says how it ended.**
    - **Launched (`drhook_stop`):** the target is killed. It is DrHook's own, and ICorDebug cannot detach from it. The
      session then ends as on any target's exit. The reply says why it was killed.
-   - **Attached, and `drhook_detach` of a launched one:** for Martin; see the open choice below.
+   - **Attached, and `drhook_detach` of a launched one:** open again, see below.
 
 6. **Flawed targets are part of the tests.** Getters that sleep, wait for a lock and spin, for a condition, a logpoint and
    each way a session ends, on all six platforms in CI.
 
-## The open choice (Martin's): an attached target whose eval cannot be aborted
+7. **A stop of another thread during an eval (open, Martin's).** Recommended: it is passed over and told. DrHook continues
+   it and waits on for the eval; the reply names each stop passed over, its thread and where. A breakpoint hit inside the
+   evaluated code is passed over the same way. Holding such a stop for later would need a session that keeps several
+   stops at once, which ADR-018 (Proposed) asks about.
+
+## The choice for an attached target whose eval cannot be aborted (open again, Martin's)
 
 DrHook cannot detach. The target's thread is held in the getter, and DrHook's eval put it there.
 
 - **(a) Let go without detaching.** Resume the target and end the debugger.
-  - On Linux and macOS the target runs on, its thread held for good.
-  - On Windows the target dies.
 - **(b) Refuse to end.** `drhook_stop` and `drhook_detach` say why. The way on is `drhook_continue` (the getter may return)
   or `drhook_kill`.
-- **(c) (a) where the target survives it (Linux, macOS), (b) on Windows.**
+- **(c) (a) on Linux and macOS, (b) on Windows.**
 
-Recommended: **(c)**. It keeps a borrowed process alive wherever the platform allows, and never ends one implicitly. The
-reply names the held thread either way.
+Martin chose (c) on 2026-12-22, on the premise that a target let go on Linux and macOS runs on. Step 1 falsified it: it is
+held at its next debugger event, at once for a program whose threads start and end, and no debugger can take it over.
+So letting go preserves no target on any platform: (a) and (c) end it, (c) by leaving it frozen.
+
+Recommended now: **(b) on every platform**, and for `drhook_detach` of a launched target too, whose promise is to leave it
+running. The reply names the held thread, where it is held, and the two ways on.
 
 ## Consequences
 
@@ -109,12 +135,14 @@ reply names the held thread either way.
 
 ## Not known
 
-- Whether a held eval, once its getter returns after an abort was asked, ends as aborted or as complete. Step 1 asks.
-- How the abort behaves on a thread held in native code (P/Invoke), or in a finally block.
+- Whether the thread's chains (`GetActiveChain`, then each chain's active frame and caller) give the frames of a Windows
+  thread waiting in native code. Decision 2 needs them; step 2 tries it.
+- Whether the frames of a thread a `drhook_pause` stops in native code are lost on Windows the same way.
 
 ## Implementation steps
 
-1. **Probe 138 extended**, with a getter that returns after 15 s, and evals that time out in native code.
+1. **Probe 138 extended** (done 2026-12-22): a getter that returns after 15 s, native code, a `finally` block, a stop of
+   another thread, and a debugger that dies under a running target.
 2. **Decisions 1 to 3:** the one routine and the abort followed to its end, with tests on flawed targets.
 3. **Decisions 4 and 5:** the held state, the endings, the replies; tests per ending.
 4. **Findings 138 and on**, DRHOOK.md (the evaluation section, the lifecycle pitfalls), the tools' descriptions; checks on

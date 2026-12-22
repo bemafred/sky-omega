@@ -1,0 +1,16 @@
+probe 138: getter=Sleeps ending=vanish mode=attach
+[  1.09 s]   ANOMALY MonitorNotRunning GcMonitor.TryOpen: no session of GC events on process 15975: its runtime has no diagnostics server to ask (DOTNET_EnableDiagnostics_IPC=0 turns it off): Unable to connect to Process 15975. Please verify that /var/folders/hd/hcv1b7fj7xg507z17s4c9kyh0000gn/T/ is writable by the current user. If the target process has environment variable TMPDIR set, please set TMPDIR to the same directory. Please also ensure that the target process has {TMPDIR}/dotnet-diagnostic-{pid}-{disambiguation_key}-socket shorter than 108 characters. Please see https://aka.ms/dotnet-diagnostics-port for more information.
+[  1.15 s] attach: status=attached | stoppedReason=breakpoint | prompt=Attached and stopped at breakpoint. Compare state with hypothesis: "stops in Use" | topFrame=Program.<<Main>$>g__Use|0_0 @ 138-eval-timeout-target.cs:34
+[  1.17 s] conditional breakpoint: status=added | prompt=Breakpoint added at /Users/bemafred/diag/probe126/poc/drhook-engine/138-eval-timeout-target.cs:34 (id=2, policy attached). Use drhook_continue to run to it.
+[ 11.25 s]   log: P138 halted (Stop hr=0x00000000) at 4 ms; the eval thread: System.Threading.Thread.Sleep <- Holder.get_Sleeps @ 138-eval-timeout-target.cs:47 <- Holder.get_Sleeps
+[ 11.76 s]   log: P138 abort hr=0x00000000 at 513 ms
+[ 11.76 s]   log: P138 continued (hr=0x00000000)
+[ 19.25 s]   log: P138 after the abort: nothing
+[ 19.25 s]   log: condition fault: member eval 'holder.Sleeps' did not complete: TimedOut
+[ 19.25 s] continue: stoppedReason=conditionError | prompt=Continued to a stop. Compare state with hypothesis: "the condition is evaluated" | topFrame=(no frame)
+[ 22.26 s] 3 s later; heartbeat 18 -> 18, side 356 -> 414
+VANISH pid=15975 beat=/var/folders/hd/hcv1b7fj7xg507z17s4c9kyh0000gn/T/drhook-138-7d0dd8b9be5241438a5fbc26e25e674d.txt
+exit 137
+after the debugger vanished: target 15975 state 'SN  ', side 414 -> 434 (runs), main beat 18
+10 s later: main beat 18, side 696, state 'SN  '
+SIGTERM: ended

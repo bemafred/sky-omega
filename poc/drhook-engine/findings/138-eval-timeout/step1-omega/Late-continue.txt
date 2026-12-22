@@ -1,0 +1,14 @@
+probe 138: getter=Late ending=continue mode=launch
+[  1.11 s] launch: status=launched | stoppedReason=breakpoint | prompt=Launched and stopped at breakpoint. Compare state with hypothesis: "stops in Use" | topFrame=Program.<<Main>$>g__Use|0_0 @ 138-eval-timeout-target.cs:30
+[  1.14 s] conditional breakpoint: status=added | prompt=Breakpoint added at /Users/bemafred/diag/probe126/poc/drhook-engine/138-eval-timeout-target.cs:30 (id=2, policy attached). Use drhook_continue to run to it.
+[ 11.26 s]   log: P138 halted (Stop hr=0x00000000) at 6 ms; the eval thread: System.Threading.Thread.Sleep <- Holder.get_Late @ 138-eval-timeout-target.cs:41 <- Holder.get_Late
+[ 11.76 s]   log: P138 abort hr=0x00000000 at 508 ms
+[ 11.76 s]   log: P138 continued (hr=0x00000000)
+[ 16.26 s]   log: P138 after the abort: Exception at 5011 ms, top (no frame); Exception at 5012 ms, top (no frame); Exception at 5014 ms, top System.Threading.Thread.Sleep; EvalComplete at 5015 ms, top Program.<<Main>$>g__Use|0_0 @ 138-eval-timeout-target.cs:30
+[ 16.26 s]   log: condition fault: member eval 'holder.Late' did not complete: TimedOut
+[ 16.57 s] continue: stoppedReason=conditionError | prompt=Continued to a stop. Compare state with hypothesis: "the condition is evaluated" | topFrame=Program.<<Main>$>g__Use|0_0 @ 138-eval-timeout-target.cs:30
+[ 19.58 s] 3 s later; heartbeat 1 -> 1, side 281 -> 281
+[ 19.94 s] continue to a plain breakpoint: stoppedReason=breakpoint | prompt=Continued to a stop. Compare state with hypothesis: "stops at the plain breakpoint" | topFrame=Program.<<Main>$>g__Use|0_0 @ 138-eval-timeout-target.cs:30
+[ 20.00 s] stop: status=stopped | disposition=Owned: detached, then the target asked to exit (SIGTERM, after the detach, ADR-016 6.2) | prompt=Session ended after 0 steps (Owned: the target was killed by signal 15 (SIGTERM)). Did the observations confirm or challenge the hypothesis: "stops in Use"? | targetExit=was killed by signal 15 (SIGTERM)
+done
+exit 0

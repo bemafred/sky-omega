@@ -1,0 +1,17 @@
+probe 138: getter=SpinsInFinally ending=stop mode=launch
+[  0,81 s] launch: status=launched | stoppedReason=breakpoint | prompt=Launched and stopped at breakpoint. Compare state with hypothesis: "stops in Use" | topFrame=Program.<<Main>$>g__Use|0_0 @ 138-eval-timeout-target.cs:34
+[  0,84 s] conditional breakpoint: status=added | prompt=Breakpoint added at C:\Users\bemafred\diag\eval-timeout\poc\drhook-engine\138-eval-timeout-target.cs:34 (id=2, policy attached). Use drhook_continue to run to it.
+[ 11,05 s]   log: P138 halted (Stop hr=0x00000000) at 22 ms; the eval thread: Holder.get_SpinsInFinally @ 138-eval-timeout-target.cs:65 <- Holder.get_SpinsInFinally
+[ 11,65 s]   log: P138 abort hr=0x00000000 at 618 ms
+[ 11,65 s]   log: P138 continued (hr=0x00000000)
+[ 19,06 s]   log: P138 after the abort: nothing
+[ 19,07 s]   log: condition fault: member eval 'holder.SpinsInFinally' did not complete: TimedOut
+[ 19,37 s] continue: stoppedReason=conditionError | prompt=Continued to a stop. Compare state with hypothesis: "the condition is evaluated" | topFrame=(no frame)
+[ 22,47 s] 3 s later; heartbeat 1 -> 1, side 181 -> 214
+[ 22,60 s]   ANOMALY UnexpectedHResult Detach: HRESULT 0x80131C18
+[ 24,62 s]   ANOMALY TargetStuckAtDispose DebugSession.Dispose (exit request unanswered): target 2532 was still running 2000ms after CTRL+BREAK, sent after the detach; left running, not killed (ADR-016 6.2)
+[ 24,62 s]   ANOMALY UnexpectedHResult Terminate: HRESULT 0x80131C15
+[ 28,79 s] stop: status=detachRefused | disposition=Owned: ICorDebug refused to detach (0x80131C18), so the target can be left halted where it was, and nothing resumes it. End it through the operating system, by its pid. | prompt=Session ended after 0 steps (the detach was refused; target 2532 can be left halted). Did the observations confirm or challenge the hypothesis: "stops in Use"?
+[ 28,79 s] target 2532 still alive at the end; killed
+done
+exit 

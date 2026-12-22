@@ -1,0 +1,16 @@
+probe 138: getter=Sleeps ending=vanish mode=attach
+[  1.13 s]   ANOMALY UnexpectedHResult DebugStateServer.Start: SocketException: Address already in use
+[  1.44 s] attach: status=attached | stoppedReason=breakpoint | prompt=Attached and stopped at breakpoint. Compare state with hypothesis: "stops in Use" | topFrame=Program.<<Main>$>g__Use|0_0 @ 138-eval-timeout-target.cs:34
+[  1.46 s] conditional breakpoint: status=added | prompt=Breakpoint added at /Users/bemafred/diag/probe126/poc/drhook-engine/138-eval-timeout-target.cs:34 (id=2, policy attached). Use drhook_continue to run to it.
+[ 11.54 s]   log: P138 halted (Stop hr=0x00000000) at 5 ms; the eval thread: System.Threading.Thread.Sleep <- Holder.get_Sleeps @ 138-eval-timeout-target.cs:47 <- Holder.get_Sleeps
+[ 12.05 s]   log: P138 abort hr=0x00000000 at 518 ms
+[ 12.05 s]   log: P138 continued (hr=0x00000000)
+[ 19.54 s]   log: P138 after the abort: nothing
+[ 19.54 s]   log: condition fault: member eval 'holder.Sleeps' did not complete: TimedOut
+[ 19.85 s] continue: stoppedReason=conditionError | prompt=Continued to a stop. Compare state with hypothesis: "the condition is evaluated" | topFrame=(no frame)
+[ 22.85 s] 3 s later; heartbeat 18 -> 18, side 360 -> 418
+VANISH pid=15974 beat=/var/folders/hd/hcv1b7fj7xg507z17s4c9kyh0000gn/T/drhook-138-f623b7ca1f384b4c9b98a227142fd3f5.txt
+exit 137
+after the debugger vanished: target 15974 state 'SN  ', side 419 -> 421 (runs), main beat 18
+10 s later: main beat 18, side 421, state ''
+SIGTERM: ended

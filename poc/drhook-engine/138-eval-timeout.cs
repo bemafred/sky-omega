@@ -18,6 +18,9 @@
 //   continue  clear the breakpoints, set a plain one at the same line, continue to it, then drhook_stop.
 //   vanish    this process kills itself, as a debugger that crashes would end: it prints the target's pid and its
 //             heartbeat file first, for the caller to look at the target afterwards.
+// With the getter None, no breakpoint is set: the target runs, and after 3 s the probe vanishes.
+//   foreign   (instead of the 3 s and an ending) a plain breakpoint also in Side, which another thread runs every 50 ms;
+//             four continues, each stop told; then drhook_stop. Whether a stop of another thread during the eval is told.
 // Every record the session gives (anomalies, logs) is printed with its time.
 //
 // Hypothesis, for the code of f7303e5:
@@ -88,7 +91,26 @@ try
         Say($"launch: {Brief(launch)}");
     }
     await session.ClearBreakpointsAsync(null, CancellationToken.None);
+    if (getter == "None")
+    {
+        // No breakpoint and no eval: the target just runs.
+        Say($"continue, no breakpoint: {Brief(await session.ContinueAsync("runs", false, CancellationToken.None))}");
+        string b0 = Beat(), s0 = Side(); Thread.Sleep(3000);
+        Say($"3 s later; heartbeat {b0} -> {Beat()}, side {s0} -> {Side()}");
+        Console.WriteLine($"VANISH pid={pid} beat={heartbeat}");
+        Console.Out.Flush();
+        Process.GetCurrentProcess().Kill();
+    }
     Say($"conditional breakpoint: {Brief(await session.SetBreakpointAsync(source, here, $"holder.{getter} == 1", null, null, null, CancellationToken.None))}");
+    if (ending == "foreign")
+    {
+        int sideLine = Array.FindIndex(File.ReadAllLines(source), l => l.Contains("// SIDE", StringComparison.Ordinal)) + 1;
+        Say($"breakpoint in Side: {Brief(await session.SetBreakpointAsync(source, sideLine, null, null, null, null, CancellationToken.None))}");
+        for (int i = 1; i <= 4; i++)
+            Say($"continue {i}: {Brief(await session.ContinueAsync("stops in Use or in Side", true, CancellationToken.None))}");
+        Say($"stop: {Brief(await session.StopAsync("ends", CancellationToken.None))}");
+        return;
+    }
     Say($"continue: {Brief(await session.ContinueAsync("the condition is evaluated", true, CancellationToken.None))}");
     string beat = Beat(), side = Side(); Thread.Sleep(3000);
     Say($"3 s later; heartbeat {beat} -> {Beat()}, side {side} -> {Side()}");

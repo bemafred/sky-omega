@@ -1,0 +1,10 @@
+probe 138: getter=Native ending=stop mode=launch
+[  0.51 s] launch: status=launched | stoppedReason=breakpoint | prompt=Launched and stopped at breakpoint. Compare state with hypothesis: "stops in Use" | topFrame=Program.<<Main>$>g__Use|0_0 @ 138-eval-timeout-target.cs:34
+[  0.55 s] conditional breakpoint: status=added | prompt=Breakpoint added at /home/bemafred/diag/eval-timeout/poc/drhook-engine/138-eval-timeout-target.cs:34 (id=2, policy attached). Use drhook_continue to run to it.
+[ 10.62 s]   log: P138 halted (Stop hr=0x00000000) at 0 ms; the eval thread: Holder.get_Native @ 138-eval-timeout-target.cs:66 <- Holder.get_Native
+[ 11.13 s]   log: P138 abort hr=0x00000000 at 504 ms
+[ 11.13 s]   log: P138 continued (hr=0x00000000)
+[ 11.14 s]   log: P138 after the abort: Exception at 515 ms, top (no frame); Exception at 517 ms, top (no frame); Exception at 518 ms, top Holder.get_Native @ 138-eval-timeout-target.cs:66; EvalComplete at 519 ms, top Program.<<Main>$>g__Use|0_0 @ 138-eval-timeout-target.cs:34
+[ 11.15 s]   log: condition fault: member eval 'holder.Native' did not complete: TimedOut
+[ 11.45 s] continue: stoppedReason=conditionError | prompt=Continued to a stop. Compare state with hypothesis: "the condition is evaluated" | topFrame=Program.<<Main>$>g__Use|0_0 @ 138-eval-timeout-target.cs:34
+exit 137

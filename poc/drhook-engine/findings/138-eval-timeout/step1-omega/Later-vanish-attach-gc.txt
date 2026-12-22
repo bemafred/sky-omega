@@ -1,0 +1,16 @@
+probe 138: getter=Later ending=vanish mode=attach
+[  1.11 s]   ANOMALY UnexpectedHResult DebugStateServer.Start: SocketException: Address already in use
+[  1.47 s] attach: status=attached | stoppedReason=breakpoint | prompt=Attached and stopped at breakpoint. Compare state with hypothesis: "stops in Use" | topFrame=Program.<<Main>$>g__Use|0_0 @ 138-eval-timeout-target.cs:34
+[  1.50 s] conditional breakpoint: status=added | prompt=Breakpoint added at /Users/bemafred/diag/probe126/poc/drhook-engine/138-eval-timeout-target.cs:34 (id=2, policy attached). Use drhook_continue to run to it.
+[ 11.58 s]   log: P138 halted (Stop hr=0x00000000) at 4 ms; the eval thread: System.Threading.Thread.Sleep <- Holder.get_Later @ 138-eval-timeout-target.cs:51 <- Holder.get_Later
+[ 12.09 s]   log: P138 abort hr=0x00000000 at 515 ms
+[ 12.09 s]   log: P138 continued (hr=0x00000000)
+[ 19.58 s]   log: P138 after the abort: nothing
+[ 19.58 s]   log: condition fault: member eval 'holder.Later' did not complete: TimedOut
+[ 19.88 s] continue: stoppedReason=conditionError | prompt=Continued to a stop. Compare state with hypothesis: "the condition is evaluated" | topFrame=(no frame)
+[ 22.89 s] 3 s later; heartbeat 19 -> 19, side 365 -> 422
+VANISH pid=12978 beat=/var/folders/hd/hcv1b7fj7xg507z17s4c9kyh0000gn/T/drhook-138-02bfceb9cc2e4e4abf09c73e834f6df6.txt
+exit 137
+after the debugger vanished: target 12978 state 'SN  ', side 423 -> 442 (runs), main beat 19
+22 s later: main beat 19, side 442, state 'SN  '
+SIGTERM: ended

@@ -1,0 +1,10 @@
+probe 138: getter=None ending=vanish mode=attach
+[  1.05 s]   ANOMALY MonitorNotRunning GcMonitor.TryOpen: no session of GC events on process 715567: its runtime has no diagnostics server to ask (DOTNET_EnableDiagnostics_IPC=0 turns it off): Unable to connect to Process 715567. Please verify that /tmp/ is writable by the current user. If the target process is in a different container, ensure this process runs with 'pid: host' and has access to /proc/{pid}/root/ (requires CAP_SYS_PTRACE or privileged mode). Please see https://aka.ms/dotnet-diagnostics-port for more information.
+[  1.11 s] attach: status=attached | stoppedReason=breakpoint | prompt=Attached and stopped at breakpoint. Compare state with hypothesis: "stops in Use" | topFrame=Program.<<Main>$>g__Use|0_0 @ 138-eval-timeout-target.cs:34
+[  1.12 s] continue, no breakpoint: status=running | prompt=Process resumed without waiting. Logpoints log, and the stops DrHook resumes by itself are resumed, while it runs. Use drhook_pause to interrupt or drhook_continue with waitForBreakpoint=true to block on a stop; a stop that comes first is held, and either reports it.
+[  4.12 s] 3 s later; heartbeat 19 -> 78, side 20 -> 78
+VANISH pid=715567 beat=/tmp/drhook-138-e656dde7785e43a6a1df24a98356ccbb.txt
+exit 137
+after the debugger vanished: target 715567 state 'Sl', side 78 -> 98 (runs), main beat 98
+8 s later: main beat 141, side 141, state 'Sl'
+SIGTERM: ended

@@ -1,0 +1,12 @@
+probe 138: getter=Slow ending=foreign mode=launch
+[  0.50 s] launch: status=launched | stoppedReason=breakpoint | prompt=Launched and stopped at breakpoint. Compare state with hypothesis: "stops in Use" | topFrame=Program.<<Main>$>g__Use|0_0 @ 138-eval-timeout-target.cs:34
+[  0.54 s] conditional breakpoint: status=added | prompt=Breakpoint added at /home/bemafred/diag/eval-timeout/poc/drhook-engine/138-eval-timeout-target.cs:34 (id=2, policy attached). Use drhook_continue to run to it.
+[  0.54 s] breakpoint in Side: status=added | prompt=Breakpoint added at /home/bemafred/diag/eval-timeout/poc/drhook-engine/138-eval-timeout-target.cs:51 (id=3). Use drhook_continue to run to it.
+[  0.84 s] continue 1: stoppedReason=breakpoint | prompt=Continued to a stop. Compare state with hypothesis: "stops in Use or in Side" | topFrame=Program.<<Main>$>g__Side|0_2 @ 138-eval-timeout-target.cs:51
+[  0.90 s]   log: condition fault: member eval 'holder.Slow' did not complete: SetupFailed
+[  1.20 s] continue 2: stoppedReason=conditionError | prompt=Continued to a stop. Compare state with hypothesis: "stops in Use or in Side" | topFrame=Program.<<Main>$>g__Side|0_2 @ 138-eval-timeout-target.cs:51
+[  1.56 s] continue 3: stoppedReason=breakpoint | prompt=Continued to a stop. Compare state with hypothesis: "stops in Use or in Side" | topFrame=Program.<<Main>$>g__Side|0_2 @ 138-eval-timeout-target.cs:51
+[  1.91 s] continue 4: stoppedReason=breakpoint | prompt=Continued to a stop. Compare state with hypothesis: "stops in Use or in Side" | topFrame=Program.<<Main>$>g__Side|0_2 @ 138-eval-timeout-target.cs:51
+[  1.91 s]   ANOMALY UnexpectedHResult Detach: HRESULT 0x80131C18
+[  1.92 s] stop: status=detachRefused | disposition=Owned: ICorDebug refused to detach (0x80131C18), so the target can be left halted where it was, and nothing resumes it. End it through the operating system, by its pid. | prompt=Session ended after 0 steps (the detach was refused; target 715597 can be left halted). Did the observations confirm or challenge the hypothesis: "stops in Use"?
+exit 0
