@@ -158,7 +158,13 @@ public enum AnomalyKind
 
     /// <summary>A borrowed target was held at a stop when its worker was discarded. On Linux and macOS it stays held,
     /// alive and frozen, and cannot be debugged again until it restarts (finding 106); on Windows it ended with the
-    /// worker. Context: <c>pid</c>, <c>lastState</c>. Actionable: restart the target, or end it.</summary>
+    /// worker. Context: <c>pid</c>, <c>lastState</c>. Actionable: restart the target, or end it.
+    ///
+    /// <para>Also raised when a session with a held evaluation (ADR-020) is disposed with its borrowed target alive:
+    /// ICorDebug cannot detach while the evaluation is outstanding, so the target is left as it is, still attached, and
+    /// the session's objects are kept for the process's life (releasing them while the target lives crashed the
+    /// debugger in probe 138). When the debugger's process ends, the target dies on Windows and is held at its next
+    /// debug event on Linux and macOS. Context: <c>pid</c>, <c>heldEvaluation</c>.</para></summary>
     TargetLeftHeld,
 
     /// <summary>CTRL+C or CTRL+BREAK reached the target while it was debugged (Windows; mscordbi's <c>ControlCTrap</c>).

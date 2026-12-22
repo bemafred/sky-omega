@@ -130,8 +130,8 @@ static class FuncEval19
             case EvalStatus.SetupFailed:
                 Console.Error.WriteLine("Result: eval setup failed (could not resolve / create eval).");
                 return 6;
-            case EvalStatus.TimedOut:
-                Console.Error.WriteLine("Result: FUNC-EVAL DEADLOCKED (no EvalComplete in 10s) — same failure mode as netcoredbg.");
+            case EvalStatus.Aborted or EvalStatus.Held: // TimedOut until ADR-020
+                Console.Error.WriteLine($"Result: FUNC-EVAL DID NOT RETURN within 10 s ({status}) — the failure mode netcoredbg had.");
                 return 7;
             case EvalStatus.ThrewException:
                 Console.Error.WriteLine("Result: eval threw an exception.");

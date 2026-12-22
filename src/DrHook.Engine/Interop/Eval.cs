@@ -50,12 +50,14 @@ internal static unsafe class Eval
     }
 
     /// <summary>Set up a call to a static, parameterless <paramref name="pFunction"/>. The eval
-    /// runs when the caller Continues; completion arrives as an EvalComplete/EvalException callback.</summary>
-    public static bool CallStaticNoArgs(nint pEval, nint pFunction)
+    /// runs when the caller Continues; completion arrives as an EvalComplete/EvalException callback. Returns the
+    /// runtime's HRESULT: a refusal, such as a thread that is not at a point an eval can start from, is told as itself
+    /// (ADR-020 D1).</summary>
+    public static int CallStaticNoArgs(nint pEval, nint pFunction)
     {
         // ICorDebugEval.CallFunction(ICorDebugFunction*, ULONG32 nArgs, ICorDebugValue* ppArgs[])
         var call = (delegate* unmanaged[Cdecl]<nint, nint, uint, nint, int>)Slot(pEval, EvalCallFunction);
-        return call(pEval, pFunction, 0, 0) >= 0;
+        return call(pEval, pFunction, 0, 0);
     }
 
     /// <summary>Create an I4 eval value set to <paramref name="value"/> (an owned arg the caller
@@ -82,12 +84,12 @@ internal static unsafe class Eval
 
     /// <summary>Set up a call to <paramref name="pFunction"/> with one argument value (for an
     /// instance method, that single argument is <c>this</c>). Runs on the next Continue; completion
-    /// arrives as EvalComplete/EvalException.</summary>
-    public static bool CallWithOneArg(nint pEval, nint pFunction, nint pArg)
+    /// arrives as EvalComplete/EvalException. Returns the runtime's HRESULT.</summary>
+    public static int CallWithOneArg(nint pEval, nint pFunction, nint pArg)
     {
         var call = (delegate* unmanaged[Cdecl]<nint, nint, uint, nint*, int>)Slot(pEval, EvalCallFunction);
         nint args = pArg; // single-element ICorDebugValue*[]
-        return call(pEval, pFunction, 1, &args) >= 0;
+        return call(pEval, pFunction, 1, &args);
     }
 
     /// <summary>Set up a call to <paramref name="pFunction"/> with N argument values (the
@@ -95,40 +97,43 @@ internal static unsafe class Eval
     /// <c>this</c> and the rest are the parameters. Generalizes <see cref="CallStaticNoArgs"/> (empty) and
     /// <see cref="CallWithOneArg"/> (one) — the shape <c>Render(window)</c> / <c>Save(path)</c> need (this + 1).
     /// Each entry is an owned eval value (a chained raw result, or a created primitive/string). Runs on the next
-    /// Continue; completion arrives as EvalComplete/EvalException.</summary>
-    public static bool CallFunction(nint pEval, nint pFunction, ReadOnlySpan<nint> args)
+    /// Continue; completion arrives as EvalComplete/EvalException. Returns the runtime's HRESULT.</summary>
+    public static int CallFunction(nint pEval, nint pFunction, ReadOnlySpan<nint> args)
     {
         var call = (delegate* unmanaged[Cdecl]<nint, nint, uint, nint*, int>)Slot(pEval, EvalCallFunction);
         fixed (nint* p = args) // null when empty → a no-arg (static) call
-            return call(pEval, pFunction, (uint)args.Length, p) >= 0;
+            return call(pEval, pFunction, (uint)args.Length, p);
     }
 
     /// <summary>Set up a CONSTRUCTION via <c>ICorDebugEval.NewObject</c>: allocate an instance and run
     /// <paramref name="pConstructor"/> (the type's <c>.ctor</c>) with <paramref name="args"/> — the ctor
     /// PARAMETERS only (NewObject allocates the instance, so there is no <c>this</c> arg, unlike
     /// <see cref="CallFunction"/>). Runs on the next Continue; <see cref="GetResultRaw"/> after EvalComplete is
-    /// the new object. Drives <c>new RenderTargetBitmap(size)</c>.</summary>
-    public static bool NewObject(nint pEval, nint pConstructor, ReadOnlySpan<nint> args)
+    /// the new object. Drives <c>new RenderTargetBitmap(size)</c>. Returns the runtime's HRESULT.</summary>
+    public static int NewObject(nint pEval, nint pConstructor, ReadOnlySpan<nint> args)
     {
         var newObject = (delegate* unmanaged[Cdecl]<nint, nint, uint, nint*, int>)Slot(pEval, EvalNewObject);
         fixed (nint* p = args)
-            return newObject(pEval, pConstructor, (uint)args.Length, p) >= 0;
+            return newObject(pEval, pConstructor, (uint)args.Length, p);
     }
 
     /// <summary>Set up creation of a managed STRING in the debuggee (<c>ICorDebugEval.NewString</c>, vtable slot
     /// 6). Runs on the next Continue; <see cref="GetResultRaw"/> after EvalComplete is the string value — e.g. the
     /// path argument to <c>RenderTargetBitmap.Save(path)</c>. The C# string pins as a null-terminated LPCWSTR (the
-    /// CLR null-terminates string data for exactly this interop).</summary>
-    public static bool NewString(nint pEval, string value)
+    /// CLR null-terminates string data for exactly this interop). Returns the runtime's HRESULT.</summary>
+    public static int NewString(nint pEval, string value)
     {
         var newString = (delegate* unmanaged[Cdecl]<nint, char*, int>)Slot(pEval, EvalNewString);
         fixed (char* p = value)
-            return newString(pEval, p) >= 0;
+            return newString(pEval, p);
     }
 
-    /// <summary>Abort a running/hung evaluation (ICorDebugEval.Abort) — the safety net for an eval
-    /// that deadlocks on a target-side lock. Best-effort.</summary>
-    public static void Abort(nint pEval)
+    /// <summary>Ask the runtime to abort an evaluation that has not returned (<c>ICorDebugEval::Abort</c>); returns its
+    /// HRESULT. <c>S_OK</c> does not mean the evaluation ended: the runtime asks its thread to abort, waits 0.5 s, and
+    /// counts that wait's timeout as success (<c>Debugger::FuncEvalAbort</c>, release/10.0). The evaluation ends when its
+    /// <c>EvalComplete</c> or <c>EvalException</c> comes, which for a thread waiting in the runtime (a sleep, a lock) or
+    /// spinning in a <c>finally</c> block it does not (probe 138).</summary>
+    public static int Abort(nint pEval)
         => ((delegate* unmanaged[Cdecl]<nint, int>)Slot(pEval, EvalAbort))(pEval);
 
     /// <summary>Read the eval's result value (after EvalComplete) as an <see cref="ArgumentValue"/>.</summary>

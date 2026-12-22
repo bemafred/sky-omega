@@ -265,7 +265,8 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// mscordbi. A dead target that nobody has reaped is a zombie, which <see cref="Process.HasExited"/> reports as
     /// running for a process this one did not <c>Process.Start</c>; in a session stuck as in finding 105 nothing
     /// reaps it (observed 2026-11-07, probe 106). Unix: PID and start time (<c>ProcessLifetime</c>), so a reused PID
-    /// is not mistaken for the target. Windows: the process handle.</summary>
+    /// is not mistaken for the target. Windows: the process handle, which <see cref="Dispose"/> releases, so read it
+    /// before Dispose; after it, <see cref="TargetExitWithin"/> says how the target ended.</summary>
     [System.Diagnostics.CodeAnalysis.MemberNotNullWhen(false, nameof(_targetProcess))]
     public bool TargetHasExited
     {
@@ -767,6 +768,14 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
             StopInfo? stop = _pump.WaitForStop(remaining, cancel);
             if (stop is null) return null;
 
+            // ADR-020 D4: a held eval ends when its code returns, which a resume may let it do. Its end is a stop at the
+            // place the eval began, told as such; the exceptions before it are the abort's own, raised as the code returns.
+            if (_held is { } held && RuntimeNavigation.ThreadId(_pump.StopThread) == held.Info.ThreadId)
+            {
+                if (stop.Reason is StopReason.EvalComplete or StopReason.EvalException) return stop with { Detail = EndHeld(stop) };
+                if (stop.Reason == StopReason.Exception) { _pump.Resume(); continue; }
+            }
+
             // Breakpoint stops: evaluate the entry's policy on the caller thread (where the pump is
             // free to service func-eval Resume/WaitForStop cycles). Without a policy attached, surface
             // directly — backward compatible. With a policy, the gates / action / suspend decision
@@ -784,11 +793,11 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                 entry.HitCount++;
                 if (entry.Policy is null) return stop;
 
-                PolicyOutcome outcome = EvaluatePolicy(entry.Policy, entry.HitCount);
-                switch (outcome)
+                PolicyVerdict verdict = EvaluatePolicy(entry.Policy, entry.HitCount);
+                switch (verdict.Outcome)
                 {
                     case PolicyOutcome.Resume: _pump.Resume(); continue;
-                    case PolicyOutcome.ConditionFault: return new StopInfo(StopReason.ConditionError);
+                    case PolicyOutcome.ConditionFault: return new StopInfo(StopReason.ConditionError, Detail: verdict.Fault);
                     default: return stop;
                 }
             }
@@ -820,11 +829,11 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                 state.HitCount++; // every matching hit, policy or not
                 if (state.Policy is not null)
                 {
-                    PolicyOutcome outcome = EvaluatePolicy(state.Policy, state.HitCount);
-                    switch (outcome)
+                    PolicyVerdict verdict = EvaluatePolicy(state.Policy, state.HitCount);
+                    switch (verdict.Outcome)
                     {
                         case PolicyOutcome.Resume: _pump.Resume(); continue;
-                        case PolicyOutcome.ConditionFault: return new StopInfo(StopReason.ConditionError);
+                        case PolicyOutcome.ConditionFault: return new StopInfo(StopReason.ConditionError, Detail: verdict.Fault);
                         default: return stop;
                     }
                 }
@@ -1035,38 +1044,49 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
 
     private enum PolicyOutcome { Resume, Surface, ConditionFault }
 
+    /// <summary>A policy's verdict, and what made a <see cref="PolicyOutcome.ConditionFault"/>.</summary>
+    private readonly record struct PolicyVerdict(PolicyOutcome Outcome, string? Fault = null);
+
     /// <summary>Run a stop's policy: gates (hit count + condition) → action (log) → suspend decision.
     /// Invoked from <see cref="WaitForStop"/>'s caller-thread evaluation path for both breakpoint and
     /// exception-filter locations, so the fault path and best-effort logging behave identically
     /// across location kinds.</summary>
     // hitCount is this hit's ordinal, already counted by the caller (WaitForStop counts every hit, policy or not).
-    private PolicyOutcome EvaluatePolicy(BreakpointPolicy policy, int hitCount)
+    //
+    // ADR-020: a condition or a log message whose evaluation did not end as asked faults with what the eval found
+    // (a getter that did not return and where it was, a refusal's HRESULT), not only with the eval's status. An aborted
+    // eval leaves the session at this stop again, so the fault is told here. A held one leaves the target halted with
+    // its thread in the getter, so even a logpoint surfaces then: resuming it is not what a logpoint asked for.
+    private PolicyVerdict EvaluatePolicy(BreakpointPolicy policy, int hitCount)
     {
         IEvalContext context = new EvalContext(GetLocals(), GetArguments());
 
-        if (policy.HitCount is { } gate && !gate.Admits(hitCount)) return PolicyOutcome.Resume;
+        if (policy.HitCount is { } gate && !gate.Admits(hitCount)) return new(PolicyOutcome.Resume);
 
+        _evalEnd = null;
         if (policy.Condition is { } condition)
         {
             bool holds;
             try { holds = condition(context); }
             catch (Exception ex)
             {
-                _sink.OnLog(new LogRecord(DateTimeOffset.UtcNow, $"condition fault: {ex.Message}", IsFault: true));
-                return PolicyOutcome.ConditionFault;
+                string fault = _evalEnd ?? ex.Message;
+                _sink.OnLog(new LogRecord(DateTimeOffset.UtcNow, $"condition fault: {fault}", IsFault: true));
+                return new(PolicyOutcome.ConditionFault, fault);
             }
-            if (!holds) return PolicyOutcome.Resume;
+            if (!holds) return new(PolicyOutcome.Resume);
         }
 
         if (policy.LogMessage is { } render)
         {
             string message;
             try { message = render(context); }
-            catch (Exception ex) { message = $"<log fault: {ex.Message}>"; }
+            catch (Exception ex) { message = $"<log fault: {_evalEnd ?? ex.Message}>"; }
             _sink.OnLog(new LogRecord(DateTimeOffset.UtcNow, message));
+            if (_held is not null) return new(PolicyOutcome.ConditionFault, _evalEnd);
         }
 
-        return policy.Suspend == SuspendPolicy.None ? PolicyOutcome.Resume : PolicyOutcome.Surface;
+        return new(policy.Suspend == SuspendPolicy.None ? PolicyOutcome.Resume : PolicyOutcome.Surface);
     }
 
     /// <summary>Linear-scan lookup of the <see cref="BreakpointEntry"/> whose
@@ -1137,17 +1157,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     public IReadOnlyList<FrameLocation> GetStackFrameLocations()
     {
         RefuseIfDebuggerLost(nameof(GetStackFrameLocations));
-        List<FrameLocation> result = new();
-        foreach (Interop.FrameInfo frame in Frames.WalkManagedFrames(_pump.StopThread))
-        {
-            SourceLocation? loc = frame.IlOffset >= 0 && frame.ModulePath.Length > 0
-                ? SymbolsFor(frame.ModulePath)?.TryGetLine(frame.Token, frame.IlOffset)
-                : null;
-            result.Add(loc is { } l
-                ? new FrameLocation($"{frame.Method} @ {Path.GetFileName(l.File)}:{l.Line}", l.File, l.Line)
-                : new FrameLocation(frame.Method, null, null));
-        }
-        return result;
+        return FrameLocationsOf(_pump.StopThread);
     }
 
     /// <summary>Arm a step on the stopped thread, on the pump's worker, which Continues after it. A step over or into runs to
@@ -1434,10 +1444,9 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     }
 
     /// <summary>Evaluate a static, parameterless method in the debuggee at the current stop and
-    /// return its value. Creates an eval on the stopped thread, calls the function, resumes to run
-    /// it, and waits up to <paramref name="timeout"/> for the EvalComplete stop. A timeout is the
-    /// func-eval-deadlock signal. Valid only while stopped. Substrate-validated by probe 19
-    /// (finding 27).</summary>
+    /// return its value. Creates an eval on the stopped thread, calls the function, and runs it as every eval runs
+    /// (ADR-020): code that does not return within <paramref name="timeout"/> is aborted, or held. Valid only while
+    /// stopped. Substrate-validated by probe 19 (finding 27).</summary>
     public EvalStatus TryEvalStaticCall(string moduleNameSubstring, string typeName, string methodName,
                                         TimeSpan timeout, out ArgumentValue result)
     {
@@ -1458,13 +1467,11 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                 if (eval == 0) return EvalStatus.SetupFailed;
                 try
                 {
-                    if (!Eval.CallStaticNoArgs(eval, function)) return EvalStatus.SetupFailed;
-
-                    _pump.Resume(); // worker Continues → the eval runs managed code in the debuggee
-                    StopInfo? stop = _pump.WaitForStop(timeout);
-                    if (stop is null) return EvalStatus.TimedOut; // func-eval deadlock (the netcoredbg failure)
-                    if (stop.Reason == StopReason.EvalException) return EvalStatus.ThrewException;
-                    if (stop.Reason != StopReason.EvalComplete) return EvalStatus.SetupFailed;
+                    string expression = $"{typeName}.{methodName}()";
+                    int hr = Eval.CallStaticNoArgs(eval, function);
+                    if (hr < 0) return Refused(expression, hr);
+                    EvalStatus status = RunEval(eval, expression, timeout);
+                    if (status != EvalStatus.Completed) return status;
 
                     result = Eval.GetResultValue(eval);
                     return EvalStatus.Completed;
@@ -1477,9 +1484,8 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     }
 
     /// <summary>Evaluate a static, single-<c>int</c>-argument method in the debuggee at the current
-    /// stop. The argument is built as an eval value (<c>CreateValue</c> + <c>SetValue</c>). On a
-    /// timeout the eval is aborted (<c>ICorDebugEval.Abort</c>) before returning. Valid only while
-    /// stopped. Substrate-validated by probe 20 (finding 28).</summary>
+    /// stop. The argument is built as an eval value (<c>CreateValue</c> + <c>SetValue</c>). It runs as every eval does
+    /// (ADR-020). Valid only while stopped. Substrate-validated by probe 20 (finding 28).</summary>
     public EvalStatus TryEvalStaticCallInt(string moduleNameSubstring, string typeName, string methodName,
                                            int argument, TimeSpan timeout, out ArgumentValue result)
     {
@@ -1504,13 +1510,11 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                 {
                     arg = Eval.CreateInt32(eval, argument);
                     if (arg == 0) return EvalStatus.SetupFailed;
-                    if (!Eval.CallWithOneArg(eval, function, arg)) return EvalStatus.SetupFailed;
-
-                    _pump.Resume();
-                    StopInfo? stop = _pump.WaitForStop(timeout);
-                    if (stop is null) { Eval.Abort(eval); return EvalStatus.TimedOut; } // hung eval — abort it
-                    if (stop.Reason == StopReason.EvalException) return EvalStatus.ThrewException;
-                    if (stop.Reason != StopReason.EvalComplete) return EvalStatus.SetupFailed;
+                    string expression = $"{typeName}.{methodName}({argument})";
+                    int hr = Eval.CallWithOneArg(eval, function, arg);
+                    if (hr < 0) return Refused(expression, hr);
+                    EvalStatus status = RunEval(eval, expression, timeout);
+                    if (status != EvalStatus.Completed) return status;
 
                     result = Eval.GetResultValue(eval);
                     return EvalStatus.Completed;
@@ -1558,12 +1562,11 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                     if (eval == 0) return EvalStatus.SetupFailed;
                     try
                     {
-                        if (!Eval.CallWithOneArg(eval, function, thisValue)) return EvalStatus.SetupFailed; // args[0] = this
-                        _pump.Resume();
-                        StopInfo? stop = _pump.WaitForStop(timeout);
-                        if (stop is null) { Eval.Abort(eval); return EvalStatus.TimedOut; }
-                        if (stop.Reason == StopReason.EvalException) return EvalStatus.ThrewException;
-                        if (stop.Reason != StopReason.EvalComplete) return EvalStatus.SetupFailed;
+                        string expression = $"{thisLocalName}.{methodName}()";
+                        int hr = Eval.CallWithOneArg(eval, function, thisValue); // args[0] = this
+                        if (hr < 0) return Refused(expression, hr);
+                        EvalStatus status = RunEval(eval, expression, timeout);
+                        if (status != EvalStatus.Completed) return status;
 
                         result = Eval.GetResultValue(eval);
                         return EvalStatus.Completed;
@@ -1608,12 +1611,11 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                 if (eval1 == 0) return EvalStatus.SetupFailed;
                 try
                 {
-                    if (!Eval.CallStaticNoArgs(eval1, factoryFn)) return EvalStatus.SetupFailed;
-                    _pump.Resume();
-                    StopInfo? made = _pump.WaitForStop(timeout);
-                    if (made is null) { Eval.Abort(eval1); return EvalStatus.TimedOut; }
-                    if (made.Reason == StopReason.EvalException) return EvalStatus.ThrewException;
-                    if (made.Reason != StopReason.EvalComplete) return EvalStatus.SetupFailed;
+                    string made = $"{typeName}.{staticFactory}()";
+                    int madeHr = Eval.CallStaticNoArgs(eval1, factoryFn);
+                    if (madeHr < 0) return Refused(made, madeHr);
+                    EvalStatus madeStatus = RunEval(eval1, made, timeout);
+                    if (madeStatus != EvalStatus.Completed) return madeStatus;
 
                     nint instance = Eval.GetResultRaw(eval1);
                     if (instance == 0) return EvalStatus.SetupFailed;
@@ -1628,12 +1630,11 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                             if (eval2 == 0) return EvalStatus.SetupFailed;
                             try
                             {
-                                if (!Eval.CallWithOneArg(eval2, methodFn, instance)) return EvalStatus.SetupFailed;
-                                _pump.Resume();
-                                StopInfo? ran = _pump.WaitForStop(timeout);
-                                if (ran is null) { Eval.Abort(eval2); return EvalStatus.TimedOut; }
-                                if (ran.Reason == StopReason.EvalException) return EvalStatus.ThrewException;
-                                if (ran.Reason != StopReason.EvalComplete) return EvalStatus.SetupFailed;
+                                string ran = $"{made}.{instanceMethod}()";
+                                int ranHr = Eval.CallWithOneArg(eval2, methodFn, instance);
+                                if (ranHr < 0) return Refused(ran, ranHr);
+                                EvalStatus ranStatus = RunEval(eval2, ran, timeout);
+                                if (ranStatus != EvalStatus.Completed) return ranStatus;
 
                                 result = Eval.GetResultValue(eval2);
                                 return EvalStatus.Completed;
@@ -1649,19 +1650,6 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
             finally { RuntimeNavigation.Release(factoryFn); }
         }
         finally { RuntimeNavigation.Release(pModule); }
-    }
-
-    // Resume the target to run an already-set-up eval, wait for EvalComplete, and map the stop to an EvalStatus
-    // (aborting a timed-out eval). Extracted because the getter chain runs this once PER HOP; the older
-    // single-shot eval methods (probes 19–24) inline the same five lines.
-    private EvalStatus RunToComplete(nint eval, TimeSpan timeout)
-    {
-        _pump.Resume();
-        StopInfo? stop = _pump.WaitForStop(timeout);
-        if (stop is null) { Eval.Abort(eval); return EvalStatus.TimedOut; }
-        if (stop.Reason == StopReason.EvalException) return EvalStatus.ThrewException;
-        if (stop.Reason != StopReason.EvalComplete) return EvalStatus.SetupFailed;
-        return EvalStatus.Completed;
     }
 
     /// <summary>Cooperation-free GETTER CHAIN (ADR-012 Q8 (a), mechanic 2): start at a STATIC property getter
@@ -1691,8 +1679,10 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
             // Root — the static getter (a static, no-arg method). Keep its eval + result as the chain head.
             curEval = Eval.CreateEval(_pump.StopThread);
             if (curEval == 0) return EvalStatus.SetupFailed;
-            if (!Eval.CallStaticNoArgs(curEval, staticFn)) return EvalStatus.SetupFailed;
-            EvalStatus rootStatus = RunToComplete(curEval, timeout);
+            string expression = $"{typeName}.{staticGetter}";
+            int rootHr = Eval.CallStaticNoArgs(curEval, staticFn);
+            if (rootHr < 0) return Refused(expression, rootHr);
+            EvalStatus rootStatus = RunEval(curEval, expression, timeout);
             if (rootStatus != EvalStatus.Completed) return rootStatus;
             curValue = Eval.GetResultRaw(curEval);
             if (curValue == 0) return EvalStatus.SetupFailed;
@@ -1707,8 +1697,10 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                 {
                     hopEval = Eval.CreateEval(_pump.StopThread);
                     if (hopEval == 0) return EvalStatus.SetupFailed;
-                    if (!Eval.CallWithOneArg(hopEval, getter, curValue)) return EvalStatus.SetupFailed; // args[0] = this
-                    EvalStatus hopStatus = RunToComplete(hopEval, timeout);
+                    expression = $"{expression}.{member}";
+                    int hopHr = Eval.CallWithOneArg(hopEval, getter, curValue); // args[0] = this
+                    if (hopHr < 0) return Refused(expression, hopHr);
+                    EvalStatus hopStatus = RunEval(hopEval, expression, timeout);
                     if (hopStatus != EvalStatus.Completed) return hopStatus;
                     nint nextValue = Eval.GetResultRaw(hopEval);
                     if (nextValue == 0) return EvalStatus.SetupFailed;
@@ -1766,8 +1758,10 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                 if (eval1 == 0) return EvalStatus.SetupFailed;
                 try
                 {
-                    if (!Eval.CallStaticNoArgs(eval1, factoryFn)) return EvalStatus.SetupFailed;
-                    EvalStatus madeStatus = RunToComplete(eval1, timeout);
+                    string made = $"{typeName}.{staticFactory}()";
+                    int madeHr = Eval.CallStaticNoArgs(eval1, factoryFn);
+                    if (madeHr < 0) return Refused(made, madeHr);
+                    EvalStatus madeStatus = RunEval(eval1, made, timeout);
                     if (madeStatus != EvalStatus.Completed) return madeStatus;
 
                     nint instance = Eval.GetResultRaw(eval1);
@@ -1790,8 +1784,10 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                                     Span<nint> args = stackalloc nint[2];
                                     args[0] = instance; // this
                                     args[1] = argValue; // the int parameter
-                                    if (!Eval.CallFunction(eval2, methodFn, args)) return EvalStatus.SetupFailed;
-                                    EvalStatus ranStatus = RunToComplete(eval2, timeout);
+                                    string ran = $"{made}.{instanceMethod}({arg})";
+                                    int ranHr = Eval.CallFunction(eval2, methodFn, args);
+                                    if (ranHr < 0) return Refused(ran, ranHr);
+                                    EvalStatus ranStatus = RunEval(eval2, ran, timeout);
                                     if (ranStatus != EvalStatus.Completed) return ranStatus;
 
                                     result = Eval.GetResultValue(eval2);
@@ -1843,8 +1839,10 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                     {
                         Span<nint> ctorArgs = stackalloc nint[1];
                         ctorArgs[0] = argValue; // the ctor parameter (NewObject allocates `this`)
-                        if (!Eval.NewObject(eval1, ctorFn, ctorArgs)) return EvalStatus.SetupFailed;
-                        EvalStatus builtStatus = RunToComplete(eval1, timeout);
+                        string built = $"new {typeName}({ctorArg})";
+                        int builtHr = Eval.NewObject(eval1, ctorFn, ctorArgs);
+                        if (builtHr < 0) return Refused(built, builtHr);
+                        EvalStatus builtStatus = RunEval(eval1, built, timeout);
                         if (builtStatus != EvalStatus.Completed) return builtStatus;
 
                         nint obj = Eval.GetResultRaw(eval1);
@@ -1860,8 +1858,10 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                                 if (eval2 == 0) return EvalStatus.SetupFailed;
                                 try
                                 {
-                                    if (!Eval.CallWithOneArg(eval2, getterFn, obj)) return EvalStatus.SetupFailed;
-                                    EvalStatus readStatus = RunToComplete(eval2, timeout);
+                                    string read = $"({built}).{getterMember}";
+                                    int readHr = Eval.CallWithOneArg(eval2, getterFn, obj);
+                                    if (readHr < 0) return Refused(read, readHr);
+                                    EvalStatus readStatus = RunEval(eval2, read, timeout);
                                     if (readStatus != EvalStatus.Completed) return readStatus;
 
                                     result = Eval.GetResultValue(eval2);
@@ -1907,8 +1907,10 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                 if (eval1 == 0) return EvalStatus.SetupFailed;
                 try
                 {
-                    if (!Eval.NewString(eval1, text)) return EvalStatus.SetupFailed;
-                    EvalStatus madeStatus = RunToComplete(eval1, timeout);
+                    string made = $"\"{text}\"";
+                    int madeHr = Eval.NewString(eval1, text);
+                    if (madeHr < 0) return Refused(made, madeHr);
+                    EvalStatus madeStatus = RunEval(eval1, made, timeout);
                     if (madeStatus != EvalStatus.Completed) return madeStatus;
 
                     nint strValue = Eval.GetResultRaw(eval1);
@@ -1922,8 +1924,10 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                         {
                             Span<nint> args = stackalloc nint[1];
                             args[0] = strValue;
-                            if (!Eval.CallFunction(eval2, methodFn, args)) return EvalStatus.SetupFailed;
-                            EvalStatus ranStatus = RunToComplete(eval2, timeout);
+                            string ran = $"{typeName}.{staticMethod}({made})";
+                            int ranHr = Eval.CallFunction(eval2, methodFn, args);
+                            if (ranHr < 0) return Refused(ran, ranHr);
+                            EvalStatus ranStatus = RunEval(eval2, ran, timeout);
                             if (ranStatus != EvalStatus.Completed) return ranStatus;
 
                             result = Eval.GetResultValue(eval2);
@@ -1984,8 +1988,10 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                                 if (a == 0) return EvalStatus.SetupFailed;
                                 newArgs[created] = a;
                             }
-                            if (!Eval.NewObject(eval1, ctorFn, newArgs)) return EvalStatus.SetupFailed;
-                            EvalStatus builtStatus = RunToComplete(eval1, timeout);
+                            string built = $"new {structTypeName}({string.Join(", ", ctorArgs)})";
+                            int builtHr = Eval.NewObject(eval1, ctorFn, newArgs);
+                            if (builtHr < 0) return Refused(built, builtHr);
+                            EvalStatus builtStatus = RunEval(eval1, built, timeout);
                             if (builtStatus != EvalStatus.Completed) return builtStatus;
                         }
                         finally { for (int i = 0; i < created; i++) RuntimeNavigation.Release(newArgs[i]); }
@@ -2001,9 +2007,10 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                             {
                                 Span<nint> consumerCall = stackalloc nint[1];
                                 consumerCall[0] = structValue;
-                                if (!Eval.CallFunction(eval2, consumerFn, consumerCall)) return EvalStatus.SetupFailed;
-                                EvalStatus ranStatus = RunToComplete(eval2, timeout);
-                                System.Console.Error.WriteLine($"[VT] ranStatus={ranStatus}");
+                                string ran = $"{consumerType}.{consumerMethod}(new {structTypeName}(…))";
+                                int ranHr = Eval.CallFunction(eval2, consumerFn, consumerCall);
+                                if (ranHr < 0) return Refused(ran, ranHr);
+                                EvalStatus ranStatus = RunEval(eval2, ran, timeout);
                                 if (ranStatus != EvalStatus.Completed) return ranStatus;
 
                                 result = Eval.GetResultValue(eval2);
@@ -2051,12 +2058,11 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                 if (eval == 0) return EvalStatus.SetupFailed;
                 try
                 {
-                    if (!Eval.CallWithOneArg(eval, function, thisValue)) return EvalStatus.SetupFailed;
-                    _pump.Resume();
-                    StopInfo? stop = _pump.WaitForStop(timeout);
-                    if (stop is null) { Eval.Abort(eval); return EvalStatus.TimedOut; }
-                    if (stop.Reason == StopReason.EvalException) return EvalStatus.ThrewException;
-                    if (stop.Reason != StopReason.EvalComplete) return EvalStatus.SetupFailed;
+                    string expression = $"{thisLocalName}.{memberName}";
+                    int hr = Eval.CallWithOneArg(eval, function, thisValue);
+                    if (hr < 0) return Refused(expression, hr);
+                    EvalStatus status = RunEval(eval, expression, timeout);
+                    if (status != EvalStatus.Completed) return status;
 
                     result = Eval.GetResultValue(eval);
                     return EvalStatus.Completed;
@@ -2091,12 +2097,11 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                 if (eval == 0) return EvalStatus.SetupFailed;
                 try
                 {
-                    if (!Eval.CallWithOneArg(eval, function, thisValue)) return EvalStatus.SetupFailed;
-                    _pump.Resume();
-                    StopInfo? stop = _pump.WaitForStop(timeout);
-                    if (stop is null) { Eval.Abort(eval); return EvalStatus.TimedOut; }
-                    if (stop.Reason == StopReason.EvalException) return EvalStatus.ThrewException;
-                    if (stop.Reason != StopReason.EvalComplete) return EvalStatus.SetupFailed;
+                    string expression = $"the exception's {memberName}";
+                    int hr = Eval.CallWithOneArg(eval, function, thisValue);
+                    if (hr < 0) return Refused(expression, hr);
+                    EvalStatus status = RunEval(eval, expression, timeout);
+                    if (status != EvalStatus.Completed) return status;
 
                     result = Eval.GetResultValue(eval);
                     return EvalStatus.Completed;
@@ -2659,6 +2664,9 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// probe 62 isolates by using a file-heartbeat target that writes nothing to Console.</summary>
     public void DetachLeaveRunning()
     {
+        // ADR-020 D5: ICorDebug refuses to detach while an evaluation is outstanding, and a held one is (probe 138).
+        if (_held is { } held)
+            throw new InvalidOperationException($"{held.Info.Describe()} A detach is refused while the evaluation is held.");
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
 
         if (IsDebuggerLost)
@@ -2733,6 +2741,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                 }
                 _breakpoints.Clear();
                 if (_stepper != 0) { RuntimeNavigation.Release(_stepper); _stepper = 0; } // the target ended during its step
+                if (_held is { } ended) { RuntimeNavigation.Release(ended.Eval); RuntimeNavigation.Release(ended.Thread); _held = null; } // the target ended with an eval held
 
                 if (_pProcess != 0) { Marshal.Release(_pProcess); _pProcess = 0; }
                 if (_pUnknown != 0) { Marshal.Release(_pUnknown); _pUnknown = 0; }
@@ -2816,10 +2825,32 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                 }
             }
         }
+        else if (_held is { } held && !_ownsTarget && !TargetHasExited)
+        {
+            // ADR-020 D5: a held evaluation is outstanding, so ICorDebug refuses to detach, and a borrowed target is not
+            // ours to end. It is left as it is. Nothing is released: releasing mscordbi's objects while the target lives
+            // crashed the debugger when the target later ended (probe 138). The session is rooted for the process's life,
+            // as a lost debugger's is, and the pump stays parked with the target halted. drhook-mcp refuses this end before
+            // it comes here (drhook_stop, drhook_detach); a host that disposes such a session anyway is told.
+            lock (s_lostSessions) s_lostSessions.Add(this);
+            _sink.OnAnomaly(new EngineAnomaly(
+                DateTimeOffset.UtcNow, AnomalyKind.TargetLeftHeld, "mcp-request", "DebugSession.Dispose (an evaluation is held)",
+                Observed: $"borrowed target {_targetProcess?.Id} left attached and halted: {held.Info.Describe()}",
+                Expected: "the evaluation ends (its code returns) or the target is killed before the session ends",
+                Context: new Dictionary<string, string>
+                {
+                    ["pid"] = (_targetProcess?.Id ?? 0).ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    ["heldEvaluation"] = held.Info.Expression,
+                }));
+        }
         else
         {
             try
             {
+                // ADR-020 D5: an owned target with a held evaluation cannot be detached from; it is DrHook's own, so it is
+                // killed, and the session ends as on any target's end (the dead-target path below).
+                if (_held is not null && _ownsTarget && !TargetHasExited) TryKillTargetAndSettle();
+
                 // ADR-016 6.2 (replacing ADR-008's Decision 1): the ordinary end of an OWNED session never signals an
                 // attached target. It detaches first (finding 110), then sends the request the target may honour:
                 // SIGTERM, on which a target with a handler cancels its work and exits 0, and one without ends at once,
@@ -2986,6 +3017,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                 }
                 _breakpoints.Clear();
                 if (_stepper != 0) { RuntimeNavigation.Release(_stepper); _stepper = 0; } // the target ended during its step
+                if (_held is { } ended) { RuntimeNavigation.Release(ended.Eval); RuntimeNavigation.Release(ended.Thread); _held = null; } // the target ended with an eval held
 
                 if (_pProcess != 0) { Marshal.Release(_pProcess); _pProcess = 0; }
                 if (_pUnknown != 0) { Marshal.Release(_pUnknown); _pUnknown = 0; }
@@ -3161,9 +3193,19 @@ public enum EvalStatus
     Completed,
     /// <summary>The evaluated code threw an exception.</summary>
     ThrewException,
-    /// <summary>No EvalComplete arrived within the timeout — the func-eval deadlocked.</summary>
-    TimedOut,
-    /// <summary>The eval could not be set up (method unresolved, no stop thread, etc.).</summary>
+    /// <summary>The evaluated code did not return within the limit, and the abort DrHook asked for ended it: its thread is
+    /// back where the eval began, and the session is at that stop again (ADR-020 D3). What the code was doing is in the
+    /// session's log.</summary>
+    Aborted,
+    /// <summary>The evaluated code did not return within the limit, and the abort did not end it: the eval is held, its
+    /// thread in that code, and the target is halted (<see cref="DebugSession.HeldEvaluation"/>, ADR-020 D4).</summary>
+    Held,
+    /// <summary>The runtime refused the eval at its setup; the session's log gives the HRESULT (ADR-020 D1).</summary>
+    Refused,
+    /// <summary>The target ended while the eval ran.</summary>
+    TargetEnded,
+    /// <summary>The eval could not be set up: the method or member did not resolve, or the stop names no thread (a Pause
+    /// stop, the entry-module hold), or an eval is held on the stop's thread.</summary>
     SetupFailed,
 }
 

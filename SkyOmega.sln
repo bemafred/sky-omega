@@ -364,6 +364,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DrHook.Worker", "src\DrHook
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DrHook.Engine.IntegrationTargets.Optimized", "tests\DrHook.Engine.IntegrationTargets.Optimized\DrHook.Engine.IntegrationTargets.Optimized.csproj", "{8ED4BDCF-56F4-45E9-8ED7-7DB9E9763907}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DrHook.Engine.IntegrationTargets.Flawed", "tests\DrHook.Engine.IntegrationTargets.Flawed\DrHook.Engine.IntegrationTargets.Flawed.csproj", "{92C7DB50-7F73-40A0-A919-44E42900D1EB}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -854,6 +856,18 @@ Global
 		{8ED4BDCF-56F4-45E9-8ED7-7DB9E9763907}.Release|x64.Build.0 = Release|Any CPU
 		{8ED4BDCF-56F4-45E9-8ED7-7DB9E9763907}.Release|x86.ActiveCfg = Release|Any CPU
 		{8ED4BDCF-56F4-45E9-8ED7-7DB9E9763907}.Release|x86.Build.0 = Release|Any CPU
+		{92C7DB50-7F73-40A0-A919-44E42900D1EB}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{92C7DB50-7F73-40A0-A919-44E42900D1EB}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{92C7DB50-7F73-40A0-A919-44E42900D1EB}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{92C7DB50-7F73-40A0-A919-44E42900D1EB}.Debug|x64.Build.0 = Debug|Any CPU
+		{92C7DB50-7F73-40A0-A919-44E42900D1EB}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{92C7DB50-7F73-40A0-A919-44E42900D1EB}.Debug|x86.Build.0 = Debug|Any CPU
+		{92C7DB50-7F73-40A0-A919-44E42900D1EB}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{92C7DB50-7F73-40A0-A919-44E42900D1EB}.Release|Any CPU.Build.0 = Release|Any CPU
+		{92C7DB50-7F73-40A0-A919-44E42900D1EB}.Release|x64.ActiveCfg = Release|Any CPU
+		{92C7DB50-7F73-40A0-A919-44E42900D1EB}.Release|x64.Build.0 = Release|Any CPU
+		{92C7DB50-7F73-40A0-A919-44E42900D1EB}.Release|x86.ActiveCfg = Release|Any CPU
+		{92C7DB50-7F73-40A0-A919-44E42900D1EB}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -925,6 +939,7 @@ Global
 		{59C7E847-DC1E-4B54-A22E-AFAFFD97F653} = {ADF68131-EC39-4648-B640-E4F2C09EE3D2}
 		{2A0FD092-1317-4B0A-8F89-50FBA6130D55} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{8ED4BDCF-56F4-45E9-8ED7-7DB9E9763907} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+		{92C7DB50-7F73-40A0-A919-44E42900D1EB} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {F44A55EF-8B8C-4287-96E0-5C14B3983CB3}

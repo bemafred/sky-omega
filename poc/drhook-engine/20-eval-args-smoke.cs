@@ -127,7 +127,7 @@ static class EvalArgs20
         switch (status)
         {
             case EvalStatus.SetupFailed: Console.Error.WriteLine("Result: eval setup failed."); return 6;
-            case EvalStatus.TimedOut: Console.Error.WriteLine("Result: func-eval timed out (deadlock)."); return 7;
+            case EvalStatus.Aborted or EvalStatus.Held: Console.Error.WriteLine($"Result: func-eval did not return ({status})."); return 7; // TimedOut until ADR-020
             case EvalStatus.ThrewException: Console.Error.WriteLine("Result: eval threw."); return 8;
         }
 

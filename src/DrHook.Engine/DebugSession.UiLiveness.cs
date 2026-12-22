@@ -58,10 +58,10 @@ public sealed partial class DebugSession
             {
                 Span<nint> nameArg = stackalloc nint[1];
                 nameArg[0] = fileName;
-                s = RunEvalForRaw(getTypeFn, nameArg, isCtor: false, timeout, out fileType, out fileTypeEval);
+                s = RunEvalForRaw("Type.GetType(\"System.IO.File\")", getTypeFn, nameArg, isCtor: false, timeout, out fileType, out fileTypeEval);
                 if (s != EvalStatus.Completed) { trace = $"gettype:System.IO.File:{s}"; return s; }
                 nameArg[0] = actionName;
-                s = RunEvalForRaw(getTypeFn, nameArg, isCtor: false, timeout, out actionType, out actionTypeEval);
+                s = RunEvalForRaw("Type.GetType(\"System.Action\")", getTypeFn, nameArg, isCtor: false, timeout, out actionType, out actionTypeEval);
                 if (s != EvalStatus.Completed) { trace = $"gettype:System.Action:{s}"; return s; }
             }
             finally { RuntimeNavigation.Release(getTypeFn); }
@@ -76,7 +76,7 @@ public sealed partial class DebugSession
             {
                 Span<nint> getMethodArgs = stackalloc nint[2];
                 getMethodArgs[0] = fileType; getMethodArgs[1] = deleteName;
-                s = RunEvalForRaw(getMethodFn, getMethodArgs, isCtor: false, timeout, out delete, out deleteEval);
+                s = RunEvalForRaw("typeof(File).GetMethod(\"Delete\")", getMethodFn, getMethodArgs, isCtor: false, timeout, out delete, out deleteEval);
             }
             finally { RuntimeNavigation.Release(getMethodFn); }
             if (s != EvalStatus.Completed) { trace = $"getmethod:{s}"; return s; }
@@ -95,7 +95,7 @@ public sealed partial class DebugSession
             {
                 Span<nint> createArgs = stackalloc nint[3];
                 createArgs[0] = actionType; createArgs[1] = path; createArgs[2] = delete;
-                s = RunEvalForRaw(createFn, createArgs, isCtor: false, timeout, out action, out actionEval);
+                s = RunEvalForRaw("Delegate.CreateDelegate(typeof(Action), File.Delete)", createFn, createArgs, isCtor: false, timeout, out action, out actionEval);
             }
             finally { RuntimeNavigation.Release(createFn); }
             if (s != EvalStatus.Completed) { trace = $"createdelegate:{s}"; return s; }
@@ -107,7 +107,7 @@ public sealed partial class DebugSession
             if (getterTok == 0) { trace = $"unresolved:{plan.DispatcherType}.{plan.DispatcherGetter}"; return EvalStatus.SetupFailed; }
             nint getterFn = Eval.GetFunction(uiModule, getterTok);
             if (getterFn == 0) { trace = "no-function:dispatcher-getter"; return EvalStatus.SetupFailed; }
-            try { s = RunEvalForRaw(getterFn, ReadOnlySpan<nint>.Empty, isCtor: false, timeout, out dispatcher, out dispatcherEval); }
+            try { s = RunEvalForRaw($"{plan.DispatcherType}.{plan.DispatcherGetter}", getterFn, ReadOnlySpan<nint>.Empty, isCtor: false, timeout, out dispatcher, out dispatcherEval); }
             finally { RuntimeNavigation.Release(getterFn); }
             if (s != EvalStatus.Completed) { trace = $"dispatcher:{s}"; return s; }
             if (dispatcher == 0) { trace = "dispatcher:null"; return EvalStatus.SetupFailed; }
@@ -123,7 +123,7 @@ public sealed partial class DebugSession
             {
                 Span<nint> postArgs = stackalloc nint[2];
                 postArgs[0] = dispatcher; postArgs[1] = action;
-                s = RunEvalForRaw(postFn, postArgs, isCtor: false, timeout, out nint operation, out nint postEval);
+                s = RunEvalForRaw($"{plan.DispatcherType}.{plan.PostMethod}(action)", postFn, postArgs, isCtor: false, timeout, out nint operation, out nint postEval);
                 if (operation != 0) RuntimeNavigation.Release(operation);
                 if (postEval != 0) RuntimeNavigation.Release(postEval);
             }
@@ -150,8 +150,10 @@ public sealed partial class DebugSession
         stringValue = 0; evalHandle = 0;
         nint eval = Eval.CreateEval(_pump.StopThread);
         if (eval == 0) return EvalStatus.SetupFailed;
-        if (!Eval.NewString(eval, value)) { RuntimeNavigation.Release(eval); return EvalStatus.SetupFailed; }
-        EvalStatus status = RunToComplete(eval, timeout);
+        string expression = $"\"{value}\"";
+        int hr = Eval.NewString(eval, value);
+        if (hr < 0) { RuntimeNavigation.Release(eval); return Refused(expression, hr); }
+        EvalStatus status = RunEval(eval, expression, timeout);
         if (status != EvalStatus.Completed) { RuntimeNavigation.Release(eval); return status; }
         stringValue = Eval.GetResultRaw(eval);
         evalHandle = eval;

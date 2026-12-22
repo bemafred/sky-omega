@@ -40,7 +40,7 @@ public sealed partial class DebugSession
             nint currentFn = Eval.GetFunction(appModule, currentTok);
             if (currentFn == 0) { trace = "no-function:current"; return EvalStatus.SetupFailed; }
             EvalStatus s;
-            try { s = RunEvalForRaw(currentFn, ReadOnlySpan<nint>.Empty, isCtor: false, timeout, out window, out windowEval); }
+            try { s = RunEvalForRaw($"{plan.AppType}.{plan.CurrentGetter}", currentFn, ReadOnlySpan<nint>.Empty, isCtor: false, timeout, out window, out windowEval); }
             finally { RuntimeNavigation.Release(currentFn); }
             if (s != EvalStatus.Completed) { trace = $"current:{s}"; return s; }
             if (window == 0) { trace = "current:null"; return EvalStatus.SetupFailed; }
@@ -57,7 +57,7 @@ public sealed partial class DebugSession
                 try
                 {
                     oneArg[0] = window;
-                    hs = RunEvalForRaw(getter, oneArg, isCtor: false, timeout, out next, out hopEval);
+                    hs = RunEvalForRaw($"the window's {member}", getter, oneArg, isCtor: false, timeout, out next, out hopEval);
                 }
                 finally { RuntimeNavigation.Release(getter); }
                 if (hs != EvalStatus.Completed) { trace = $"getter:{member}:{hs}"; return hs; }
@@ -89,10 +89,11 @@ public sealed partial class DebugSession
                 }
                 Span<nint> ctorArgs = stackalloc nint[2];
                 ctorArgs[0] = argW; ctorArgs[1] = argH;
-                bool ok = Eval.NewObject(sizeEvalLocal, sizeCtorFn, ctorArgs);
+                int hr = Eval.NewObject(sizeEvalLocal, sizeCtorFn, ctorArgs);
                 RuntimeNavigation.Release(argW); RuntimeNavigation.Release(argH);
-                if (!ok) { RuntimeNavigation.Release(sizeEvalLocal); trace = "setup:pixelsize"; return EvalStatus.SetupFailed; }
-                EvalStatus ps = RunToComplete(sizeEvalLocal, timeout);
+                string sizeExpression = $"new PixelSize({plan.Width}, {plan.Height})";
+                if (hr < 0) { RuntimeNavigation.Release(sizeEvalLocal); trace = "setup:pixelsize"; return Refused(sizeExpression, hr); }
+                EvalStatus ps = RunEval(sizeEvalLocal, sizeExpression, timeout);
                 if (ps != EvalStatus.Completed) { RuntimeNavigation.Release(sizeEvalLocal); trace = $"pixelsize:{ps}"; return ps; }
                 size = Eval.GetResultRaw(sizeEvalLocal);
                 sizeEval = sizeEvalLocal;
@@ -109,7 +110,7 @@ public sealed partial class DebugSession
             try
             {
                 oneArg[0] = size;
-                s = RunEvalForRaw(rtbCtorFn, oneArg, isCtor: true, timeout, out rtb, out rtbEval);
+                s = RunEvalForRaw($"new {plan.BitmapType}(size)", rtbCtorFn, oneArg, isCtor: true, timeout, out rtb, out rtbEval);
             }
             finally { RuntimeNavigation.Release(rtbCtorFn); }
             if (s != EvalStatus.Completed) { trace = $"bitmap:{s}"; return s; }
@@ -129,7 +130,7 @@ public sealed partial class DebugSession
             {
                 Span<nint> renderArgs = stackalloc nint[2];
                 renderArgs[0] = rtb; renderArgs[1] = window;
-                s = RunEvalForRaw(renderFn, renderArgs, isCtor: false, timeout, out _, out nint renderEval);
+                s = RunEvalForRaw("the bitmap's Render(window)", renderFn, renderArgs, isCtor: false, timeout, out _, out nint renderEval);
                 if (renderEval != 0) RuntimeNavigation.Release(renderEval);
             }
             finally { RuntimeNavigation.Release(renderFn); }
@@ -161,10 +162,10 @@ public sealed partial class DebugSession
                 if (quality == 0) { RuntimeNavigation.Release(saveEval); trace = "arg-create:save-quality(nullable)"; return EvalStatus.SetupFailed; }
                 Span<nint> saveArgs = stackalloc nint[3];
                 saveArgs[0] = rtb; saveArgs[1] = path; saveArgs[2] = quality;
-                bool ok = Eval.CallFunction(saveEval, saveFn, saveArgs);
+                int hr = Eval.CallFunction(saveEval, saveFn, saveArgs);
                 RuntimeNavigation.Release(quality);
-                if (!ok) { RuntimeNavigation.Release(saveEval); trace = "setup:save"; return EvalStatus.SetupFailed; }
-                s = RunToComplete(saveEval, timeout);
+                if (hr < 0) { RuntimeNavigation.Release(saveEval); trace = "setup:save"; return Refused("the bitmap's Save(path)", hr); }
+                s = RunEval(saveEval, "the bitmap's Save(path)", timeout);
                 RuntimeNavigation.Release(saveEval);
             }
             finally { RuntimeNavigation.Release(saveFn); }
@@ -193,17 +194,17 @@ public sealed partial class DebugSession
     // result handle (0 for a void call, e.g. Render/Save) and the eval that ROOTS that result. The caller holds
     // the eval while the result is a downstream argument, then releases both; the function handle stays the
     // caller's to release. On any failure the eval is released here and the status is non-Completed. Factors the
-    // per-step boilerplate (the same five lines the getter chain and the single-shot evals repeat) so the
-    // orchestration reads as the render chain it is. RunToComplete aborts a timed-out eval before returning.
-    private EvalStatus RunEvalForRaw(nint function, ReadOnlySpan<nint> args, bool isCtor, TimeSpan timeout,
+    // per-step setup so the orchestration reads as the render chain it is. The eval runs as every eval does
+    // (RunEval, ADR-020); <expression> names it in what the session tells.
+    private EvalStatus RunEvalForRaw(string expression, nint function, ReadOnlySpan<nint> args, bool isCtor, TimeSpan timeout,
                                      out nint resultRaw, out nint evalHandle)
     {
         resultRaw = 0; evalHandle = 0;
         nint eval = Eval.CreateEval(_pump.StopThread);
         if (eval == 0) return EvalStatus.SetupFailed;
-        bool ok = isCtor ? Eval.NewObject(eval, function, args) : Eval.CallFunction(eval, function, args);
-        if (!ok) { RuntimeNavigation.Release(eval); return EvalStatus.SetupFailed; }
-        EvalStatus status = RunToComplete(eval, timeout);
+        int hr = isCtor ? Eval.NewObject(eval, function, args) : Eval.CallFunction(eval, function, args);
+        if (hr < 0) { RuntimeNavigation.Release(eval); return Refused(expression, hr); }
+        EvalStatus status = RunEval(eval, expression, timeout);
         if (status != EvalStatus.Completed) { RuntimeNavigation.Release(eval); return status; }
         resultRaw = Eval.GetResultRaw(eval);
         evalHandle = eval;

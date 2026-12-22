@@ -73,8 +73,12 @@ public enum ExceptionStopKind
 /// <summary>A synchronized stop surfaced to the caller. While stopped, the debuggee is frozen;
 /// call <see cref="DebugSession.Resume"/> to continue it. <see cref="ExceptionKind"/> is meaningful
 /// only when <see cref="Reason"/> is <see cref="StopReason.Exception"/>. A <see cref="StopReason.DebuggerLost"/> stop
-/// carries its cause: <see cref="DebuggerError"/>'s codes, or <see cref="ExitNotDelivered"/>; exactly one is set.</summary>
-public sealed record StopInfo(StopReason Reason, ExceptionStopKind ExceptionKind = ExceptionStopKind.None, DebuggerErrorInfo? DebuggerError = null, bool ExitNotDelivered = false)
+/// carries its cause: <see cref="DebuggerError"/>'s codes, or <see cref="ExitNotDelivered"/>; exactly one is set.
+/// <see cref="Detail"/> says what the session found at a stop it made itself (ADR-020): at a
+/// <see cref="StopReason.ConditionError"/> why the condition could not be evaluated, such as a getter that did not return
+/// and where it was; at an <see cref="StopReason.EvalComplete"/> or <see cref="StopReason.EvalException"/> that a held
+/// evaluation has ended.</summary>
+public sealed record StopInfo(StopReason Reason, ExceptionStopKind ExceptionKind = ExceptionStopKind.None, DebuggerErrorInfo? DebuggerError = null, bool ExitNotDelivered = false, string? Detail = null)
 {
     /// <summary>True when no further stop can come and the session is over: the debuggee exited
     /// (<see cref="StopReason.ProcessExited"/>), or the debugger lost it (<see cref="StopReason.DebuggerLost"/>).</summary>

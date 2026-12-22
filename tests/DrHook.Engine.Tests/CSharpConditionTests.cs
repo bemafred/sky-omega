@@ -166,11 +166,11 @@ public sealed class CSharpConditionTests
     [Fact]
     public void MemberAccess_ResolverFails_ThrowsInvalidOperation()
     {
-        var resolver = new FakeMemberResolver(failingStatus: EvalStatus.TimedOut);
+        var resolver = new FakeMemberResolver(failingStatus: EvalStatus.Held);
         var predicate = CSharpCondition.Compile("box.Size == 42", resolver);
         var ex = Assert.Throws<InvalidOperationException>(()
             => predicate(new FakeEvalContext(Locals: new() { new LocalValue("box", 0x12, RawValue: null) })));
-        Assert.Contains("TimedOut", ex.Message);
+        Assert.Contains("Held", ex.Message);
     }
 
     [Fact]

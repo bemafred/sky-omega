@@ -1,8 +1,8 @@
 # ADR-020: An Evaluation the Target Does Not Return From — Report Where It Is Held, Abort What Can Be, End the Session Cleanly
 
-**Status:** Accepted — 2026-12-22, decisions 1 to 4 and 6. Proposed the same day; Martin: 1.11.0 waits for this
-("Yes"), and "a debugging session is intended to find flaws gracefully". Martin chose (c) for an attached target; step 1
-falsified its premise the same day, so decision 5's attached ending is open again, with decision 7, which step 1 found.
+**Status:** Accepted — 2026-12-22. Proposed the same day; Martin: 1.11.0 waits for this ("Yes"), and "a debugging session
+is intended to find flaws gracefully". Martin first chose (c) for an attached target; step 1 falsified its premise the same
+day, and he then chose (b), and decision 7 as recommended ("Yes").
 
 ## The question
 
@@ -57,7 +57,8 @@ The target: getters that sleep for ever (`Sleeps`), wait for a lock another thre
   - A getter that spins inside a `finally` block was not aborted on any of the three: an abort waits for a `finally` to end.
 - **On Windows the frames of a thread waiting in native code are not read.** For `Late` and `Native` the eval thread's
   stack came back empty. The engine's walk starts at the thread's active frame, and a thread whose newest frame is native
-  has none; on Linux and macOS the same walk gave `Thread.Sleep ← Holder.get_Late`.
+  has none; on Linux and macOS the same walk gave `Thread.Sleep ← Holder.get_Late`. Through the thread's chains they are
+  read (step 2): on omega-windows the held eval of a getter in `Thread.Sleep` showed `Holder.get_Sleeps @ Program.cs:33`.
 - **A stop of another thread during an eval is taken for the eval's failure.** While a condition's getter ran (1 s),
   another thread hit its breakpoint. The reply was `conditionError` with the other thread's frame, and the eval was left
   outstanding, so the next `drhook_stop` was refused its detach. On all three platforms.
@@ -99,17 +100,18 @@ The target: getters that sleep for ever (`Sleeps`), wait for a lock another thre
 5. **A session with a held eval ends without a crash, and says how it ended.**
    - **Launched (`drhook_stop`):** the target is killed. It is DrHook's own, and ICorDebug cannot detach from it. The
      session then ends as on any target's exit. The reply says why it was killed.
-   - **Attached, and `drhook_detach` of a launched one:** open again, see below.
+   - **Attached, and `drhook_detach` of a launched one:** refused, choice (b) below. The reply names the held thread,
+     where it is held, and the ways on: `drhook_continue` (the getter may return) or `drhook_kill`.
 
 6. **Flawed targets are part of the tests.** Getters that sleep, wait for a lock and spin, for a condition, a logpoint and
    each way a session ends, on all six platforms in CI.
 
-7. **A stop of another thread during an eval (open, Martin's).** Recommended: it is passed over and told. DrHook continues
+7. **A stop of another thread during an eval is passed over and told** (Martin, 2026-12-22). DrHook continues
    it and waits on for the eval; the reply names each stop passed over, its thread and where. A breakpoint hit inside the
    evaluated code is passed over the same way. Holding such a stop for later would need a session that keeps several
    stops at once, which ADR-018 (Proposed) asks about.
 
-## The choice for an attached target whose eval cannot be aborted (open again, Martin's)
+## The choice for an attached target whose eval cannot be aborted: (b), Martin's
 
 DrHook cannot detach. The target's thread is held in the getter, and DrHook's eval put it there.
 
@@ -122,8 +124,8 @@ Martin chose (c) on 2026-12-22, on the premise that a target let go on Linux and
 held at its next debugger event, at once for a program whose threads start and end, and no debugger can take it over.
 So letting go preserves no target on any platform: (a) and (c) end it, (c) by leaving it frozen.
 
-Recommended now: **(b) on every platform**, and for `drhook_detach` of a launched target too, whose promise is to leave it
-running. The reply names the held thread, where it is held, and the two ways on.
+Chosen: **(b) on every platform** (Martin, 2026-12-22), and for `drhook_detach` of a launched target too, whose promise is
+to leave it running. The reply names the held thread, where it is held, and the two ways on.
 
 ## Consequences
 
@@ -135,15 +137,16 @@ running. The reply names the held thread, where it is held, and the two ways on.
 
 ## Not known
 
-- Whether the thread's chains (`GetActiveChain`, then each chain's active frame and caller) give the frames of a Windows
-  thread waiting in native code. Decision 2 needs them; step 2 tries it.
 - Whether the frames of a thread a `drhook_pause` stops in native code are lost on Windows the same way.
 
 ## Implementation steps
 
 1. **Probe 138 extended** (done 2026-12-22): a getter that returns after 15 s, native code, a `finally` block, a stop of
    another thread, and a debugger that dies under a running target.
-2. **Decisions 1 to 3:** the one routine and the abort followed to its end, with tests on flawed targets.
-3. **Decisions 4 and 5:** the held state, the endings, the replies; tests per ending.
-4. **Findings 138 and on**, DRHOOK.md (the evaluation section, the lifecycle pitfalls), the tools' descriptions; checks on
-   omega, omega-ubuntu and omega-windows, then CI.
+2. **Decisions 1 to 3** (done 2026-12-22): the one routine (`DebugSession.RunEval`) and the abort followed to its end,
+   with tests on the flawed target `DrHook.Engine.IntegrationTargets.Flawed`.
+3. **Decisions 4, 5 and 7** (done 2026-12-22): the held state, the endings, the passed-over stops, the replies;
+   `EvaluationNotReturnedTest`, seven tests through the engine and the worker's session.
+4. **[Finding 138](../../../poc/drhook-engine/findings/138-eval-timeout.md)**, DRHOOK.md (the evaluation pitfall, the
+   flawed target), the tools' descriptions (done 2026-12-22). The tests pass on omega, omega-ubuntu and omega-windows, and
+   DrHook's whole suite on omega. Then CI on all six (decision 6).

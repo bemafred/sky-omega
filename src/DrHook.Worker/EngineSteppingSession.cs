@@ -274,7 +274,8 @@ public sealed class EngineSteppingSession : IDisposable
             ["metrics"] = MeasureTarget(),
         };
         if (hypothesis is not null) result["hypothesis"] = hypothesis;
-        result["prompt"] = $"A {MapStopReason(held)} stop came while the target ran with no request waiting, so this {operation} did nothing: the target is at that stop now. Inspect it, or step or continue from it.";
+        DescribeEvaluations(result, held);
+        result["prompt"] = $"A {MapStopReason(held)} stop came while the target ran with no request waiting, so this {operation} did nothing: the target is at that stop now. {(held.Detail is { } detail ? detail + " " : "")}Inspect it, or step or continue from it.";
         return Render(result);
     }
 
@@ -328,6 +329,8 @@ public sealed class EngineSteppingSession : IDisposable
     {
         if (_session is null) return (null, "No active stepping session. Attach/launch, then break on the UI thread first.");
         if (_lastStop is null) return (null, "Not stopped — drhook_capture_visual needs an active stop on the UI thread (break at a UI-thread site, continue to it, then call this).");
+        if (_session.HeldEvaluation is { } held)
+            return (null, $"{held.Describe()} A capture is refused while the evaluation is held: its thread is in the evaluated code, and the session is at the halt, which names no thread to run the capture on.{WaysOnFromAHeldEvaluation()}");
         if (_lastStop.Reason == StopReason.Pause)
             return (null, "A Pause stop names no thread to run the capture on: every thread is halted, and none stopped the process. " +
                           "Break at a UI-thread site (a timer tick, an event handler), continue to it, then call this.");
@@ -352,6 +355,8 @@ public sealed class EngineSteppingSession : IDisposable
         if (status != EvalStatus.Completed)
         {
             try { if (File.Exists(outputPath)) File.Delete(outputPath); } catch { /* best effort */ }
+            if (_session.EvaluationFinding is { } finding && status is not EvalStatus.SetupFailed)
+                return (null, $"Visual capture did not complete: {status} (trace: {trace}). {finding}{WaysOnFromAHeldEvaluation()}{hint}");
             return (null, $"Visual capture did not complete: {status} (trace: {trace}){hint}. " +
                           "Stopped on the UI thread? And do the framework type/module names match this app?");
         }
@@ -597,8 +602,13 @@ public sealed class EngineSteppingSession : IDisposable
 
         bool owned = _session!.OwnsTarget;
         int pid = _targetPid;
+        // ADR-020 D5 (b): ICorDebug cannot detach while an evaluation is held, and a borrowed target is not DrHook's to
+        // end, so its stop is refused and the session goes on. A launched one is killed by the teardown (DebugSession.Dispose).
+        HeldEvaluation? held = _session.HeldEvaluation;
+        if (held is not null && !owned) return Task.FromResult(RefuseEndingWithAHeldEvaluation("stop", held));
         // Borrowed stop leaves the target running — owe the same liveness verdict as drhook_detach. Owned stop ends it.
         (DispatcherDrainSentinel? sentinel, string? livenessNote) = owned ? (null, null) : QueueUiLivenessJob();
+        if (!owned && _session.HeldEvaluation is { } heldByTheJob) { sentinel?.Dispose(); return Task.FromResult(RefuseEndingWithAHeldEvaluation("stop", heldByTheJob)); }
         DebugSession session = _session;
         int steps = _stepCount;
         string sessionHypothesis = _sessionHypothesis;
@@ -617,6 +627,8 @@ public sealed class EngineSteppingSession : IDisposable
 
         CleanupSession();
         string ending = "Borrowed: target left running";
+        if (held is not null)
+            summary["disposition"] = $"Owned: killed, since an evaluation is held in it and ICorDebug cannot detach while it is (ADR-020): {held.Describe()}";
         if (session.DetachRefused is { } refused)
         {
             summary["status"] = "detachRefused";
@@ -658,7 +670,10 @@ public sealed class EngineSteppingSession : IDisposable
         bool owned = _session!.OwnsTarget;
         int pid = _targetPid;
         DebugSession session = _session;
+        // ADR-020 D5 (b): a detach is refused while an evaluation is held, launched target or attached.
+        if (session.HeldEvaluation is { } held) return Task.FromResult(RefuseEndingWithAHeldEvaluation("detach", held));
         (DispatcherDrainSentinel? sentinel, string? livenessNote) = QueueUiLivenessJob();
+        if (session.HeldEvaluation is { } heldByTheJob) { sentinel?.Dispose(); return Task.FromResult(RefuseEndingWithAHeldEvaluation("detach", heldByTheJob)); }
         if (owned)
         {
             // Owned leave-running: explicitly detach-without-kill. Sets DebugSession._disposed, so the
@@ -836,9 +851,13 @@ public sealed class EngineSteppingSession : IDisposable
                 ["metrics"] = MeasureTarget(),
             };
             if (hypothesis is not null) result["hypothesis"] = hypothesis;
+            DescribeEvaluations(result, stop);
+            string reached = stop.Detail is { } detail
+                ? $"Continued to a stop. {(stop.Reason == StopReason.ConditionError ? "The condition could not be evaluated: " : "")}{detail}{WaysOnFromAHeldEvaluation()}"
+                : "Continued to a stop.";
             result["prompt"] = hypothesis is not null
-                ? $"Continued to a stop. Compare state with hypothesis: \"{hypothesis}\""
-                : "Continued to a stop. Describe what you observe at the new location.";
+                ? $"{reached} Compare state with hypothesis: \"{hypothesis}\""
+                : $"{reached} Describe what you observe at the new location.";
             return Task.FromResult(Render(result));
         }
         catch (Exception ex) { return Task.FromResult(Error($"Continue failed: {ex.Message}")); }
@@ -879,6 +898,7 @@ public sealed class EngineSteppingSession : IDisposable
                 ["metrics"] = MeasureTarget(),
             };
             if (hypothesis is not null) result["hypothesis"] = hypothesis;
+            DescribeEvaluations(result, stop);
             // A Pause halts every thread, and no thread stopped the process: its stop has no location, stack or locals,
             // and nothing to step. A stop that came before the Pause is that stop, with its thread.
             result["prompt"] = stop.Reason == StopReason.Pause
@@ -898,6 +918,10 @@ public sealed class EngineSteppingSession : IDisposable
             if (_heldStop is { } held) return Task.FromResult(ReportHeldStop(operationName, held, hypothesis));
             if (_watching)
                 return Task.FromResult(Error($"The target is running: a step starts from a stop. drhook_pause halts it, or drhook_continue waits for its next stop."));
+            // ADR-020 D4: the held evaluation's thread is in the evaluated code, and the session is at the halt, which names
+            // no thread to step.
+            if (_session.HeldEvaluation is { } heldEvaluation)
+                return Task.FromResult(Error($"{heldEvaluation.Describe()} A step is refused while the evaluation is held: its thread is in the evaluated code, and the session is at the halt, which names no thread to step.{WaysOnFromAHeldEvaluation()}"));
             step(_session); // a step the stop cannot take is refused here, and the target stays at the stop
             _stepCount++;
             _lastStop = null; // released — no current stop until the step completes
@@ -924,10 +948,13 @@ public sealed class EngineSteppingSession : IDisposable
             };
             if (hypothesis is not null) result["hypothesis"] = hypothesis;
             result["metrics"] = MeasureTarget();
+            DescribeEvaluations(result, stop);
             // Another stop can come before the step's end, such as a breakpoint inside the call it steps over (finding 137).
             string ended = stop.Reason == StopReason.Step
                 ? $"Step {_stepCount} complete ({operationName})."
                 : $"Step {_stepCount} ({operationName}) did not complete: a {MapStopReason(stop)} stop came first. The next continue or step gives up the unfinished one.";
+            if (stop.Detail is { } detail)
+                ended += $" {(stop.Reason == StopReason.ConditionError ? "Its condition could not be evaluated: " : "")}{detail}{WaysOnFromAHeldEvaluation()}";
             result["prompt"] = hypothesis is not null
                 ? $"{ended} Compare state with hypothesis: \"{hypothesis}\""
                 : $"{ended} Describe what you observe.";
@@ -1508,6 +1535,56 @@ public sealed class EngineSteppingSession : IDisposable
         node["description"] = exit.Description;
         return node;
     }
+
+    /// <summary>ADR-020: what the session's evaluations left for this reply. The held evaluation, while one is, with
+    /// the ways on, in every stop's reply until it ends; and the stops of other threads that were passed over while an
+    /// evaluation ran (D7), each told once. <paramref name="stop"/>'s own detail is the prompt's.</summary>
+    private void DescribeEvaluations(JsonObject reply, StopInfo stop)
+    {
+        if (stop.Detail is { } detail) reply["detail"] = detail;
+        if (_session?.HeldEvaluation is { } held)
+        {
+            reply["heldEvaluation"] = new JsonObject
+            {
+                ["expression"] = held.Expression,
+                ["thread"] = held.ThreadId,
+                ["limitSeconds"] = held.Limit.TotalSeconds,
+                ["heldForSeconds"] = Math.Round((DateTimeOffset.UtcNow - held.Since).TotalSeconds, 1),
+                ["stack"] = new JsonArray(held.Stack.Select(f => (JsonNode)JsonValue.Create(f)!).ToArray()),
+                ["description"] = held.Describe(),
+                ["waysOn"] = WaysOnFromAHeldEvaluation().Trim(),
+            };
+        }
+        IReadOnlyList<string> passedOver = _session?.TakePassedOverStops() ?? Array.Empty<string>();
+        if (passedOver.Count > 0) reply["passedOver"] = new JsonArray(passedOver.Select(p => (JsonNode)JsonValue.Create(p)!).ToArray());
+    }
+
+    /// <summary>The ways on from a held evaluation (ADR-020 D4, D5), or nothing when none is held.</summary>
+    private string WaysOnFromAHeldEvaluation()
+    {
+        if (_session?.HeldEvaluation is null) return "";
+        return _session.OwnsTarget
+            ? " The target is halted. drhook_continue runs it, and the evaluation ends if its code returns; drhook_stop kills the target, which DrHook launched; drhook_detach is refused while the evaluation is held."
+            : " The target is halted. drhook_continue runs it, and the evaluation ends if its code returns; drhook_kill ends the target; drhook_stop and drhook_detach are refused while the evaluation is held, since ICorDebug cannot detach then and the target is not DrHook's to end.";
+    }
+
+    /// <summary>drhook_stop of an attached target, or drhook_detach of any, with an evaluation held (ADR-020 D5 (b)): the
+    /// session goes on, and the reply says why and the ways on. Letting the target go without a detach would leave it
+    /// frozen at its next debug event on Linux and macOS, and end it on Windows (finding 106, probe 138).</summary>
+    private string RefuseEndingWithAHeldEvaluation(string operation, HeldEvaluation held) => Render(new JsonObject
+    {
+        ["operation"] = operation,
+        ["status"] = "refused",
+        ["pid"] = _targetPid,
+        ["heldEvaluation"] = new JsonObject
+        {
+            ["expression"] = held.Expression,
+            ["thread"] = held.ThreadId,
+            ["stack"] = new JsonArray(held.Stack.Select(f => (JsonNode)JsonValue.Create(f)!).ToArray()),
+            ["description"] = held.Describe(),
+        },
+        ["prompt"] = $"drhook_{operation} is refused: {held.Describe()} The session goes on.{WaysOnFromAHeldEvaluation()}",
+    });
 
     private JsonObject BuildCurrentState()
     {

@@ -15,7 +15,10 @@ internal readonly record struct FrameInfo(string Method, string ModulePath, int 
 
 internal static unsafe class Frames
 {
-    private const int ThreadGetActiveFrame = 15; // ICorDebugThread
+    private const int ThreadGetActiveChain = 14; // ICorDebugThread
+    private const int ThreadGetActiveFrame = 15;
+    private const int ChainGetCaller = 6;         // ICorDebugChain
+    private const int ChainGetActiveFrame = 12;
     private const int FrameGetFunction = 5;       // ICorDebugFrame
     private const int FrameGetFunctionToken = 6;
     private const int FrameGetCaller = 8;
@@ -33,6 +36,7 @@ internal static unsafe class Frames
         if (pThread == 0) return frames;
 
         nint frame = OutPtr(pThread, ThreadGetActiveFrame);
+        if (frame == 0) frame = NewestFrameOfTheChains(pThread);
         for (int guard = 0; frame != 0 && guard < 256; guard++)
         {
             frames.Add(Describe(frame));
@@ -41,6 +45,24 @@ internal static unsafe class Frames
             frame = caller;
         }
         return frames;
+    }
+
+    /// <summary>A thread whose newest frame is native has no active frame: on Windows a thread waiting in the runtime
+    /// (<c>Thread.Sleep</c>) or in a P/Invoke gave none, and its walk was empty (probe 138, step 1). Its managed frames are
+    /// in the chains below the native one: the active chain, then each chain's caller, until one has an active frame.</summary>
+    private static nint NewestFrameOfTheChains(nint pThread)
+    {
+        nint chain = OutPtr(pThread, ThreadGetActiveChain);
+        for (int guard = 0; chain != 0 && guard < 64; guard++)
+        {
+            nint frame = OutPtr(chain, ChainGetActiveFrame);
+            if (frame != 0) { RuntimeNavigation.Release(chain); return frame; }
+            nint caller = OutPtr(chain, ChainGetCaller);
+            RuntimeNavigation.Release(chain);
+            chain = caller;
+        }
+        if (chain != 0) RuntimeNavigation.Release(chain);
+        return 0;
     }
 
     private static FrameInfo Describe(nint pFrame)

@@ -178,7 +178,8 @@ public sealed class DrHookTools
         "breakpoint is hit and returns the stopped state. If false, returns immediately " +
         "with status 'running' — use drhook_pause to interrupt later. While it runs, logpoints log and the stops " +
         "DrHook resumes by itself are resumed; a stop that comes is held, and the next continue, step or pause " +
-        "reports it instead of acting.")]
+        "reports it instead of acting. With an evaluation held (heldEvaluation, ADR-020) the continue runs the target, " +
+        "and the evaluation ends if its code returns, told at that stop.")]
     public async Task<string> Continue(
         [Description("What you expect at the next breakpoint (optional but valuable)")] string? hypothesis = null,
         [Description("If true (default), wait for a breakpoint hit. If false, return immediately for use with drhook_pause.")] bool waitForBreakpoint = true,
@@ -214,7 +215,13 @@ public sealed class DrHookTools
         "only surfaces when it evaluates true); 'hitCount' fires only on the Nth matching hit; " +
         "'logMessage' is a template like 'v={value}' rendered per hit and emitted as a structured " +
         "LogRecord (pair with suspend='none' for a non-stopping logpoint); 'suspend' set to 'none' " +
-        "fires the policy's actions without stopping. Use drhook_continue to run to the breakpoint.")]
+        "fires the policy's actions without stopping. Use drhook_continue to run to the breakpoint. " +
+        "A getter a condition or a log message calls has 10 s to return (ADR-020). One that does not is a finding about " +
+        "the target: DrHook halts it, reads where the getter is, and aborts it. Aborted, the stop is conditionError at the " +
+        "breakpoint, with where the getter was. Not abortable (a sleep, a lock, a finally block), the evaluation is held: " +
+        "the target stays halted, a logpoint's stop surfaces too, and every reply carries heldEvaluation (the thread, " +
+        "where it is held, the ways on) until it ends. Another thread's stop during an evaluation is passed over and " +
+        "told in passedOver.")]
     public async Task<string> BreakSource(
         [Description("Absolute path to the source file")] string sourceFile,
         [Description("Line number for the breakpoint")] int line,
@@ -419,6 +426,9 @@ public sealed class DrHookTools
         "Use drhook_detach to explicitly keep an attached target running, or drhook_kill to force-terminate. " +
         "A program that ends by itself, such as a probe or a test run, is better continued to its end: " +
         "drhook_continue until processExited. " +
+        "With an evaluation held (heldEvaluation, ADR-020), ICorDebug cannot detach: an Owned target is killed, and " +
+        "the result says why; a Borrowed session's stop is refused, and the session goes on (drhook_continue, or " +
+        "drhook_kill). " +
         "Requires a hypothesis — your closing read of the session.")]
     public async Task<string> Stop(
         [Description("Your closing read — what you concluded or expected at session end (e.g. 'confirmed the off-by-one at line 42').")] string hypothesis,
@@ -439,7 +449,9 @@ public sealed class DrHookTools
         "for a program that must keep running after the session, and DrHook cannot prevent it. " +
         "After a drhook_capture_visual the response carries " +
         "uiLiveness (alive / unresponsive / not-checked) — whether the app's UI thread still drains a queued job once " +
-        "released; detach while stopped to get a verdict. Requires a hypothesis.")]
+        "released; detach while stopped to get a verdict. " +
+        "Refused while an evaluation is held (heldEvaluation, ADR-020): ICorDebug cannot detach then. drhook_continue " +
+        "lets its code return; drhook_kill ends the target. Requires a hypothesis.")]
     public async Task<string> Detach(
         [Description("What you expect the target to do after you disconnect (e.g. 'keeps serving requests un-debugged').")] string hypothesis,
         CancellationToken ct = default)

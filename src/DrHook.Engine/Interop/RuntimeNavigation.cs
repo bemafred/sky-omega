@@ -21,6 +21,19 @@ internal static unsafe class RuntimeNavigation
 
     private static nint Slot(nint pUnk, int index) => ((nint*)*(nint*)pUnk)[index];
 
+    /// <summary>IUnknown::AddRef (slot 1): a reference of the caller's own, which it releases with <see cref="Release"/>.</summary>
+    internal static uint AddRef(nint pUnk)
+        => pUnk == 0 ? 0u : ((delegate* unmanaged[Cdecl]<nint, uint>)((nint*)*(nint*)pUnk)[1])(pUnk);
+
+    /// <summary>The operating system's id of a thread (<c>ICorDebugThread::GetID</c>, slot 4), or 0 for no thread. Two
+    /// stops on the same thread may come with different <c>ICorDebugThread</c> pointers, so a thread is compared by this.</summary>
+    internal static int ThreadId(nint pThread)
+    {
+        if (pThread == 0) return 0;
+        uint id;
+        return ((delegate* unmanaged[Cdecl]<nint, uint*, int>)((nint*)*(nint*)pThread)[4])(pThread, &id) < 0 ? 0 : (int)id;
+    }
+
     /// <summary>IUnknown::Release (slot 2). Shared by the consume-direction interop helpers
     /// that hold owned ICorDebug pointers.</summary>
     internal static uint Release(nint pUnk)

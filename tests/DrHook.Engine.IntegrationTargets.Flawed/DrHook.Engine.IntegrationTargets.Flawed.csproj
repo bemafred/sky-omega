@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Layer 3 — LAUNCHABLE INTEGRATION TARGET that is flawed on purpose (ADR-020): getters that do not return, one that
+    returns late, and a second thread whose breakpoint can come while an evaluation runs. A debugging session is there to
+    find such flaws, and to stay truthful and end cleanly when it does. Located at test time by
+    IntegrationTargetPaths.FlawedTargetDll().
+  -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <Nullable>enable</Nullable>
+    <AssemblyName>DrHookFlawedTarget</AssemblyName>
+    <RootNamespace>DrHook.Engine.IntegrationTargets.Flawed</RootNamespace>
+  </PropertyGroup>
+
+</Project>

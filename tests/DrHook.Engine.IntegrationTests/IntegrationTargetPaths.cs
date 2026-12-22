@@ -102,6 +102,17 @@ internal static class IntegrationTargetPaths
     public static string OptimizedTargetSource()
         => Path.Combine(TestsDir().FullName, "DrHook.Engine.IntegrationTargets.Optimized", "Program.cs");
 
+    /// <summary>Resolve the target that is flawed on purpose (ADR-020), found as <see cref="SnapshotTargetDll"/> is.</summary>
+    public static string FlawedTargetDll()
+    {
+        var tfmDir = new DirectoryInfo(System.AppContext.BaseDirectory);
+        return Path.Combine(TestsDir().FullName, "DrHook.Engine.IntegrationTargets.Flawed", "bin", tfmDir.Parent?.Name ?? "Debug", tfmDir.Name, "DrHookFlawedTarget.dll");
+    }
+
+    /// <summary>Resolve the flawed target's <c>Program.cs</c>, scanned for its line markers.</summary>
+    public static string FlawedTargetSource()
+        => Path.Combine(TestsDir().FullName, "DrHook.Engine.IntegrationTargets.Flawed", "Program.cs");
+
     /// <summary>Resolve the MTP target's <c>IdleTarget.cs</c> — tests scan it for the TEST_RUNNING_HERE marker and
     /// break there to know the target is running its [TestMethod].</summary>
     public static string MtpTargetSource()
