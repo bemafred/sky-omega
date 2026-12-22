@@ -924,9 +924,13 @@ public sealed class EngineSteppingSession : IDisposable
             };
             if (hypothesis is not null) result["hypothesis"] = hypothesis;
             result["metrics"] = MeasureTarget();
+            // Another stop can come before the step's end, such as a breakpoint inside the call it steps over (finding 137).
+            string ended = stop.Reason == StopReason.Step
+                ? $"Step {_stepCount} complete ({operationName})."
+                : $"Step {_stepCount} ({operationName}) did not complete: a {MapStopReason(stop)} stop came first. The next continue or step gives up the unfinished one.";
             result["prompt"] = hypothesis is not null
-                ? $"Step {_stepCount} complete ({operationName}). Compare state with hypothesis: \"{hypothesis}\""
-                : $"Step {_stepCount} complete ({operationName}). Describe what you observe.";
+                ? $"{ended} Compare state with hypothesis: \"{hypothesis}\""
+                : $"{ended} Describe what you observe.";
             return Task.FromResult(Render(result));
         }
         catch (Exception ex) { return Task.FromResult(Error($"{operationName} failed: {ex.Message}")); }

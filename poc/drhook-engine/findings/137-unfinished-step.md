@@ -40,6 +40,11 @@ interrupted. Since 2026-12-15 it runs a whole line, its calls included.
   `status: detachRefused` with the target's pid, instead of saying that it runs on. With the cancel taken out, both did.
 - `UnfinishedStepTest`: six tests. Before the change four failed, two of them by crashing the test host. The two that passed
   are a target that ends inside a step and a kill during one.
+- The step's own reply said "Step 1 complete" when the breakpoint had stopped it, which was seen after the fix, with DrHook's
+  own tools (2026-12-22). It now says the step did not complete, and which stop came first. A seventh test in
+  `UnfinishedStepTest` holds that, through the worker's session; it failed on the old wording.
+- The same tools after the fix: `drhook_stop` ended a launched target with SIGTERM, and an attached target, detached, ended
+  on SIGTERM; no anomaly.
 
 ## Not done
 
