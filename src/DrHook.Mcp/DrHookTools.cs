@@ -221,7 +221,7 @@ public sealed class DrHookTools
         "breakpoint, with where the getter was. Not abortable (a sleep, a lock, a finally block), the evaluation is held: " +
         "the target stays halted, a logpoint's stop surfaces too, and every reply carries heldEvaluation (the thread, " +
         "where it is held, the ways on) until it ends. Another thread's stop during an evaluation is passed over and " +
-        "told in passedOver.")]
+        "told in passedOver, with how many times.")]
     public async Task<string> BreakSource(
         [Description("Absolute path to the source file")] string sourceFile,
         [Description("Line number for the breakpoint")] int line,
@@ -508,7 +508,7 @@ public sealed class DrHookTools
 
     [McpServerTool(Name = "drhook_drain_log"), Description(
         "Drain logpoint output — the rendered logMessage templates from breakpoints set with " +
-        "suspend='none' (non-stopping logpoints), plus any condition-evaluation faults (isFault=true). " +
+        "suspend='none' (non-stopping logpoints), plus any fault (isFault=true): a condition that could not be evaluated, a message that could not be rendered. " +
         "Returns records newest-last; 'dropped' reports records lost to the bounded buffer since the " +
         "previous drain. This is where a logpoint's output goes: set one with drhook_break_source " +
         "logMessage='v={value}' suspend='none', run, then drain here.")]

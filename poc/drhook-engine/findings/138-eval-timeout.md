@@ -43,7 +43,7 @@ afterwards ([finding 106](106-worker-process.md)).
 - **One routine runs every eval** (`DebugSession.RunEval`). Each setup keeps the runtime's HRESULT (`EvalStatus.Refused`).
 - **A getter that does not return is a finding, told with where.** The session halts the target, reads the eval thread's
   frames, and asks for the abort. On Windows the frames of a thread whose newest frame is native are read through its
-  chains (`Frames.NewestFrameOfTheChains`). The tests read `get_Sleeps @ Program.cs:33` there.
+  chains (`Frames.WalkManagedFrames`). The tests read `get_Sleeps @ Program.cs:33` there.
 - **An abort is followed to its end**, for 2 s: the abort's exception stops are its own. `EvalStatus.Aborted`; the thread is
   back where the eval began, and a condition's stop is `conditionError` there, its `Detail` naming the getter and its line.
 - **An eval the abort does not end is held** (`EvalStatus.Held`, `DebugSession.HeldEvaluation`). The target stays halted, a
@@ -53,10 +53,32 @@ afterwards ([finding 106](106-worker-process.md)).
   target's `drhook_stop` and any `drhook_detach` are refused; `drhook_kill` ends the target. An in-process host that
   disposes such a session leaves the target attached and keeps the session's objects (`TargetLeftHeld`).
 - **Another thread's stop during an eval is passed over and told** (`passedOver`, `DebugSession.TakePassedOverStops`).
+- **A held stop shows where its thread is.** The session is then at a halt, which names no thread, so its frames and its
+  variables are read from the held thread: the evaluated code, `[evaluation]`, and the code it interrupted.
 - **`EvaluationNotReturnedTest`**: seven tests on the flawed target `DrHook.Engine.IntegrationTargets.Flawed`, through the
   engine and through the worker's session. They pass on omega, omega-ubuntu and omega-windows. With the abort not asked,
   a foreign stop taken as the eval's end and a held eval's end not told, four of the first six failed, and the test host crashed with
   SIGSEGV (exit 139) as the old code's outstanding eval had.
+
+## What using it showed (2026-12-22)
+
+The tests passed, and then the change was used through the MCP tools on the flawed target. The endings were as decided:
+the launched target was killed at its stop, the attached one refused stop and detach and ended at `drhook_kill`, with no
+anomaly. The replies had five defects, fixed the same day:
+
+- **The held stop had no frame**, `currentState` being "(no frame)" with an empty stack, and `drhook_locals` gave 0
+  variables with nothing said. The reply now has the held thread's frames, and the variables say whose they are (`frame`).
+- **A stack ended where its chain did.** `ICorDebugFrame::GetCaller` stays within a chain, and an evaluation has one of its
+  own, so the breakpoint's line was missing below the getter. The walk now goes through every chain. It was
+  so at each stop, not only at a held one: in a comparison that libc's `qsort` called back, the old walk gave
+  `FromNative` alone, and the new one gives `FromNative ← qsort ← CallsNative ← Main`. `StackThroughNativeCodeTest`
+  holds it.
+- **The getter was there twice**, the second time with no line: the runtime's own frame for an evaluation
+  (`STUBFRAME_FUNC_EVAL`) gives the evaluated method's token. It is `[evaluation]` now.
+- **`passedOver` had a line for each hit**, 19 the same for a getter of 1 s, and no bound. A stop at one place is now one
+  entry with its count, and at most 32 places are named.
+- **One fault was logged twice**, and a log message's fault was told as a condition's. It is logged once, `isFault`, and
+  the stop's `detail` says which of the two could not be evaluated.
 
 ## Not done
 

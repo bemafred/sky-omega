@@ -27,9 +27,25 @@ public sealed partial class DebugSession
         public HeldEvaluation Info { get; } = info;
     }
 
+    /// <summary>How many different stops <see cref="TakePassedOverStops"/> names; more are counted together.</summary>
+    private const int PassedOverPlaces = 32;
+
     private volatile HeldEval? _held;
     private string? _evalEnd;
-    private readonly List<string> _passedOver = new();
+    private readonly List<(string What, int Times)> _passedOver = new();
+    private int _passedOverElsewhere;
+    private string? _heldEnd;
+
+    /// <summary>The thread the stop's frames and variables are read from: the stop's own, or, at a halt, which names none,
+    /// the held evaluation's. 0 when neither is known. An evaluation needs the stop's own thread, not this one.</summary>
+    private nint ThreadAtStop
+    {
+        get
+        {
+            nint stopThread = _pump.StopThread;
+            return stopThread != 0 ? stopThread : _held is { } held && _pump.IsParked ? held.Thread : 0;
+        }
+    }
 
     /// <summary>An evaluation that did not return within its limit and that the runtime did not abort (ADR-020 D4), or
     /// null. While one is held its thread stays in the evaluated code, the session refuses to detach (ICorDebug refuses
@@ -43,17 +59,24 @@ public sealed partial class DebugSession
     /// <see cref="EvalStatus.TargetEnded"/>; a condition's fault carries it by itself.</summary>
     public string? EvaluationFinding => _evalEnd;
 
-    /// <summary>The stops of other threads that came while an evaluation ran, each passed over (continued) and told here
-    /// once (ADR-020 D7): which stop, on which thread, where. An evaluation is asked for, not a run, and a session holds
-    /// one stop at a time.</summary>
+    /// <summary>The stops of other threads that came while an evaluation ran, passed over (continued) and told here once
+    /// (ADR-020 D7): which stop, on which thread, where, and how many times. A breakpoint in a loop is hit many times in
+    /// one evaluation, so the same stop at the same place is one entry with its count, and beyond
+    /// <see cref="PassedOverPlaces"/> entries the rest are counted in one. An evaluation is asked for, not a run, and a
+    /// session holds one stop at a time.</summary>
     public IReadOnlyList<string> TakePassedOverStops()
     {
         lock (_passedOver)
         {
-            if (_passedOver.Count == 0) return Array.Empty<string>();
-            string[] taken = _passedOver.ToArray();
+            List<string> told = new();
+            foreach ((string what, int times) in _passedOver)
+                told.Add($"{what}, passed over {(times == 1 ? "" : $"{times} times ")}while an evaluation ran");
+            if (_passedOverElsewhere > 0) told.Add($"{_passedOverElsewhere} more at other places, passed over while an evaluation ran");
+            if (_heldEnd is { } heldEnd) told.Add(heldEnd);
             _passedOver.Clear();
-            return taken;
+            _passedOverElsewhere = 0;
+            _heldEnd = null;
+            return told;
         }
     }
 
@@ -133,7 +156,6 @@ public sealed partial class DebugSession
         RuntimeNavigation.AddRef(thread);
         _held = new HeldEval(eval, thread, info);
         _evalEnd = info.Describe();
-        _sink.OnLog(new LogRecord(DateTimeOffset.UtcNow, _evalEnd, IsFault: true));
         return EvalStatus.Held;
     }
 
@@ -141,7 +163,6 @@ public sealed partial class DebugSession
     {
         string where = stack.Count == 0 ? "" : $": it was in {HeldEvaluation.WhereIn(stack)}";
         _evalEnd = $"{expression} did not return within {limit.TotalSeconds:0.#} s{where}. DrHook aborted it, and thread {threadId} is back where the evaluation began.";
-        _sink.OnLog(new LogRecord(DateTimeOffset.UtcNow, _evalEnd, IsFault: true));
         return EvalStatus.Aborted;
     }
 
@@ -171,7 +192,6 @@ public sealed partial class DebugSession
     {
         nint thread = _pump.StopThread;
         int threadId = RuntimeNavigation.ThreadId(thread);
-        string what;
         if (_held is { } held && threadId == held.Info.ThreadId && stop.Reason == StopReason.Exception)
         {
             // The held eval's code is returning, and the abort raises its exception: the abort's own stops.
@@ -179,7 +199,10 @@ public sealed partial class DebugSession
             return;
         }
         if (_held is { } ended && threadId == ended.Info.ThreadId && stop.Reason is StopReason.EvalComplete or StopReason.EvalException)
-            what = EndHeld(stop);
+        {
+            string heldEnd = EndHeld(stop);
+            lock (_passedOver) _heldEnd = heldEnd;
+        }
         else
         {
             string kind = stop.Reason switch
@@ -192,9 +215,15 @@ public sealed partial class DebugSession
                 _ => stop.Reason.ToString(),
             };
             string at = thread == 0 ? "" : FrameLocationsOf(thread).FirstOrDefault() is { } top ? $" at {top.Display}" : "";
-            what = $"{kind} on thread {threadId}{at}, passed over while an evaluation ran";
+            string what = $"{kind} on thread {threadId}{at}";
+            lock (_passedOver)
+            {
+                int known = _passedOver.FindIndex(p => p.What == what);
+                if (known >= 0) _passedOver[known] = (what, _passedOver[known].Times + 1);
+                else if (_passedOver.Count < PassedOverPlaces) _passedOver.Add((what, 1));
+                else _passedOverElsewhere++;
+            }
         }
-        lock (_passedOver) _passedOver.Add(what);
         _pump.Resume();
     }
 
@@ -235,15 +264,13 @@ public sealed partial class DebugSession
 public sealed record HeldEvaluation(string Expression, TimeSpan Limit, int ThreadId, IReadOnlyList<string> Stack,
     DateTimeOffset Since, bool Halted, int AbortHResult)
 {
-    /// <summary>Where a thread is, from its frames: the frames down to the first with a source line, which is the code the
-    /// evaluation called, joined from the newest.</summary>
+    /// <summary>Where in the evaluated code a thread is, from its frames: those down to the first with a source line, joined
+    /// from the newest. The frames below the evaluation's start are the code it interrupted, and are left out.</summary>
     public static string WhereIn(IReadOnlyList<string> stack)
     {
-        int located = -1;
-        for (int i = 0; i < stack.Count && located < 0; i++)
-            if (stack[i].Contains(" @ ", StringComparison.Ordinal)) located = i;
-        IEnumerable<string> frames = located >= 0 ? stack.Take(located + 1) : stack.Take(4);
-        return string.Join(" ← ", frames);
+        List<string> evaluated = stack.TakeWhile(f => f != Frames.EvaluationFrame).ToList();
+        int located = evaluated.FindIndex(f => f.Contains(" @ ", StringComparison.Ordinal));
+        return string.Join(" ← ", evaluated.Take(located >= 0 ? located + 1 : 4));
     }
 
     /// <summary>What a reply says of it.</summary>

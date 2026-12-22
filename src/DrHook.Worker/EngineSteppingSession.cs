@@ -853,7 +853,7 @@ public sealed class EngineSteppingSession : IDisposable
             if (hypothesis is not null) result["hypothesis"] = hypothesis;
             DescribeEvaluations(result, stop);
             string reached = stop.Detail is { } detail
-                ? $"Continued to a stop. {(stop.Reason == StopReason.ConditionError ? "The condition could not be evaluated: " : "")}{detail}{WaysOnFromAHeldEvaluation()}"
+                ? $"Continued to a stop. {detail}{WaysOnFromAHeldEvaluation()}"
                 : "Continued to a stop.";
             result["prompt"] = hypothesis is not null
                 ? $"{reached} Compare state with hypothesis: \"{hypothesis}\""
@@ -954,7 +954,7 @@ public sealed class EngineSteppingSession : IDisposable
                 ? $"Step {_stepCount} complete ({operationName})."
                 : $"Step {_stepCount} ({operationName}) did not complete: a {MapStopReason(stop)} stop came first. The next continue or step gives up the unfinished one.";
             if (stop.Detail is { } detail)
-                ended += $" {(stop.Reason == StopReason.ConditionError ? "Its condition could not be evaluated: " : "")}{detail}{WaysOnFromAHeldEvaluation()}";
+                ended += $" {detail}{WaysOnFromAHeldEvaluation()}";
             result["prompt"] = hypothesis is not null
                 ? $"{ended} Compare state with hypothesis: \"{hypothesis}\""
                 : $"{ended} Describe what you observe.";
@@ -1347,9 +1347,16 @@ public sealed class EngineSteppingSession : IDisposable
                 ["metrics"] = MeasureTarget(),
             };
             if (hypothesis is not null) result["hypothesis"] = hypothesis;
+            // At a held evaluation's halt the variables are those of the thread it holds, in the code it called (ADR-020 D4).
+            string inspected = $"Step {_stepCount} variables inspected.";
+            if (_session.HeldEvaluation is { } held && _session.GetStackFrames() is { Count: > 0 } frames)
+            {
+                result["frame"] = frames[0];
+                inspected += $" The evaluation of {held.Expression} is held, and these are the variables of {frames[0]}.";
+            }
             result["prompt"] = hypothesis is not null
-                ? $"Step {_stepCount} variables inspected. Compare values with hypothesis: \"{hypothesis}\""
-                : $"Step {_stepCount} variables inspected. Describe what you observe.";
+                ? $"{inspected} Compare values with hypothesis: \"{hypothesis}\""
+                : $"{inspected} Describe what you observe.";
             return Task.FromResult(Render(result));
         }
         catch (Exception ex) { return Task.FromResult(Error($"Variable inspection failed: {ex.Message}")); }

@@ -1072,18 +1072,19 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
             {
                 string fault = _evalEnd ?? ex.Message;
                 _sink.OnLog(new LogRecord(DateTimeOffset.UtcNow, $"condition fault: {fault}", IsFault: true));
-                return new(PolicyOutcome.ConditionFault, fault);
+                return new(PolicyOutcome.ConditionFault, $"The condition could not be evaluated: {fault}");
             }
             if (!holds) return new(PolicyOutcome.Resume);
         }
 
         if (policy.LogMessage is { } render)
         {
+            string? fault = null;
             string message;
             try { message = render(context); }
-            catch (Exception ex) { message = $"<log fault: {_evalEnd ?? ex.Message}>"; }
-            _sink.OnLog(new LogRecord(DateTimeOffset.UtcNow, message));
-            if (_held is not null) return new(PolicyOutcome.ConditionFault, _evalEnd);
+            catch (Exception ex) { fault = _evalEnd ?? ex.Message; message = $"<log fault: {fault}>"; }
+            _sink.OnLog(new LogRecord(DateTimeOffset.UtcNow, message, IsFault: fault is not null));
+            if (_held is { } held) return new(PolicyOutcome.ConditionFault, $"The log message could not be rendered: {fault ?? held.Info.Describe()}");
         }
 
         return new(policy.Suspend == SuspendPolicy.None ? PolicyOutcome.Resume : PolicyOutcome.Surface);
@@ -1157,7 +1158,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     public IReadOnlyList<FrameLocation> GetStackFrameLocations()
     {
         RefuseIfDebuggerLost(nameof(GetStackFrameLocations));
-        return FrameLocationsOf(_pump.StopThread);
+        return FrameLocationsOf(ThreadAtStop);
     }
 
     /// <summary>Arm a step on the stopped thread, on the pump's worker, which Continues after it. A step over or into runs to
@@ -1276,7 +1277,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
         // metadata so arguments carry their real source names — mirrors how GetLocals resolves PDB
         // local names. A static method correctly has no "this"; without a resolvable managed frame
         // the list is empty and ReadActiveFrameArguments falls back to positional argN.
-        List<Interop.FrameInfo> frames = Frames.WalkManagedFrames(_pump.StopThread);
+        List<Interop.FrameInfo> frames = Frames.WalkManagedFrames(ThreadAtStop);
         IReadOnlyList<string> argNames = Array.Empty<string>();
         if (frames.Count > 0)
         {
@@ -1297,7 +1298,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                 }
             }
         }
-        return Variables.ReadActiveFrameArguments(_pump.StopThread, argNames, 16, depth);
+        return Variables.ReadActiveFrameArguments(ThreadAtStop, argNames, 16, depth);
     }
 
     /// <summary>Named local variables of the active (top) frame at the current stop — PDB names
@@ -1320,14 +1321,14 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                 Context: new Dictionary<string, string> { ["requested"] = depth.ToString(System.Globalization.CultureInfo.InvariantCulture), ["clamped"] = MaxInspectionDepth.ToString(System.Globalization.CultureInfo.InvariantCulture) }));
             depth = MaxInspectionDepth;
         }
-        List<Interop.FrameInfo> frames = Frames.WalkManagedFrames(_pump.StopThread);
+        List<Interop.FrameInfo> frames = Frames.WalkManagedFrames(ThreadAtStop);
         if (frames.Count == 0) return Array.Empty<LocalValue>();
 
         Interop.FrameInfo top = frames[0];
         if (top.ModulePath.Length == 0 || (top.Token >> 24) != 0x06) return Array.Empty<LocalValue>();
 
         IReadOnlyList<LocalName> names = SymbolsFor(top.ModulePath)?.GetLocalNames(top.Token) ?? Array.Empty<LocalName>();
-        return Variables.ReadActiveFrameLocals(_pump.StopThread, names, depth);
+        return Variables.ReadActiveFrameLocals(ThreadAtStop, names, depth);
     }
 
     /// <summary>Lazy expand: the immediate children (one level) of a named local at the current stop,
@@ -1339,7 +1340,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     public IReadOnlyList<FieldValue> ExpandLocal(string localName, IReadOnlyList<string> childPath)
     {
         RefuseIfDebuggerLost(nameof(ExpandLocal));
-        List<Interop.FrameInfo> frames = Frames.WalkManagedFrames(_pump.StopThread);
+        List<Interop.FrameInfo> frames = Frames.WalkManagedFrames(ThreadAtStop);
         if (frames.Count == 0) return Array.Empty<FieldValue>();
 
         Interop.FrameInfo top = frames[0];
@@ -1348,7 +1349,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
         IReadOnlyList<LocalName> names = SymbolsFor(top.ModulePath)?.GetLocalNames(top.Token) ?? Array.Empty<LocalName>();
         foreach (LocalName n in names)
             if (string.Equals(n.Name, localName, StringComparison.Ordinal))
-                return Variables.ExpandLocalChildren(_pump.StopThread, n.Slot, childPath);
+                return Variables.ExpandLocalChildren(ThreadAtStop, n.Slot, childPath);
         return Array.Empty<FieldValue>();
     }
 
@@ -1358,7 +1359,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     public IReadOnlyList<FieldValue> ExpandArgument(int argIndex, IReadOnlyList<string> childPath)
     {
         RefuseIfDebuggerLost(nameof(ExpandArgument));
-        return Variables.ExpandArgumentChildren(_pump.StopThread, argIndex, childPath);
+        return Variables.ExpandArgumentChildren(ThreadAtStop, argIndex, childPath);
     }
 
     /// <summary>The fully-qualified type name of the exception in flight at the current stop (e.g.

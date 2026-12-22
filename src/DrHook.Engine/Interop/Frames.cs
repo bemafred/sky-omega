@@ -1,8 +1,10 @@
 // Walk the managed call stack of a stopped thread → structured frame data: method name (from
 // metadata), the module file path (for symbol lookup), the method token, and the current IL
 // offset (for source-line mapping). Raw V-table (slots from cordebug.idl order), validated by
-// probes 14/16. From the active frame, chase ICorDebugFrame.GetCaller up the stack; each frame's
-// IL offset comes from QI to ICorDebugILFrame → GetIP. Line resolution itself lives in
+// probes 14/16. A thread's stack is a list of chains, newest first, and ICorDebugFrame.GetCaller ends
+// at its chain's oldest frame: an evaluation has a chain of its own, above the code it interrupted, and
+// native code between managed frames splits them into chains too. So the walk goes through every chain.
+// Each frame's IL offset comes from QI to ICorDebugILFrame → GetIP. Line resolution itself lives in
 // DebugSession (it owns the SymbolReader cache) — Frames stays pure interop.
 //
 // PRECONDITION: process synchronized. Frames whose token isn't an mdMethodDef are "[external]".
@@ -24,42 +26,58 @@ internal static unsafe class Frames
     private const int FrameGetCaller = 8;
     private const int FunctionGetModule = 3;      // ICorDebugFunction
     private const int ILFrameGetIP = 11;          // ICorDebugILFrame
+    private const int InternalFrameGetFrameType = 11; // ICorDebugInternalFrame
+    private const int StubFrameFuncEval = 5;      // CorDebugInternalFrameType.STUBFRAME_FUNC_EVAL
 
     private static readonly Guid IID_ICorDebugILFrame = new("03E26311-4F76-11D3-88C6-006097945418");
+    private static readonly Guid IID_ICorDebugInternalFrame = new("B92CC7F7-9D2D-45C4-BC2B-621FCC9DFBF4");
+
+    /// <summary>The runtime's own frame at the start of an evaluation: the frames above it are the evaluated code's, those
+    /// below it the code the evaluation interrupted. It gives the evaluated method's token, and read as a method it showed
+    /// that method twice (dogfood, 2026-12-22).</summary>
+    public const string EvaluationFrame = "[evaluation]";
 
     private static nint Slot(nint pUnk, int index) => ((nint*)*(nint*)pUnk)[index];
 
-    /// <summary>Walk the managed call stack (top frame first).</summary>
+    /// <summary>Walk the managed call stack (top frame first), through every chain of the thread. At most 256 frames.</summary>
     public static List<FrameInfo> WalkManagedFrames(nint pThread)
     {
         List<FrameInfo> frames = new();
         if (pThread == 0) return frames;
 
-        nint frame = OutPtr(pThread, ThreadGetActiveFrame);
-        if (frame == 0) frame = NewestFrameOfTheChains(pThread);
-        for (int guard = 0; frame != 0 && guard < 256; guard++)
+        nint chain = OutPtr(pThread, ThreadGetActiveChain);
+        for (int chains = 0; chain != 0 && chains < 64 && frames.Count < 256; chains++)
         {
-            frames.Add(Describe(frame));
-            nint caller = OutPtr(frame, FrameGetCaller);
-            RuntimeNavigation.Release(frame);
-            frame = caller;
+            nint frame = OutPtr(chain, ChainGetActiveFrame); // none in a chain of native code
+            while (frame != 0)
+            {
+                frames.Add(Describe(frame));
+                nint caller = frames.Count < 256 ? OutPtr(frame, FrameGetCaller) : 0;
+                RuntimeNavigation.Release(frame);
+                frame = caller;
+            }
+            nint older = OutPtr(chain, ChainGetCaller);
+            RuntimeNavigation.Release(chain);
+            chain = older;
         }
+        if (chain != 0) RuntimeNavigation.Release(chain);
         return frames;
     }
 
-    /// <summary>A thread whose newest frame is native has no active frame: on Windows a thread waiting in the runtime
-    /// (<c>Thread.Sleep</c>) or in a P/Invoke gave none, and its walk was empty (probe 138, step 1). Its managed frames are
-    /// in the chains below the native one: the active chain, then each chain's caller, until one has an active frame.</summary>
-    private static nint NewestFrameOfTheChains(nint pThread)
+    /// <summary>The thread's newest managed frame, the one <see cref="WalkManagedFrames"/> gives first, OWNED by the caller;
+    /// 0 if it has none. A thread whose newest frame is native has no active frame: on Windows a thread waiting in the
+    /// runtime (<c>Thread.Sleep</c>) or in a P/Invoke gave none (probe 138, step 1). Its managed frames are in the chains
+    /// below the native one.</summary>
+    public static nint NewestFrame(nint pThread)
     {
         nint chain = OutPtr(pThread, ThreadGetActiveChain);
-        for (int guard = 0; chain != 0 && guard < 64; guard++)
+        for (int chains = 0; chain != 0 && chains < 64; chains++)
         {
             nint frame = OutPtr(chain, ChainGetActiveFrame);
-            if (frame != 0) { RuntimeNavigation.Release(chain); return frame; }
-            nint caller = OutPtr(chain, ChainGetCaller);
+            nint older = frame != 0 ? 0 : OutPtr(chain, ChainGetCaller);
             RuntimeNavigation.Release(chain);
-            chain = caller;
+            if (frame != 0) return frame;
+            chain = older;
         }
         if (chain != 0) RuntimeNavigation.Release(chain);
         return 0;
@@ -67,6 +85,8 @@ internal static unsafe class Frames
 
     private static FrameInfo Describe(nint pFrame)
     {
+        if (InternalFrameType(pFrame) == StubFrameFuncEval) return new FrameInfo(EvaluationFrame, "", 0, -1);
+
         uint token = OutUint(pFrame, FrameGetFunctionToken);
         if ((token >> 24) != 0x06) return new FrameInfo("[external]", "", 0, -1); // native/internal frame
 
@@ -85,6 +105,17 @@ internal static unsafe class Frames
             finally { RuntimeNavigation.Release(module); }
         }
         finally { RuntimeNavigation.Release(function); }
+    }
+
+    /// <summary>The <c>CorDebugInternalFrameType</c> of one of the runtime's own frames, or 0 for a frame of code.</summary>
+    private static int InternalFrameType(nint pFrame)
+    {
+        var qi = (delegate* unmanaged[Cdecl]<nint, Guid*, nint*, int>)Slot(pFrame, 0);
+        Guid iid = IID_ICorDebugInternalFrame;
+        nint internalFrame;
+        if (qi(pFrame, &iid, &internalFrame) < 0 || internalFrame == 0) return 0;
+        try { return (int)OutUint(internalFrame, InternalFrameGetFrameType); }
+        finally { RuntimeNavigation.Release(internalFrame); }
     }
 
     private static int CurrentIlOffset(nint pFrame)

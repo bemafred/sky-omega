@@ -75,7 +75,7 @@ public enum ExceptionStopKind
 /// only when <see cref="Reason"/> is <see cref="StopReason.Exception"/>. A <see cref="StopReason.DebuggerLost"/> stop
 /// carries its cause: <see cref="DebuggerError"/>'s codes, or <see cref="ExitNotDelivered"/>; exactly one is set.
 /// <see cref="Detail"/> says what the session found at a stop it made itself (ADR-020): at a
-/// <see cref="StopReason.ConditionError"/> why the condition could not be evaluated, such as a getter that did not return
+/// <see cref="StopReason.ConditionError"/> why the condition could not be evaluated or the log message not rendered, such as a getter that did not return
 /// and where it was; at an <see cref="StopReason.EvalComplete"/> or <see cref="StopReason.EvalException"/> that a held
 /// evaluation has ended.</summary>
 public sealed record StopInfo(StopReason Reason, ExceptionStopKind ExceptionKind = ExceptionStopKind.None, DebuggerErrorInfo? DebuggerError = null, bool ExitNotDelivered = false, string? Detail = null)

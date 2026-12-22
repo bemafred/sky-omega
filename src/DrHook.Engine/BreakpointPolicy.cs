@@ -39,7 +39,7 @@ public sealed record HitCountGate(HitCountMode Mode, int Value)
 /// <summary>A structured log event emitted by a logpoint (or a condition fault) — the engine produces
 /// these and hands them to <see cref="IDebugEventSink.OnLog"/>; the host chooses the destination
 /// (ring buffer / file / Mercury), per finding 35. <see cref="IsFault"/> marks a diagnostic (a
-/// condition that couldn't be evaluated) rather than ordinary logpoint output.</summary>
+/// condition that couldn't be evaluated, or a log message that couldn't be rendered) rather than ordinary logpoint output.</summary>
 public sealed record LogRecord(DateTimeOffset TimestampUtc, string Message, bool IsFault = false);
 
 /// <summary>How a breakpoint hit is handled — the four-axis model of finding 33 as one composed

@@ -402,7 +402,7 @@ public sealed class Supervisor : IDisposable
             ["logs"] = records,
             ["prompt"] = drain.Records.Count == 0 && drain.Dropped == 0
                 ? "No logpoint records since the previous drain."
-                : $"{drain.Records.Count} logpoint record(s) since previous drain ({drain.Dropped} dropped to capacity). Each is a rendered logMessage template from a suspend='none' breakpoint (or a condition fault, isFault=true).",
+                : $"{drain.Records.Count} logpoint record(s) since previous drain ({drain.Dropped} dropped to capacity). Each is a rendered logMessage template from a suspend='none' breakpoint (or a fault, isFault=true: a condition that could not be evaluated, or a message that could not be rendered).",
         });
     }
 

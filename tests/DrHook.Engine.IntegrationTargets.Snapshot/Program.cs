@@ -106,6 +106,26 @@ if (args is ["collect-beside-new-threads"])
     return;
 }
 
+// `called-from-native`: the StackThroughNativeCodeTest mode. Managed code calls the C library's qsort, which calls managed
+// code back, so the stack at the marker has native code between two managed parts.
+if (args is ["called-from-native"])
+{
+    unsafe
+    {
+        nint library = NativeLibrary.Load(OperatingSystem.IsWindows() ? "ucrtbase" : OperatingSystem.IsMacOS() ? "libSystem.dylib" : "libc.so.6");
+        var qsort = (delegate* unmanaged[Cdecl]<int*, nuint, nuint, delegate* unmanaged[Cdecl]<int*, int*, int>, void>)NativeLibrary.GetExport(library, "qsort");
+        int* items = stackalloc int[] { 3, 1, 2 };
+        qsort(items, 3, sizeof(int), &Compare);   // CALLS_NATIVE_HERE
+    }
+    return;
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    static unsafe int Compare(int* left, int* right)
+    {
+        return *left - *right;   // CALLED_FROM_NATIVE_HERE
+    }
+}
+
 // `kill-self`: the TargetExitTest mode for a death the process does not choose. Process.Kill is SIGKILL on POSIX and
 // TerminateProcess with exit code -1 on Windows.
 if (args is ["kill-self"])

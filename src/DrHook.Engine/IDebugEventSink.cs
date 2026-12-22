@@ -14,7 +14,7 @@ public interface IDebugEventSink
     void OnEvent(string name);
 
     /// <summary>Invoked when a <see cref="BreakpointPolicy"/> fires its log action (a logpoint hit)
-    /// or when a condition faults (<see cref="LogRecord.IsFault"/>). The engine produces the record;
+    /// or when a condition or a log message faults (<see cref="LogRecord.IsFault"/>). The engine produces the record;
     /// the host chooses the destination — typically a bounded ring buffer drained by a tool, with a
     /// file tee for high-volume runs (finding 35). Default no-op so existing sinks compile without
     /// change; logpoint-aware sinks override. Called on the caller thread from inside

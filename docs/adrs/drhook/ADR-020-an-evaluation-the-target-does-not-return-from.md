@@ -107,9 +107,9 @@ The target: getters that sleep for ever (`Sleeps`), wait for a lock another thre
    each way a session ends, on all six platforms in CI.
 
 7. **A stop of another thread during an eval is passed over and told** (Martin, 2026-12-22). DrHook continues
-   it and waits on for the eval; the reply names each stop passed over, its thread and where. A breakpoint hit inside the
-   evaluated code is passed over the same way. Holding such a stop for later would need a session that keeps several
-   stops at once, which ADR-018 (Proposed) asks about.
+   it and waits on for the eval; the reply names each stop passed over, its thread, where, and how many times it came. A
+   breakpoint hit inside the evaluated code is passed over the same way. Holding such a stop for later would need a
+   session that keeps several stops at once, which ADR-018 (Proposed) asks about.
 
 ## The choice for an attached target whose eval cannot be aborted: (b), Martin's
 
@@ -150,3 +150,5 @@ to leave it running. The reply names the held thread, where it is held, and the 
 4. **[Finding 138](../../../poc/drhook-engine/findings/138-eval-timeout.md)**, DRHOOK.md (the evaluation pitfall, the
    flawed target), the tools' descriptions (done 2026-12-22). The tests pass on omega, omega-ubuntu and omega-windows, and
    DrHook's whole suite on omega. Then CI on all six (decision 6).
+5. **Used through the MCP tools** (2026-12-22), on the flawed target: the endings were as decided, and the held stop's reply
+   lacked its frames and variables. Fixed the same day; finding 138 lists what it showed.

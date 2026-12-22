@@ -19,7 +19,6 @@ internal static unsafe class Variables
     private static readonly Guid IID_ICorDebugGenericValue = new("CC7BCAF8-8A68-11D2-983C-0000F808342D");
     private static readonly Guid IID_ICorDebugReferenceValue = new("CC7BCAF9-8A68-11D2-983C-0000F808342D");
 
-    private const int ThreadGetActiveFrame = 15; // ICorDebugThread
     private const int ILFrameGetLocalVariable = 14; // ICorDebugILFrame (GetIP11, SetIP12, EnumLocals13, GetLocalVariable14)
     private const int ILFrameGetArgument = 16;   // ICorDebugILFrame (ILFrame methods after ICorDebugFrame 3-10: GetIP11..GetArgument16)
     private const int ValueGetType = 3;          // ICorDebugValue
@@ -47,7 +46,7 @@ internal static unsafe class Variables
         List<ArgumentValue> args = new();
         if (pThread == 0) return args;
 
-        nint frame = OutPtr(pThread, ThreadGetActiveFrame);
+        nint frame = Frames.NewestFrame(pThread);
         if (frame == 0) return args;
         try
         {
@@ -87,7 +86,7 @@ internal static unsafe class Variables
         List<LocalValue> locals = new();
         if (pThread == 0 || names.Count == 0) return locals;
 
-        nint frame = OutPtr(pThread, ThreadGetActiveFrame);
+        nint frame = Frames.NewestFrame(pThread);
         if (frame == 0) return locals;
         try
         {
@@ -158,7 +157,7 @@ internal static unsafe class Variables
     public static nint GetActiveFrameLocalValue(nint pThread, int slot)
     {
         if (pThread == 0) return 0;
-        nint frame = OutPtr(pThread, ThreadGetActiveFrame);
+        nint frame = Frames.NewestFrame(pThread);
         if (frame == 0) return 0;
         try
         {
@@ -180,7 +179,7 @@ internal static unsafe class Variables
     public static nint GetActiveFrameArgumentValue(nint pThread, int index)
     {
         if (pThread == 0) return 0;
-        nint frame = OutPtr(pThread, ThreadGetActiveFrame);
+        nint frame = Frames.NewestFrame(pThread);
         if (frame == 0) return 0;
         try
         {

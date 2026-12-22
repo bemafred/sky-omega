@@ -20,6 +20,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -117,8 +118,17 @@ public sealed class EvaluationNotReturnedTest
             Assert.AreEqual("holder.Sleeps", held.Expression);
             Assert.IsTrue(held.Halted, "The target halted to show where the thread is.");
             StringAssert.Contains(string.Join(" | ", held.Stack), $"get_Sleeps @ Program.cs:{sleeps}", "The held thread's frames show the getter.");
-            Assert.AreEqual(held.Describe(), stop!.Detail, "The stop says what is held, and where.");
-            Assert.IsTrue(logs.Peek().Records.Any(r => r.Message.StartsWith("<log fault:", StringComparison.Ordinal)), "The logpoint's message is its fault.");
+            Assert.AreEqual($"The log message could not be rendered: {held.Describe()}", stop!.Detail, "The stop says what is held, and where.");
+            Assert.AreEqual($"<log fault: {held.Describe()}>", string.Join(" | ", logs.Peek().Records.Where(r => r.IsFault).Select(r => r.Message)),
+                "The logpoint's message is its fault, and the fault is logged once.");
+
+            // The stop is a halt, which names no thread; its frames are the held thread's: the getter, the start of the
+            // evaluation, and below it the code the evaluation interrupted.
+            string[] frames = session.GetStackFrames().ToArray();
+            int inGetter = Array.FindIndex(frames, f => f.EndsWith($"get_Sleeps @ Program.cs:{sleeps}", StringComparison.Ordinal));
+            Assert.IsTrue(inGetter >= 0, $"The getter is on the stack: {string.Join(" | ", frames)}");
+            Assert.AreEqual("[evaluation]", frames[inGetter + 1], $"The evaluation starts below the getter: {string.Join(" | ", frames)}");
+            StringAssert.EndsWith(frames[inGetter + 2], $"Program.cs:{use}", "The code the evaluation interrupted is below it, at the logpoint.");
             Assert.ThrowsExactly<InvalidOperationException>(() => session.DetachLeaveRunning(), "A detach is refused while the evaluation is held.");
             Assert.AreEqual(EvalStatus.SetupFailed, session.TryEvalMemberCall("holder", "Fast", TimeSpan.FromSeconds(2), out _),
                 "The session is at the halt, which names no thread to evaluate on.");
@@ -181,9 +191,9 @@ public sealed class EvaluationNotReturnedTest
             Assert.AreEqual(EvalStatus.Completed, status, $"Another thread's stop does not end the evaluation. {session.EvaluationFinding}");
             Assert.IsTrue(Equals(slow.RawValue, 1), $"holder.Slow is 1; got {slow.RawValue ?? "(null)"}.");
             IReadOnlyList<string> passedOver = session.TakePassedOverStops();
-            Assert.IsTrue(passedOver.Count > 0, "The side thread's breakpoint came while the getter slept.");
+            Assert.AreEqual(1, passedOver.Count, $"The side thread's breakpoint came while the getter slept, and one place is one entry: {string.Join(" | ", passedOver)}");
             StringAssert.Contains(passedOver[0], $"Program.cs:{side}", "It is told where it was.");
-            StringAssert.Contains(passedOver[0], "passed over", "It is told that it was passed over.");
+            StringAssert.Matches(passedOver[0], new Regex(@", passed over \d+ times while an evaluation ran$"), "It is told that it was passed over, and how many times.");
             Assert.AreEqual(0, session.TakePassedOverStops().Count, "Each is told once.");
             StringAssert.Contains(session.GetStackFrames()[0], $"Program.cs:{use}", "The session is at its own stop, on its own thread.");
         }
@@ -232,6 +242,7 @@ public sealed class EvaluationNotReturnedTest
 
                 // An abort waits for a finally block to end, and this one spins for ever.
                 Assert.AreEqual(EvalStatus.Held, session.TryEvalMemberCall("holder", "SpinsInFinally", TimeSpan.FromSeconds(2), out _), session.EvaluationFinding);
+                Assert.AreEqual("this: Holder", string.Join(", ", session.GetArguments().Select(a => $"{a.Name}: {a.TypeName}")), "The variables at the halt are the held getter's.");
                 Assert.ThrowsExactly<InvalidOperationException>(() => session.DetachLeaveRunning(), "A detach is refused while the evaluation is held.");
                 Assert.AreEqual(AbandonOutcome.KilledWhileStopped, session.Abandon(), "The kill ends the target, halted.");
             }
@@ -290,6 +301,17 @@ public sealed class EvaluationNotReturnedTest
                 Assert.AreEqual("holder.SpinsInFinally", held.GetProperty("expression").GetString(), $"continue: {continued}");
                 StringAssert.Contains(held.GetProperty("waysOn").GetString(), "drhook_kill ends the target", "The reply says the ways on.");
                 StringAssert.Contains(doc.RootElement.GetProperty("prompt").GetString(), "The condition could not be evaluated: holder.SpinsInFinally did not return", "The prompt says what was found.");
+                string[] stack = doc.RootElement.GetProperty("currentState").GetProperty("stack").EnumerateArray().Select(f => f.GetString()!).ToArray();
+                StringAssert.StartsWith(stack[0], "Holder.get_SpinsInFinally @ Program.cs:", $"The state is where the held thread is. continue: {continued}");
+                Assert.AreEqual("[evaluation]", stack[1], $"continue: {continued}");
+                StringAssert.EndsWith(stack[2], $"Program.cs:{use}", $"The breakpoint's line is below the evaluation. continue: {continued}");
+            }
+
+            string variables = await session.InspectVariablesAsync(1, "the held getter's: this, a Holder", CancellationToken.None);
+            using (JsonDocument doc = JsonDocument.Parse(variables))
+            {
+                Assert.AreEqual(1, doc.RootElement.GetProperty("variableCount").GetInt32(), $"locals: {variables}");
+                StringAssert.StartsWith(doc.RootElement.GetProperty("frame").GetString(), "Holder.get_SpinsInFinally @ Program.cs:", "The reply says whose variables they are.");
             }
 
             string step = await session.StepOverAsync("refused: the held evaluation's thread is in the getter", CancellationToken.None);
