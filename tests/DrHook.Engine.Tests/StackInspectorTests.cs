@@ -52,8 +52,17 @@ public sealed partial class StackInspectorTests
         ObservationSnapshot snapshot;
         try
         {
-            snapshot = await new StackInspector().CaptureAsync(Environment.ProcessId, 1000,
-                "the spinner runs managed code in nearly every sample; the reader in none", TestContext.Current.CancellationToken);
+            // How many ticks a second gives depends on the machine's load: about 600 on omega, 7 on a loaded Windows arm64
+            // runner (CI run 51166988440, 2026-12-22), with both threads in each of the 7. HOTSPOT asks for more than 10
+            // samples, so a capture that has too few ticks for it is taken again, longer.
+            int durationMs = 1000;
+            while (true)
+            {
+                snapshot = await new StackInspector().CaptureAsync(Environment.ProcessId, durationMs,
+                    "the spinner runs managed code in nearly every sample; the reader in none", TestContext.Current.CancellationToken);
+                if (snapshot.Ticks > 20 || durationMs >= 16_000) break;
+                durationMs *= 4;
+            }
         }
         finally
         {
@@ -65,9 +74,7 @@ public sealed partial class StackInspectorTests
 
         ThreadSummary spun = Assert.Single(snapshot.ThreadSummary, t => (ulong)t.ThreadId == spinnerId);
         ThreadSummary waited = Assert.Single(snapshot.ThreadSummary, t => (ulong)t.ThreadId == readerId);
-        // On a Windows arm64 runner the spinner was sampled 10 times in a second (CI run 45227063749, 2026-11-23), and the
-        // message said only that, not whether the whole capture had about 10 ticks or the spinner alone was missed. The
-        // counts of both threads and of the capture tell the two apart.
+        // The counts of both threads and of the capture tell a slow capture from a thread that was missed.
         string counts = $"the spinner was sampled {spun.SampleCount} times and the reader {waited.SampleCount}, in a capture of " +
             $"{snapshot.Ticks} ticks over {snapshot.DurationMs} ms, {snapshot.TotalSamples} samples of {snapshot.SampledThreadCount} threads";
         Assert.True(spun.SampleCount > 10, counts);
