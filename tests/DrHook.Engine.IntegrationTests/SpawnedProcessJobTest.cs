@@ -27,17 +27,17 @@ public sealed class SpawnedProcessJobTest
         if (!OperatingSystem.IsWindows())
             Assert.Inconclusive("SpawnedProcessJob is the Windows harness; POSIX uses process groups (SpawnedProcessGroups).");
 
-        int[] pingsBefore = Process.GetProcessesByName("PING").Select(p => p.Id).ToArray();
-
         SpawnedProcessJob.EnsureHostInJob();
         using Process cmd = Process.Start(new ProcessStartInfo("cmd.exe", "/c ping -n 600 127.0.0.1 > nul") { UseShellExecute = false })!;
 
-        // Sync on the target: wait until ping exists, not for a fixed time.
+        // Sync on the target: wait until ping exists, not for a fixed time. It is the one in this host's job: any new PING on
+        // the machine was taken until 2026-12-23, so another program's could be. In CI run 51182817927 the ping found had ended
+        // as soon as cmd was killed, which that would explain.
         Process? ping = null;
         while (ping is null)
         {
             TestContext.CancellationToken.ThrowIfCancellationRequested();
-            ping = Process.GetProcessesByName("PING").FirstOrDefault(p => !pingsBefore.Contains(p.Id));
+            ping = Process.GetProcessesByName("PING").FirstOrDefault(p => SpawnedProcessJob.Members().Contains(p.Id));
             if (ping is null) Thread.Sleep(50);
         }
         using (ping)

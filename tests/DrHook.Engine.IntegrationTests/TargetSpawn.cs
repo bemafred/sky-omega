@@ -353,12 +353,12 @@ internal static class SpawnedProcessJob
         }
     }
 
-    /// <summary>Kill every process in the job except this host. A no-op before the first spawn.</summary>
-    public static void KillAllButHost()
+    /// <summary>The process ids in the job, this host's among them; none before the first spawn.</summary>
+    public static IReadOnlyList<int> Members()
     {
         nint job;
         lock (s_lock) job = s_job;
-        if (job == 0) return;
+        if (job == 0) return [];
 
         int headerBytes = 2 * sizeof(uint);
         int bufferBytes = headerBytes + MaxListedProcesses * nint.Size;
@@ -367,25 +367,30 @@ internal static class SpawnedProcessJob
         {
             if (!QueryInformationJobObject(job, JobObjectBasicProcessIdList, buffer, (uint)bufferBytes, out _))
                 throw new Win32Exception(Marshal.GetLastWin32Error(), "QueryInformationJobObject(process list) failed.");
-            int listed = Marshal.ReadInt32(buffer, sizeof(uint));
-            int self = Environment.ProcessId;
-            for (int i = 0; i < listed; i++)
-            {
-                int pid = (int)Marshal.ReadIntPtr(buffer, headerBytes + i * nint.Size);
-                if (pid == self) continue;
-                try
-                {
-                    using Process member = Process.GetProcessById(pid);
-                    member.Kill();
-                    member.WaitForExit(5000);
-                }
-                catch (ArgumentException) { }          // already exited
-                catch (InvalidOperationException) { }  // exited between lookup and kill
-            }
+            int[] members = new int[Marshal.ReadInt32(buffer, sizeof(uint))];
+            for (int i = 0; i < members.Length; i++) members[i] = (int)Marshal.ReadIntPtr(buffer, headerBytes + i * nint.Size);
+            return members;
         }
         finally
         {
             Marshal.FreeHGlobal(buffer);
+        }
+    }
+
+    /// <summary>Kill every process in the job except this host. A no-op before the first spawn.</summary>
+    public static void KillAllButHost()
+    {
+        foreach (int pid in Members())
+        {
+            if (pid == Environment.ProcessId) continue;
+            try
+            {
+                using Process member = Process.GetProcessById(pid);
+                member.Kill();
+                member.WaitForExit(5000);
+            }
+            catch (ArgumentException) { }          // already exited
+            catch (InvalidOperationException) { }  // exited between lookup and kill
         }
     }
 
