@@ -1,0 +1,13 @@
+probe 138: getter=Spins ending=continue
+[  0.81 s]   ANOMALY UnexpectedHResult DebugStateServer.Start: SocketException: Address already in use
+[  1.26 s] launch: status=launched | stoppedReason=breakpoint | prompt=Launched and stopped at breakpoint. Compare state with hypothesis: "stops in Use" | topFrame=Program.<<Main>$>g__Use|0_0 @ 138-eval-timeout-target.cs:24
+[  1.31 s] conditional breakpoint: status=added | prompt=Breakpoint added at /Users/bemafred/diag/probe126/poc/drhook-engine/138-eval-timeout-target.cs:24 (id=2, policy attached). Use drhook_continue to run to it.
+[ 11.92 s]   log: P138 abort hr=0x00000000 in 536 ms
+[ 11.93 s]   log: P138 after the abort: Exception at 545 ms
+[ 11.93 s]   log: condition fault: member eval 'holder.Spins' did not complete: TimedOut
+[ 12.24 s] continue: stoppedReason=conditionError | prompt=Continued to a stop. Compare state with hypothesis: "the condition is evaluated" | topFrame=Holder.get_Spins @ 138-eval-timeout-target.cs:34
+[ 15.25 s] 3 s later; heartbeat 1 -> 1
+[ 15.56 s] continue to a plain breakpoint: stoppedReason=evalComplete | prompt=Continued to a stop. Compare state with hypothesis: "stops at the plain breakpoint" | topFrame=Program.<<Main>$>g__Use|0_0 @ 138-eval-timeout-target.cs:24
+[ 15.63 s] stop: status=stopped | disposition=Owned: detached, then the target asked to exit (SIGTERM, after the detach, ADR-016 6.2) | prompt=Session ended after 0 steps (Owned: the target was killed by signal 15 (SIGTERM)). Did the observations confirm or challenge the hypothesis: "stops in Use"? | targetExit=was killed by signal 15 (SIGTERM)
+done
+exit 0

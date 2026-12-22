@@ -1,0 +1,15 @@
+probe 138: getter=Sleeps ending=stop
+[  1.26 s] launch: status=launched | stoppedReason=breakpoint | prompt=Launched and stopped at breakpoint. Compare state with hypothesis: "stops in Use" | topFrame=Program.<<Main>$>g__Use|0_0 @ 138-eval-timeout-target.cs:24
+[  1.31 s] conditional breakpoint: status=added | prompt=Breakpoint added at /Users/bemafred/diag/probe126/poc/drhook-engine/138-eval-timeout-target.cs:24 (id=2, policy attached). Use drhook_continue to run to it.
+[ 11.90 s]   log: P138 abort hr=0x00000000 in 508 ms
+[ 16.91 s]   log: P138 after the abort: nothing at 5519 ms
+[ 17.42 s]   log: P138 rude abort hr=0x00000000 at 6026 ms
+[ 22.42 s]   log: P138 after the rude abort: nothing at 11029 ms
+[ 22.42 s]   log: condition fault: member eval 'holder.Sleeps' did not complete: TimedOut
+[ 22.73 s] continue: stoppedReason=conditionError | prompt=Continued to a stop. Compare state with hypothesis: "the condition is evaluated" | topFrame=(no frame)
+[ 25.74 s] 3 s later; heartbeat 1 -> 1
+[ 25.75 s]   ANOMALY UnexpectedHResult Detach: HRESULT 0x80131C18
+[ 25.75 s]   ANOMALY UnexpectedHResult Terminate: HRESULT 0x80131C15
+[ 25.78 s] stop: status=detachRefused | disposition=Owned: ICorDebug refused to detach (0x80131C18), so the target can be left halted where it was, and nothing resumes it. End it through the operating system, by its pid. | prompt=Session ended after 0 steps (the detach was refused; target 49745 can be left halted). Did the observations confirm or challenge the hypothesis: "stops in Use"?
+done
+exit 0

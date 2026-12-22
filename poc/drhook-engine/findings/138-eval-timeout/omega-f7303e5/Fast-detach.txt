@@ -1,0 +1,11 @@
+probe 138: getter=Fast ending=detach
+[  0.97 s]   ANOMALY UnexpectedHResult DebugStateServer.Start: SocketException: Address already in use
+[  1.43 s] launch: status=launched | stoppedReason=breakpoint | prompt=Launched and stopped at breakpoint. Compare state with hypothesis: "stops in Use" | topFrame=Program.<<Main>$>g__Use|0_0 @ 138-eval-timeout-target.cs:24
+[  1.47 s] conditional breakpoint: status=added | prompt=Breakpoint added at /Users/bemafred/src/repos/sky-omega/poc/drhook-engine/138-eval-timeout-target.cs:24 (id=2, policy attached). Use drhook_continue to run to it.
+[  1.84 s] continue: stoppedReason=breakpoint | prompt=Continued to a stop. Compare state with hypothesis: "the condition is evaluated" | topFrame=Program.<<Main>$>g__Use|0_0 @ 138-eval-timeout-target.cs:24
+[  4.85 s] 3 s later; heartbeat 1 -> 1
+[  4.99 s] detach: status=detached | disposition=detached, launched target left running un-debugged (substrate reaps it when it exits; reparents to launchd only if the debugger exits first) | prompt=Detached after 0 steps; the launched target keeps running. Did the observations confirm or challenge the hypothesis: "stops in Use"?
+[  6.00 s] heartbeat over 1 s after the detach: 4 -> 22 (runs)
+[  6.13 s] SIGTERM: ended
+done
+exit 0

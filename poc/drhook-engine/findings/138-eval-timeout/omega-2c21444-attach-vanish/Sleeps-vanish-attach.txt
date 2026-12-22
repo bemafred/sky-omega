@@ -1,0 +1,14 @@
+probe 138: getter=Sleeps ending=vanish mode=attach
+[  1.49 s] attach: status=attached | stoppedReason=breakpoint | prompt=Attached and stopped at breakpoint. Compare state with hypothesis: "stops in Use" | topFrame=Program.<<Main>$>g__Use|0_0 @ 138-eval-timeout-target.cs:26
+[  1.51 s] conditional breakpoint: status=added | prompt=Breakpoint added at /Users/bemafred/diag/probe126/poc/drhook-engine/138-eval-timeout-target.cs:26 (id=2, policy attached). Use drhook_continue to run to it.
+[ 12.08 s]   log: P138 abort hr=0x00000000 in 502 ms
+[ 17.08 s]   log: P138 after the abort: nothing at 5503 ms
+[ 17.58 s]   log: P138 rude abort hr=0x00000000 at 6008 ms
+[ 22.58 s]   log: P138 after the rude abort: nothing at 11009 ms
+[ 22.58 s]   log: condition fault: member eval 'holder.Sleeps' did not complete: TimedOut
+[ 22.89 s] continue: stoppedReason=conditionError | prompt=Continued to a stop. Compare state with hypothesis: "the condition is evaluated" | topFrame=(no frame)
+[ 25.90 s] 3 s later; heartbeat 19 -> 19, side 413 -> 471
+VANISH pid=80697 beat=/var/folders/hd/hcv1b7fj7xg507z17s4c9kyh0000gn/T/drhook-138-6e90169d347541df82389af82e3afa8f.txt
+exit 137
+after the debugger vanished: target 80697 state 'S   ', side 471 -> 491 (runs), main beat 19
+SIGTERM: ended

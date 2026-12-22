@@ -1,0 +1,13 @@
+probe 138: getter=Spins ending=detach mode=attach
+[  1.48 s] attach: status=attached | stoppedReason=breakpoint | prompt=Attached and stopped at breakpoint. Compare state with hypothesis: "stops in Use" | topFrame=Program.<<Main>$>g__Use|0_0 @ 138-eval-timeout-target.cs:26
+[  1.50 s] conditional breakpoint: status=added | prompt=Breakpoint added at /Users/bemafred/diag/probe126/poc/drhook-engine/138-eval-timeout-target.cs:26 (id=2, policy attached). Use drhook_continue to run to it.
+[ 12.11 s]   log: P138 abort hr=0x00000000 in 536 ms
+[ 12.11 s]   log: P138 after the abort: Exception at 539 ms
+[ 12.11 s]   log: condition fault: member eval 'holder.Spins' did not complete: TimedOut
+[ 12.42 s] continue: stoppedReason=conditionError | prompt=Continued to a stop. Compare state with hypothesis: "the condition is evaluated" | topFrame=Holder.get_Spins @ 138-eval-timeout-target.cs:36
+[ 15.42 s] 3 s later; heartbeat 19 -> 19, side 214 -> 214
+[ 15.49 s]   ANOMALY UnexpectedHResult Detach: HRESULT 0x80131C18
+[ 15.49 s]   ANOMALY UnexpectedHResult Terminate: HRESULT 0x80131C15
+[ 17.49 s] detach: status=detachRefused | disposition=ICorDebug refused to detach (0x80131C18), so the target can be left halted where it was, and nothing resumes it. End it through the operating system, by its pid. | prompt=The detach from target 80694 was refused, and it can be left halted. Drain drhook_drain_anomalies for the record.
+[ 18.50 s] over 1 s after the detach: heartbeat 19 -> 19 (STILL), side 214 -> 214 (STILL)
+exit 139

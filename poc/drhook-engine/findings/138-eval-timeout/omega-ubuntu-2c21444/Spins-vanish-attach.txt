@@ -1,0 +1,12 @@
+probe 138: getter=Spins ending=vanish mode=attach
+[  1.45 s] attach: status=attached | stoppedReason=breakpoint | prompt=Attached and stopped at breakpoint. Compare state with hypothesis: "stops in Use" | topFrame=Program.<<Main>$>g__Use|0_0 @ 138-eval-timeout-target.cs:26
+[  1.48 s] conditional breakpoint: status=added | prompt=Breakpoint added at /home/bemafred/diag/eval-timeout/poc/drhook-engine/138-eval-timeout-target.cs:26 (id=2, policy attached). Use drhook_continue to run to it.
+[ 12.10 s]   log: P138 abort hr=0x00000000 in 528 ms
+[ 12.12 s]   log: P138 after the abort: Exception at 545 ms
+[ 12.12 s]   log: condition fault: member eval 'holder.Spins' did not complete: TimedOut
+[ 12.42 s] continue: stoppedReason=conditionError | prompt=Continued to a stop. Compare state with hypothesis: "the condition is evaluated" | topFrame=Holder.get_Spins @ 138-eval-timeout-target.cs:36
+[ 15.43 s] 3 s later; heartbeat 20 -> 20, side 221 -> 221
+VANISH pid=705342 beat=/tmp/drhook-138-28e415d861664ec1a19b3c9ef09e4ca0.txt
+exit 137
+after the debugger vanished: target 705342 state 'Sl', side 221 -> 221 (STILL), main beat 20
+SIGTERM: ended

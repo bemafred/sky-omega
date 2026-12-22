@@ -1,0 +1,17 @@
+probe 138: getter=Waits ending=stop mode=launch
+[  0,65 s] launch: status=launched | stoppedReason=breakpoint | prompt=Launched and stopped at breakpoint. Compare state with hypothesis: "stops in Use" | topFrame=Program.<<Main>$>g__Use|0_0 @ 138-eval-timeout-target.cs:26
+[  0,70 s] conditional breakpoint: status=added | prompt=Breakpoint added at C:\Users\bemafred\diag\eval-timeout\poc\drhook-engine\138-eval-timeout-target.cs:26 (id=2, policy attached). Use drhook_continue to run to it.
+[ 11,43 s]   log: P138 abort hr=0x00000000 in 528 ms
+[ 16,48 s]   log: P138 after the abort: nothing at 5583 ms
+[ 16,99 s]   log: P138 rude abort hr=0x00000000 at 6089 ms
+[ 22,00 s]   log: P138 after the rude abort: nothing at 11098 ms
+[ 22,00 s]   log: condition fault: member eval 'holder.Waits' did not complete: TimedOut
+[ 22,30 s] continue: stoppedReason=conditionError | prompt=Continued to a stop. Compare state with hypothesis: "the condition is evaluated" | topFrame=(no frame)
+[ 25,35 s] 3 s later; heartbeat 1 -> 1, side 230 -> none
+[ 25,36 s]   ANOMALY UnexpectedHResult Detach: HRESULT 0x80131C18
+[ 27,38 s]   ANOMALY TargetStuckAtDispose DebugSession.Dispose (exit request unanswered): target 6528 was still running 2000ms after CTRL+BREAK, sent after the detach; left running, not killed (ADR-016 6.2)
+[ 27,39 s]   ANOMALY UnexpectedHResult Terminate: HRESULT 0x80131C15
+[ 31,43 s] stop: status=detachRefused | disposition=Owned: ICorDebug refused to detach (0x80131C18), so the target can be left halted where it was, and nothing resumes it. End it through the operating system, by its pid. | prompt=Session ended after 0 steps (the detach was refused; target 6528 can be left halted). Did the observations confirm or challenge the hypothesis: "stops in Use"?
+[ 31,43 s] target 6528 still alive at the end; killed
+done
+exit 

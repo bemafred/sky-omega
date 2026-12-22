@@ -1,0 +1,9 @@
+probe 138: getter=Fast ending=continue
+[  1.41 s] launch: status=launched | stoppedReason=breakpoint | prompt=Launched and stopped at breakpoint. Compare state with hypothesis: "stops in Use" | topFrame=Program.<<Main>$>g__Use|0_0 @ 138-eval-timeout-target.cs:24
+[  1.46 s] conditional breakpoint: status=added | prompt=Breakpoint added at /Users/bemafred/src/repos/sky-omega/poc/drhook-engine/138-eval-timeout-target.cs:24 (id=2, policy attached). Use drhook_continue to run to it.
+[  1.84 s] continue: stoppedReason=breakpoint | prompt=Continued to a stop. Compare state with hypothesis: "the condition is evaluated" | topFrame=Program.<<Main>$>g__Use|0_0 @ 138-eval-timeout-target.cs:24
+[  4.85 s] 3 s later; heartbeat 1 -> 1
+[  5.21 s] continue to a plain breakpoint: stoppedReason=breakpoint | prompt=Continued to a stop. Compare state with hypothesis: "stops at the plain breakpoint" | topFrame=Program.<<Main>$>g__Use|0_0 @ 138-eval-timeout-target.cs:24
+[  5.26 s] stop: status=stopped | disposition=Owned: detached, then the target asked to exit (SIGTERM, after the detach, ADR-016 6.2) | prompt=Session ended after 0 steps (Owned: the target was killed by signal 15 (SIGTERM)). Did the observations confirm or challenge the hypothesis: "stops in Use"? | targetExit=was killed by signal 15 (SIGTERM)
+done
+exit 0

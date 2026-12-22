@@ -1,0 +1,6 @@
+probe 138: getter=Fast ending=vanish mode=attach
+[  1,50 s] attach: status=attached | stoppedReason=breakpoint | prompt=Attached and stopped at breakpoint. Compare state with hypothesis: "stops in Use" | topFrame=Program.<<Main>$>g__Use|0_0 @ 138-eval-timeout-target.cs:26
+[  1,54 s] conditional breakpoint: status=added | prompt=Breakpoint added at C:\Users\bemafred\diag\eval-timeout\poc\drhook-engine\138-eval-timeout-target.cs:26 (id=2, policy attached). Use drhook_continue to run to it.
+[  2,08 s] continue: stoppedReason=breakpoint | prompt=Continued to a stop. Compare state with hypothesis: "the condition is evaluated" | topFrame=Program.<<Main>$>g__Use|0_0 @ 138-eval-timeout-target.cs:26
+[  5,12 s] 3 s later; heartbeat 9 -> 9, side 10 -> 10
+VANISH pid=5520 beat=C:\Users\bemafred\AppData\Local\Temp\drhook-138-19e00942b2d249e1afb18e923180943d.txt

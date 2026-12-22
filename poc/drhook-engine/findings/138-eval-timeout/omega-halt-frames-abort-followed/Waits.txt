@@ -1,0 +1,13 @@
+probe 138: getter=Waits ending=stop mode=launch
+[  1.11 s] launch: status=launched | stoppedReason=breakpoint | prompt=Launched and stopped at breakpoint. Compare state with hypothesis: "stops in Use" | topFrame=Program.<<Main>$>g__Use|0_0 @ 138-eval-timeout-target.cs:26
+[  1.15 s] conditional breakpoint: status=added | prompt=Breakpoint added at /Users/bemafred/diag/probe126/poc/drhook-engine/138-eval-timeout-target.cs:26 (id=2, policy attached). Use drhook_continue to run to it.
+[ 11.26 s]   log: P138 halted (Stop hr=0x00000000) at 1 ms; the eval thread: System.Threading.Monitor.Enter_Slowpath <- System.Threading.Monitor.Enter <- Holder.get_Waits @ 138-eval-timeout-target.cs:35 <- Holder.get_Waits
+[ 11.77 s]   log: P138 abort hr=0x00000000 at 506 ms
+[ 11.77 s]   log: P138 continued (hr=0x00000000)
+[ 15.27 s]   log: P138 after the abort: nothing
+[ 15.27 s]   log: condition fault: member eval 'holder.Waits' did not complete: TimedOut
+[ 15.57 s] continue: stoppedReason=conditionError | prompt=Continued to a stop. Compare state with hypothesis: "the condition is evaluated" | topFrame=(no frame)
+[ 18.58 s] 3 s later; heartbeat 1 -> 1, side 267 -> 325
+[ 18.60 s]   ANOMALY UnexpectedHResult Detach: HRESULT 0x80131C18
+[ 18.60 s]   ANOMALY UnexpectedHResult Terminate: HRESULT 0x80131C15
+exit 139

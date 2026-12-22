@@ -1,0 +1,7 @@
+probe 138: getter=Sleeps ending=continue
+[  1.41 s] launch: status=launched | stoppedReason=breakpoint | prompt=Launched and stopped at breakpoint. Compare state with hypothesis: "stops in Use" | topFrame=Program.<<Main>$>g__Use|0_0 @ 138-eval-timeout-target.cs:24
+[  1.46 s] conditional breakpoint: status=added | prompt=Breakpoint added at /Users/bemafred/src/repos/sky-omega/poc/drhook-engine/138-eval-timeout-target.cs:24 (id=2, policy attached). Use drhook_continue to run to it.
+[ 12.05 s]   log: condition fault: member eval 'holder.Sleeps' did not complete: TimedOut
+[ 12.36 s] continue: stoppedReason=conditionError | prompt=Continued to a stop. Compare state with hypothesis: "the condition is evaluated" | topFrame=(no frame)
+[ 15.37 s] 3 s later; heartbeat 1 -> 1
+exit 142

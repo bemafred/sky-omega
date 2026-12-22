@@ -1,0 +1,13 @@
+probe 138: getter=Spins ending=stop mode=launch
+[  1.10 s] launch: status=launched | stoppedReason=breakpoint | prompt=Launched and stopped at breakpoint. Compare state with hypothesis: "stops in Use" | topFrame=Program.<<Main>$>g__Use|0_0 @ 138-eval-timeout-target.cs:26
+[  1.15 s] conditional breakpoint: status=added | prompt=Breakpoint added at /Users/bemafred/diag/probe126/poc/drhook-engine/138-eval-timeout-target.cs:26 (id=2, policy attached). Use drhook_continue to run to it.
+[ 11.29 s]   log: P138 halted (Stop hr=0x00000000) at 30 ms; the eval thread: Holder.get_Spins @ 138-eval-timeout-target.cs:36 <- Holder.get_Spins
+[ 11.80 s]   log: P138 abort hr=0x00000000 at 540 ms
+[ 11.80 s]   log: P138 continued (hr=0x00000000)
+[ 11.81 s]   log: P138 after the abort: Exception at 546 ms, top Holder.get_Spins @ 138-eval-timeout-target.cs:36; Exception at 546 ms, top Holder.get_Spins @ 138-eval-timeout-target.cs:36; Exception at 547 ms, top Holder.get_Spins @ 138-eval-timeout-target.cs:36; EvalComplete at 547 ms, top Program.<<Main>$>g__Use|0_0 @ 138-eval-timeout-target.cs:26
+[ 11.81 s]   log: condition fault: member eval 'holder.Spins' did not complete: TimedOut
+[ 12.12 s] continue: stoppedReason=conditionError | prompt=Continued to a stop. Compare state with hypothesis: "the condition is evaluated" | topFrame=Program.<<Main>$>g__Use|0_0 @ 138-eval-timeout-target.cs:26
+[ 15.12 s] 3 s later; heartbeat 1 -> 1, side 195 -> 195
+[ 15.20 s] stop: status=stopped | disposition=Owned: detached, then the target asked to exit (SIGTERM, after the detach, ADR-016 6.2) | prompt=Session ended after 0 steps (Owned: the target was killed by signal 15 (SIGTERM)). Did the observations confirm or challenge the hypothesis: "stops in Use"? | targetExit=was killed by signal 15 (SIGTERM)
+done
+exit 0

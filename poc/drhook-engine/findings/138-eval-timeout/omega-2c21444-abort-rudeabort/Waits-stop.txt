@@ -1,0 +1,14 @@
+probe 138: getter=Waits ending=stop
+[  0.81 s]   ANOMALY UnexpectedHResult DebugStateServer.Start: SocketException: Address already in use
+[  1.27 s] launch: status=launched | stoppedReason=breakpoint | prompt=Launched and stopped at breakpoint. Compare state with hypothesis: "stops in Use" | topFrame=Program.<<Main>$>g__Use|0_0 @ 138-eval-timeout-target.cs:24
+[  1.31 s] conditional breakpoint: status=added | prompt=Breakpoint added at /Users/bemafred/diag/probe126/poc/drhook-engine/138-eval-timeout-target.cs:24 (id=2, policy attached). Use drhook_continue to run to it.
+[ 11.89 s]   log: P138 abort hr=0x00000000 in 500 ms
+[ 16.89 s]   log: P138 after the abort: nothing at 5504 ms
+[ 17.40 s]   log: P138 rude abort hr=0x00000000 at 6010 ms
+[ 22.40 s]   log: P138 after the rude abort: nothing at 11011 ms
+[ 22.40 s]   log: condition fault: member eval 'holder.Waits' did not complete: TimedOut
+[ 22.71 s] continue: stoppedReason=conditionError | prompt=Continued to a stop. Compare state with hypothesis: "the condition is evaluated" | topFrame=(no frame)
+[ 25.72 s] 3 s later; heartbeat 1 -> 1
+[ 25.73 s]   ANOMALY UnexpectedHResult Detach: HRESULT 0x80131C18
+[ 25.73 s]   ANOMALY UnexpectedHResult Terminate: HRESULT 0x80131C15
+exit 139

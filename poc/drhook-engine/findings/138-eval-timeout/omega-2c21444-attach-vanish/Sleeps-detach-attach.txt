@@ -1,0 +1,15 @@
+probe 138: getter=Sleeps ending=detach mode=attach
+[  1.48 s] attach: status=attached | stoppedReason=breakpoint | prompt=Attached and stopped at breakpoint. Compare state with hypothesis: "stops in Use" | topFrame=Program.<<Main>$>g__Use|0_0 @ 138-eval-timeout-target.cs:26
+[  1.50 s] conditional breakpoint: status=added | prompt=Breakpoint added at /Users/bemafred/diag/probe126/poc/drhook-engine/138-eval-timeout-target.cs:26 (id=2, policy attached). Use drhook_continue to run to it.
+[ 12.08 s]   log: P138 abort hr=0x00000000 in 501 ms
+[ 17.08 s]   log: P138 after the abort: nothing at 5509 ms
+[ 17.59 s]   log: P138 rude abort hr=0x00000000 at 6019 ms
+[ 22.60 s]   log: P138 after the rude abort: nothing at 11021 ms
+[ 22.60 s]   log: condition fault: member eval 'holder.Sleeps' did not complete: TimedOut
+[ 22.90 s] continue: stoppedReason=conditionError | prompt=Continued to a stop. Compare state with hypothesis: "the condition is evaluated" | topFrame=(no frame)
+[ 25.91 s] 3 s later; heartbeat 19 -> 19, side 413 -> 471
+[ 25.98 s]   ANOMALY UnexpectedHResult Detach: HRESULT 0x80131C18
+[ 25.98 s]   ANOMALY UnexpectedHResult Terminate: HRESULT 0x80131C15
+[ 27.99 s] detach: status=detachRefused | disposition=ICorDebug refused to detach (0x80131C18), so the target can be left halted where it was, and nothing resumes it. End it through the operating system, by its pid. | prompt=The detach from target 80695 was refused, and it can be left halted. Drain drhook_drain_anomalies for the record.
+[ 28.99 s] over 1 s after the detach: heartbeat 19 -> 19 (STILL), side 472 -> 472 (STILL)
+exit 139
