@@ -334,10 +334,10 @@ internal static class CSharpCondition
         // Locals are the inner scope: a local shadows a same-named argument.
         foreach (LocalValue l in ctx.Locals)
             if (l.Name == name)
-                return l.RawValue ?? throw new InvalidOperationException($"local '{name}' has no primitive value");
+                return l.RawValue ?? throw new InvalidOperationException(l.IsAvailable ? $"local '{name}' has no primitive value" : $"local '{name}' is not available at this stop, as in optimized code that no longer keeps it");
         foreach (ArgumentValue a in ctx.Arguments)
             if (a.Name == name)
-                return a.RawValue ?? throw new InvalidOperationException($"argument '{name}' has no primitive value");
+                return a.RawValue ?? throw new InvalidOperationException(a.IsAvailable ? $"argument '{name}' has no primitive value" : $"argument '{name}' is not available at this stop, as in optimized code that no longer keeps it");
         throw new InvalidOperationException($"identifier '{name}' not found at this stop (no local or argument)");
     }
 

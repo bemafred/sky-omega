@@ -1721,6 +1721,7 @@ public sealed class EngineSteppingSession : IDisposable
             ["name"] = l.Name,
             ["elementType"] = $"0x{l.ElementType:X2}",
         };
+        if (!l.IsAvailable) node["notAvailable"] = true;
         if (l.RawValue is { } raw) node["value"] = RawToJson(raw);
         if (l.StringValue is not null) node["string"] = l.StringValue;
         if (l.TypeName is not null) node["typeName"] = l.TypeName;
@@ -1737,6 +1738,7 @@ public sealed class EngineSteppingSession : IDisposable
             ["name"] = a.Name,
             ["elementType"] = $"0x{a.ElementType:X2}",
         };
+        if (!a.IsAvailable) node["notAvailable"] = true;
         if (a.RawValue is { } raw) node["value"] = RawToJson(raw);
         if (a.StringValue is not null) node["string"] = a.StringValue;
         if (a.TypeName is not null) node["typeName"] = a.TypeName;

@@ -8,6 +8,7 @@ using System.Threading;
 for (int beat = 1; beat <= 600; beat++)
 {
     Optimized.Work(beat);
+    Optimized.LeaveUnused(beat, beat + 100);
     Thread.Sleep(50);
 }
 
@@ -21,6 +22,16 @@ static class Optimized
         Add(n);   // FIRST_HERE
         Add(n + 1);   // SECOND_HERE
         Add(n + 2);
+    }
+
+    // `unused` is never read, so optimized code does not keep it: at the marker the register it came in has been used for
+    // the call before. Optimized from its first call, since the first tier's code keeps every parameter.
+    [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
+    public static void LeaveUnused(int unused, int used)
+    {
+        Add(used);
+        Add(used + 1);   // UNUSED_IS_GONE_HERE
+        Add(used + 2);
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]

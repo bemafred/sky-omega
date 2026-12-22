@@ -27,7 +27,12 @@ public readonly record struct ArgumentValue(
     IReadOnlyList<FieldValue>? Fields = null,
     bool HasChildren = false,
     string Name = "",
-    string? TypeName = null);
+    string? TypeName = null)
+{
+    /// <summary>False for a declared parameter the runtime cannot read at this point, as in optimized code that no longer
+    /// keeps it: it has no type (<see cref="ElementType"/> 0) and no value, which is not a null.</summary>
+    public bool IsAvailable => ElementType != 0;
+}
 
 /// <summary>A named local variable at a stop: its source name (from the PDB) plus the same
 /// CorElementType + CLR-typed boxed primitive + optional rendered string content + optional
@@ -45,7 +50,11 @@ public readonly record struct LocalValue(
     string? StringValue = null,
     IReadOnlyList<FieldValue>? Fields = null,
     bool HasChildren = false,
-    string? TypeName = null);
+    string? TypeName = null)
+{
+    /// <summary>False for a local the runtime cannot read at this point; see <see cref="ArgumentValue.IsAvailable"/>.</summary>
+    public bool IsAvailable => ElementType != 0;
+}
 
 /// <summary>An instance field on an object value. Same shape as <see cref="LocalValue"/> — a
 /// name + CLR-typed boxed primitive + optional rendered string + a <see cref="HasChildren"/> flag.

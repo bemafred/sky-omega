@@ -39,7 +39,8 @@ internal static unsafe class Variables
     /// <paramref name="argNames"/> is the ordered source name per argument index (index 0 is
     /// <c>this</c> for an instance method) from <see cref="MethodMetadata.ArgumentNames"/>; an index
     /// past its end or with an empty name falls back to a positional <c>argN</c> so the value is never
-    /// nameless. When <paramref name="depth"/> &gt; 0, object-typed args have their
+    /// nameless. A declared parameter that cannot be read here is given without a value
+    /// (<see cref="ArgumentValue.IsAvailable"/>). When <paramref name="depth"/> &gt; 0, object-typed args have their
     /// <see cref="ArgumentValue.Fields"/> populated by walking instance fields (finding 48 / probe 39).</summary>
     public static List<ArgumentValue> ReadActiveFrameArguments(nint pThread, IReadOnlyList<string> argNames, int maxArgs, int depth = 0)
     {
@@ -58,7 +59,15 @@ internal static unsafe class Variables
                 for (uint i = 0; i < (uint)maxArgs; i++)
                 {
                     nint value;
-                    if (getArgument(ilFrame, i, &value) < 0 || value == 0) break; // past the last argument
+                    if (getArgument(ilFrame, i, &value) < 0 || value == 0)
+                    {
+                        // Only the declared parameters tell an argument that cannot be read from the end of the list: in
+                        // optimized code both are CORDBG_E_IL_VAR_NOT_AVAILABLE (0x80131304). Taking the first for the end
+                        // left out every argument after it (dogfood, 2026-12-22).
+                        if (i >= (uint)argNames.Count) break;
+                        args.Add(new ArgumentValue(0, null, Name: argNames[(int)i].Length > 0 ? argNames[(int)i] : $"arg{i}"));
+                        continue;
+                    }
                     try
                     {
                         ArgumentValue v = ReadValue(value);

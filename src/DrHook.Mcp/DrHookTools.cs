@@ -329,7 +329,8 @@ public sealed class DrHookTools
         "previous reply, with waitedOnDebugger when the debugger itself held some up). " +
         "Returns ONE level: each object/array node carries a hasChildren flag instead of being " +
         "walked deep (deep recursion faulted in the runtime's unwinder at scale, ADR-007). To look " +
-        "inside a node, call drhook_expand with its name — expansion is lazy and navigable. Top frame " +
+        "inside a node, call drhook_expand with its name — expansion is lazy and navigable. notAvailable marks a variable " +
+        "the runtime cannot read at this point, as in optimized code (a Release build, the framework): not a null. Top frame " +
         "only (frame selection is ADR-010 Tier 2).")]
     public async Task<string> Locals(
         [Description("What you expect the variables to show (optional but valuable)")] string? hypothesis = null,

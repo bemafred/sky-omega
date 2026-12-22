@@ -80,6 +80,15 @@ anomaly. The replies had five defects, fixed the same day:
 - **One fault was logged twice**, and a log message's fault was told as a condition's. It is logged once, `isFault`, and
   the stop's `detail` says which of the two could not be evaluated.
 
+A second look through the tools, after those fixes, showed one more. `drhook_locals` named the held thread's frame,
+`Thread.Sleep`, and gave no variable, where its argument was expected. The argument reader took the first failed read for
+the end of the list. In optimized code `ICorDebugILFrame::GetArgument` answers `CORDBG_E_IL_VAR_NOT_AVAILABLE`
+(0x80131304) both for a parameter that is no longer kept and for one past the last; in debug code the latter is
+`E_INVALIDARG`. So one parameter given up hid every one after it, in any optimized code. The method's declared parameters
+say how many there are: each is told now, and one that cannot be read is marked `notAvailable`, as is such a local. The
+dashboard showed it as `null`. `UnavailableVariableTest`, on a method optimized from its first call: the old reader gave
+no parameter, the new one both.
+
 ## Not done
 
 - Whether a `drhook_pause` stop shows, on Windows, the frames of a thread waiting in native code: a Pause stop names no

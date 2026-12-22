@@ -122,7 +122,7 @@ public static class DebugStateTextRenderer
     /// runtime type for a non-null object (so `this` reads as `{Worker}`, not a bare "?"); else an expandable marker
     /// "{…}" for an object whose type didn't resolve; else "null" for a null / unavailable value.</summary>
     public static string FormatVar(WireVar v)
-        => $"{v.Name}={v.Value ?? (v.TypeName is { } t ? $"{{{ShortType(t)}}}" : v.HasChildren ? "{…}" : "null")}";
+        => $"{v.Name}={v.Value ?? (v.TypeName is { } t ? $"{{{ShortType(t)}}}" : v.HasChildren ? "{…}" : v.ElementType == 0 ? "(not available)" : "null")}";
 
     // Abbreviate a (possibly generic) full type name for display: reduce each qualified name component to its
     // simple name (namespace dropped, generic-arity backtick dropped) while preserving the generic structure
