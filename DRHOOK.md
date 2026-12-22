@@ -84,7 +84,7 @@ The session's tools run in a debugger worker of the session's own, `drhook-worke
 | Tool | What it does | Former name |
 |------|---------------|-------------|
 | `drhook_processes` | List .NET processes (EventPipe-driven enumeration) | *(unchanged)* |
-| `drhook_snapshot` | Passive thread/stack snapshot of running process (EventPipe). Requires `hypothesis` parameter. | *(unchanged)* |
+| `drhook_snapshot` | Thread/stack snapshot of a running process (EventPipe); it does not hold the process, and its sampler pauses the threads for a moment at each sample. A runtime that does not answer in 10 s is told as `status: notAnswering`: a process that a debugger holds at a stop is one, so continue it first. Requires `hypothesis` parameter. | *(bounded 2026-12-23)* |
 
 ### Substrate diagnostics
 

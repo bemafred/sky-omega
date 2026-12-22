@@ -53,9 +53,17 @@ public sealed class StackInspector
     /// rundown written after the stop is not counted against it: without the rundown no frame has a name.</summary>
     public const long MaxSampleTraceBytes = 64L * 1024 * 1024;
 
+    /// <summary>How long the runtime is given to answer: to open the session, to stop it, and between two pieces of the
+    /// trace's end. A runtime that a debugger holds at a stop answers nothing, nor does one that cannot finish suspending its
+    /// own threads (finding 139); until 2026-12-23 a capture of either waited for good. A healthy one answers in
+    /// milliseconds.</summary>
+    public static readonly TimeSpan AnswerBound = TimeSpan.FromSeconds(10);
+
     /// <summary>The most frames named per sampled stack, from the innermost outwards; deeper frames are counted.</summary>
     public const int MaxFramesPerStack = 64;
 
+    /// <summary>Sample the process for <paramref name="durationMs"/> and summarize what its threads did.</summary>
+    /// <exception cref="RuntimeNotAnsweringException">The runtime did not answer within <see cref="AnswerBound"/>.</exception>
     public async Task<ObservationSnapshot> CaptureAsync(int pid, int durationMs, string hypothesis, CancellationToken ct)
     {
         // Capture code version for anchoring
@@ -90,19 +98,23 @@ public sealed class StackInspector
         {
             var client = new DiagnosticsClient(pid);
             var observed = Stopwatch.StartNew();
-            using (var session = client.StartEventPipeSession(DefaultProviders, requestRundown: true))
+            using (var session = await Answered("open a session", bounded =>
+                client.StartEventPipeSessionAsync(DefaultProviders, requestRundown: true, circularBufferMB: 256, bounded)))
             await using (var file = File.Create(tracePath))
+            using (var abandoned = new CancellationTokenSource())
             {
                 var limitReached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                 // The copy runs until the stream ends, after the stop and its rundown; it is not cancelled with ct,
-                // because a trace cut before its rundown has no names.
+                // because a trace cut before its rundown has no names. It is given up only when the runtime falls silent.
+                long lastRead = Stopwatch.GetTimestamp();
                 var copy = Task.Run(async () =>
                 {
                     var buffer = new byte[81920];
                     long written = 0;
                     int read;
-                    while ((read = await session.EventStream.ReadAsync(buffer, CancellationToken.None)) > 0)
+                    while ((read = await session.EventStream.ReadAsync(buffer, abandoned.Token)) > 0)
                     {
+                        Volatile.Write(ref lastRead, Stopwatch.GetTimestamp());
                         await file.WriteAsync(buffer.AsMemory(0, read), CancellationToken.None);
                         written += read;
                         if (written > MaxSampleTraceBytes) limitReached.TrySetResult();
@@ -112,8 +124,21 @@ public sealed class StackInspector
                 var window = Task.Delay(durationMs, ct);
                 truncated = await Task.WhenAny(window, limitReached.Task) == limitReached.Task;
                 observedMs = (int)observed.ElapsedMilliseconds;
-                session.Stop();
-                await copy;
+                try
+                {
+                    await Answered("stop the session", async bounded => { await session.StopAsync(bounded); return true; });
+                    Volatile.Write(ref lastRead, Math.Max(Volatile.Read(ref lastRead), Stopwatch.GetTimestamp()));
+                    while (await Task.WhenAny(copy, Task.Delay(200, CancellationToken.None)) != copy)
+                        if (Stopwatch.GetElapsedTime(Volatile.Read(ref lastRead)) > AnswerBound)
+                            throw new RuntimeNotAnsweringException(pid, "send the end of the trace", AnswerBound);
+                    await copy;
+                }
+                catch (RuntimeNotAnsweringException)
+                {
+                    abandoned.Cancel(); // the copy lets go of the file before it is deleted
+                    try { await copy; } catch { /* given up */ }
+                    throw;
+                }
             }
             ct.ThrowIfCancellationRequested();
 
@@ -169,6 +194,15 @@ public sealed class StackInspector
         {
             File.Delete(tracePath);
             File.Delete(etlxPath);
+        }
+
+        // Ask the runtime for something, for at most AnswerBound. A cancellation by the caller stays one.
+        async Task<T> Answered<T>(string request, Func<CancellationToken, Task<T>> ask)
+        {
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            limit.CancelAfter(AnswerBound);
+            try { return await ask(limit.Token); }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new RuntimeNotAnsweringException(pid, request, AnswerBound); }
         }
 
         // ─── Build summary (refinement #1: summarization) ──────────────

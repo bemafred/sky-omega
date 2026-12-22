@@ -1,7 +1,9 @@
 using System.ComponentModel;
 using System.Text.Json.Nodes;
+using Microsoft.Diagnostics.NETCore.Client;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
+using SkyOmega.DrHook.Engine;
 using SkyOmega.DrHook.Engine.Diagnostics;
 
 namespace SkyOmega.DrHook.Mcp;
@@ -52,10 +54,11 @@ public sealed class DrHookTools
 
     [McpServerTool(Name = "drhook_snapshot"), Description(
         "Capture a summarized observation of a running .NET process via EventPipe. " +
-        "Passive — does not halt or modify execution. Returns structured summary " +
+        "It does not hold the process; the sampler pauses its managed threads for a moment at each sample. Returns structured summary " +
         "with thread states (each thread's state and the innermost named frame it is at), " +
         "collapsed stacks (one entry per distinct managed stack, naming the threads in it), " +
         "hotspots, exceptions, GC and lock-contention counts, and anomaly flags. The threads are those the sampler saw: a thread with no managed frame for the whole capture (an idle finalizer, a native thread) is never sampled and is not listed. " +
+        "A runtime that does not answer within 10 s is told as status: notAnswering, with what can cause it: a process a debugger holds at a stop is one, so continue it first. " +
         "Requires a hypothesis: state what you expect BEFORE inspecting.")]
     public async Task<string> Snapshot(
         [Description("Target process ID")] int pid,
@@ -64,8 +67,23 @@ public sealed class DrHookTools
         CancellationToken ct = default)
     {
         var inspector = new StackInspector();
-        var snapshot = await inspector.CaptureAsync(pid, durationMs, hypothesis, ct);
-        return snapshot.ToJson();
+        try
+        {
+            var snapshot = await inspector.CaptureAsync(pid, durationMs, hypothesis, ct);
+            return snapshot.ToJson();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return new JsonObject
+            {
+                ["status"] = ex is RuntimeNotAnsweringException ? "notAnswering" : "error",
+                ["pid"] = pid,
+                ["hypothesis"] = hypothesis,
+                ["message"] = ex is ServerNotAvailableException
+                    ? $"Process {pid} has no .NET diagnostics server to ask: it is not running, is not a .NET process, or was started with DOTNET_EnableDiagnostics_IPC=0. {ex.Message}"
+                    : ex.Message,
+            }.ToJsonString(OperatorJson.Options);
+        }
     }
 
     // ─── Stepping layer (DrHook.Engine / ICorDebug) ─────────────────────────

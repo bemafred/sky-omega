@@ -32,12 +32,19 @@ The stacks are in [`139-suspension-never-completes/omega-threads.txt`](139-suspe
 | the test alone, a process each | 0 of 150 hung | 0 of 150 hung |
 | the whole suite, two at a time | 0 of 25 hung | 0 of 25 hung |
 
-These runs started the test program directly, not through `dotnet test`.
+These runs started the test program directly, not through `dotnet test`. On zbook (Linux x64, .NET 10.0.16, SDK 10.0.405)
+the whole suite ran 26 times under `dotnet test`, and none hung (sky-zbook, at `68ec67a`).
 
 ## Not known
 
 - Why the loop was not stopped. The runtime interrupts such a thread with a signal; whether the signal was lost, or came
   each time at a place where the thread cannot be stopped, was not looked at.
 - Whether the compiler of SDK 11 has a part in it. One hang cannot tell.
-- `drhook_snapshot` has no limit on its wait for the runtime's answer. It is to get one, and to say that the runtime did
-  not answer.
+
+## What changed (2026-12-23)
+
+`drhook_snapshot` waited for such a runtime for good. Each of its requests now has 10 s, and so has a silence at the
+trace's end; the reply is then `status: notAnswering`, with what can cause it. The usual cause is no fault: a process that
+a debugger holds at a stop answers nothing either ([finding 125](125-teardown-order-loop.md) had met it there).
+`SnapshotAnswerTest` holds both, a target held before the capture and one halted during it. It does not free a runtime
+that is stuck in a suspension.
