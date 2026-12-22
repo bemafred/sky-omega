@@ -1,6 +1,7 @@
 // What drhook_attach does before its breakpoint is set (finding 135). Until 2026-12-21 it waited 5 s for a stop of the
 // target's own before it asked for a pause, and the target ran on meanwhile with no breakpoint: one that waited for a
-// debugger and then worked once had its work missed in every attach.
+// debugger and then worked once had its work missed in every attach. Then it asked for the pause at once, which a loaded
+// machine still gave too late (CI 51172818917, Linux arm64, 2026-12-22). Now the attach holds the target itself.
 
 using System;
 using System.Diagnostics;
@@ -57,6 +58,53 @@ public sealed class AttachFirstStopTest
         finally
         {
             try { session.Dispose(); } catch { /* idempotent */ }
+            try { Process.GetProcessById(pid).Kill(entireProcessTree: true); } catch { /* already gone */ }
+            try { File.Delete(report); } catch (IOException) { }
+        }
+    }
+
+    [TestMethod]
+    public void AHeldAttach_KeepsTheTargetFromItsWork_UntilItIsResumed()
+    {
+        string targetDll = IntegrationTargetPaths.SnapshotTargetDll();
+        string source = IntegrationTargetPaths.SnapshotTargetSource();
+        int marker = Array.FindIndex(File.ReadAllLines(source), l => l.Contains("// ONLY_WORK_HERE", StringComparison.Ordinal)) + 1;
+        string report = Path.Combine(Path.GetTempPath(), $"drhook-attach-{Guid.NewGuid():N}.txt");
+
+        // Not this host's child on Linux and macOS (finding 87): a shell starts it in the background, says its pid and ends.
+        int pid;
+        if (OperatingSystem.IsWindows())
+        {
+            var direct = new ProcessStartInfo(IntegrationTargetPaths.DotnetHost()) { UseShellExecute = false };
+            foreach (string a in new[] { "exec", targetDll, "work-once-attached", report }) direct.ArgumentList.Add(a);
+            using Process started = Process.Start(direct)!;
+            pid = started.Id;
+        }
+        else
+        {
+            var shell = new ProcessStartInfo("/bin/sh") { UseShellExecute = false, RedirectStandardOutput = true };
+            foreach (string a in new[] { "-c", "\"$0\" \"$@\" >/dev/null 2>&1 & echo $!", IntegrationTargetPaths.DotnetHost(), "exec", targetDll, "work-once-attached", report }) shell.ArgumentList.Add(a);
+            using Process started = Process.Start(shell)!;
+            pid = int.Parse(started.StandardOutput.ReadLine()!, CultureInfo.InvariantCulture);
+            started.WaitForExit();
+        }
+        try
+        {
+            Assert.IsTrue(SpinWait.SpinUntil(() => File.Exists(report) && new FileInfo(report).Length > 0, TimeSpan.FromSeconds(30)), "the target did not start within 30 s");
+            using DebugSession session = DebugSession.AttachHeld(pid, new BoundedAnomalySink(256));
+            Assert.AreEqual(StopReason.Attached, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The first stop is the attach's hold.");
+
+            // The target looks for a debugger every 20 ms and works as soon as it sees one: a second is 50 looks.
+            Thread.Sleep(1000);
+            Assert.AreEqual("waiting", File.ReadAllText(report).Trim(), "The held target has not worked.");
+
+            session.SetBreakpointAtLine(source, marker);
+            session.Resume();
+            Assert.AreEqual(StopReason.Breakpoint, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "Resumed, it stops at its only work.");
+            Assert.AreEqual("waiting", File.ReadAllText(report).Trim(), "It stops before the work.");
+        }
+        finally
+        {
             try { Process.GetProcessById(pid).Kill(entireProcessTree: true); } catch { /* already gone */ }
             try { File.Delete(report); } catch (IOException) { }
         }

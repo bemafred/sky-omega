@@ -390,16 +390,15 @@ public sealed class EngineSteppingSession : IDisposable
             // The monitor first: a runtime that a debugger holds does not answer, and without the monitor an attach to a
             // target that starts threads as it collects can fail for want of a synchronized stop (finding 132).
             OpenMonitor(pid);
-            _session = DebugSession.Attach(pid, _sink);
+            _session = DebugSession.AttachHeld(pid, _sink);
             _lostCause = null;
             TargetKnown?.Invoke(pid, _session.TargetStart, false);
             StartTransport(); // a view can now connect; it gets its first snapshot at the first stop below
             EmitHypothesis(hypothesis, HypothesisLens.Navigation); // the session's own hypothesis opens the braid
-            // Halt the target at once, so it runs on with no breakpoint for as short a time as can be. Until 2026-12-21 this
-            // waited 5 s for a stop of the target's own first: every attach to a running target took 5 s, and one that waits
-            // for a debugger and then works once had its work missed (finding 135). An async-break also halts a target that
-            // is idle, as a GUI app in its native message pump (2026-06-29).
-            _session.Pause();
+            // The attach holds the target until the breakpoint is set, so nothing it does after the attach is missed (finding
+            // 135). Until 2026-12-21 this waited 5 s for a stop of the target's own first, and until 2026-12-22 it asked for a
+            // pause after the attach, which came too late on a loaded machine: a target that waits for a debugger and then
+            // works once had its work missed.
             StopInfo? setup = _session.WaitForStop(TimeSpan.FromSeconds(10));
 
             // The target must be synchronized before ICorDebug inspection (SetBreakpointAtLine ->
@@ -421,14 +420,10 @@ public sealed class EngineSteppingSession : IDisposable
             int id = TrackSourceBreakpoint(sourceFile, line);
             if (id == 0) return Task.FromResult(Error($"Could not set breakpoint at {sourceFile}:{line}."));
 
-            // A stop of the target's own that came before the pause, such as its Debugger.Break(), is the attach's stop.
-            StopInfo? stop = setup;
-            if (setup.Reason == StopReason.Pause)
-            {
-                _lastStop = null; // released — no current stop until the next one arrives
-                _session.Resume();
-                stop = WaitForStopShowingRunning(TimeSpan.FromMinutes(2), ct);
-            }
+            // The next stop is the attach's: the breakpoint, or one of the target's own before it, such as its Debugger.Break().
+            _lastStop = null; // released — no current stop until the next one arrives
+            _session.Resume();
+            StopInfo? stop = WaitForStopShowingRunning(TimeSpan.FromMinutes(2), ct);
             if (stop is null)
             {
                 _watching = true;
@@ -1613,6 +1608,7 @@ public sealed class EngineSteppingSession : IDisposable
         StopReason.EvalComplete => "evalComplete",
         StopReason.EvalException => "evalException",
         StopReason.Pause => "pause",
+        StopReason.Attached => "attached",
         StopReason.ConditionError => "conditionError",
         StopReason.ProcessExited => "processExited",
         StopReason.DebuggerLost => "debuggerLost",

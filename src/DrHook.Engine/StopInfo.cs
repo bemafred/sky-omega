@@ -31,6 +31,10 @@ public enum StopReason
     /// breakpoint can be armed against the entry module. Launch-only, one-shot, opt-in via the
     /// launch's entry-module hold; an attach or a hold-less launch never surfaces it.</summary>
     EntryModuleLoaded,
+    /// <summary>The attach holds the target (<see cref="DebugSession.AttachHeld"/>): the debugger has synchronized it and
+    /// told its first event, and the target runs no code until the session resumes it. The place to set breakpoints, so
+    /// that nothing it does after the attach is missed (finding 135). No thread is associated with the stop.</summary>
+    Attached,
     /// <summary>The debuggee exited; no further stops will occur.</summary>
     ProcessExited,
     /// <summary>The debugger is unusable for the process, for one of two causes (ADR-016 6.8):

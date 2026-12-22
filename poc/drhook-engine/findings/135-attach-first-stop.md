@@ -1,6 +1,6 @@
 # Finding 135 — drhook_attach let its target run for 5 s with no breakpoint set, so work done once was missed
 
-**Status:** FIXED 2026-12-21 — observed on omega (macOS 27.0.1 arm64, .NET 10.0.16) before and after, and after the fix on
+**Status:** FIXED 2026-12-21, and its rest on 2026-12-22 (the last section) — observed on omega (macOS 27.0.1 arm64, .NET 10.0.16) before and after, and after the fix on
 omega-ubuntu (.NET 10.0.14) and omega-windows (.NET 10.0.16), both arm64.
 
 ## The question
@@ -44,7 +44,24 @@ once, were written in it before the runs.
 `AttachFirstStopTest` holds both; each of its tests failed before the change. In probe 121's real test
 runs on omega (three rounds) the VSTest host's own Break is told, and one continue reaches the test's breakpoint.
 
+## The rest of the gap, closed on 2026-12-22
+
+Pausing at once made the time short, not zero. In CI run 51172818917 (Linux arm64) the target had done its only work and
+ended before the pause took hold. With 300 ms put between the attach and the pause, omega missed the work 3 of 3 times.
+
+The attach now holds the target itself (`DebugSession.AttachHeld`). mscordbi tells an attach's events one by one, each after
+the `Continue` of the one before, and the target is synchronized until the last. The pump holds it at the first,
+`CreateProcess`, as `drhook_launch` holds at the entry module's load, and the breakpoint is set there. With the same 300 ms
+before the breakpoint is set, omega stopped at the work 5 of 5 times.
+
+On omega the five modes gave 41 of 41 runs at the work with no anomaly, `holds` 25 of 25, and the attach takes as long as
+before. A window idle in its native loop is held as well, 5 of 5, and lives on after the detach. `AttachFirstStopTest`'s new
+test holds a target for a second and finds its work not done.
+
+What is left is the time from the moment the runtime says a debugger is attached to its synchronization, inside the
+runtime; no run has shown a target working in it.
+
 ## Records
 
 `135-attach-first-stop/omega-before.txt` (at 6ec9166), `omega-after.txt`, `omega-ubuntu-after.txt` and
-`omega-windows-after.txt` (at the change).
+`omega-windows-after.txt` (at the change), and `omega-held.txt` (the held attach).

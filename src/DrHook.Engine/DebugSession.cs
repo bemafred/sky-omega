@@ -319,7 +319,16 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// (NCrunch, IDE test runners, user-launched apps). The Process handle is acquired for
     /// death-detection ONLY — substrate never calls Process.Kill on it.</summary>
     /// <exception cref="ArgumentException">No process with that id is running.</exception>
-    public static DebugSession Attach(int processId, IDebugEventSink sink)
+    public static DebugSession Attach(int processId, IDebugEventSink sink) => AttachTo(processId, sink, hold: false);
+
+    /// <summary>As <see cref="Attach"/>, and the target is held from the attach on: the session's first stop is
+    /// <see cref="StopReason.Attached"/>, and the target runs no code until <see cref="Resume"/>. Set the breakpoints
+    /// there. After <see cref="Attach"/> the target runs on until a pause halts it, and what it does in that time is
+    /// missed (finding 135).</summary>
+    /// <exception cref="ArgumentException">No process with that id is running.</exception>
+    public static DebugSession AttachHeld(int processId, IDebugEventSink sink) => AttachTo(processId, sink, hold: true);
+
+    private static DebugSession AttachTo(int processId, IDebugEventSink sink, bool hold)
     {
         ArgumentNullException.ThrowIfNull(sink);
         // Acquire Process handle for DEATH-DETECTION (Probe 47 / finding 66).
@@ -338,7 +347,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
             ThrowIfFailed(dbgShim.CreateCordbForProcess(processId, out pUnknown), "CreateDebuggingInterfaceFromVersion");
             // Borrowed sessions don't use naturalExitTimeout (substrate doesn't terminate them).
             // Pass DefaultNaturalExitTimeout for field initialization symmetry only.
-            return FromCordbg(dbgShim, sink, processId, pUnknown, ownsTarget: false, targetProcess: targetProcess, naturalExitTimeout: DefaultNaturalExitTimeout, targetExit: Interop.ProcessLifetime.ObserveEnd(processId), imageBaseDir: ImageDirOf(targetProcess), targetRuntimeMajor: targetRuntimeMajor);
+            return FromCordbg(dbgShim, sink, processId, pUnknown, ownsTarget: false, targetProcess: targetProcess, naturalExitTimeout: DefaultNaturalExitTimeout, targetExit: Interop.ProcessLifetime.ObserveEnd(processId), imageBaseDir: ImageDirOf(targetProcess), targetRuntimeMajor: targetRuntimeMajor, holdAtAttach: hold);
         }
         catch
         {
@@ -662,7 +671,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                 $"#:property TargetFramework=net{locked}.0).");
     }
 
-    private static DebugSession FromCordbg(DbgShim dbgShim, IDebugEventSink sink, int processId, nint pUnknown, bool ownsTarget, Process? targetProcess, TimeSpan naturalExitTimeout, Task<TargetExit> targetExit, string? entryModule = null, string? imageBaseDir = null, int? targetRuntimeMajor = null, bool targetIsProcessGroupRoot = false)
+    private static DebugSession FromCordbg(DbgShim dbgShim, IDebugEventSink sink, int processId, nint pUnknown, bool ownsTarget, Process? targetProcess, TimeSpan naturalExitTimeout, Task<TargetExit> targetExit, string? entryModule = null, string? imageBaseDir = null, int? targetRuntimeMajor = null, bool targetIsProcessGroupRoot = false, bool holdAtAttach = false)
     {
         CallbackPump? pump = null;
         ManagedCallbackHost? callback = null;
@@ -716,7 +725,8 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                     session.MarkUserCode(pModule);
                     session.TryBindPending(pModule);
                 },
-                targetProcess is null ? null : () => session.TargetHasExited);
+                targetProcess is null ? null : () => session.TargetHasExited,
+                holdAtAttach);
             // First successful attach locks this PROCESS to the target's runtime major — dbgshim has now
             // loaded that version's mscordbi/DAC, and they never unload. Finding 86.
             _processRuntimeMajor ??= targetRuntimeMajor;

@@ -68,6 +68,27 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
         finally { Volatile.Write(ref _parked, 0); }
     }
 
+    // Hold the debuggee at an informational callback, as a stop that names no thread, until the caller arms its breakpoints
+    // and resumes it. False when the worker ends instead: the session was disposed at the hold, or its debugger is lost.
+    private bool HoldUntilResumed(StopReason reason, string operation)
+    {
+        _stopThread = 0;
+        ResumeKind kind;
+        try { kind = ParkAt(new StopInfo(reason)); }
+        catch (InvalidOperationException)
+        {
+            if (_targetEnded?.Invoke() != true) // a stop parked when its target ended is not lost (ParkAt)
+                _userSink.OnAnomaly(new EngineAnomaly(
+                    DateTimeOffset.UtcNow, AnomalyKind.WorkerSilentBreak, "pump-worker", operation,
+                    Observed: $"_resume.Take threw with an {reason} hold pending",
+                    Expected: "caller arms its breakpoint and resumes"));
+            return false;
+        }
+        if (Volatile.Read(ref _lostStop) is not null) return false;
+        _resumeHandler!(kind, 0);
+        return true;
+    }
+
     public CallbackPump(IDebugEventSink userSink) => _userSink = userSink;
 
     /// <summary>The ICorDebugThread at the current stop (0 if never stopped). Set by the worker
@@ -180,6 +201,7 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
     // How often a wait reads the operating system for the target's end.
     private static readonly TimeSpan EndPoll = TimeSpan.FromMilliseconds(100);
 
+    private bool _holdAtCreateProcess; // an attach that holds its target (DebugSession.AttachHeld)
     private Func<bool>? _targetEnded; // reads the operating system: has the target ended? Null: the session has no way to know
     private int _exitPublished;       // 1 once the worker has published ProcessExited
     private long _endSeenAt;          // Stopwatch timestamp of the first wait that saw the target ended and nothing delivered; 0 = none
@@ -237,14 +259,17 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
     /// <see cref="CallbackKind.PauseRequest"/>; both controller operations are owned by this
     /// single worker thread.
     /// <paramref name="targetEnded"/> reads the operating system for the target's end, for the session's own verdict
-    /// on a lost debugger (<see cref="ExitDeliveryBound"/>); null when the session has no way to know.</summary>
-    public void Start(Func<ResumeKind, nint, int> resume, Action pause, Func<nint, bool>? moduleHold = null, Action<nint>? moduleLoad = null, Func<bool>? targetEnded = null)
+    /// on a lost debugger (<see cref="ExitDeliveryBound"/>); null when the session has no way to know.
+    /// <paramref name="holdAtCreateProcess"/> holds the debuggee at mscordbi's first callback, as a
+    /// <see cref="StopReason.Attached"/> stop, until the caller resumes it.</summary>
+    public void Start(Func<ResumeKind, nint, int> resume, Action pause, Func<nint, bool>? moduleHold = null, Action<nint>? moduleLoad = null, Func<bool>? targetEnded = null, bool holdAtCreateProcess = false)
     {
         _resumeHandler = resume;
         _pauseHandler = pause;
         _moduleHoldHandler = moduleHold;
         _moduleLoadHandler = moduleLoad;
         _targetEnded = targetEnded;
+        _holdAtCreateProcess = holdAtCreateProcess;
         // Explicit 1 MB maxStackSize — cross-platform substrate consistency (ENG-STK-2).
         // Defends against platform-default variance (Windows 1 MB / macOS secondary 512 KB /
         // Linux 8 MB) and future JIT/inlining variance across CoreCLR releases. Pump work is
@@ -442,6 +467,14 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
                         if (Volatile.Read(ref _lostStop) is not null) break;
                         _resumeHandler!(ResumeKind.Continue, 0);
                     }
+                    else if (e.Name == "CreateProcess" && _holdAtCreateProcess && !Detaching)
+                    {
+                        // Finding 135: mscordbi tells an attach's events one by one, each after the Continue of the one
+                        // before, with the target synchronized; it runs only after the last. Held at the first, it runs no
+                        // code before the caller has set its breakpoints. A pause asked for after the attach came too late
+                        // on a loaded machine: the target had done its only work and ended (CI 51172818917, Linux arm64).
+                        if (!HoldUntilResumed(StopReason.Attached, "Pump (attach hold)")) break;
+                    }
                     else if (e.Name == "LoadModule")
                     {
                         // Full pending-breakpoints: bind any pending breakpoint whose module just
@@ -456,21 +489,7 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
                         // pending) before the process runs. Park like a STOPPING event until resumed.
                         if (!Detaching && _moduleHoldHandler is { } hold && hold(e.Breakpoint))
                         {
-                            _stopThread = 0;
-                            ResumeKind kind;
-                            try { kind = ParkAt(new StopInfo(StopReason.EntryModuleLoaded)); }
-                            catch (InvalidOperationException)
-                            {
-                                if (_targetEnded?.Invoke() != true) // a stop parked when its target ended is not lost (ParkAt)
-                                    _userSink.OnAnomaly(new EngineAnomaly(
-                                        DateTimeOffset.UtcNow, AnomalyKind.WorkerSilentBreak, "pump-worker",
-                                        "Pump (entry-module hold)",
-                                        Observed: "_resume.Take threw with an EntryModuleLoaded hold pending",
-                                        Expected: "caller arms the launch breakpoint and resumes"));
-                                break;
-                            }
-                            if (Volatile.Read(ref _lostStop) is not null) break;
-                            _resumeHandler!(kind, 0);
+                            if (!HoldUntilResumed(StopReason.EntryModuleLoaded, "Pump (entry-module hold)")) break;
                         }
                         else
                         {
