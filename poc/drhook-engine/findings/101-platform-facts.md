@@ -159,6 +159,11 @@ default. Their debugger code differs by builder from one source (the table above
 both read memory the same way. Martin then held Ubuntu's ten .NET packages at 10.0.14 (`apt-mark hold`; checked
 2026-11-01), so they no longer change under a series.
 
+The hold outlived the comparison, and kept 10.0.15 and 10.0.16 out, both security releases. Martin lifted it on
+2026-12-22: Ubuntu's packages are at 10.0.16 (SDK 10.0.116) and update by themselves again. Microsoft's copy in
+`~/.dotnet` went to 10.0.16 the same day, without its 10.0.13 and 10.0.14; both builds name source commit `70751fc`. A
+probe records the runtime it ran on, so a change under a series is seen.
+
 ## Environment, briefly
 
 `ptrace_scope` 1 and `/bin/sh` dash on both Linux machines; neither Linux runtime links the system libunwind; omega

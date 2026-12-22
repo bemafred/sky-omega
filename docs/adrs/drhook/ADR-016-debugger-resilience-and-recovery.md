@@ -532,7 +532,8 @@ what succeeds and where the failure boundary is before any new infrastructure is
   share a version ([finding 101](../../../poc/drhook-engine/findings/101-platform-facts.md)). Martin: both. Microsoft's
   SDK 10.0.114 (runtime 10.0.14, source commit `0427b9a`, as Ubuntu's) added beside 10.0.113 the same day. Martin
   then held Ubuntu's ten .NET packages at 10.0.14 / SDK 10.0.114 (`apt-mark hold`; `apt-mark showhold` lists all ten,
-  checked 2026-11-01).
+  checked 2026-11-01). He lifted the hold on 2026-12-22, since it had kept two security releases out: both builds are at
+  10.0.16 (SDK 10.0.116) from then on.
 - Linux stack capture: `ptrace_scope=1` stops `gdb` from attaching to a non-descendant. Decided: constructions that
   need no capture. No outside debugger or stack sampler is attached to the debugger process; a probe establishes
   what it needs from inside that process or from outcomes alone.

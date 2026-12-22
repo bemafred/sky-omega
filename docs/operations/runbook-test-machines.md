@@ -100,6 +100,8 @@ The fetch by hash needs all forty characters of it; a short hash is refused as a
 - Report the result with the commit's hash, the machine, and where its log is on that machine.
 - Leave the main checkout on `main`, clean. `git status -sb` shows it.
 - Remove a scratch clone when its check is done, or say in the report that it is still there.
+- Lift a package hold (`apt-mark hold`) when the comparison it was set for ends. It keeps security releases out: one set on
+  omega-ubuntu on 2026-10-31 held .NET at 10.0.14 for seven weeks, past two of them.
 
 ## Notes for each machine
 
