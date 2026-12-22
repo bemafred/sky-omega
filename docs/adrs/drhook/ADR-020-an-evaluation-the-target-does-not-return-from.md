@@ -1,6 +1,7 @@
 # ADR-020: An Evaluation the Target Does Not Return From — Report Where It Is Held, Abort What Can Be, End the Session Cleanly
 
-**Status:** Accepted — 2026-12-22. Proposed the same day; Martin: 1.11.0 waits for this ("Yes"), and "a debugging session
+**Status:** Completed — 2026-12-22: at `68ec67a` the tests pass on all six platforms in CI (run 51179038844). Proposed and
+accepted the same day; Martin: 1.11.0 waits for this ("Yes"), and "a debugging session
 is intended to find flaws gracefully". Martin first chose (c) for an attached target; step 1 falsified its premise the same
 day, and he then chose (b), and decision 7 as recommended ("Yes").
 
@@ -149,6 +150,6 @@ to leave it running. The reply names the held thread, where it is held, and the 
    `EvaluationNotReturnedTest`, seven tests through the engine and the worker's session.
 4. **[Finding 138](../../../poc/drhook-engine/findings/138-eval-timeout.md)**, DRHOOK.md (the evaluation pitfall, the
    flawed target), the tools' descriptions (done 2026-12-22). The tests pass on omega, omega-ubuntu and omega-windows, and
-   DrHook's whole suite on omega. Then CI on all six (decision 6).
+   DrHook's whole suite on omega. CI on all six (decision 6): green at `68ec67a`, run 51179038844.
 5. **Used through the MCP tools** (2026-12-22), on the flawed target: the endings were as decided, and the held stop's reply
    lacked its frames and variables. Fixed the same day; finding 138 lists what it showed.
