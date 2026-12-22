@@ -109,4 +109,7 @@ The fetch by hash needs all forty characters of it; a short hash is refused as a
   with `pwsh -NoProfile -File`; a one-line command chain is mangled. Let the script write its own log.
 - **omega-ubuntu and omega-windows** are virtual machines on omega. A long run on one of them loads omega, and
   tests on omega that depend on timing can fail meanwhile.
+- **elite stays on .NET 10.** .NET 11 needs an x64 CPU of `x86-64-v2`, and elite's Athlon II X4 640 has no SSSE3, SSE4.1
+  or SSE4.2: runtime 11.0.1 stopped there at once with "The current CPU is missing one or more of the following
+  instruction sets" (2026-12-22). Its SDK is .NET 11 itself, so elite also builds with SDK 10.
 - **Linux machines.** Use Microsoft's .NET build ([Linux .NET runbook](runbook-linux-dotnet-runtime.md)).
