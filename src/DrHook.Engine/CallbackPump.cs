@@ -141,6 +141,10 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
             // was still arriving. Drop it — the session is tearing down.
             // EA capture (LateCallback): surface the rate/kind so detach-contract violations
             // (C-DRAIN-CB / C-DRAIN-EXIT per finding 54) become visible rather than silent.
+            // A target that has ended is no such violation: mscordbi tells its end (ExitProcess), and the session's
+            // teardown closes the queue first and then gives it time to do so (ExitWorkSettleMs). There is no target left
+            // to continue. On a slow machine it comes after the queue has closed (CI 51166988440, macOS x64, after a kill).
+            if (_targetEnded?.Invoke() == true) return;
             _userSink.OnAnomaly(new EngineAnomaly(
                 DateTimeOffset.UtcNow, AnomalyKind.LateCallback, "mscordbi", "OnCallback",
                 Observed: $"{ex.GetType().Name} after queue {(ex is ObjectDisposedException ? "disposed" : "completed")}",

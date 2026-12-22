@@ -588,6 +588,24 @@ public sealed class CallbackPumpTests
         Assert.Empty(sink.Anomalies);
     }
 
+    // The teardown of a session whose target has ended closes the queue and then gives mscordbi time to tell the end, so an
+    // ExitProcess that comes then is awaited, and no anomaly (CI 51166988440). A callback of a target that lives is one: it
+    // is dropped without a Continue.
+    [Theory]
+    [InlineData(true, 0)]
+    [InlineData(false, 1)]
+    public void ACallbackAfterTheQueueHasClosed_IsAnAnomalyOnlyWhileTheTargetLives(bool targetEnded, int anomalies)
+    {
+        var sink = new RecordingSink();
+        var pump = new CallbackPump(sink);
+        pump.Start((_, _) => 0, () => { }, targetEnded: () => targetEnded);
+        pump.Dispose();
+
+        pump.OnCallback(CallbackKind.Informational, "ExitProcess", 0, 0, 0);
+
+        Assert.Equal(anomalies, sink.Anomalies.Count(a => a.Kind == AnomalyKind.LateCallback));
+    }
+
     [Fact]
     public void AStallOfTheWaitingThread_IsNotCountedTowardTheBound()
     {

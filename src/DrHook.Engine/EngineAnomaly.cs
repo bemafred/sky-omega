@@ -39,7 +39,8 @@ public enum AnomalyKind
     /// Disposed — caught by <c>CallbackPump.OnCallback</c>'s ObjectDisposedException /
     /// InvalidOperationException catch. Expected when teardown races a late callback; surfaced
     /// so the rate / kind of late callbacks is visible (a high rate suggests detach contract
-    /// violation — C-DRAIN-CB / C-DRAIN-EXIT per finding 54).</summary>
+    /// violation — C-DRAIN-CB / C-DRAIN-EXIT per finding 54). Not raised once the target has ended: its end is told then,
+    /// and there is nothing to continue.</summary>
     LateCallback,
 
     /// <summary>The pump worker exited via the <c>_resume.Take()</c> catch — the queue was
