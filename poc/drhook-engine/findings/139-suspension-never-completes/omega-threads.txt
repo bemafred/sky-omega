@@ -1,0 +1,55 @@
+omega, macOS 27.0.1 arm64, .NET 10.0.16, 2026-12-22 23:00. sample(1), 2 s, and dotnet-dump clrstack of the same process.
+
+-- the sampler's thread
+    1309 Thread_71676513
+    + 1309 thread_start  (in libsystem_pthread.dylib) + 8  [0x19c86ccec]
+    +   1309 _pthread_start  (in libsystem_pthread.dylib) + 136  [0x19c871d00]
+    +     1309 CorUnix::CPalThread::ThreadEntry(void*)  (in libcoreclr.dylib) + 352  [0x10a320a94]
+    +       1309 ep_rt_thread_coreclr_start_func(void*)  (in libcoreclr.dylib) + 24  [0x109f9afb4]
+    +         1309 sampling_thread(void*)  (in libcoreclr.dylib) + 156  [0x109f9c8a8]
+    +           1309 ep_rt_coreclr_sample_profiler_write_sampling_event_for_threads(Thread*, _EventPipeEvent*)  (in libcoreclr.dylib) + 80  [0x109f85500]
+    +             1309 ThreadSuspend::SuspendEE(ThreadSuspend::SUSPEND_REASON)  (in libcoreclr.dylib) + 456  [0x10a223d48]
+    +               1276 ThreadSuspend::SuspendAllThreads()  (in libcoreclr.dylib) + 460  [0x10a222460]
+    +               ! 1276 minipal_microdelay  (in libcoreclr.dylib) + 88  [0x10a32562c]
+    +               !   1263 nanosleep$NOCANCEL  (in libsystem_c.dylib) + 208  [0x19c721880]
+    +               !   : 1263 __semwait_signal_nocancel  (in libsystem_kernel.dylib) + 8  [0x19c834578]
+    +               !   13 nanosleep$NOCANCEL  (in libsystem_c.dylib) + 108  [0x19c72181c]
+    +               !     13 clock_get_time  (in libsystem_kernel.dylib) + 116  [0x19c83258c]
+    +               !       13 mach_msg2_internal  (in libsystem_kernel.dylib) + 76  [0x19c83f8e0]
+    +               !         13 mach_msg2_trap  (in libsystem_kernel.dylib) + 8  [0x19c82cc20]
+    +               32 ThreadSuspend::SuspendAllThreads()  (in libcoreclr.dylib) + 428  [0x10a222440]
+    +               ! 32 minipal_microdelay  (in libcoreclr.dylib) + 184,180,...  [0x10a32568c,0x10a325688,...]
+    +               1 ThreadSuspend::SuspendAllThreads()  (in libcoreclr.dylib) + 228  [0x10a222378]
+
+-- the thread it waits for, native
+    1309 Thread_71676473: spinner
+    + 1309 thread_start  (in libsystem_pthread.dylib) + 8  [0x19c86ccec]
+    +   1309 _pthread_start  (in libsystem_pthread.dylib) + 136  [0x19c871d00]
+    +     1309 CorUnix::CPalThread::ThreadEntry(void*)  (in libcoreclr.dylib) + 352  [0x10a320a94]
+    +       1309 KickOffThread(void*)  (in libcoreclr.dylib) + 212  [0x10a18a0d8]
+    +         1309 ManagedThreadBase::KickOff(void (*)(void*), void*)  (in libcoreclr.dylib) + 236  [0x10a14913c]
+    +           1309 KickOffThread_Worker(void*)  (in libcoreclr.dylib) + 144  [0x10a18bc9c]
+    +             1309 DispatchCallSimple(unsigned long*, unsigned int, unsigned long, unsigned int)  (in libcoreclr.dylib) + 276  [0x10a1785a8]
+    +               1309 CallDescrWorkerInternal  (in libcoreclr.dylib) + 132  [0x10a2e0f84]
+    +                 1309 ???  (in <unknown binary>)  [0x10db48bbc]
+    +                   1309 ???  (in <unknown binary>)  [0x10db3d4ac]
+    +                     505 ???  (in <unknown binary>)  [0x11114e4f4]
+    +                     346 ???  (in <unknown binary>)  [0x11114e4fc]
+    +                     ! 346 ???  (in <unknown binary>)  [0x1125d9c74]
+    +                     120 ???  (in <unknown binary>)  [0x11114e510]
+    +                     109 ???  (in <unknown binary>)  [0x11114e4d0]
+    +                     91 ???  (in <unknown binary>)  [0x1125d9c78]
+    +                     87 ???  (in <unknown binary>)  [0x11114e4e0]
+    +                     23 ???  (in <unknown binary>)  [0x11114e4e8]
+    +                     22 ???  (in <unknown binary>)  [0x11114e4dc]
+    +                     2 ???  (in <unknown binary>)  [0x11114e4cc]
+    +                     2 ???  (in <unknown binary>)  [0x11114e4e4]
+    +                     2 ???  (in <unknown binary>)  [0x11114e4fc]
+
+-- the same, managed
+OS Thread Id: 0x445b239
+        Child SP               IP Call Site
+000000016E1A6B90 000000011114E4E0 SkyOmega.DrHook.Engine.Tests.StackInspectorTests+<>c__DisplayClass0_0.<Capture_NamesTheThreadRunningManagedCode_AndNotTheThreadBlockedInARead>b__6() [~/diag/probe126/tests/DrHook.Engine.Tests/StackInspectorTests.cs @ 34]
+000000016E1A6C40 000000010DB3D4AC System.Threading.Thread+StartHelper.Callback(System.Object) [/_/src/runtime/src/libraries/System.Private.CoreLib/src/System/Threading/Thread.cs @ 44]
+000000016E1A6C60 000000010DB48BBC System.Threading.ExecutionContext.RunInternal(System.Threading.ExecutionContext, System.Threading.ContextCallback, System.Object) [/_/src/runtime/src/libraries/System.Private.CoreLib/src/System/Threading/ExecutionContext.cs @ 179]
+000000016E1A6E48 000000010a2e0f84 [DebuggerU2MCatchHandlerFrame: 000000016e1a6e48]
