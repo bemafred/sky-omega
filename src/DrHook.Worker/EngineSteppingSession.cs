@@ -141,11 +141,15 @@ public sealed class EngineSteppingSession : IDisposable
     /// null when the target was released to run, and the stop's top frame when it could be read.</summary>
     public event Action<StopInfo?, string?>? StopRecorded;
 
-    /// <summary>Why this session's debugger is lost ("DebuggerError" or "ExitNotDelivered", ADR-016 6.8), whether the
-    /// session is still open or has just ended on the loss; null while the debugger is usable.</summary>
-    public string? DebuggerLostCause =>
-        _lostCause ?? (_session is { IsDebuggerLost: true } lost ? (lost.DebuggerError is null ? "ExitNotDelivered" : "DebuggerError") : null);
+    /// <summary>Why this session's debugger is lost ("DebuggerError", "ExitNotDelivered" or "DetachNotAnswered", ADR-016 6.8), whether
+    /// the session is still open or has just ended on the loss; null while the debugger is usable.</summary>
+    public string? DebuggerLostCause => _lostCause ?? CauseOf(_session?.End);
     private string? _lostCause;
+
+    private static string? CauseOf(StopInfo? end) =>
+        end is not { Reason: StopReason.DebuggerLost } ? null
+        : end.DebuggerError is not null ? "DebuggerError"
+        : end.DetachNotAnswered ? "DetachNotAnswered" : "ExitNotDelivered";
 
     /// <summary>True while the session waits for its target (a stop, or an evaluation's end); otherwise it does debugger
     /// work. Read from any thread, for drhook-mcp's health requests (ADR-016 6.8).</summary>
@@ -545,6 +549,12 @@ public sealed class EngineSteppingSession : IDisposable
             if (setup is null)
             {
                 CleanupSession();
+                // A program that is no .NET application of its own starts, and the debugger has it. Here the debugger never got it.
+                if (_lostCause == "DetachNotAnswered")
+                    return Task.FromResult(Error(
+                        "The launched process never got under way: its .NET runtime did not answer the debugger, neither at its start nor when the debugger " +
+                        "let it go. None of the program's code had run, and the process was ended. This is a rare fault of the runtime at the start of a debugged process (finding 125: " +
+                        "about 1 in 1,200 launches where it was seen), not of the program: launch it again."));
                 return Task.FromResult(Error(
                     $"The launched process did not stop before the breakpoint at {sourceFile}:{line} could be armed — a launch is held at the load of its own assembly, and that did not come within 10 s: check that the program or its .dll argument is the .NET application itself, not a script or a launcher that starts it."));
             }
@@ -686,6 +696,14 @@ public sealed class EngineSteppingSession : IDisposable
             summary["targetExit"] = TargetExitToJson(exit);
             ending = $"Owned: the target {exit.Description}";
         }
+        if (CauseOf(session.End) is { } lost)
+        {
+            summary["status"] = "debuggerLost";
+            summary["cause"] = lost;
+            summary["pid"] = pid;
+            summary["disposition"] = LostWhileEnding(session.End!, pid, owned);
+            ending = "the debugger was lost";
+        }
         summary["prompt"] = $"Session ended after {steps} step{(steps == 1 ? "" : "s")} ({ending}). " +
                             $"Did the observations confirm or challenge the hypothesis: \"{sessionHypothesis}\"?";
         if (sentinel is not null || livenessNote is not null) summary["uiLiveness"] = ReadUiLivenessVerdict(sentinel, livenessNote, pid);
@@ -738,9 +756,29 @@ public sealed class EngineSteppingSession : IDisposable
             summary["disposition"] = $"ICorDebug refused to detach (0x{refused:X8}), so the target can be left halted where it was, and nothing resumes it. End it through the operating system, by its pid.";
             summary["prompt"] = $"The detach from target {pid} was refused, and it can be left halted. Drain drhook_drain_anomalies for the record.";
         }
+        if (CauseOf(session.End) is { } lost)
+        {
+            summary["status"] = "debuggerLost";
+            summary["cause"] = lost;
+            summary["pid"] = pid;
+            summary["disposition"] = LostWhileEnding(session.End!, pid, owned);
+            summary["prompt"] = $"The debugger was lost while it detached from target {pid}. Drain drhook_drain_anomalies for the record.";
+        }
         if (sentinel is not null || livenessNote is not null) summary["uiLiveness"] = ReadUiLivenessVerdict(sentinel, livenessNote, pid);
         return Task.FromResult(Render(summary));
     }
+
+    // The debugger can be lost while the session ends: what drhook_stop and drhook_detach say then. drhook-mcp discards this worker next, so
+    // an owned target is ended, and an attached one meets the end of a debugger that has not detached from it (finding 106).
+    private static string LostWhileEnding(StopInfo end, int pid, bool owned) =>
+        (end.DetachNotAnswered
+            ? $"Target {pid} did not answer the debugger's requests to detach within {DebugSession.DetachAnswerBound.TotalSeconds:0} s: something holds it, such as a " +
+              "signal or a frozen container, or its launch never got under way (finding 125)."
+            : $"The debugger lost target {pid} while the session ended ({CauseOf(end)}).") +
+        (owned ? " DrHook launched it, so it is ended through the operating system."
+         : OperatingSystem.IsWindows() ? " DrHook only attached to it, but Windows ends a process with the debugger that is attached to it."
+         : " DrHook only attached to it, so it is left as it is, still attached: once nothing else holds it, it runs to its next debug event and is held there. " +
+           "It cannot be debugged again until it restarts.");
 
     // drhook_kill — forced termination (anomaly path, ADR-016 6.3). The active session: DebugSession.Abandon stops the
     // target, kills it while stopped through the OS (while running if it does not stop within the bound), then tears
@@ -1505,7 +1543,7 @@ public sealed class EngineSteppingSession : IDisposable
         int pid = _session?.ProcessId ?? 0;
         bool owned = _session?.OwnsTarget ?? false;
         TargetExit? exit = stop.Reason == StopReason.ProcessExited ? _session?.TargetExitWithin(TargetExitWait) : null;
-        if (stop.Reason == StopReason.DebuggerLost) _lostCause = stop.DebuggerError is null ? "ExitNotDelivered" : "DebuggerError";
+        _lostCause ??= CauseOf(stop);
         // A breakpoint still pending at the end never bound. Until 2026-12-15 a launch at a misspelled path ran the target to its
         // end and said only that it ended (DrHook audit, item 9).
         PendingLineBreakpointInfo[] neverBound = _session?.ListBreakpoints().OfType<PendingLineBreakpointInfo>().ToArray() ?? [];
@@ -1948,6 +1986,7 @@ public sealed class EngineSteppingSession : IDisposable
                     Expected: "DebugSession.Dispose completes cleanly",
                     Context: new Dictionary<string, string> { ["exceptionType"] = ex.GetType().FullName ?? ex.GetType().Name }));
             }
+            _lostCause ??= CauseOf(_session.End); // the debugger can be lost while the session ends (DetachNotAnswered)
             _session = null;
         }
         // After the debugger has let go: the runtime does not answer while it is held.

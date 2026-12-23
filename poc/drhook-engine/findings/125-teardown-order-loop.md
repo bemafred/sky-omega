@@ -190,4 +190,5 @@ end includes createdump's lines from the debugger's dump), and run 5's dumps rea
 
 **2026-12-23, on .NET 11.0.1:** probe 143 met the same hang on omega-ubuntu, at the 22nd launch of its process: no first stop, the target idle
 before `main`, and the cleanup in `ICorDebugController::Stop`. The transport was not read, so that it is this cause is a reading. Dump:
-`omega-ubuntu:~/diag/p143-hang/target-100148-net11.dmp`.
+`omega-ubuntu:~/diag/p143-hang/target-100148-net11.dmp`. Looked for the same day, 3 of 3,878 launches there did not start. DrHook's cleanup no longer waits for
+ever: [finding 146](146-a-target-that-does-not-answer-the-detach.md).

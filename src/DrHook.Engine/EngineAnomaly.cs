@@ -144,6 +144,15 @@ public enum AnomalyKind
     /// Actionable: the debugger process cannot debug again safely; drhook-mcp discards its worker.</summary>
     ExitNotDelivered,
 
+    /// <summary>The target did not answer the requests of a detach, to stop and to let go, within
+    /// <see cref="DebugSession.DetachAnswerBound"/>. mscordbi waits for each answer without a bound of its own. The runtime does not answer
+    /// while something holds the process (a signal, a frozen container), or when its debugger transport lost a message at a
+    /// launch, which then never gives a first stop (finding 125). The session calls its debugger lost
+    /// (<see cref="StopReason.DebuggerLost"/>, <see cref="StopInfo.DetachNotAnswered"/>), as after <see cref="DebuggerError"/>: an owned
+    /// target is ended through the operating system, a borrowed one is left as it is. Context: <c>pid</c>, <c>boundMs</c>.
+    /// Actionable: the debugger process cannot debug again safely; drhook-mcp discards its worker.</summary>
+    DetachNotAnswered,
+
     /// <summary>drhook-mcp suspects a debugger worker (ADR-016 6.8): it did not answer a health request within its
     /// bound, its debugger work ran past its bound, or it was not ready, or did not end, in time. Raised by drhook-mcp,
     /// not the worker. Context: <c>workerPid</c>, <c>tool</c>, <c>reason</c>. Actionable: the worker is discarded at

@@ -570,6 +570,33 @@ public sealed class CallbackPumpTests
         Assert.Equal("2000", anomaly.Context!["boundMs"]);
     }
 
+    // The teardown calls this when the target has not answered a detach (finding 146), while the worker is parked at a stop.
+    [Fact]
+    public void DetachNotAnswered_IsALossOfItsOwn_AndTheStopTheWorkerIsParkedAtIsNotContinued()
+    {
+        var sink = new RecordingSink();
+        using var pump = new CallbackPump(sink);
+        int continues = 0;
+        pump.Start((_, _) => { Interlocked.Increment(ref continues); return 0; }, () => { });
+        pump.OnCallback(CallbackKind.BreakpointHit, "Breakpoint", 0, 0, 0);
+        Assert.Equal(StopReason.Breakpoint, pump.WaitForStop(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken)?.Reason);
+
+        pump.LoseByUnansweredDetach(4711, TimeSpan.FromSeconds(15));
+        pump.LoseByUnansweredDetach(4711, TimeSpan.FromSeconds(15)); // the first loss is the one kept, and told once
+        StopInfo? lost = pump.LostStop;
+        pump.Dispose(); // joins the worker
+
+        Assert.Equal(StopReason.DebuggerLost, lost?.Reason);
+        Assert.True(lost!.DetachNotAnswered);
+        Assert.False(lost.ExitNotDelivered);
+        Assert.Null(lost.DebuggerError);
+        Assert.Equal(0, Volatile.Read(ref continues));
+        EngineAnomaly anomaly = Assert.Single(sink.Anomalies);
+        Assert.Equal(AnomalyKind.DetachNotAnswered, anomaly.Kind);
+        Assert.Equal("4711", anomaly.Context!["pid"]);
+        Assert.Equal("15000", anomaly.Context!["boundMs"]);
+    }
+
     [Fact]
     public void ExitProcess_WithinTheBound_IsProcessExited_AndNoLossIsCalledAfterIt()
     {

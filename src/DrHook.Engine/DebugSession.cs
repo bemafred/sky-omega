@@ -2796,13 +2796,41 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     private void DetachSynchronized()
     {
         AwaitAttachEventsQueued();
-        Quiesce();
-        _pump.ContinueUntilDetached();
-        DeactivateAndForgetAll();
-        lock (_stepGate) _stepsEnded = true;
-        CancelUnfinishedStep();
-        Detach();
+        // Each step asks the target something, and mscordbi waits for each answer without a bound. A running target that something holds, or
+        // whose launch lost a message (finding 125), does not answer the Stop; one that was held while it stood at a stop does not
+        // answer the Detach. Until 2026-12-23 that held the caller for ever. So the steps run on a thread of their own, and after
+        // DetachAnswerBound the debugger is lost. That thread is left waiting: nothing ends a call inside mscordbi, and the
+        // session is rooted, as every lost one is. Should the target answer later, the next step is refused.
+        System.Runtime.ExceptionServices.ExceptionDispatchInfo? failed = null;
+        var detaching = new Thread(() =>
+        {
+            try
+            {
+                Quiesce();
+                RefuseIfDebuggerLost(nameof(Detach));
+                _pump.ContinueUntilDetached();
+                DeactivateAndForgetAll();
+                lock (_stepGate) _stepsEnded = true;
+                CancelUnfinishedStep();
+                Detach();
+            }
+            catch (Exception ex) { failed = System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(ex); }
+        }) { IsBackground = true, Name = "drhook-detach" };
+        detaching.Start();
+        if (!detaching.Join(DetachAnswerBound))
+        {
+            _pump.LoseByUnansweredDetach(ProcessId, DetachAnswerBound);
+            RefuseIfDebuggerLost(nameof(Detach));
+        }
+        failed?.Throw();
     }
+
+    /// <summary>How long a detach waits for the target's answers. drhook-mcp discards a worker whose debugger work
+    /// has run for 30 s (ADR-016 6.8), so this ends before it, also after the wait for a launch that never got under way
+    /// (<see cref="AttachEventsWaitMs"/>), with time left to end an owned target and to say why.
+    /// A running target answers in milliseconds; one that stalls as finding 129 describes has needed up to 37 s, and is lost at
+    /// either bound.</summary>
+    public static readonly TimeSpan DetachAnswerBound = TimeSpan.FromSeconds(15);
 
     /// <summary>How long a detach waits for mscordbi to dispatch the session's CreateProcess callback (finding 110).
     /// A session that has seen any stop has it already; only a session ended right after its attach waits.</summary>
@@ -3056,8 +3084,8 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                     // target's end is still observed: ProcessLifetime watches the child, not the debugger.
                     //
                     // The cost: Detach needs the target's runtime to answer the synchronize request. A target whose
-                    // runtime cannot answer now holds this call where the old order went on to SIGTERM and SIGKILL;
-                    // drhook_kill (Abandon) stays the escape for that, because it kills without asking the target.
+                    // runtime cannot answer holds this call for DetachAnswerBound; the debugger is then lost, and the catch
+                    // below ends the target. drhook_kill (Abandon) does it at once, because it asks the target nothing.
                     try
                     {
                         DetachSynchronized();
@@ -3355,8 +3383,9 @@ public sealed class LaunchFailedException : Exception
 
 /// <summary>Raised when an operation that would call ICorDebug is asked of a session whose debugger is lost
 /// (<see cref="StopReason.DebuggerLost"/>): mscordbi sent <c>ICorDebugManagedCallback.DebuggerError</c>, after which only
-/// <c>ICorDebugProcess::GetID</c> may be called, or the target ended and mscordbi delivered no <c>ExitProcess</c> within
-/// <see cref="DebugSession.ExitDeliveryBound"/>. The operation was not attempted.</summary>
+/// <c>ICorDebugProcess::GetID</c> may be called, the target ended and mscordbi delivered no <c>ExitProcess</c> within
+/// <see cref="DebugSession.ExitDeliveryBound"/>, or it did not answer the requests of a detach within
+/// <see cref="DebugSession.DetachAnswerBound"/>. The operation was not attempted.</summary>
 public sealed class DebuggerLostException : InvalidOperationException
 {
     public DebuggerLostException(string operation, StopInfo lost)
@@ -3364,6 +3393,10 @@ public sealed class DebuggerLostException : InvalidOperationException
             ? $"{operation} refused: the debugger lost the process (DebuggerError errorHR 0x{error.ErrorHResult:X8}, " +
               $"errorCode {error.ErrorCode}). Debugging services for it are disabled; only ICorDebugProcess::GetID may be called. " +
               "End the session."
+            : lost.DetachNotAnswered
+            ? $"{operation} refused: the debugger lost the process. It did not answer the requests of a detach within " +
+              $"{DebugSession.DetachAnswerBound.TotalSeconds:0} s: something holds it, or its launch never got under way (finding 125). " +
+              "No further native call is made. End the session."
             : $"{operation} refused: the debugger lost the process. It has ended, as the operating system shows it, and " +
               $"mscordbi delivered no ExitProcess within {DebugSession.ExitDeliveryBound.TotalSeconds:0} s, so a request of " +
               "the debugger's is waiting for a reply that will not come (finding 105). No further native call is made. End the session.")
@@ -3375,7 +3408,7 @@ public sealed class DebuggerLostException : InvalidOperationException
     /// <summary>The refused operation.</summary>
     public string Operation { get; }
 
-    /// <summary>What <c>DebuggerError</c> reported; null when the loss was the undelivered exit.</summary>
+    /// <summary>What <c>DebuggerError</c> reported; null when the loss was the undelivered exit or the unanswered detach.</summary>
     public DebuggerErrorInfo? Error { get; }
 }
 

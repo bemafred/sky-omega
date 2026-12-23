@@ -14,7 +14,7 @@
 //                                                                             be absent)
 //   S is what the session is after the request: "active"; "holding" (it ended and left an owned target running, which
 //   the worker holds for drhook_kill, ADR-016 6.2); "ended"; or "lost": its debugger is lost, for the cause C
-//   ("DebuggerError" or "ExitNotDelivered"), and drhook-mcp discards the worker (ADR-016 6.8).
+//   ("DebuggerError", "ExitNotDelivered" or "DetachNotAnswered"), and drhook-mcp discards the worker (ADR-016 6.8).
 //   {"id":N,"health":{"tool":T,"phase":P,"phaseMs":M,"requestMs":R}}   T the tool running, or absent when idle; P "idle",
 //   "waiting for the target" (a stop or an evaluation's end, each bounded by its own timeout) or "debugger work"; M how
 //   long it has been in that phase; R how long the request has run.

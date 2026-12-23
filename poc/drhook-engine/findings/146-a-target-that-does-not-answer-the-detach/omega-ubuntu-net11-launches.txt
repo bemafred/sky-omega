@@ -1,0 +1,12 @@
+.NET 11.0.1: launch 422 did not start; the reply came after 30.0 s: {   "status": "error",   "message": "The launched process did not stop before the breakpoint at /home/bemafred/diag/eval-timeout/tests/DrHook.Engine.IntegrationTargets.Snapshot/Program.cs:207 could be armed — a launch is held at the load of its own assembly, and that did not come within 10 s: check that the program or its .dll argument is the .NET application itself, not a script or a launcher that starts it." }
+  anomaly DetachBeforeAttachEvents: no CreateProcess callback from mscordbi within 5000 ms; detaching anyway
+  anomaly DetachNotAnswered: target 189788 did not answer the requests of a detach within 15 s
+  this process's targets still there: none
+.NET 11.0.1: launch 846 did not start; the reply came after 30.1 s: {   "status": "error",   "message": "The launched process did not stop before the breakpoint at /home/bemafred/diag/eval-timeout/tests/DrHook.Engine.IntegrationTargets.Snapshot/Program.cs:207 could be armed — a launch is held at the load of its own assembly, and that did not come within 10 s: check that the program or its .dll argument is the .NET application itself, not a script or a launcher that starts it." }
+  anomaly DetachBeforeAttachEvents: no CreateProcess callback from mscordbi within 5000 ms; detaching anyway
+  anomaly DetachNotAnswered: target 208357 did not answer the requests of a detach within 15 s
+  this process's targets still there: none
+.NET 11.0.1: launch 2610 did not start; the reply came after 30.1 s: {   "status": "error",   "message": "The launched process did not stop before the breakpoint at /home/bemafred/diag/eval-timeout/tests/DrHook.Engine.IntegrationTargets.Snapshot/Program.cs:207 could be armed — a launch is held at the load of its own assembly, and that did not come within 10 s: check that the program or its .dll argument is the .NET application itself, not a script or a launcher that starts it." }
+  anomaly DetachBeforeAttachEvents: no CreateProcess callback from mscordbi within 5000 ms; detaching anyway
+  anomaly DetachNotAnswered: target 248135 did not answer the requests of a detach within 15 s
+  this process's targets still there: none

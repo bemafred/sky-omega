@@ -196,6 +196,24 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
         }
     }
 
+    /// <summary>Record the debugger as lost because the target did not answer the requests of a detach. Called by the session's
+    /// teardown, whose request is still waiting inside mscordbi: from here on neither it nor this pump makes a native call.</summary>
+    public void LoseByUnansweredDetach(int processId, TimeSpan waited)
+    {
+        if (Interlocked.CompareExchange(ref _lostStop, new StopInfo(StopReason.DebuggerLost, DetachNotAnswered: true), null) is not null)
+            return; // another loss came first; it is the one kept
+        _userSink.OnAnomaly(new EngineAnomaly(
+            DateTimeOffset.UtcNow, AnomalyKind.DetachNotAnswered, "mcp-request", "DetachSynchronized",
+            Observed: $"target {processId} did not answer the requests of a detach within {waited.TotalSeconds:0} s",
+            Expected: "the target's runtime answers the requests to stop and to let go, and the debugger detaches",
+            Context: new Dictionary<string, string>
+            {
+                ["pid"] = processId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ["boundMs"] = waited.TotalMilliseconds.ToString("0", System.Globalization.CultureInfo.InvariantCulture),
+            }));
+        WakeOnLoss(new CallbackEvent(CallbackKind.Informational, "DetachNotAnswered", 0, 0, 0));
+    }
+
     /// <summary>How long mscordbi is given to deliver <c>ExitProcess</c> once the target has ended, as the operating
     /// system shows it, while the pump dispatches callbacks (ADR-016 6.8). Once the target was gone, <c>ProcessExited</c>
     /// came within 175 ms or not within 30 s (findings 104, 105); within 0 to 138 ms in finding 106, whose worker called

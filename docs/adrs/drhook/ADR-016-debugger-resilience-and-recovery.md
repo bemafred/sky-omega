@@ -949,6 +949,11 @@ measurement, that measurement comes first.
   Unix). When the target has ended and the pump has published no `ProcessExited` for 2 s
   (`DebugSession.ExitDeliveryBound`), the wait returns `DebuggerLost` with `ExitNotDelivered` and raises the
   `ExitNotDelivered` anomaly.
+- **A detach that is not answered** (added 2026-12-23, [finding 146](../../../poc/drhook-engine/findings/146-a-target-that-does-not-answer-the-detach.md)).
+  mscordbi waits without a bound for a target's answers to `Stop` and `Detach`. The engine gives the whole detach 15 s
+  (`DebugSession.DetachAnswerBound`), then calls the debugger lost (`DetachNotAnswered`): an owned target is ended through the
+  operating system, a borrowed one is left as it is, and on Windows ends with the discarded worker. The 15 s end before
+  the 30 s of debugger work below.
 - **Not while the target is held at a stop.** mscordbi delivers a held target's exit only after the stop's `Continue`,
   so a wait then proves nothing about the debugger.
 - **Counted in the time the wait ran** (2026-11-28). A check that comes more than 100 ms after its slice of the wait

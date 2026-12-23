@@ -1,0 +1,30 @@
+    714 Thread_79456499: drhook-worker requests
+    + 714 thread_start  (in libsystem_pthread.dylib) + 8
+    +   714 _pthread_start  (in libsystem_pthread.dylib) + 136
+    +     714 CorUnix::CPalThread::ThreadEntry(void*)  (in libcoreclr.dylib) + 352
+    +       714 KickOffThread(void*)  (in libcoreclr.dylib) + 212
+    +         714 ManagedThreadBase::KickOff(void (*)(void*), void*)  (in libcoreclr.dylib) + 236
+    +           714 KickOffThread_Worker(void*)  (in libcoreclr.dylib) + 144
+    +             714 DispatchCallSimple(unsigned long*, unsigned int, unsigned long, unsigned int)  (in libcoreclr.dylib) + 276
+    +               714 CallDescrWorkerInternal  (in libcoreclr.dylib) + 132
+    +                 714 ???  (in <unknown binary>)
+    +                   714 ???  (in <unknown binary>)
+    +                     714 ???  (in <unknown binary>)
+    +                       714 ???  (in <unknown binary>)
+    +                         714 ???  (in <unknown binary>)
+    +                           714 ???  (in <unknown binary>)
+    +                             714 ???  (in <unknown binary>)
+    +                               714 ???  (in <unknown binary>)
+    +                                 714 ???  (in <unknown binary>)
+    +                                   714 ???  (in <unknown binary>)
+    +                                     714 ???  (in <unknown binary>)
+    +                                       714 ???  (in <unknown binary>)
+    +                                         714 CordbProcess::Detach()  (in libmscordbi.dylib) + 328
+    +                                           714 CordbProcess::DetachShim()  (in libmscordbi.dylib) + 180
+    +                                             714 Cordb::SendIPCEvent(CordbProcess*, DebuggerIPCEvent*, unsigned long)  (in libmscordbi.dylib) + 104
+    +                                               714 CordbRCEventThread::SendIPCEvent(CordbProcess*, DebuggerIPCEvent*, unsigned long)  (in libmscordbi.dylib) + 768
+    +                                                 714 CorUnix::InternalWaitForMultipleObjectsEx(CorUnix::CPalThread*, unsigned int, void* const*, int, unsigned int, int, int)  (in libmscordaccore.dylib) + 1292
+    +                                                   714 CorUnix::CPalSynchronizationManager::BlockThread(CorUnix::CPalThread*, unsigned int, bool, bool, CorUnix::ThreadWakeupReason*, unsigned int*)  (in libmscordaccore.dylib) + 300
+    +                                                     714 CorUnix::CPalSynchronizationManager::ThreadNativeWait(CorUnix::_ThreadNativeWaitData*, unsigned int, CorUnix::ThreadWakeupReason*, unsigned int*)  (in libmscordaccore.dylib) + 340
+    +                                                       714 _pthread_cond_wait  (in libsystem_pthread.dylib) + 1024
+    +                                                         714 __psynch_cvwait  (in libsystem_kernel.dylib) + 8
