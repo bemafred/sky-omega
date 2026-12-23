@@ -31,7 +31,7 @@ All five are installed as .NET global tools via `dotnet tool install -g`.
 ### Using the install script
 
 The install script builds the solution, packs NuGet packages, and installs
-(or updates) all four tools:
+(or updates) all the tools:
 
 ```bash
 # macOS / Linux
@@ -49,9 +49,9 @@ The install script builds the solution, packs NuGet packages, and installs
    restarts, failing when it next loads a file that is gone.
 2. Runs `dotnet pack SkyOmega.sln -c Release -o ./nupkg` to build and package
    all tool projects
-3. For each of the four tool packages, runs `dotnet tool install -g` (or
-   `dotnet tool update -g` if already installed) using the local `nupkg/`
-   directory as the package source
+3. For each tool package, runs `dotnet tool update -g`, which also installs a
+   tool that is not there yet, with the version just packed and the local
+   `nupkg/` directory as the only package source
 
 ### Manual installation
 
@@ -62,10 +62,10 @@ If you prefer to install manually, or need to install a single tool:
 dotnet pack SkyOmega.sln -c Release -o ./nupkg
 
 # Install a specific tool
-dotnet tool install -g SkyOmega.Mercury.Cli --prerelease --add-source ./nupkg
+dotnet tool install -g SkyOmega.Mercury.Cli --prerelease --source ./nupkg
 ```
 
-Replace `SkyOmega.Mercury.Cli` with any of the four package IDs listed above.
+Replace `SkyOmega.Mercury.Cli` with any of the package IDs listed above.
 
 ---
 
@@ -83,14 +83,14 @@ session that runs them), stop `mercuryd`, and end any `mercury` or `drhook-viz-*
 The script refuses while one runs and names it. Enable the MCP servers again after the install;
 they start on the new version.
 
-The script handles updates automatically -- it tries `install` first, falls
-back to `update` if the tool is already installed.
+The script installs a tool that is missing and updates one with a lower version.
+A tool that already has the version is left as it is.
 
 To update a single tool manually:
 
 ```bash
 dotnet pack SkyOmega.sln -c Release -o ./nupkg
-dotnet tool update -g SkyOmega.Mercury.Cli --prerelease --add-source ./nupkg
+dotnet tool update -g SkyOmega.Mercury.Cli --prerelease --source ./nupkg
 ```
 
 ---

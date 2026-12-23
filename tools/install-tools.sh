@@ -51,10 +51,14 @@ dotnet clean "$SCRIPT_DIR/SkyOmega.sln" -c Release -v quiet
 dotnet clean "$SCRIPT_DIR/SkyOmega.sln" -c Debug   -v quiet
 # -m:1 serializes project builds — avoids the ref-assembly race on cold builds.
 dotnet build "$SCRIPT_DIR/SkyOmega.sln" -c Release -m:1
-dotnet pack "$SCRIPT_DIR/SkyOmega.sln" -c Release --no-build -o "$NUPKG_DIR" -p:PackageReadmeFile=""
+dotnet pack "$SCRIPT_DIR/SkyOmega.sln" -c Release --no-build -o "$NUPKG_DIR"
 
 echo ""
 echo "Installing tools..."
+
+# The version just packed, from this directory alone (ADR-012). With nuget.org among the sources, a package there under
+# one of these names with a higher version would be installed. An update also installs a tool that is not there yet.
+version=$(dotnet msbuild "$SCRIPT_DIR/Directory.Build.props" -getProperty:Version)
 
 for pkg in SkyOmega.Mercury.Cli SkyOmega.Mercury.Cli.Sparql \
            SkyOmega.Mercury.Cli.Turtle SkyOmega.Mercury.Mcp \
@@ -62,8 +66,7 @@ for pkg in SkyOmega.Mercury.Cli SkyOmega.Mercury.Cli.Sparql \
            SkyOmega.DrHook.Mcp SkyOmega.DrHook.Viz.Tui \
            SkyOmega.DrHook.Viz.Console; do
     echo "  $pkg"
-    dotnet tool install -g "$pkg" --prerelease --add-source "$NUPKG_DIR" 2>/dev/null \
-        || dotnet tool update -g "$pkg" --prerelease --add-source "$NUPKG_DIR"
+    dotnet tool update -g "$pkg" --version "$version" --source "$NUPKG_DIR"
 done
 
 echo ""

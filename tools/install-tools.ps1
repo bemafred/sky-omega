@@ -51,7 +51,7 @@ dotnet clean (Join-Path $ScriptDir "SkyOmega.sln") -c Release -v quiet
 dotnet clean (Join-Path $ScriptDir "SkyOmega.sln") -c Debug   -v quiet
 # -m:1 serializes project builds — avoids the ref-assembly race on cold builds.
 dotnet build (Join-Path $ScriptDir "SkyOmega.sln") -c Release -m:1
-dotnet pack (Join-Path $ScriptDir "SkyOmega.sln") -c Release --no-build -o $NupkgDir -p:PackageReadmeFile=""
+dotnet pack (Join-Path $ScriptDir "SkyOmega.sln") -c Release --no-build -o $NupkgDir
 
 Write-Host ""
 Write-Host "Installing tools..."
@@ -67,13 +67,14 @@ $packages = @(
     "SkyOmega.DrHook.Viz.Console"
 )
 
+# The version just packed, from this directory alone (ADR-012). With nuget.org among the sources, a package there under
+# one of these names with a higher version would be installed. An update also installs a tool that is not there yet.
+$version = dotnet msbuild (Join-Path $ScriptDir "Directory.Build.props") -getProperty:Version
+
 foreach ($pkg in $packages) {
     Write-Host "  $pkg"
-    try {
-        dotnet tool install -g $pkg --prerelease --add-source $NupkgDir 2>$null
-    } catch {
-        dotnet tool update -g $pkg --prerelease --add-source $NupkgDir
-    }
+    dotnet tool update -g $pkg --version $version --source $NupkgDir
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 
 Write-Host ""

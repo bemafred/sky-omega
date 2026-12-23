@@ -22,6 +22,11 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
 
+  <!-- The file PackageReadmeFile names, in every package: without it dotnet pack fails (NU5039) -->
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)README.md" Pack="true" PackagePath="/" Visible="false" />
+  </ItemGroup>
+
   <!-- A single-file app (dotnet run x.cs) is built for .NET 10 with every SDK, as the projects are (ADR-011). Its own
        #:property TargetFramework still decides. -->
   <PropertyGroup Condition="'$(FileBasedProgram)' == 'true'">
