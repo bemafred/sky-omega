@@ -414,6 +414,7 @@ internal sealed unsafe class DbgShim : IDisposable
         pid = (uint)childPid;
         // The child is held: its end is read from now on, before the debugger's PAL can reap it.
         Task<TargetExit> ended = ProcessLifetime.ObserveEnd(childPid);
+        long? started = ProcessLifetime.StartOf(childPid);
 
         var ctx = new StartupContext { HoldRuntime = whileRuntimeHeld is not null };
         GCHandle handle = GCHandle.Alloc(ctx);
@@ -465,6 +466,7 @@ internal sealed unsafe class DbgShim : IDisposable
             string stdout = PosixSpawn.ReadAvailable(oFd, LaunchFailedException.OutputBytes);
             string stderr = PosixSpawn.ReadAvailable(eFd, LaunchFailedException.OutputBytes);
             PosixSignals.ReapChild(childPid);
+            if (started is long start) ProcessLifetime.DeleteRuntimeFilesOf(childPid, start);
             PosixSpawn.Close(oFd);
             PosixSpawn.Close(eFd);
             return new LaunchFailedException(step, hr, reason, childPid, exit, stdout, stderr);

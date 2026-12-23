@@ -45,6 +45,21 @@ internal static unsafe class ProcessLifetime
         ? OperatingSystem.IsMacOS() ? record.Start / 1_000_000 : record.Start
         : null;
 
+    /// <summary>Delete what the runtime of a process DrHook started left in the temporary directory: its diagnostic socket and the
+    /// debugger's two pipes. The runtime deletes them when the program ends by itself; one that a signal ends leaves them, 2,000 files in
+    /// 1,000 sessions (finding 147). Their names carry the PID and the start time, so no other process's file is meant. Nothing is deleted
+    /// while the process runs, or when its end cannot be read. On Windows they are named pipes, which end with the process.</summary>
+    public static void DeleteRuntimeFilesOf(int pid, long start)
+    {
+        if (OperatingSystem.IsWindows() || HasEnded(pid, start) != true) return;
+        string id = string.Create(CultureInfo.InvariantCulture, $"{pid}-{(OperatingSystem.IsMacOS() ? start / 1_000_000 : start)}");
+        foreach (string name in new[] { $"dotnet-diagnostic-{id}-socket", $"clr-debug-pipe-{id}-in", $"clr-debug-pipe-{id}-out" })
+        {
+            try { File.Delete(Path.Combine(Path.GetTempPath(), name)); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* left as it is: a file, not a fault of the session */ }
+        }
+    }
+
     /// <summary>True when the process <paramref name="pid"/> that started at <paramref name="start"/> has ended: the PID
     /// has no process, its process is a zombie, or the process under the PID started at another time. False when it is
     /// running. Null when that cannot be read (another user's process, an unexpected error) or on Windows.</summary>

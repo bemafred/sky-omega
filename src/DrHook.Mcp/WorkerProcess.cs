@@ -208,6 +208,7 @@ internal sealed class WorkerProcess : IDisposable
         }
         var waited = Stopwatch.StartNew();
         while (TargetHasEnded(target) == false && waited.Elapsed < ExitBound) Thread.Sleep(20);
+        if (target.Start is long start) SkyOmega.DrHook.Engine.Interop.ProcessLifetime.DeleteRuntimeFilesOf(target.Pid, start);
     }
 
     private static bool? TargetHasEnded(TargetIdentity target)

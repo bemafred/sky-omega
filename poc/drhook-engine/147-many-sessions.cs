@@ -19,7 +19,7 @@
 // the processes left; the runtime's files in the temporary directory whose process has ended; DrHook's own files there.
 //
 // Hypothesis: threads, handles and memory level off after the first sessions. The runtime's files are left by programs that were killed, and by no others.
-// Falsified by a count that goes on growing with the sessions.
+// Falsified by a count that goes on growing with the sessions. (The second half was falsified: a program with no handler for SIGTERM leaves three.)
 //
 // Arguments: <tests directory with the built targets> [sessions] [every]. Run from poc/drhook-engine after building the integration suite.
 
@@ -45,6 +45,7 @@ string[] ends = ["stop", "exit", "kill", "detach", "snapshot"];
 var took = ends.ToDictionary(e => e, _ => new List<double>());
 var left = ends.ToDictionary(e => e, _ => 0);
 var odd = new List<string>();
+var attached = new HashSet<string>(); // the PIDs of the programs this probe starts and ends itself
 string[] RuntimeFiles() => OperatingSystem.IsWindows() ? [] : [.. Directory.GetFiles(temp).Where(f => Path.GetFileName(f) is var n && (n.StartsWith("clr-debug-pipe-", StringComparison.Ordinal) || n.StartsWith("dotnet-diagnostic-", StringComparison.Ordinal)))];
 HashSet<string> before = [.. RuntimeFiles()];
 int drhookFilesBefore = Directory.GetFiles(temp, "drhook*").Length;
@@ -80,6 +81,7 @@ for (int n = 1; n <= sessions; n++)
         using Process target = Process.Start(new ProcessStartInfo(dotnetHost, ["exec", dll]) { RedirectStandardOutput = true })!;
         target.OutputDataReceived += (_, _) => { };
         target.BeginOutputReadLine();
+        attached.Add(target.Id.ToString());
         await Task.Delay(400);
         if (end == "snapshot" && (JsonNode.Parse(await tools.Snapshot(target.Id, "runs", 200, CancellationToken.None))!["message"] is { } trouble)) odd.Add($"{n} snapshot: {trouble}");
         said = await tools.Attach(target.Id, source, beat, "stops");
@@ -99,6 +101,7 @@ for (int n = 1; n <= sessions; n++)
 }
 foreach (string end in ends)
     if (took[end].Count > 0) Console.WriteLine($"{end,-9} {took[end].Count} sessions, median {took[end].Order().ElementAt(took[end].Count / 2):F2} s, longest {took[end].Max():F2} s; runtime files left: {left[end]}");
+foreach (string f in RuntimeFiles().Where(f => !before.Contains(f) && Path.GetFileName(f).Split('-') is var part && attached.Contains(part[^3]))) File.Delete(f); // its own programs'
 Console.WriteLine($"RESULT {odd.Count} not as expected");
 foreach (string o in odd.Take(40)) Console.WriteLine($"  {(o.Length > 400 ? o[..400] : o)}");
 foreach (string f in new[] { journal, journal + ".1", journal + ".lock" }) try { File.Delete(f); } catch (IOException) { }

@@ -1,0 +1,19 @@
+Ubuntu 26.04.1 LTS Arm64, this process on .NET 11.0.1, DOTNET_ROLL_FORWARD=unset, 1000 sessions
+sessions  threads  handles   RSS MB  heap MB  workers  runtime files  DrHook files
+       0        7       41     60.4     4.10        0              0             0
+     100       15       94    136.8     6.54        0            200             0
+     200       15       98    140.6     6.55        0            400             0
+     300       15       98    152.9     6.58        0            600             0
+     400       15      104    169.2     6.77        0            800             0
+     500       15      104    157.5     6.77        0           1000             0
+     600       14      104    158.2     6.82        0           1200             0
+     700       14      104    161.7     6.81        0           1400             0
+     800       14      104    153.6     6.83        0           1600             0
+     900       15      104    157.0     7.36        0           1800             0
+    1000       14      104    160.6     7.30        0           2000             0
+stop      200 sessions, median 0.43 s, longest 0.48 s; runtime files left: 600
+exit      200 sessions, median 0.74 s, longest 0.78 s; runtime files left: 0
+kill      200 sessions, median 0.74 s, longest 0.79 s; runtime files left: 200
+detach    200 sessions, median 1.13 s, longest 1.20 s; runtime files left: 597
+snapshot  200 sessions, median 1.46 s, longest 1.55 s; runtime files left: 591
+RESULT 0 not as expected

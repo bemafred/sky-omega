@@ -216,7 +216,14 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
         _targetStart = targetProcess is null ? null : Interop.ProcessLifetime.StartOf(processId);
         _naturalExitTimeout = naturalExitTimeout;
         _imageBaseDir = imageBaseDir;
-        _targetExit = targetExit;
+        // The files an owned target's runtime left go once its end is read, before anyone who waits for that end goes on (finding 147).
+        _targetExit = ownsTarget && _targetStart is long start
+            ? targetExit.ContinueWith(ended =>
+            {
+                Interop.ProcessLifetime.DeleteRuntimeFilesOf(processId, start);
+                return ended.Result;
+            }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default)
+            : targetExit;
     }
 
     // How the target ended, read from the OS on a thread started before the debugger attached (ProcessLifetime.ObserveEnd).

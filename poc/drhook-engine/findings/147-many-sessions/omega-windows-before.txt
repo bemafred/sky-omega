@@ -1,0 +1,19 @@
+Microsoft Windows 10.0.26300 Arm64, this process on .NET 11.0.1, DOTNET_ROLL_FORWARD=unset, 1000 sessions
+sessions  threads  handles   RSS MB  heap MB  workers  runtime files  DrHook files
+       0        8      226     32,6     0,43        0              0             0
+     100       14      292     69,2     0,94        0              0             0
+     200       13      294     69,9     0,96        0              0             0
+     300       14      291     72,9     0,94        0              0             0
+     400       12      295     71,0     0,96        0              0             0
+     500       16      299     75,1     0,95        0              0             0
+     600       11      292     74,8     0,93        0              0             0
+     700       11      292     73,7     0,93        0              0             0
+     800       11      292     74,0     0,93        0              0             0
+     900       11      292     71,4     0,93        0              0             0
+    1000       12      294     75,3     0,94        0              0             0
+stop      200 sessions, median 0,76 s, longest 1,00 s; runtime files left: 0
+exit      200 sessions, median 1,18 s, longest 1,48 s; runtime files left: 0
+kill      200 sessions, median 1,11 s, longest 1,41 s; runtime files left: 0
+detach    200 sessions, median 1,51 s, longest 1,78 s; runtime files left: 0
+snapshot  200 sessions, median 1,88 s, longest 2,29 s; runtime files left: 0
+RESULT 0 not as expected

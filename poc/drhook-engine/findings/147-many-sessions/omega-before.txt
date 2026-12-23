@@ -1,0 +1,19 @@
+macOS 27.0.1 Arm64, this process on .NET 11.0.1, DOTNET_ROLL_FORWARD=unset, 1000 sessions
+sessions  threads  handles   RSS MB  heap MB  workers  runtime files  DrHook files
+       0       10       41     68.0     7.71        0              0             0
+     100       19       93    151.2    12.87        0            200             0
+     200       19       99    137.4    13.21        0            400             0
+     300       19       99    148.9    12.97        0            600             0
+     400       18      105    161.5    12.99        0            800             0
+     500       18      105    169.8    13.60        0           1000             0
+     600       19      105    173.1    13.02        0           1200             0
+     700       18      105    169.5    13.09        0           1400             0
+     800       18      105    156.2    13.40        0           1601             0
+     900       18      105    172.6    13.43        0           1801             0
+    1000       18      105    172.2    12.87        0           2001             0
+stop      200 sessions, median 1.03 s, longest 1.57 s; runtime files left: 600
+exit      200 sessions, median 1.33 s, longest 1.84 s; runtime files left: 0
+kill      200 sessions, median 1.32 s, longest 1.83 s; runtime files left: 198
+detach    200 sessions, median 1.21 s, longest 1.27 s; runtime files left: 570
+snapshot  200 sessions, median 1.59 s, longest 1.66 s; runtime files left: 600
+RESULT 0 not as expected
