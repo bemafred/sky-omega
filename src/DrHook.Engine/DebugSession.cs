@@ -2593,6 +2593,17 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
         // ICorDebugController.Detach (whose behavior on already-detached is undefined per docs).
         if (Interlocked.Exchange(ref _detached, 1) != 0) return;
         int hr = _controller.Detach();
+        // A target that has ended, whose exit mscordbi has not processed yet: it still counts the breakpoints as outstanding and
+        // refuses, and keeps its process object ("Gives client a chance to fix detach issue and retry", CordbProcess::Detach).
+        // Once it has processed the exit, the answer is one of the two above. On .NET 11 that can take longer than
+        // ExitWorkSettleMs (finding 142).
+        var waited = Stopwatch.StartNew();
+        while (hr < 0 && hr != CORDBG_E_PROCESS_TERMINATED && hr != CORDBG_E_OBJECT_NEUTERED
+               && _targetProcess is not null && TargetHasExited && waited.Elapsed < ExitDeliveryBound)
+        {
+            Thread.Sleep(10);
+            hr = _controller.Detach();
+        }
         if (hr == CORDBG_E_PROCESS_TERMINATED || hr == CORDBG_E_OBJECT_NEUTERED)
         {
             // Both codes say the target is gone. Check that with the OS: in finding 102 one TERMINATED came
@@ -2806,37 +2817,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                 // Terminate, since its worker drives controller.Continue.
                 _pump.Dispose();
 
-                int terminateHr = _cordbg.Terminate();
-                if (terminateHr < 0)
-                {
-                    _sink.OnAnomaly(new EngineAnomaly(
-                        DateTimeOffset.UtcNow, AnomalyKind.UnexpectedHResult, "mcp-request", "Terminate (DetachLeaveRunning)",
-                        Observed: $"HRESULT 0x{terminateHr:X8}",
-                        Expected: "S_OK (ICorDebug fully torn down)",
-                        Context: new Dictionary<string, string> { ["hresult"] = $"0x{terminateHr:X8}" }));
-                }
-
-                // Ref-release tail — identical ordering to Dispose (Detach already released the CCW, so freeing
-                // _callback below is safe). Kept inline rather than shared with Dispose so this new path does
-                // not modify the validated Dispose teardown; DRY-ing via a shared private teardown is a
-                // follow-up once probe 62 confirms the path.
-                foreach (BreakpointEntry e in _breakpoints)
-                {
-                    RuntimeNavigation.Release(e.Breakpoint);
-                    RuntimeNavigation.Release(e.Function);
-                    RuntimeNavigation.Release(e.Module);
-                }
-                _breakpoints.Clear();
-                if (_stepper != 0) { RuntimeNavigation.Release(_stepper); _stepper = 0; } // the target ended during its step
-                if (_held is { } ended) { RuntimeNavigation.Release(ended.Eval); RuntimeNavigation.Release(ended.Thread); _held = null; } // the target ended with an eval held
-
-                if (_pProcess != 0) { Marshal.Release(_pProcess); _pProcess = 0; }
-                if (_pUnknown != 0) { Marshal.Release(_pUnknown); _pUnknown = 0; }
-
-                _callback.Dispose();
-                _dbgShim.Dispose();
-                GC.KeepAlive(_cordbg);
-                GC.KeepAlive(_controller);
+                ReleaseTheDebugger("DetachLeaveRunning");
             }
             catch (DebuggerLostException)
             {
@@ -3082,37 +3063,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                 // 6.6). Joined before Terminate, since its worker drives controller.Continue.
                 _pump.Dispose();
 
-                int terminateHr = _cordbg.Terminate();
-                if (terminateHr < 0)
-                {
-                    // EA capture (UnexpectedHResult): Terminate failed. Continuing teardown — refs still
-                    // get released, but the anomaly signals mscordbi state may be inconsistent post-Dispose.
-                    _sink.OnAnomaly(new EngineAnomaly(
-                        DateTimeOffset.UtcNow, AnomalyKind.UnexpectedHResult, "mcp-request", "Terminate",
-                        Observed: $"HRESULT 0x{terminateHr:X8}",
-                        Expected: "S_OK (ICorDebug fully torn down)",
-                        Context: new Dictionary<string, string> { ["hresult"] = $"0x{terminateHr:X8}" }));
-                }
-
-                // Release our breakpoint refs now that the runtime has dropped the breakpoints. No need to
-                // deactivate first — Terminate already invalidated them; ClearBreakpoints is for live removal.
-                foreach (BreakpointEntry e in _breakpoints)
-                {
-                    RuntimeNavigation.Release(e.Breakpoint);
-                    RuntimeNavigation.Release(e.Function);
-                    RuntimeNavigation.Release(e.Module);
-                }
-                _breakpoints.Clear();
-                if (_stepper != 0) { RuntimeNavigation.Release(_stepper); _stepper = 0; } // the target ended during its step
-                if (_held is { } ended) { RuntimeNavigation.Release(ended.Eval); RuntimeNavigation.Release(ended.Thread); _held = null; } // the target ended with an eval held
-
-                if (_pProcess != 0) { Marshal.Release(_pProcess); _pProcess = 0; }
-                if (_pUnknown != 0) { Marshal.Release(_pUnknown); _pUnknown = 0; }
-
-                _callback.Dispose();
-                _dbgShim.Dispose();
-                GC.KeepAlive(_cordbg);
-                GC.KeepAlive(_controller);
+                ReleaseTheDebugger("Dispose");
             }
             catch (DebuggerLostException)
             {
@@ -3156,6 +3107,52 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
         // dead (it ended on its exit request, or Abandon killed it) or was never substrate's
         // to kill (Borrowed). Dispose just releases the managed handle.
         _targetProcess?.Dispose();
+    }
+
+    /// <summary>The last of a session's end, after the detach and the pump's end: ICorDebug is terminated, and every reference
+    /// and the callback object are released. Not after a detach that was refused: mscordbi then still holds the process and
+    /// the callback object, and calls it when the target ends, which crashed the debugger (findings 89, 137, 142). The
+    /// session is kept for the process's life instead, as a lost debugger's is.</summary>
+    private void ReleaseTheDebugger(string end)
+    {
+        if (DetachRefused is not null)
+        {
+            lock (s_lostSessions) s_lostSessions.Add(this);
+            return;
+        }
+
+        int terminateHr = _cordbg.Terminate();
+        if (terminateHr < 0)
+        {
+            // EA capture (UnexpectedHResult): Terminate failed. Continuing teardown — refs still
+            // get released, but the anomaly signals mscordbi state may be inconsistent post-Dispose.
+            _sink.OnAnomaly(new EngineAnomaly(
+                DateTimeOffset.UtcNow, AnomalyKind.UnexpectedHResult, "mcp-request", $"Terminate ({end})",
+                Observed: $"HRESULT 0x{terminateHr:X8}",
+                Expected: "S_OK (ICorDebug fully torn down)",
+                Context: new Dictionary<string, string> { ["hresult"] = $"0x{terminateHr:X8}" }));
+        }
+
+        // Release our breakpoint refs now that the runtime has dropped the breakpoints. No need to
+        // deactivate first — Terminate already invalidated them; ClearBreakpoints is for live removal.
+        foreach (BreakpointEntry e in _breakpoints)
+        {
+            RuntimeNavigation.Release(e.Breakpoint);
+            RuntimeNavigation.Release(e.Function);
+            RuntimeNavigation.Release(e.Module);
+        }
+        _breakpoints.Clear();
+        if (_stepper != 0) { RuntimeNavigation.Release(_stepper); _stepper = 0; } // the target ended during its step
+        if (_held is { } ended) { RuntimeNavigation.Release(ended.Eval); RuntimeNavigation.Release(ended.Thread); _held = null; } // the target ended with an eval held
+
+        if (_pProcess != 0) { Marshal.Release(_pProcess); _pProcess = 0; }
+        if (_pUnknown != 0) { Marshal.Release(_pUnknown); _pUnknown = 0; }
+
+        // The detach has made mscordbi release the callback object, so its memory can go.
+        _callback.Dispose();
+        _dbgShim.Dispose();
+        GC.KeepAlive(_cordbg);
+        GC.KeepAlive(_controller);
     }
 
     /// <summary>Unix: reap an owned target this session detached from, once its end has been read: whether it ended on

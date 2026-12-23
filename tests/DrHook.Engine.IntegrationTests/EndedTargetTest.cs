@@ -11,6 +11,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
 using System.Threading;
@@ -85,7 +86,7 @@ public sealed class EndedTargetTest
         TargetExit? exit = session.TargetExitWithin(TimeSpan.FromSeconds(5));
         if (OperatingSystem.IsWindows()) Assert.AreEqual(-1, exit?.Code, "Process.Kill ends a process with exit code -1 on Windows.");
         else Assert.AreEqual(9, exit?.Signal, "The target was killed by SIGKILL.");
-        Assert.AreEqual(0, anomalies.Drain().Anomalies.Count, "A target that ends is no anomaly.");
+        Assert.AreEqual("", string.Join("; ", anomalies.Drain().Anomalies.Select(a => $"{a.Kind} {a.Operation}: {a.Observed}")), "A target that ends is no anomaly.");
     }
 
     [TestMethod]
