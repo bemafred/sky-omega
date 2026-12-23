@@ -151,6 +151,7 @@ public sealed partial class StackInspectorTests
         holder.Start();
         contender.Start();
 
+        long before = Monitor.LockContentionCount;
         ObservationSnapshot snapshot;
         try
         {
@@ -164,7 +165,12 @@ public sealed partial class StackInspectorTests
             contender.Join();
         }
 
-        Assert.True(snapshot.ContentionCount >= 5, $"{snapshot.ContentionCount} contentions were counted in a second of a lock held 50 ms at a time");
+        // How many contentions fall in the capture depends on the machine's load: on a loaded runner a second held 3 of them, not
+        // about 15 (macOS x64 CI, 2026-12-23, run 51297695364). What does not depend on it: there are some, and no more than
+        // the runtime itself counted from before the capture until after it.
+        long had = Monitor.LockContentionCount - before;
+        Assert.True(snapshot.ContentionCount >= 1 && snapshot.ContentionCount <= had,
+            $"{snapshot.ContentionCount} contentions were counted in a second of a lock held 50 ms at a time, and the runtime counted {had} meanwhile");
     }
 
     [LibraryImport("libc")]
