@@ -1117,7 +1117,7 @@ public sealed class EngineSteppingSession : IDisposable
                 HitCount: hitCount is { } n ? new HitCountGate(HitCountMode.Equals, n) : null,
                 LogMessage: logMessage,
                 Suspend: ParseSuspend(suspend));
-            try { policy = _session.Compile(spec); }
+            try { policy = _session.CompileForExceptions(spec); }
             catch (Exception ex) { policyError = $"{ex.GetType().Name}: {ex.Message}"; }
         }
 

@@ -2167,7 +2167,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                 if (eval == 0) return EvalStatus.SetupFailed;
                 try
                 {
-                    string expression = $"the exception's {memberName}";
+                    string expression = $"ex.{memberName}";
                     int hr = Eval.CallWithOneArg(eval, function, thisValue);
                     if (hr < 0) return Refused(expression, hr);
                     EvalStatus status = RunEval(eval, expression, timeout);
@@ -2245,6 +2245,19 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     {
         ArgumentNullException.ThrowIfNull(spec);
         return spec.CompileWith(this);
+    }
+
+    /// <summary>Lift a <see cref="BreakpointPolicySpec"/> for an exception filter (<see cref="ArmExceptionFilter"/>), where
+    /// <c>ex.Member</c> is a member of the exception in flight: <see cref="TryEvalCurrentExceptionMember"/>. At an exception's
+    /// stop it takes that name before a variable called <c>ex</c>, which may not be the one in flight.</summary>
+    public BreakpointPolicy CompileForExceptions(BreakpointPolicySpec spec) => Compile(spec, new ExceptionMembers(this));
+
+    private sealed class ExceptionMembers(DebugSession session) : IMemberResolver
+    {
+        public EvalStatus TryEvalMemberCall(string thisLocalName, string memberName, TimeSpan timeout, out ArgumentValue result) =>
+            thisLocalName == "ex"
+                ? session.TryEvalCurrentExceptionMember(memberName, timeout, out result)
+                : session.TryEvalMemberCall(thisLocalName, memberName, timeout, out result);
     }
 
     /// <summary>Lift a <see cref="BreakpointPolicySpec"/> using a caller-supplied

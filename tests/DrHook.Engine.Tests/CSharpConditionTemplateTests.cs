@@ -63,6 +63,17 @@ public sealed class CSharpConditionTemplateTests
     }
 
     [Fact]
+    public void CompileTemplate_RendersAText_ANull_AndAnObject()
+    {
+        var render = CSharpCondition.CompileTemplate("[{text}] [{empty}] [{none}] [{order}]", new NullMemberResolver());
+        Assert.Equal("[Ada] [] [null] [Shop.Order]", render(new FakeEvalContext(Locals: new()
+        {
+            new LocalValue("text", 0x0E, null, "Ada"), new LocalValue("empty", 0x0E, null, ""), new LocalValue("none", 0x0E, null),
+            new LocalValue("order", 0x12, null, HasChildren: true, TypeName: "Shop.Order"),
+        })));
+    }
+
+    [Fact]
     public void CompileTemplate_OnlyFragments_NoLiteralText()
     {
         var render = CSharpCondition.CompileTemplate("{a}{b}", new NullMemberResolver());

@@ -126,6 +126,23 @@ if (args is ["called-from-native"])
     }
 }
 
+// `names-and-text`: the NamesAndTextTest mode. Methods to find by name: two overloads, one of that name on another type, and a
+// local function; with texts, a null and an object among their arguments. Then an exception that is caught.
+if (args is ["names-and-text"])
+{
+    Console.WriteLine("ready");   // NAMES_FROM_HERE
+    var greeter = new Names.Greeter { Owner = "Ada" };
+    greeter.Greet("Bo", null);
+    greeter.Greet(3);
+    Names.Other.Greet("Cy");
+    Shout("Di");
+    try { throw new InvalidOperationException("no greeting for Ed"); }
+    catch (InvalidOperationException) { }
+    return;
+
+    static int Shout(string whom) => whom.Length;
+}
+
 // `kill-self`: the TargetExitTest mode for a death the process does not choose. Process.Kill is SIGKILL on POSIX and
 // TerminateProcess with exit code -1 on Windows.
 if (args is ["kill-self"])
@@ -221,4 +238,19 @@ struct Pair
     public int A;
     public int B;
     public Pair(int a, int b) { A = a; B = b; }
+}
+
+namespace Names
+{
+    internal sealed class Greeter
+    {
+        public string Owner { get; set; } = "";
+        public int Greet(string whom, Greeter? instead) => whom.Length;
+        public int Greet(int times) => times;
+    }
+
+    internal static class Other
+    {
+        public static int Greet(string whom) => whom.Length;
+    }
 }

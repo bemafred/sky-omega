@@ -41,11 +41,57 @@ public sealed class CSharpConditionTests
     [Fact]
     public void Local_WithoutPrimitive_ThrowsInvalidOperation()
     {
-        // Object references have RawValue == null; resolving them as a value throws.
+        // A null reference compared with a number: a fault, saying which.
         var predicate = CSharpCondition.Compile("obj == 1", new NullMemberResolver());
         var ctx = new FakeEvalContext(Locals: new() { new LocalValue("obj", 0x12 /*Class*/, RawValue: null) });
         var ex = Assert.Throws<InvalidOperationException>(() => predicate(ctx));
         Assert.Contains("obj", ex.Message);
+    }
+
+    // ─── Text, null and objects ────────────────────────────────────────────────
+
+    [Theory]
+    [InlineData("text == \"twelve\"", "twelve", true)]
+    [InlineData("text == \"twelve\"", "Twelve", false)]
+    [InlineData("text != \"twelve\"", "eleven", true)]
+    [InlineData("text == null", null, true)]
+    [InlineData("text == null", "", false)]
+    [InlineData("text == \"twelve\"", null, false)]
+    public void AText_ComparesByItsContent_AndWithNull(string condition, string? text, bool expected)
+    {
+        var predicate = CSharpCondition.Compile(condition, new NullMemberResolver());
+        Assert.Equal(expected, predicate(new FakeEvalContext(Locals: new() { new LocalValue("text", 0x0E, RawValue: null, StringValue: text) })));
+    }
+
+    [Fact]
+    public void AnObject_ComparesWithNull_AndWithNothingElse()
+    {
+        var order = new LocalValue("order", 0x12, RawValue: null, HasChildren: true, TypeName: "Shop.Order");
+        var none = new LocalValue("order", 0x12, RawValue: null);
+
+        Assert.False(CSharpCondition.Compile("order == null", new NullMemberResolver())(new FakeEvalContext(Locals: new() { order })));
+        Assert.True(CSharpCondition.Compile("order == null", new NullMemberResolver())(new FakeEvalContext(Locals: new() { none })));
+        var ex = Assert.Throws<InvalidOperationException>(() => CSharpCondition.Compile("order == 7", new NullMemberResolver())(new FakeEvalContext(Locals: new() { order })));
+        Assert.Contains("an object (Shop.Order)", ex.Message);
+    }
+
+    [Fact]
+    public void AStruct_IsAFault_NamingItsType()
+    {
+        var total = new LocalValue("total", 0x11, RawValue: null, HasChildren: true, TypeName: "System.Decimal");
+        var ex = Assert.Throws<InvalidOperationException>(() => CSharpCondition.Compile("total == 7", new NullMemberResolver())(new FakeEvalContext(Locals: new() { total })));
+        Assert.Contains("System.Decimal", ex.Message);
+    }
+
+    [Fact]
+    public void AName_MayHaveAnotherTypeAtTheNextHit()
+    {
+        // One exception breakpoint stops in many methods, and one function breakpoint in several overloads. Until 2026-12-23 the
+        // types of the first hit were kept for all.
+        var predicate = CSharpCondition.Compile("value == other", new NullMemberResolver());
+        Assert.True(predicate(new FakeEvalContext(Locals: new() { L("value", 3), L("other", 3) })));
+        Assert.False(predicate(new FakeEvalContext(Locals: new() { new LocalValue("value", 0x0E, null, "a"), new LocalValue("other", 0x0E, null, "b") })));
+        Assert.True(predicate(new FakeEvalContext(Locals: new() { L("value", 4), L("other", 4) })));
     }
 
     // ─── Arguments (identifier resolution by real parameter name) ──────────────

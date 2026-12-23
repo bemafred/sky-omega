@@ -33,11 +33,14 @@ namespace SkyOmega.DrHook.Engine.Expressions;
 ///         operand types widened to a common numeric type via <see cref="Expression.Convert(Expression, Type)"/>.</item>
 /// </list>
 ///
-/// <para>Schema acquisition: the very first invocation of the returned delegate snapshots the CLR
-/// types of each local from <paramref name="_"/>'s <see cref="LocalValue.RawValue"/> (typed via the
-/// substrate's <see cref="Interop.Variables.ReifyPrimitive"/> per CorElementType). The walker is
-/// then run against this schema, the typed <see cref="LambdaExpression"/> is compiled to IL once,
-/// and subsequent hits invoke the cached delegate at native speed.</para>
+/// <para>Schema acquisition: an invocation of the returned delegate takes the CLR type of each local and argument at
+/// the stop (<see cref="LocalValue.RawValue"/>, typed via the substrate's
+/// <see cref="Interop.Variables.ReifyPrimitive"/> per CorElementType). The walker is run against this schema and the typed
+/// <see cref="LambdaExpression"/> compiled to IL; later hits with the same names and types invoke that delegate at native
+/// speed. A hit where a name has another type, as an exception's stop in another method, compiles again.</para>
+///
+/// <para>Values: a primitive is itself, a string its text. Any other reference is <c>null</c> or an object, which compares
+/// with <c>null</c> and renders as its type's name. A struct has no value here, and using it is a fault.</para>
 ///
 /// <para>Failures: malformed templates throw <see cref="FormatException"/> at compile-call;
 /// unsupported syntax throws <see cref="NotSupportedException"/> at first-hit compilation;
@@ -58,9 +61,15 @@ internal static class CSharpCondition
         ExpressionSyntax tree = SyntaxFactory.ParseExpression(expression);
         ThrowOnDiagnostics(tree, $"condition expression: \"{expression}\"");
         Func<IEvalContext, bool>? cached = null;
+        Schema? compiledFor = null;
         return ctx =>
         {
-            cached ??= CompileToDelegate<bool>(tree, Schema.From(ctx), memberResolver);
+            Schema schema = Schema.From(ctx);
+            if (cached is null || !schema.HasTheTypesOf(compiledFor!))
+            {
+                cached = CompileToDelegate<bool>(tree, schema, memberResolver);
+                compiledFor = schema;
+            }
             return cached(ctx);
         };
     }
@@ -90,9 +99,15 @@ internal static class CSharpCondition
             throw new FormatException($"template did not parse as an interpolated string: \"{template}\"");
 
         Func<IEvalContext, string>? cached = null;
+        Schema? compiledFor = null;
         return ctx =>
         {
-            cached ??= CompileTemplateToDelegate(interp, Schema.From(ctx), memberResolver);
+            Schema schema = Schema.From(ctx);
+            if (cached is null || !schema.HasTheTypesOf(compiledFor!))
+            {
+                cached = CompileTemplateToDelegate(interp, schema, memberResolver);
+                compiledFor = schema;
+            }
             return cached(ctx);
         };
     }
@@ -111,18 +126,24 @@ internal static class CSharpCondition
         {
             Dictionary<string, Type> locals = new(StringComparer.Ordinal);
             foreach (LocalValue l in ctx.Locals)
-                locals[l.Name] = TypeOf(l.RawValue, l.ElementType);
+                locals[l.Name] = TypeOf(l.RawValue, l.StringValue, l.ElementType);
             // Arguments are keyed by their real source name (this + declared parameters), so a
             // condition or logpoint template can reference a parameter by name — e.g. `index % 2 == 0`
             // or `seed == 7`. A local shadows a same-named argument (locals are the inner scope).
             Dictionary<string, Type> args = new(StringComparer.Ordinal);
             foreach (ArgumentValue a in ctx.Arguments)
-                if (a.Name.Length > 0) args[a.Name] = TypeOf(a.RawValue, a.ElementType);
+                if (a.Name.Length > 0) args[a.Name] = TypeOf(a.RawValue, a.StringValue, a.ElementType);
             return new Schema(locals, args);
         }
 
-        private static Type TypeOf(object? rawValue, int elementType)
-            => rawValue?.GetType() ?? ElementTypeToClrType(elementType) ?? typeof(object);
+        /// <summary>Whether every name has the type it has in <paramref name="other"/>, and no name is there in one only.</summary>
+        public bool HasTheTypesOf(Schema other) => Same(Locals, other.Locals) && Same(Arguments, other.Arguments);
+
+        private static bool Same(IReadOnlyDictionary<string, Type> one, IReadOnlyDictionary<string, Type> two) =>
+            one.Count == two.Count && one.All(n => two.TryGetValue(n.Key, out Type? type) && type == n.Value);
+
+        private static Type TypeOf(object? rawValue, string? text, int elementType)
+            => rawValue?.GetType() ?? (text is not null ? typeof(string) : ElementTypeToClrType(elementType) ?? typeof(object));
     }
 
     private static Type? ElementTypeToClrType(int elementType) => elementType switch
@@ -176,14 +197,14 @@ internal static class CSharpCondition
                 case InterpolationSyntax frag:
                     Expression fragmentBody = Build(frag.Expression, tc);
                     // Coerce the fragment value to object then stringify via Convert.ToString(InvariantCulture);
-                    // null renders as the empty string (logpoint convention).
+                    // null renders as "null", which an empty text does not.
                     fragmentBody = Coerce(fragmentBody, typeof(object));
                     Func<IEvalContext, object?> fragmentDelegate =
                         Expression.Lambda<Func<IEvalContext, object?>>(fragmentBody, ctxParam).Compile();
                     segments.Add(c =>
                     {
                         object? value = fragmentDelegate(c);
-                        return value is null ? "" : Convert.ToString(value, CultureInfo.InvariantCulture) ?? "";
+                        return value is null ? "null" : Convert.ToString(value, CultureInfo.InvariantCulture) ?? "";
                     });
                     break;
                 default:
@@ -270,21 +291,34 @@ internal static class CSharpCondition
 
         Expression left  = Build(bin.Left, tc);
         Expression right = Build(bin.Right, tc);
-        (left, right) = UnifyNumericOperandTypes(left, right);
+        (left, right) = UnifyNumericOperandTypes(left, right, bin);
         return Expression.MakeBinary(MapBinaryKind(kind), left, right);
     }
 
-    private static (Expression, Expression) UnifyNumericOperandTypes(Expression left, Expression right)
+    private static (Expression, Expression) UnifyNumericOperandTypes(Expression left, Expression right, BinaryExpressionSyntax bin)
     {
         if (left.Type == right.Type) return (left, right);
         // If one side is object (e.g. unresolved member access), narrow it to the other side's type.
-        if (left.Type == typeof(object))  return (Expression.Convert(left,  right.Type), right);
-        if (right.Type == typeof(object)) return (left,  Expression.Convert(right, left.Type));
+        if (left.Type == typeof(object))  return (Narrow(left,  right.Type, bin.Left), right);
+        if (right.Type == typeof(object)) return (left,  Narrow(right, left.Type, bin.Right));
         // Otherwise widen to a common numeric type via standard C# promotion (double > float > long > int).
         Type common = WidenedNumericType(left.Type, right.Type);
         if (left.Type  != common) left  = Expression.Convert(left,  common);
         if (right.Type != common) right = Expression.Convert(right, common);
         return (left, right);
+    }
+
+    // An object operand as the other side's type, known only at the hit: what it is instead is said, not left to a cast.
+    private static Expression Narrow(Expression operand, Type target, ExpressionSyntax written) =>
+        Expression.Convert(Expression.Call(NarrowValueMethod, operand, Expression.Constant(target), Expression.Constant(written.ToString())), target);
+
+    private static object? NarrowValue(object? value, Type target, string written)
+    {
+        if (value is null && !target.IsValueType) return null;
+        if (value is not null && target.IsInstanceOfType(value)) return value;
+        if (value is IConvertible number and not string and not bool && target.IsPrimitive && target != typeof(bool))
+            return Convert.ChangeType(number, target, CultureInfo.InvariantCulture);
+        throw new InvalidOperationException($"'{written}' is {(value is null ? "null" : value is ObjectAtTheStop o ? $"an object ({o})" : $"a {value.GetType().Name}")}, which cannot be compared or combined with a value of type {target.Name}");
     }
 
     private static Type WidenedNumericType(Type a, Type b)
@@ -326,6 +360,9 @@ internal static class CSharpCondition
     private static readonly MethodInfo ReadIdentifierRawMethod =
         typeof(CSharpCondition).GetMethod(nameof(ReadIdentifierRaw), BindingFlags.Static | BindingFlags.NonPublic)!;
 
+    private static readonly MethodInfo NarrowValueMethod =
+        typeof(CSharpCondition).GetMethod(nameof(NarrowValue), BindingFlags.Static | BindingFlags.NonPublic)!;
+
     private static readonly MethodInfo ResolveMemberMethod =
         typeof(CSharpCondition).GetMethod(nameof(ResolveMember), BindingFlags.Static | BindingFlags.NonPublic)!;
 
@@ -334,11 +371,28 @@ internal static class CSharpCondition
         // Locals are the inner scope: a local shadows a same-named argument.
         foreach (LocalValue l in ctx.Locals)
             if (l.Name == name)
-                return l.RawValue ?? throw new InvalidOperationException(l.IsAvailable ? $"local '{name}' has no primitive value" : $"local '{name}' is not available at this stop, as in optimized code that no longer keeps it");
+                return l.IsAvailable ? ValueOf($"local '{name}'", l.ElementType, l.RawValue, l.StringValue, l.HasChildren, l.TypeName) : throw NotAvailable($"local '{name}'");
         foreach (ArgumentValue a in ctx.Arguments)
             if (a.Name == name)
-                return a.RawValue ?? throw new InvalidOperationException(a.IsAvailable ? $"argument '{name}' has no primitive value" : $"argument '{name}' is not available at this stop, as in optimized code that no longer keeps it");
+                return a.IsAvailable ? ValueOf($"argument '{name}'", a.ElementType, a.RawValue, a.StringValue, a.HasChildren, a.TypeName) : throw NotAvailable($"argument '{name}'");
         throw new InvalidOperationException($"identifier '{name}' not found at this stop (no local or argument)");
+    }
+
+    private static InvalidOperationException NotAvailable(string what) => new($"{what} is not available at this stop, as in optimized code that no longer keeps it");
+
+    /// <summary>An object at the stop, in an expression: not null, and known by its type's name only.</summary>
+    private sealed record ObjectAtTheStop(string TypeName)
+    {
+        public override string ToString() => TypeName;
+    }
+
+    private static object? ValueOf(string what, int elementType, object? rawValue, string? text, bool hasChildren, string? typeName)
+    {
+        if ((rawValue ?? text) is { } value) return value;
+        // STRING, CLASS, ARRAY, GENERICINST, OBJECT, SZARRAY: a reference. A null one has no type's name and no children.
+        if (elementType is 0x0E or 0x12 or 0x14 or 0x15 or 0x1C or 0x1D)
+            return typeName is null && !hasChildren ? null : new ObjectAtTheStop(typeName ?? "object");
+        throw new InvalidOperationException($"{what} has no primitive value{(typeName is null ? "" : $": it is a {typeName}")}");
     }
 
     private static object? ResolveMember(IMemberResolver resolver, string thisLocalName, string memberName)
@@ -346,7 +400,7 @@ internal static class CSharpCondition
         EvalStatus st = resolver.TryEvalMemberCall(thisLocalName, memberName, TimeSpan.FromSeconds(10), out ArgumentValue v);
         if (st != EvalStatus.Completed)
             throw new InvalidOperationException($"member eval '{thisLocalName}.{memberName}' did not complete: {st}");
-        return v.RawValue ?? throw new InvalidOperationException($"member '{thisLocalName}.{memberName}' has no primitive value");
+        return ValueOf($"member '{thisLocalName}.{memberName}'", v.ElementType, v.RawValue, v.StringValue, v.HasChildren, v.TypeName);
     }
 
     // ─── Diagnostics passthrough + template brace pre-validation ──────────────────────────────
