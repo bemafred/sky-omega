@@ -3047,7 +3047,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
 
         // Console pipes intentionally NOT closed (see summary): the target is alive and may write to
         // them. Release only the managed Process handle — the OS process keeps running (reaped above).
-        _targetProcess?.Dispose();
+        CloseTheTargetsHandle();
     }
 
     public void Dispose()
@@ -3301,6 +3301,16 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
         // Release substrate's Process handle (finding 64). The OS process is already
         // dead (it ended on its exit request, or Abandon killed it) or was never substrate's
         // to kill (Borrowed). Dispose just releases the managed handle.
+        CloseTheTargetsHandle();
+    }
+
+    /// <summary>Close DrHook's own handle of the target, unless the session is kept for the process's life because mscordbi still holds its callback object: a lost
+    /// debugger's, or one whose detach was refused. mscordbi calls that object when the target ends, and the callback asks whether it has (<see cref="TargetHasExited"/>), which
+    /// on Windows is read from this handle. Closed, it threw on mscordbi's thread and ended the debugger's process (2026-12-23, LaunchRepeatedTest).</summary>
+    private void CloseTheTargetsHandle()
+    {
+        lock (s_lostSessions)
+            if (s_lostSessions.Contains(this)) return;
         _targetProcess?.Dispose();
     }
 
