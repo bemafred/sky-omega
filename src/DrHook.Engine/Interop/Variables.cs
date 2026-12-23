@@ -237,7 +237,7 @@ internal static unsafe class Variables
         finally { if (value != 0) RuntimeNavigation.Release(value); }
     }
 
-    // One navigation step: "[i]" → array element i; otherwise → the named field. Returns an OWNED
+    // One navigation step: "[i]" or "[i,j]" → that array element; otherwise → the named field. Returns an OWNED
     // value the caller releases (0 if absent). The field/array inspectors QI the right interface and
     // fail gracefully on a type mismatch, so this is safe to call on any value.
     private static nint GetChildValueByName(nint pValue, string name)
@@ -252,9 +252,14 @@ internal static unsafe class Variables
             try { return GetChildValueByName(target, name); }
             finally { RuntimeNavigation.Release(target); }
         }
-        if (name.Length >= 2 && name[0] == '[' && name[^1] == ']'
-            && uint.TryParse(name.AsSpan(1, name.Length - 2), out uint index))
-            return ArrayInspector.GetElementValueByIndex(pValue, index);
+        if (name.Length >= 2 && name[0] == '[' && name[^1] == ']')
+        {
+            string[] written = name[1..^1].Split(',');
+            int[] indices = new int[written.Length];
+            for (int d = 0; d < written.Length; d++)
+                if (!int.TryParse(written[d], System.Globalization.NumberStyles.AllowLeadingSign | System.Globalization.NumberStyles.AllowLeadingWhite, System.Globalization.CultureInfo.InvariantCulture, out indices[d])) return 0;
+            return ArrayInspector.GetElementValueByIndex(pValue, indices);
+        }
         return FieldEnumerator.GetFieldValueByName(pValue, name);
     }
 

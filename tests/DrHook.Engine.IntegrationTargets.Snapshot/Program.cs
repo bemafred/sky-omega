@@ -130,7 +130,10 @@ if (args is ["called-from-native"])
 // local function; with texts, a null and an object among their arguments. Then an exception that is caught.
 if (args is ["names-and-text"])
 {
-    Console.WriteLine("ready");   // NAMES_FROM_HERE
+    int[,] grid = { { 1, 2, 3 }, { 4, 5, 6 } };
+    Array fromFive = Array.CreateInstance(typeof(string), [2, 2], [5, -1]);
+    fromFive.SetValue("corner", 6, 0);
+    Console.WriteLine(grid.Length + fromFive.Length);   // NAMES_FROM_HERE
     var greeter = new Names.Greeter { Owner = "Ada" };
     greeter.Greet("Bo", null);
     greeter.Greet(3);

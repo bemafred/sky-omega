@@ -1,10 +1,10 @@
 // Enumerate the elements of an array value — the array half of object inspection (the field
-// half is FieldEnumerator, probe 39). This slice covers SZARRAY (rank-1 zero-based, the common
-// case for `T[]`); multi-dim arrays are a small follow-on (needs GetDimensions / GetElement).
+// half is FieldEnumerator, probe 39). Arrays of any rank: an element is named by its indices, "[3]" or "[1,2]", as C# writes it.
 //
 // Chain (mirrors FieldEnumerator): try direct QI of ICorDebugArrayValue; if pValue is a
 // ReferenceValue (locals/args of an array type usually are), Dereference first then re-QI on
-// the heap value. Then GetRank@10 (require 1), GetCount@11, GetElementAtPosition@16 per index.
+// the heap value. Then GetRank@10, GetCount@11, GetDimensions@12 and GetBaseIndicies@14, and GetElementAtPosition@16 per element,
+// which counts positions row by row.
 // Each element value is rendered via Variables.ReadValue (primitives + string) and recursed
 // through Variables.GetChildren when depth > 1 (which dispatches back to FieldEnumerator or
 // ArrayInspector based on the element's own kind — arrays of objects and objects with array
@@ -28,6 +28,9 @@ internal static unsafe class ArrayInspector
     private const int ReferenceValueDereference     = 10;  // ICorDebugReferenceValue
     private const int ArrayValueGetRank             = 10;  // ICorDebugArrayValue (IUnknown 0-2, Value 3-6, HeapValue 7-8, own 9+)
     private const int ArrayValueGetCount            = 11;
+    private const int ArrayValueGetDimensions       = 12;
+    private const int ArrayValueHasBaseIndicies     = 13;
+    private const int ArrayValueGetBaseIndicies     = 14;
     private const int ArrayValueGetElementAtPosition = 16;
 
     private const int MaxElements = 64;
@@ -47,10 +50,9 @@ internal static unsafe class ArrayInspector
         return ((delegate* unmanaged[Cdecl]<nint, nint*, int>)Slot(pUnk, slot))(pUnk, &outPtr) < 0 ? 0 : outPtr;
     }
 
-    /// <summary>If <paramref name="pValue"/> is a rank-1 array (SZARRAY), reads its elements as
-    /// <see cref="FieldValue"/> entries named <c>"[0]"</c>, <c>"[1]"</c>, etc., and returns the
-    /// list (recursive at <paramref name="depth"/> &gt; 1 via <see cref="Variables.GetChildren"/>).
-    /// Returns <c>null</c> for non-arrays or multi-dimensional arrays (deferred to a future slice).
+    /// <summary>If <paramref name="pValue"/> is an array, reads its elements as
+    /// <see cref="FieldValue"/> entries named <c>"[0]"</c>, <c>"[1]"</c>, or <c>"[0,1]"</c> with more dimensions, and returns the
+    /// list, one level. Returns <c>null</c> for non-arrays.
     /// Capped at <see cref="MaxElements"/> entries with a trailing marker if truncated.</summary>
     public static IReadOnlyList<FieldValue>? TryReadElements(nint pValue, int depth)
     {
@@ -71,10 +73,7 @@ internal static unsafe class ArrayInspector
 
         try
         {
-            uint rank;
-            var getRank = (delegate* unmanaged[Cdecl]<nint, uint*, int>)Slot(arrayValue, ArrayValueGetRank);
-            if (getRank(arrayValue, &rank) < 0) return null;
-            if (rank != 1) return null;   // multi-dim → future slice
+            if (!TryGetShape(arrayValue, out uint[] lengths, out uint[] bases)) return null;
 
             uint count;
             var getCount = (delegate* unmanaged[Cdecl]<nint, uint*, int>)Slot(arrayValue, ArrayValueGetCount);
@@ -87,10 +86,11 @@ internal static unsafe class ArrayInspector
 
             for (uint i = 0; i < visible; i++)
             {
+                string name = NameOf(i, lengths, bases);
                 nint elementValue;
                 if (getElement(arrayValue, i, &elementValue) < 0 || elementValue == 0)
                 {
-                    elements.Add(new FieldValue($"[{i.ToString(CultureInfo.InvariantCulture)}]", 0, null));
+                    elements.Add(new FieldValue(name, 0, null));
                     continue;
                 }
                 try
@@ -99,7 +99,7 @@ internal static unsafe class ArrayInspector
                     // Lazy: ONE level only — never recurse. HasChildren marks an object/array element
                     // as expandable so a caller navigates deeper on demand (DebugSession.ExpandLocal),
                     // not the eager multi-level walk that faulted at scale (ADR-007).
-                    elements.Add(new FieldValue($"[{i.ToString(CultureInfo.InvariantCulture)}]",
+                    elements.Add(new FieldValue(name,
                         v.ElementType, v.RawValue, v.StringValue, null, v.HasChildren, v.TypeName));
                 }
                 finally { RuntimeNavigation.Release(elementValue); }
@@ -117,10 +117,53 @@ internal static unsafe class ArrayInspector
         }
     }
 
-    /// <summary>Return element <paramref name="index"/> of a rank-1 array as an OWNED value the
+    // The length and the lowest index of each dimension. A lowest index other than 0 comes from Array.CreateInstance alone.
+    private static bool TryGetShape(nint arrayValue, out uint[] lengths, out uint[] bases)
+    {
+        lengths = bases = [];
+        uint rank;
+        var getRank = (delegate* unmanaged[Cdecl]<nint, uint*, int>)Slot(arrayValue, ArrayValueGetRank);
+        if (getRank(arrayValue, &rank) < 0 || rank is 0 or > 32) return false;   // 32: the runtime's limit
+        lengths = new uint[rank];
+        bases = new uint[rank];
+        fixed (uint* pLengths = lengths)
+            if (((delegate* unmanaged[Cdecl]<nint, uint, uint*, int>)Slot(arrayValue, ArrayValueGetDimensions))(arrayValue, rank, pLengths) < 0) return false;
+        int hasBases;
+        if (((delegate* unmanaged[Cdecl]<nint, int*, int>)Slot(arrayValue, ArrayValueHasBaseIndicies))(arrayValue, &hasBases) >= 0 && hasBases != 0)
+            fixed (uint* pBases = bases)
+                if (((delegate* unmanaged[Cdecl]<nint, uint, uint*, int>)Slot(arrayValue, ArrayValueGetBaseIndicies))(arrayValue, rank, pBases) < 0) return false;
+        return true;
+    }
+
+    // Row by row: the last index runs fastest.
+    private static string NameOf(uint position, uint[] lengths, uint[] bases)
+    {
+        string[] indices = new string[lengths.Length];
+        for (int d = lengths.Length - 1; d >= 0; d--)
+        {
+            indices[d] = ((int)bases[d] + (int)(position % lengths[d])).ToString(CultureInfo.InvariantCulture);
+            position /= lengths[d];
+        }
+        return $"[{string.Join(",", indices)}]";
+    }
+
+    private static uint? PositionOf(ReadOnlySpan<int> indices, uint[] lengths, uint[] bases)
+    {
+        if (indices.Length != lengths.Length) return null;
+        ulong position = 0;
+        for (int d = 0; d < lengths.Length; d++)
+        {
+            long index = (long)indices[d] - (int)bases[d];
+            if (index < 0 || index >= lengths[d]) return null;
+            position = position * lengths[d] + (ulong)index;
+        }
+        return position <= uint.MaxValue ? (uint)position : null;
+    }
+
+    /// <summary>Return the element at <paramref name="indices"/>, one for each dimension, as an OWNED value the
     /// caller releases — the lazy-expansion primitive for arrays (one element, one level). 0 if the
-    /// value is not a rank-1 array or the index is out of range. PRECONDITION: process synchronized.</summary>
-    public static nint GetElementValueByIndex(nint pValue, uint index)
+    /// value is not an array of that rank or an index is out of range. PRECONDITION: process synchronized.</summary>
+    public static nint GetElementValueByIndex(nint pValue, ReadOnlySpan<int> indices)
     {
         if (pValue == 0) return 0;
 
@@ -139,9 +182,7 @@ internal static unsafe class ArrayInspector
 
         try
         {
-            uint count;
-            var getCount = (delegate* unmanaged[Cdecl]<nint, uint*, int>)Slot(arrayValue, ArrayValueGetCount);
-            if (getCount(arrayValue, &count) < 0 || index >= count) return 0;
+            if (!TryGetShape(arrayValue, out uint[] lengths, out uint[] bases) || PositionOf(indices, lengths, bases) is not { } index) return 0;
 
             nint element;
             var getElement = (delegate* unmanaged[Cdecl]<nint, uint, nint*, int>)Slot(arrayValue, ArrayValueGetElementAtPosition);

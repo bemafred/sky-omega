@@ -546,7 +546,7 @@ public sealed class EngineSteppingSession : IDisposable
             {
                 CleanupSession();
                 return Task.FromResult(Error(
-                    $"The launched process did not stop before the breakpoint at {sourceFile}:{line} could be armed — it ran past the 10s setup window without an early stop (e.g. Debugger.Break, or a breakpoint armed at the initial stop). Arming a breakpoint at the attach-before-main stop for any target is pending substrate work; for now launch a target that halts early."));
+                    $"The launched process did not stop before the breakpoint at {sourceFile}:{line} could be armed — a launch is held at the load of its own assembly, and that did not come within 10 s: check that the program or its .dll argument is the .NET application itself, not a script or a launcher that starts it."));
             }
             if (setup.EndsSession)
                 return Task.FromResult(RenderSessionEnd("launch", setup,
@@ -1000,23 +1000,13 @@ public sealed class EngineSteppingSession : IDisposable
 
     // ─── Breakpoints ─────────────────────────────────────────────────────────────────────────
 
-    public Task<string> SetBreakpointAsync(string sourceFile, int line, string? condition, int? hitCount, string? logMessage, string? suspend, CancellationToken ct)
+    public Task<string> SetBreakpointAsync(string sourceFile, int line, string? condition, int? hitCount, string? logMessage, string? suspend, CancellationToken ct, string? hitMode = null)
     {
         if (_session is null) return Task.FromResult(Error("No active stepping session."));
-        if (_watching) return Task.FromResult(WhileHalted("break_source", () => SetBreakpointAsync(sourceFile, line, condition, hitCount, logMessage, suspend, ct)));
+        if (_watching) return Task.FromResult(WhileHalted("break_source", () => SetBreakpointAsync(sourceFile, line, condition, hitCount, logMessage, suspend, ct, hitMode)));
 
-        BreakpointPolicy? policy = null;
-        BreakpointPolicySpec? spec = null;
-        if (condition is not null || hitCount is not null || logMessage is not null || suspend is not null)
-        {
-            spec = new BreakpointPolicySpec(
-                Condition: condition,
-                HitCount: hitCount is { } n ? new HitCountGate(HitCountMode.Equals, n) : null,
-                LogMessage: logMessage,
-                Suspend: ParseSuspend(suspend));
-            try { policy = _session.Compile(spec); }
-            catch (Exception ex) { return Task.FromResult(Error($"Policy compile failed: {ex.GetType().Name}: {ex.Message}")); }
-        }
+        if (ReadPolicy(condition, hitCount, hitMode, logMessage, suspend, _session.Compile, out BreakpointPolicySpec? spec, out BreakpointPolicy? policy) is { } wrong)
+            return Task.FromResult(Error(wrong));
 
         int id = TrackSourceBreakpoint(sourceFile, line, policy, spec);
         if (id == 0) return Task.FromResult(Error($"Could not set a breakpoint at {sourceFile}:{line}: a loaded module's PDB names that file, and no statement starts at or after that line (or the runtime would not create the breakpoint there)."));
@@ -1033,15 +1023,7 @@ public sealed class EngineSteppingSession : IDisposable
             ["id"] = id,
         };
         if (set is LineBreakpointInfo moved && moved.BoundLine != line) result["boundLine"] = moved.BoundLine;
-        if (spec is not null)
-        {
-            JsonObject policyJson = new();
-            if (condition is not null)  policyJson["condition"] = condition;
-            if (hitCount is not null)   policyJson["hitCount"] = hitCount.Value;
-            if (logMessage is not null) policyJson["logMessage"] = logMessage;
-            if (suspend is not null)    policyJson["suspend"] = ParseSuspend(suspend).ToString();
-            result["policy"] = policyJson;
-        }
+        if (spec is not null && RenderPolicy(spec) is { } policyJson) result["policy"] = policyJson;
         string attached = policy is not null ? ", policy attached" : "";
         result["prompt"] = set switch
         {
@@ -1056,23 +1038,13 @@ public sealed class EngineSteppingSession : IDisposable
         return Task.FromResult(Render(result));
     }
 
-    public Task<string> SetFunctionBreakpointAsync(string functionName, string? condition, int? hitCount, string? logMessage, string? suspend, CancellationToken ct)
+    public Task<string> SetFunctionBreakpointAsync(string functionName, string? condition, int? hitCount, string? logMessage, string? suspend, CancellationToken ct, string? hitMode = null)
     {
         if (_session is null) return Task.FromResult(Error("No active stepping session."));
-        if (_watching) return Task.FromResult(WhileHalted("break_function", () => SetFunctionBreakpointAsync(functionName, condition, hitCount, logMessage, suspend, ct)));
+        if (_watching) return Task.FromResult(WhileHalted("break_function", () => SetFunctionBreakpointAsync(functionName, condition, hitCount, logMessage, suspend, ct, hitMode)));
 
-        BreakpointPolicy? policy = null;
-        BreakpointPolicySpec? spec = null;
-        if (condition is not null || hitCount is not null || logMessage is not null || suspend is not null)
-        {
-            spec = new BreakpointPolicySpec(
-                Condition: condition,
-                HitCount: hitCount is { } n ? new HitCountGate(HitCountMode.Equals, n) : null,
-                LogMessage: logMessage,
-                Suspend: ParseSuspend(suspend));
-            try { policy = _session.Compile(spec); }
-            catch (Exception ex) { return Task.FromResult(Error($"Policy compile failed: {ex.GetType().Name}: {ex.Message}")); }
-        }
+        if (ReadPolicy(condition, hitCount, hitMode, logMessage, suspend, _session.Compile, out BreakpointPolicySpec? spec, out BreakpointPolicy? policy) is { } wrong)
+            return Task.FromResult(Error(wrong));
 
         int id = _session.SetFunctionBreakpoint(functionName, out string whyNot, policy);
         if (id == 0) return Task.FromResult(Error($"No breakpoint was set at {functionName}: {whyNot}"));
@@ -1087,44 +1059,21 @@ public sealed class EngineSteppingSession : IDisposable
             ["methods"] = new JsonArray(methods.Select(m => (JsonNode)m).ToArray()),
             ["id"] = id,
         };
-        if (spec is not null)
-        {
-            JsonObject policyJson = new();
-            if (condition is not null)  policyJson["condition"] = condition;
-            if (hitCount is not null)   policyJson["hitCount"] = hitCount.Value;
-            if (logMessage is not null) policyJson["logMessage"] = logMessage;
-            if (suspend is not null)    policyJson["suspend"] = ParseSuspend(suspend).ToString();
-            result["policy"] = policyJson;
-        }
+        if (spec is not null && RenderPolicy(spec) is { } policyJson) result["policy"] = policyJson;
         result["prompt"] = $"Function breakpoint set at the entry of {(methods.Length == 1 ? methods[0] : $"{methods.Length} methods")} (id={id}{(policy is not null ? ", policy attached" : "")}). Use drhook_continue to run to it.";
         return Task.FromResult(Render(result));
     }
 
-    public Task<string> SetExceptionBreakpointAsync(string typeName, string? phase, string? condition, int? hitCount, string? logMessage, string? suspend, CancellationToken ct)
+    public Task<string> SetExceptionBreakpointAsync(string typeName, string? phase, string? condition, int? hitCount, string? logMessage, string? suspend, CancellationToken ct, string? hitMode = null)
     {
         if (_session is null) return Task.FromResult(Error("No active stepping session."));
         ArgumentNullException.ThrowIfNull(typeName);
 
-        ExceptionStopKind phaseFilter = ParsePhase(phase);
+        if (ParsePhase(phase) is not { } phaseFilter)
+            return Task.FromResult(Error($"Unknown phase '{phase}': use 'any', 'first-chance', 'user-first-chance', 'catch-handler-found' or 'unhandled'."));
 
-        // Build a BreakpointPolicy only if at least one policy field was supplied; otherwise the
-        // filter arms with no policy (legacy backward-compat for type-only filters).
-        BreakpointPolicy? policy = null;
-        BreakpointPolicySpec? spec = null;
-        string? policyError = null;
-        if (condition is not null || hitCount is not null || logMessage is not null || suspend is not null)
-        {
-            spec = new BreakpointPolicySpec(
-                Condition: condition,
-                HitCount: hitCount is { } n ? new HitCountGate(HitCountMode.Equals, n) : null,
-                LogMessage: logMessage,
-                Suspend: ParseSuspend(suspend));
-            try { policy = _session.CompileForExceptions(spec); }
-            catch (Exception ex) { policyError = $"{ex.GetType().Name}: {ex.Message}"; }
-        }
-
-        if (policyError is not null)
-            return Task.FromResult(Error($"Policy compile failed: {policyError}"));
+        if (ReadPolicy(condition, hitCount, hitMode, logMessage, suspend, _session.CompileForExceptions, out BreakpointPolicySpec? spec, out BreakpointPolicy? policy) is { } wrong)
+            return Task.FromResult(Error(wrong));
 
         int id = _session.ArmExceptionFilter(typeName, phaseFilter, policy);
         if (spec is not null) _policySpecs[id] = spec;
@@ -1137,15 +1086,7 @@ public sealed class EngineSteppingSession : IDisposable
             ["phase"] = phaseFilter.ToString(),
             ["id"] = id,
         };
-        if (policy is not null)
-        {
-            JsonObject policyJson = new();
-            if (condition is not null)  policyJson["condition"] = condition;
-            if (hitCount is not null)   policyJson["hitCount"] = hitCount.Value;
-            if (logMessage is not null) policyJson["logMessage"] = logMessage;
-            if (suspend is not null)    policyJson["suspend"] = ParseSuspend(suspend).ToString();
-            result["policy"] = policyJson;
-        }
+        if (spec is not null && RenderPolicy(spec) is { } policyJson) result["policy"] = policyJson;
         result["prompt"] = $"Exception filter armed (id={id}, type=\"{typeName}\", phase={phaseFilter}" +
             (policy is not null ? ", policy attached" : "") +
             $"). Use drhook_break_remove with this id to remove.";
@@ -1156,8 +1097,9 @@ public sealed class EngineSteppingSession : IDisposable
     /// <summary>Parse the MCP-facing phase string into a substrate <see cref="ExceptionStopKind"/>.
     /// Accepts the substrate's own enum names with kebab-case spelling, plus the DAP alias
     /// 'user-unhandled' (mapped to <see cref="ExceptionStopKind.Unhandled"/> per DAP convention).
-    /// Unknown / null / 'any' map to <see cref="ExceptionStopKind.None"/> (substrate wildcard).</summary>
-    private static ExceptionStopKind ParsePhase(string? phase) => phase?.ToLowerInvariant() switch
+    /// None / 'any' map to <see cref="ExceptionStopKind.None"/> (substrate wildcard). Null for any other: until 2026-12-23 a
+    /// misspelled phase was taken as 'any'.</summary>
+    private static ExceptionStopKind? ParsePhase(string? phase) => phase?.ToLowerInvariant() switch
     {
         null or "" or "any"      => ExceptionStopKind.None,
         "first-chance"           => ExceptionStopKind.FirstChance,
@@ -1165,8 +1107,32 @@ public sealed class EngineSteppingSession : IDisposable
         "catch-handler-found"    => ExceptionStopKind.CatchHandlerFound,
         "unhandled"              => ExceptionStopKind.Unhandled,
         "user-unhandled"         => ExceptionStopKind.Unhandled, // DAP alias
-        _                        => ExceptionStopKind.None,
+        _                        => null,
     };
+
+    /// <summary>The policy a breakpoint tool was given, of any kind of breakpoint: none when no field was, or what is wrong with it.</summary>
+    private static string? ReadPolicy(string? condition, int? hitCount, string? hitMode, string? logMessage, string? suspend, Func<BreakpointPolicySpec, BreakpointPolicy> compile,
+        out BreakpointPolicySpec? spec, out BreakpointPolicy? policy)
+    {
+        spec = null;
+        policy = null;
+        if (hitCount is < 1) return $"hitCount is the ordinal of a hit, from 1; {hitCount} is none.";
+        if (hitMode is not null && hitCount is null) return "hitMode says how hitCount counts, and no hitCount was given.";
+        HitCountMode? mode = hitMode?.ToLowerInvariant() switch
+        {
+            null or "equals" => HitCountMode.Equals,
+            "at-least" or "atleast" => HitCountMode.AtLeast,
+            "every" or "multiple" => HitCountMode.Multiple,
+            _ => null,
+        };
+        if (mode is null) return $"Unknown hitMode '{hitMode}': use 'equals' (the Nth hit alone), 'at-least' (the Nth and all after it) or 'every' (each Nth).";
+        if (suspend?.ToLowerInvariant() is not (null or "all" or "none")) return $"Unknown suspend '{suspend}': use 'all' (stop) or 'none' (log and go on).";
+        if (condition is null && hitCount is null && logMessage is null && suspend is null) return null;
+        spec = new BreakpointPolicySpec(condition, hitCount is { } n ? new HitCountGate(mode.Value, n) : null, logMessage, ParseSuspend(suspend));
+        try { policy = compile(spec); }
+        catch (Exception ex) { return $"Policy compile failed: {ex.GetType().Name}: {ex.Message}"; }
+        return null;
+    }
 
     private static SuspendPolicy ParseSuspend(string? suspend) => suspend?.ToLowerInvariant() switch
     {
@@ -1688,6 +1654,7 @@ public sealed class EngineSteppingSession : IDisposable
         IReadOnlyList<string> frames = _session.GetStackFrames();
         return new JsonObject
         {
+            ["thread"] = _session.StoppedThreadId, // null at a Pause, which names none
             ["topFrame"] = frames.Count > 0 ? frames[0] : "(no frame)",
             ["stack"] = new JsonArray(frames.Select(f => (JsonNode)JsonValue.Create(f)!).ToArray()),
         };

@@ -208,8 +208,8 @@ public sealed class DrHookTools
     }
 
     [McpServerTool(Name = "drhook_continue"), Description(
-        "Resume execution. If waitForBreakpoint is true (default), blocks until a " +
-        "breakpoint is hit and returns the stopped state. If false, returns immediately " +
+        "Resume execution. If waitForBreakpoint is true (default), waits for the next stop of any kind (a breakpoint, an unhandled " +
+        "exception, the program's end) and returns the stopped state; after 2 minutes without one it answers that the program runs on, watched. If false, returns immediately " +
         "with status 'running' — use drhook_pause to interrupt later. While it runs, logpoints log and the stops " +
         "DrHook resumes by itself are resumed; a stop that comes is held, and the next continue, step or pause " +
         "reports it instead of acting. Breakpoints can be set, removed and cleared meanwhile: the target is halted for the " +
@@ -261,14 +261,15 @@ public sealed class DrHookTools
         [Description("Absolute path to the source file")] string sourceFile,
         [Description("Line number for the breakpoint")] int line,
         [Description("Optional C# condition (e.g. 'value == 3', 's.Length > 0'). Has access to locals + arguments of the current frame. Compiled via the substrate's CSharpCondition walker.")] string? condition = null,
-        [Description("Optional hit-count gate. The breakpoint only fires on the Nth matching hit (HitCountMode.Equals).")] int? hitCount = null,
+        [Description("Optional hit-count gate, counted over the hits at which the condition holds. Fires on the Nth of them; hitMode changes that.")] int? hitCount = null,
         [Description("Optional log-message template with literal text and {expr} interpolation fragments (e.g. 'v={value} size={box.Size}'). Each fragment uses the same expression subset as condition — literals, identifiers, member access, parens, NOT, comparison binops, and typed arithmetic (+ - * / %); format specifiers are NOT yet supported. Use {{ and }} for literal braces. Rendered per hit and emitted via IDebugEventSink.OnLog.")] string? logMessage = null,
         [Description("'all' (default — surface the stop) or 'none' (don't stop; intended for logpoint mode when paired with logMessage).")] string? suspend = null,
+        [Description("'equals' (default): the hitCount-th alone; 'at-least': that one and every one after it; 'every': each hitCount-th, for sampling.")] string? hitMode = null,
         CancellationToken ct = default)
     {
         return await Session("drhook_break_source", new JsonObject
         {
-            ["sourceFile"] = sourceFile, ["line"] = line, ["condition"] = condition, ["hitCount"] = hitCount,
+            ["sourceFile"] = sourceFile, ["line"] = line, ["condition"] = condition, ["hitCount"] = hitCount, ["hitMode"] = hitMode,
             ["logMessage"] = logMessage, ["suspend"] = suspend,
         }, ct);
     }
@@ -286,14 +287,15 @@ public sealed class DrHookTools
     public async Task<string> BreakFunction(
         [Description("Method name, alone or with its type or namespace (e.g. 'Fibonacci', 'MyClass.Fibonacci' or 'MyNamespace.MyClass.Fibonacci'). A local function goes by its own name, a constructor as 'MyClass.ctor', a property's getter as 'MyClass.get_Total'.")] string functionName,
         [Description("Optional C# condition (e.g. 'n > 0'). Has access to method arguments + locals at entry. Compiled via the substrate's CSharpCondition walker.")] string? condition = null,
-        [Description("Optional hit-count gate. The breakpoint only fires on the Nth matching call (HitCountMode.Equals).")] int? hitCount = null,
+        [Description("Optional hit-count gate, counted over the calls at which the condition holds. Fires on the Nth of them; hitMode changes that.")] int? hitCount = null,
         [Description("Optional log-message template with {expr} interpolation (e.g. 'entered with n={n}'). Same expression subset as condition; rendered per hit and emitted via IDebugEventSink.OnLog.")] string? logMessage = null,
         [Description("'all' (default — surface the stop) or 'none' (don't stop; intended for logpoint mode when paired with logMessage).")] string? suspend = null,
+        [Description("'equals' (default): the hitCount-th alone; 'at-least': that one and every one after it; 'every': each hitCount-th, for sampling.")] string? hitMode = null,
         CancellationToken ct = default)
     {
         return await Session("drhook_break_function", new JsonObject
         {
-            ["functionName"] = functionName, ["condition"] = condition, ["hitCount"] = hitCount,
+            ["functionName"] = functionName, ["condition"] = condition, ["hitCount"] = hitCount, ["hitMode"] = hitMode,
             ["logMessage"] = logMessage, ["suspend"] = suspend,
         }, ct);
     }
@@ -314,14 +316,15 @@ public sealed class DrHookTools
         [Description("Fully-qualified CLR type name (e.g. 'System.NullReferenceException', 'MyApp.DomainException'), or '*' for any type. Matching is subclass-aware via the substrate's cross-module ICorDebugType.GetBase walk — a filter on a base catches every derived throw, regardless of which module defines the derived type.")] string typeName,
         [Description("Exception phase: 'any' (default — match any phase), 'first-chance' (fired at the throw site), 'user-first-chance' (search reached first user code), 'catch-handler-found' (a handler has been resolved), or 'unhandled' (no handler found).")] string? phase = null,
         [Description("Optional C# condition gating the breakpoint. Only stops when the expression evaluates true. Has access to the in-flight exception via 'ex' (e.g. 'ex.Code == 42'). Compiled via the substrate's CSharpCondition walker.")] string? condition = null,
-        [Description("Optional hit-count gate. The breakpoint only fires on the Nth matching exception (HitCountMode.Equals). Useful with condition for sampling.")] int? hitCount = null,
+        [Description("Optional hit-count gate, counted over the matching exceptions at which the condition holds. Fires on the Nth of them; hitMode changes that.")] int? hitCount = null,
         [Description("Optional log-message template with {expr} interpolation (e.g. 'caught {ex.Code}'). Rendered per matching exception and emitted via IDebugEventSink.OnLog. Pair with suspend='none' for non-stopping exception telemetry.")] string? logMessage = null,
         [Description("'all' (default — surface the stop) or 'none' (don't stop; intended for logpoint-style emission when paired with logMessage).")] string? suspend = null,
+        [Description("'equals' (default): the hitCount-th alone; 'at-least': that one and every one after it; 'every': each hitCount-th, for sampling.")] string? hitMode = null,
         CancellationToken ct = default)
     {
         return await Session("drhook_break_exception", new JsonObject
         {
-            ["typeName"] = typeName, ["phase"] = phase, ["condition"] = condition, ["hitCount"] = hitCount,
+            ["typeName"] = typeName, ["phase"] = phase, ["condition"] = condition, ["hitCount"] = hitCount, ["hitMode"] = hitMode,
             ["logMessage"] = logMessage, ["suspend"] = suspend,
         }, ct);
     }

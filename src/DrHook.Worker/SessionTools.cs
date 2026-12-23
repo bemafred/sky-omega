@@ -45,13 +45,13 @@ internal static class SessionTools
                 return new(session.PauseAsync((string?)a["hypothesis"], ending).GetAwaiter().GetResult());
             case "drhook_break_source":
                 return new(session.SetBreakpointAsync((string)a["sourceFile"]!, (int)a["line"]!, (string?)a["condition"],
-                    (int?)a["hitCount"], (string?)a["logMessage"], (string?)a["suspend"], ending).GetAwaiter().GetResult());
+                    (int?)a["hitCount"], (string?)a["logMessage"], (string?)a["suspend"], ending, (string?)a["hitMode"]).GetAwaiter().GetResult());
             case "drhook_break_function":
                 return new(session.SetFunctionBreakpointAsync((string)a["functionName"]!, (string?)a["condition"],
-                    (int?)a["hitCount"], (string?)a["logMessage"], (string?)a["suspend"], ending).GetAwaiter().GetResult());
+                    (int?)a["hitCount"], (string?)a["logMessage"], (string?)a["suspend"], ending, (string?)a["hitMode"]).GetAwaiter().GetResult());
             case "drhook_break_exception":
                 return new(session.SetExceptionBreakpointAsync((string)a["typeName"]!, (string?)a["phase"], (string?)a["condition"],
-                    (int?)a["hitCount"], (string?)a["logMessage"], (string?)a["suspend"], ending).GetAwaiter().GetResult());
+                    (int?)a["hitCount"], (string?)a["logMessage"], (string?)a["suspend"], ending, (string?)a["hitMode"]).GetAwaiter().GetResult());
             case "drhook_break_remove":
                 return new(session.RemoveByIdAsync((int)a["id"]!, ending).GetAwaiter().GetResult());
             case "drhook_break_list":

@@ -138,6 +138,9 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
         /// <summary>Running hit count, incremented on each stop at this breakpoint (policy or not) by
         /// <see cref="WaitForStop"/> on the caller thread — the caller/pump alternation keeps it single-writer.</summary>
         public int HitCount { get; set; }
+
+        /// <summary>The hits at which the policy's condition held: what its hit count gate counts.</summary>
+        public int Matches { get; set; }
     }
     private readonly List<BreakpointEntry> _breakpoints = new();
     // One id sequence for every breakpoint the session arms: line, function, pending, and exception filter. Until
@@ -165,6 +168,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     {
         public BreakpointPolicy? Policy { get; init; }
         public int HitCount { get; set; }
+        public int Matches { get; set; } // as BreakpointEntry's
     }
     private readonly Dictionary<int, ExceptionFilterState> _exceptionFilterState = new();
 
@@ -854,7 +858,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                 entry.HitCount++;
                 if (entry.Policy is null) return stop;
 
-                PolicyVerdict verdict = EvaluatePolicy(entry.Policy, entry.HitCount);
+                PolicyVerdict verdict = EvaluatePolicy(entry.Policy, () => ++entry.Matches);
                 switch (verdict.Outcome)
                 {
                     case PolicyOutcome.Resume: _pump.Resume(); continue;
@@ -890,7 +894,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                 state.HitCount++; // every matching hit, policy or not
                 if (state.Policy is not null)
                 {
-                    PolicyVerdict verdict = EvaluatePolicy(state.Policy, state.HitCount);
+                    PolicyVerdict verdict = EvaluatePolicy(state.Policy, () => ++state.Matches);
                     switch (verdict.Outcome)
                     {
                         case PolicyOutcome.Resume: _pump.Resume(); continue;
@@ -1127,23 +1131,21 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// <summary>A policy's verdict, and what made a <see cref="PolicyOutcome.ConditionFault"/>.</summary>
     private readonly record struct PolicyVerdict(PolicyOutcome Outcome, string? Fault = null);
 
-    /// <summary>Run a stop's policy: gates (hit count + condition) → action (log) → suspend decision.
+    /// <summary>Run a stop's policy: condition → hit count, of the hits it held at → action (log) → suspend decision.
     /// Invoked from <see cref="WaitForStop"/>'s caller-thread evaluation path for both breakpoint and
     /// exception-filter locations, so the fault path and best-effort logging behave identically
     /// across location kinds.</summary>
-    // hitCount is this hit's ordinal, already counted by the caller (WaitForStop counts every hit, policy or not).
+    // countMatch counts this hit as one whose condition held, and gives its ordinal among those. Until 2026-12-23 the gate counted every
+    // hit, before the condition, and "the 3rd hit where n > 5" was the third hit, if n > 5 there (DrHook audit, item 11).
     //
     // ADR-020: a condition or a log message whose evaluation did not end as asked faults with what the eval found
     // (a getter that did not return and where it was, a refusal's HRESULT), not only with the eval's status. An aborted
     // eval leaves the session at this stop again, so the fault is told here. A held one leaves the target halted with
     // its thread in the getter, so even a logpoint surfaces then: resuming it is not what a logpoint asked for.
-    private PolicyVerdict EvaluatePolicy(BreakpointPolicy policy, int hitCount)
+    private PolicyVerdict EvaluatePolicy(BreakpointPolicy policy, Func<int> countMatch)
     {
-        IEvalContext context = new EvalContext(GetLocals(), GetArguments());
-
-        if (policy.HitCount is { } gate && !gate.Admits(hitCount)) return new(PolicyOutcome.Resume);
-
         _evalEnd = null;
+        IEvalContext context = new EvalContext(GetLocals(), GetArguments());
         if (policy.Condition is { } condition)
         {
             bool holds;
@@ -1156,6 +1158,9 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
             }
             if (!holds) return new(PolicyOutcome.Resume);
         }
+
+        int match = countMatch();
+        if (policy.HitCount is { } gate && !gate.Admits(match)) return new(PolicyOutcome.Resume);
 
         if (policy.LogMessage is { } render)
         {
@@ -1226,6 +1231,17 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
         List<string> result = new(frames.Count);
         foreach (FrameLocation f in frames) result.Add(f.Display);
         return result;
+    }
+
+    /// <summary>The operating system's id of the thread that the current stop's frames and variables are of, as
+    /// <c>StackInspector</c> names threads; null at a stop that names none, a Pause. Valid only while the debuggee is stopped.</summary>
+    public int? StoppedThreadId
+    {
+        get
+        {
+            RefuseUnlessStopped(nameof(StoppedThreadId));
+            return RuntimeNavigation.ThreadId(ThreadAtStop) is var id and not 0 ? id : null;
+        }
     }
 
     /// <summary>The managed call stack at the current stop, top frame first, as structured
