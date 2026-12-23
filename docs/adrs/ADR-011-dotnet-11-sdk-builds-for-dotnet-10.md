@@ -3,7 +3,7 @@
 **Status:** Accepted — 2026-12-22
 
 **Revised 2026-12-23,** accepted by Martin the same day: what is built runs on .NET 11 where it is installed (decisions 3
-and 5). Until the [steps of the revision](#steps-of-the-revision) are done, the tools and the tests run on .NET 10.
+and 5). The installed tools follow with the next version ([steps of the revision](#steps-of-the-revision)).
 
 ## Context
 
@@ -35,11 +35,10 @@ Martin, 2026-12-23: "I think we should start running on .NET 11 where we can, ev
    SDK 11 would otherwise build it for .NET 11, and a debugger process holds one runtime version
    ([finding 86](../../poc/drhook-engine/findings/86-debugger-locked-to-one-runtime-version.md)). An app's own
    `#:property TargetFramework` still decides.
-5. **CI holds both ends.** The six platforms build with SDK 11 and test on .NET 11. Two jobs on Linux x64 have one .NET
-   alone. With .NET 10 alone the solution must build, and Mercury's and DrHook's tests pass, as on elite: no other job
-   runs them on .NET 10. It gets the hang watcher the other Linux jobs have, since a launch can hang there, rarely
-   ([finding 125](../../poc/drhook-engine/findings/125-teardown-order-loop.md)). With .NET 11 alone Mercury's tests must
-   pass with no .NET 10 to fall back on.
+5. **CI holds both ends.** The six platforms build with SDK 11 and test on .NET 11, DrHook's integration tests against
+   targets on .NET 10 and then on .NET 11. Two more jobs, on Linux x64, have one .NET alone and run every test. With
+   .NET 10 alone that is elite's case, and no other job tests on .NET 10. With .NET 11 alone nothing can fall back on
+   .NET 10.
 
 ## What ends it
 
@@ -96,6 +95,15 @@ CI tried Windows, macOS x64 and Linux arm64 first, and passes on all of them (`f
   omega, by sky-omega: on 10.0.16 in 5 of 5 runs, up to 26 s. On 11.0.1 in none of 35, the longest beat 60 ms.
 - One `drhook-mcp` package on macOS arm64, Linux arm64 and Windows arm64 (sky-omega), and on Linux x64 (zbook): it ran
   on 11.0.1 and debugged targets on both. On Linux x64 with .NET 10 alone it ran on 10.0.16.
+
+**The setting with DrHook's fixes, 2026-12-23,** on zbook at `5b37d305`, every test of the solution:
+
+| Installed | Tests ran on | DrHook's targets on | Tests | Failed |
+|---|---|---|---|---|
+| both | 11.0.1 | 10.0.16 | 7,410 | 0 |
+| both | 11.0.1 | 11.0.1 | DrHook's integration tests, 104 | 0 |
+| .NET 10 alone | 10.0.16 | 10.0.16 | 7,410 | 0 |
+| .NET 11 alone | 11.0.1 | 11.0.1 | 7,410 | 0 |
 
 ## Steps of the revision
 

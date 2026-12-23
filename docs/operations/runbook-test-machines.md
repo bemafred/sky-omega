@@ -114,5 +114,5 @@ The fetch by hash needs all forty characters of it; a short hash is refused as a
   instruction sets" (2026-12-22). Its SDK is .NET 11 itself, so elite also builds with SDK 10, until C# 15 is allowed
   ([ADR-011](../adrs/ADR-011-dotnet-11-sdk-builds-for-dotnet-10.md)).
 - **On the other machines SDK 11 goes beside the .NET 10 runtime,** and does not replace it: the tests and the tools run
-  on .NET 10.
+  on .NET 11, and DrHook's debug targets on .NET 10. To compare, `DOTNET_ROLL_FORWARD=Minor` runs a build on .NET 10.
 - **Linux machines.** Use Microsoft's .NET build ([Linux .NET runbook](runbook-linux-dotnet-runtime.md)).

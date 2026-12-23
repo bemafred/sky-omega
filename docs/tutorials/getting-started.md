@@ -3,8 +3,8 @@
 A 30-minute walkthrough from clone to first query. By the end you will have
 Mercury installed, a working SPARQL REPL, and data loaded from a file.
 
-> **Prerequisites:** .NET 10 SDK and git. SDK 11 can build Sky Omega too, with
-> the .NET 10 runtime installed beside it. On Linux, install the SDK from
+> **Prerequisites:** the .NET 10 or .NET 11 SDK, and git. With SDK 11 the tests
+> need the .NET 10 runtime installed beside it. On Linux, install the SDK from
 > Microsoft (`dotnet-install.sh`), not from the distribution's packages, and set
 > `DOTNET_ROOT` as well as `PATH`. See the
 > [Linux .NET runbook](../operations/runbook-linux-dotnet-runtime.md).

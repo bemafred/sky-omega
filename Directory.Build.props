@@ -17,6 +17,8 @@
 
     <!-- Build settings -->
     <LangVersion>14</LangVersion>
+    <!-- What is built for .NET 10 runs on the newest released .NET installed (ADR-011) -->
+    <RollForward>LatestMajor</RollForward>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>

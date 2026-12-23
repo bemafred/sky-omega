@@ -2,7 +2,8 @@
 # The five machines in STATISTICS.md cover macOS arm64, Linux x64 and arm64, and Windows arm64;
 # these runners add Windows x64 and macOS x64, and a second Linux distribution version. Linux x64 runs with /tmp in
 # memory, as a personal Linux machine does.
-# A separate job checks that SkyOmega.sln lists every ADR in docs/adrs, and two run with one .NET alone (ADR-011).
+# Two more on Linux x64 have one .NET alone, 10 or 11 (ADR-011). A separate job checks that SkyOmega.sln lists every ADR
+# in docs/adrs.
 name: Build and test
 
 on:
@@ -62,6 +63,19 @@ jobs:
             runner: windows-latest
           - platform: Windows arm64
             runner: windows-11-arm
+          # .NET 10 alone: SDK 10 builds and the tests run on .NET 10, as on a machine whose CPU is too old for .NET 11.
+          # The jobs above run them on .NET 11, so nothing else shows that .NET 10 still works.
+          - platform: Linux x64, .NET 10.0 alone
+            runner: ubuntu-24.04
+            dotnet: '10.0'
+          # .NET 11 alone: nothing needs a .NET 10 beside it. DrHook's debug targets ask for .NET 10, and the variable
+          # moves them too.
+          - platform: Linux x64, .NET 11.0 alone
+            runner: ubuntu-24.04
+            dotnet: '11.0'
+            roll-forward: LatestMajor
+    env:
+      DOTNET_ROLL_FORWARD: ${{ matrix.roll-forward }}
     steps:
       # /tmp as a personal Linux machine has it: Ubuntu 26.04 makes it a tmpfs of half the RAM (systemd's tmp.mount).
       # The runners' /tmp is on their disk, so no run saw that a default store's disk budget does not fit there. A clone
@@ -80,13 +94,23 @@ jobs:
 
       # Microsoft's build of .NET on every platform. On Linux the distribution's package links
       # the system libunwind and crashes intermittently (docs/operations/runbook-linux-dotnet-runtime.md).
-      # global.json picks SDK 11, and the tests run on .NET 10 (ADR-011).
+      # global.json picks SDK 11, and the tests run on .NET 11. DrHook's debug targets run on .NET 10 (ADR-011).
       - name: Install SDK 11 and .NET 10
+        if: matrix.dotnet == ''
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: |
             10.0.x
             11.0.x
+
+      # In a directory of its own, so no other .NET on the runner can take its place.
+      - name: Install .NET ${{ matrix.dotnet }} alone
+        if: matrix.dotnet != ''
+        run: |
+          curl -sSL --fail --retry 3 https://dot.net/v1/dotnet-install.sh -o "$RUNNER_TEMP/dotnet-install.sh"
+          bash "$RUNNER_TEMP/dotnet-install.sh" --channel "${{ matrix.dotnet }}" --install-dir "$RUNNER_TEMP/dotnet"
+          echo "DOTNET_ROOT=$RUNNER_TEMP/dotnet" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/dotnet" >> "$GITHUB_PATH"
 
       - name: Show .NET
         run: dotnet --info
@@ -123,9 +147,15 @@ jobs:
       # global.json selects Microsoft.Testing.Platform, so this runs every test project in the solution.
       # No report switch: xunit projects take --report-xunit-trx and the MSTest projects --report-trx,
       # and a project given the other one runs nothing and exits with code 5.
+      # Then DrHook's integration tests once more, with their debug targets on .NET 11 as well.
       - name: Test
         if: runner.os == 'Windows'
-        run: dotnet test
+        run: |
+          dotnet test
+          $status = $LASTEXITCODE
+          $env:DOTNET_ROLL_FORWARD = 'LatestMajor'
+          dotnet test --no-build --project tests/DrHook.Engine.IntegrationTests
+          exit ($status -bor $LASTEXITCODE)
 
       # macOS and Linux: on the macOS runners a DrHook integration test hangs inside an attach, and every attach and
       # launch after it hangs too (ADR-007, Phase 8 note, 2026-10-30); on the Linux runners a launch can, rarely, never
@@ -150,6 +180,9 @@ jobs:
           watcher=$!
           status=0
           dotnet test ${{ runner.os == 'macOS' && '--max-parallel-test-modules 2' || '' }} || status=$?
+          if [ -z "${{ matrix.dotnet }}" ]; then
+            DOTNET_ROLL_FORWARD=LatestMajor dotnet test --no-build --project tests/DrHook.Engine.IntegrationTests || status=$?
+          fi
           kill "$watcher" 2> /dev/null || true
           exit "$status"
 
@@ -167,48 +200,6 @@ jobs:
         if: always() && runner.os != 'Windows'
         uses: actions/upload-artifact@v4
         with:
-          name: drhook-hang-${{ matrix.runner }}
+          name: drhook-hang-${{ matrix.runner }}${{ matrix.dotnet && format('-net{0}', matrix.dotnet) }}
           path: ${{ runner.temp }}/drhook-hang
           if-no-files-found: ignore
-
-  # The repository builds with SDK 10 and with SDK 11, for .NET 10 (ADR-011). The jobs above have both. Each of these has
-  # one alone, in a directory of its own, so no other .NET on the runner can take its place: .NET 10, as on a machine
-  # whose CPU is too old for .NET 11, and .NET 11, where a test can only run on the .NET 11 runtime.
-  one-dotnet:
-    name: Linux x64, .NET ${{ matrix.channel }} alone
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - channel: '10.0'
-            roll-forward: Minor
-          - channel: '11.0'
-            roll-forward: LatestMajor
-    env:
-      DOTNET_ROLL_FORWARD: ${{ matrix.roll-forward }}
-    steps:
-      - name: Check out, with the W3C test suites
-        uses: actions/checkout@v4
-        with:
-          submodules: recursive
-
-      - name: Install .NET ${{ matrix.channel }} alone
-        run: |
-          curl -sSL --fail --retry 3 https://dot.net/v1/dotnet-install.sh -o "$RUNNER_TEMP/dotnet-install.sh"
-          bash "$RUNNER_TEMP/dotnet-install.sh" --channel "${{ matrix.channel }}" --install-dir "$RUNNER_TEMP/dotnet"
-          echo "DOTNET_ROOT=$RUNNER_TEMP/dotnet" >> "$GITHUB_ENV"
-          echo "$RUNNER_TEMP/dotnet" >> "$GITHUB_PATH"
-
-      - name: Show .NET
-        run: dotnet --info
-
-      - name: Build the solution
-        run: dotnet build SkyOmega.sln
-
-      - name: Test Mercury
-        run: |
-          for project in Mercury.Tests Mercury.Hosting.Tests Mercury.Mcp.Tests Mercury.Solid.Tests SkyOmega.Bcl.Tests; do
-            dotnet test --no-build --project "tests/$project"
-          done
