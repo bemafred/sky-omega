@@ -2398,8 +2398,8 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
         return id;
     }
 
-    /// <summary>Set an active breakpoint at a source <paramref name="line"/> in a document whose
-    /// name contains <paramref name="fileHint"/>, within the module matching
+    /// <summary>Set an active breakpoint at a source <paramref name="line"/> in the document that
+    /// <paramref name="fileHint"/> names (<see cref="SymbolReader.Names"/>), within the module matching
     /// <paramref name="moduleNameSubstring"/>. Binds via the module's Portable PDB to the nearest
     /// sequence point at or after the line. Returns the new breakpoint's id (positive) on success,
     /// <c>0</c> if no PDB, no matching line, or the breakpoint can't be created. Pass the id to

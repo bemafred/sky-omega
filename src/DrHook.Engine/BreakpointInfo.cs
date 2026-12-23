@@ -30,7 +30,7 @@ public sealed record FunctionBreakpointInfo(int Id, string ModuleSubstring, stri
 }
 
 /// <summary>A source breakpoint that has not bound: no loaded module's PDB has code at or after <see cref="Line"/> in a
-/// file whose name contains <see cref="FilePath"/>. It binds when a module built from that file loads, and becomes a
+/// file that <see cref="FilePath"/> names. It binds when a module built from that file loads, and becomes a
 /// <see cref="LineBreakpointInfo"/>; a path no module has never binds. Set by
 /// <see cref="DebugSession.SetBreakpointAtLine(string, int, BreakpointPolicy?)"/>, which cannot tell a module not loaded
 /// yet from a wrong path.</summary>

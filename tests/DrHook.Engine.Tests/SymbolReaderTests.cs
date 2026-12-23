@@ -177,4 +177,18 @@ public sealed class SymbolReaderTests
         // 0x02xxxxxx is a TypeDef token, not an mdMethodDef.
         Assert.Null(sym!.TryGetLine(0x02000001, 0));
     }
+
+    [Theory]
+    [InlineData("/repo/src/Turtle/Buffer.cs", "Buffer.cs", true)]
+    [InlineData("/repo/src/Turtle/Buffer.cs", "src/Turtle/Buffer.cs", true)]
+    [InlineData("/repo/src/Turtle/Buffer.cs", "./Turtle/buffer.cs", true)]
+    [InlineData("/private/tmp/x/Program.cs", "/tmp/x/Program.cs", true)]        // macOS: /tmp is a link to /private/tmp
+    [InlineData(@"C:\repo\src\Turtle\Buffer.cs", "C:/repo/src/Turtle/Buffer.cs", true)]
+    [InlineData(@"C:\repo\src\Turtle\Buffer.cs", @"c:\repo\src\Turtle\Buffer.cs", true)]
+    [InlineData(@"C:\repo\src\Turtle\Buffer.cs", "src/Turtle/Buffer.cs", true)]
+    [InlineData("/repo/src/Turtle/TextBuffer.cs", "Buffer.cs", false)]
+    [InlineData("/repo/src/Buffer.cs/Other.cs", "Buffer.cs", false)]
+    [InlineData("/repo/src/Turtle/Buffer.cs", "", false)]
+    public void ASourceFile_IsNamedFromItsEnd_ByWholeParts_InEitherSlash(string document, string written, bool named)
+        => Assert.Equal(named, SymbolReader.Names(document, written));
 }

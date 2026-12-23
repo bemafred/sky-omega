@@ -183,7 +183,7 @@ public sealed class SymbolReader : IDisposable
     }
 
     /// <summary>Reverse of <see cref="TryGetLine"/>: find the method + IL offset for a source
-    /// <paramref name="line"/> in a document whose name contains <paramref name="fileHint"/>. Binds
+    /// <paramref name="line"/> in a document that <paramref name="fileHint"/> names (<see cref="Names"/>). Binds
     /// to the nearest sequence point at or after the line (debugger convention): <paramref name="boundLine"/> is its
     /// line, the one a hit stops on. False if none.</summary>
     public bool TryFindLine(string fileHint, int line, out int methodToken, out int ilOffset, out int boundLine)
@@ -203,7 +203,7 @@ public sealed class SymbolReader : IDisposable
             {
                 if (sp.IsHidden || sp.StartLine < line || sp.StartLine >= bestLine) continue;
                 string doc = _pdb.GetString(_pdb.GetDocument(sp.Document).Name);
-                if (!doc.Contains(fileHint, StringComparison.OrdinalIgnoreCase)) continue;
+                if (!Names(doc, fileHint)) continue;
                 bestLine = sp.StartLine;
                 methodToken = MetadataTokens.GetToken(handle.ToDefinitionHandle());
                 ilOffset = sp.Offset;
@@ -213,7 +213,19 @@ public sealed class SymbolReader : IDisposable
         return methodToken != 0;
     }
 
-    /// <summary>Whether this PDB names a document whose name contains <paramref name="fileHint"/>: the module was built
+    /// <summary>Whether <paramref name="written"/>, a file name or as much of its path as one cares to write, names the PDB's
+    /// <paramref name="document"/>: the same path parts from the end, in either kind of slash and any case. Until 2026-12-23 it was
+    /// looked for anywhere in the document's name, as written: <c>Buffer.cs</c> named <c>TextBuffer.cs</c> too, and on Windows a path
+    /// written with forward slashes named nothing.</summary>
+    internal static bool Names(string document, string written)
+    {
+        string whole = document.Replace('\\', '/'), end = written.Replace('\\', '/');
+        while (end.StartsWith("./", StringComparison.Ordinal)) end = end[2..];
+        return end.Length > 0 && whole.EndsWith(end, StringComparison.OrdinalIgnoreCase)
+            && (whole.Length == end.Length || end[0] == '/' || whole[whole.Length - end.Length - 1] == '/');
+    }
+
+    /// <summary>Whether this PDB has a document that <paramref name="fileHint"/> names (<see cref="Names"/>): the module was built
     /// from that file. Where <see cref="TryFindLine"/> then finds no line, the file has no code at or after it.</summary>
     public bool HasDocument(string fileHint)
     {
@@ -221,7 +233,7 @@ public sealed class SymbolReader : IDisposable
         {
             try
             {
-                if (_pdb.GetString(_pdb.GetDocument(handle).Name).Contains(fileHint, StringComparison.OrdinalIgnoreCase))
+                if (Names(_pdb.GetString(_pdb.GetDocument(handle).Name), fileHint))
                     return true;
             }
             catch (BadImageFormatException) { }
