@@ -297,10 +297,29 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// <summary>The error <c>DebuggerError</c> reported, or null while the debugger is usable.</summary>
     public DebuggerErrorInfo? DebuggerError => _pump.LostStop?.DebuggerError;
 
+    /// <summary>How the session has ended, as <see cref="WaitForStop(TimeSpan)"/> tells it, or null while it goes on:
+    /// <see cref="StopReason.DebuggerLost"/>, or <see cref="StopReason.ProcessExited"/> once mscordbi has delivered the
+    /// target's exit, or once the target has ended while it stood at a stop, where mscordbi delivers no exit before a
+    /// resume. A target that has ended while it ran, with its exit still to be delivered, gives null: a wait tells which
+    /// of the two it is, within <see cref="ExitDeliveryBound"/>.</summary>
+    public StopInfo? End => _pump.End ?? (_pump.IsParked && TargetHasExited ? new StopInfo(StopReason.ProcessExited) : null);
+
+    /// <summary>Refuse an operation that would call ICorDebug once the target or the debugger is gone.
+    /// <para>The target has ended, as the operating system shows it: mscordbi gives up its process object at the exit, and
+    /// a call on it is not always refused; <c>EnumerateAppDomains</c> crashed the debugger (finding 140).</para>
+    /// <para>The debugger is lost: see <see cref="RefuseIfDebuggerLost"/>.</para>
+    /// An end that comes after this check, while the operation is already inside mscordbi, cannot be stopped from here
+    /// (ADR-016's worker process contains that case).</summary>
+    private void RefuseIfOver(string operation)
+    {
+        RefuseIfDebuggerLost(operation);
+        if (TargetHasExited) throw new TargetEndedException(operation);
+    }
+
     /// <summary>Refuse an operation that would call ICorDebug once the debugger is lost. Documented for
     /// <c>DebuggerError</c>: only <c>ICorDebugProcess::GetID</c> may be called afterwards; after an undelivered exit a
-    /// request would wait as the one in flight does. A loss published after this check, while the operation is
-    /// already inside mscordbi, cannot be stopped from here (ADR-016's worker process contains that case).</summary>
+    /// request would wait as the one in flight does. Alone, without the target's end, for the teardown: a detach from a
+    /// target that has ended is what makes mscordbi release the callback (finding 66).</summary>
     private void RefuseIfDebuggerLost(string operation)
     {
         if (_pump.LostStop is { } lost)
@@ -742,7 +761,8 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
 
     /// <summary>Block until the debuggee next stops (breakpoint, step complete, exception, or
     /// <c>Debugger.Break</c>), up to <paramref name="timeout"/>. Returns null on timeout (still
-    /// running); a <see cref="StopReason.ProcessExited"/> result means the session is over.
+    /// running); a <see cref="StopReason.ProcessExited"/> result means the session is over, and every later wait returns
+    /// it at once. Its <see cref="StopInfo.Detail"/> says so when the target ended while a condition was evaluated.
     /// While stopped the debuggee is frozen — inspect, then <see cref="Resume"/>.
     ///
     /// When at least one exception filter has been armed via <see cref="ArmExceptionFilter"/>,
@@ -758,7 +778,10 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// that has come is returned first. The debuggee then runs on, as after a timeout.</summary>
     public StopInfo? WaitForStop(TimeSpan timeout, CancellationToken cancel)
     {
-        StopInfo? stop = NextSurfacedStop(timeout, cancel);
+        StopInfo? stop;
+        try { stop = NextSurfacedStop(timeout, cancel); }
+        // The target ended, or was killed, while a policy read it: what the read then met is the end, not a fault.
+        catch (Exception ex) when (ex is not OperationCanceledException && End is not null) { stop = End; }
         // A stop that reaches the caller answers the pauses asked before it: a pause still queued behind it is dropped,
         // not served at the next resume (CallbackPump.AnswerPauses).
         if (stop is not null) _pump.AnswerPauses();
@@ -807,7 +830,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                 switch (verdict.Outcome)
                 {
                     case PolicyOutcome.Resume: _pump.Resume(); continue;
-                    case PolicyOutcome.ConditionFault: return new StopInfo(StopReason.ConditionError, Detail: verdict.Fault);
+                    case PolicyOutcome.ConditionFault: return End is { } end ? end with { Detail = verdict.Fault } : new StopInfo(StopReason.ConditionError, Detail: verdict.Fault);
                     default: return stop;
                 }
             }
@@ -843,7 +866,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                     switch (verdict.Outcome)
                     {
                         case PolicyOutcome.Resume: _pump.Resume(); continue;
-                        case PolicyOutcome.ConditionFault: return new StopInfo(StopReason.ConditionError, Detail: verdict.Fault);
+                        case PolicyOutcome.ConditionFault: return End is { } end ? end with { Detail = verdict.Fault } : new StopInfo(StopReason.ConditionError, Detail: verdict.Fault);
                         default: return stop;
                     }
                 }
@@ -871,7 +894,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// given up: the target does not stop again where it would have ended.</summary>
     public void Resume()
     {
-        RefuseIfDebuggerLost(nameof(Resume));
+        RefuseIfOver(nameof(Resume));
         CancelUnfinishedStep();
         _pump.Resume();
     }
@@ -1048,7 +1071,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// stopped. Asked while the caller is at a stop, the pause queues behind it and fires once the stop is resumed.</summary>
     public void Pause()
     {
-        RefuseIfDebuggerLost(nameof(Pause));
+        RefuseIfOver(nameof(Pause));
         _pump.RequestPause();
     }
 
@@ -1116,7 +1139,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// <see cref="StopReason.Step"/> from <see cref="WaitForStop"/>. Valid only while stopped.</summary>
     public void StepInto()
     {
-        RefuseIfDebuggerLost(nameof(StepInto));
+        RefuseIfOver(nameof(StepInto));
         _pump.StepInto();
     }
 
@@ -1124,7 +1147,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// <see cref="StopReason.Step"/> from <see cref="WaitForStop"/>. Valid only while stopped.</summary>
     public void StepOver()
     {
-        RefuseIfDebuggerLost(nameof(StepOver));
+        RefuseIfOver(nameof(StepOver));
         _pump.StepOver();
     }
 
@@ -1132,7 +1155,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// <see cref="StopReason.Step"/> from <see cref="WaitForStop"/>. Valid only while stopped.</summary>
     public void StepOut()
     {
-        RefuseIfDebuggerLost(nameof(StepOut));
+        RefuseIfOver(nameof(StepOut));
         _pump.StepOut();
     }
 
@@ -1141,7 +1164,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// ICorDebug enumeration requires the process to be synchronized.</summary>
     public IReadOnlyList<string> EnumerateModules()
     {
-        RefuseIfDebuggerLost(nameof(EnumerateModules));
+        RefuseIfOver(nameof(EnumerateModules));
         return RuntimeNavigation.ModuleNames(_pProcess);
     }
 
@@ -1151,7 +1174,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// (after <see cref="WaitForStop"/>).</summary>
     public IReadOnlyList<string> GetStackFrames()
     {
-        RefuseIfDebuggerLost(nameof(GetStackFrames));
+        RefuseIfOver(nameof(GetStackFrames));
         IReadOnlyList<FrameLocation> frames = GetStackFrameLocations();
         List<string> result = new(frames.Count);
         foreach (FrameLocation f in frames) result.Add(f.Display);
@@ -1167,7 +1190,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// Valid only while the debuggee is stopped (after <see cref="WaitForStop"/>).</summary>
     public IReadOnlyList<FrameLocation> GetStackFrameLocations()
     {
-        RefuseIfDebuggerLost(nameof(GetStackFrameLocations));
+        RefuseIfOver(nameof(GetStackFrameLocations));
         return FrameLocationsOf(ThreadAtStop);
     }
 
@@ -1273,7 +1296,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// runtime's unwinder at scale (ADR-007). Valid only while stopped.</summary>
     public IReadOnlyList<ArgumentValue> GetArguments(int depth = 0)
     {
-        RefuseIfDebuggerLost(nameof(GetArguments));
+        RefuseIfOver(nameof(GetArguments));
         if (depth > MaxInspectionDepth)
         {
             _sink.OnAnomaly(new EngineAnomaly(
@@ -1321,7 +1344,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// while stopped.</summary>
     public IReadOnlyList<LocalValue> GetLocals(int depth = 0)
     {
-        RefuseIfDebuggerLost(nameof(GetLocals));
+        RefuseIfOver(nameof(GetLocals));
         if (depth > MaxInspectionDepth)
         {
             _sink.OnAnomaly(new EngineAnomaly(
@@ -1349,7 +1372,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// not stopped, the local is absent, or the path doesn't resolve. Valid only while stopped.</summary>
     public IReadOnlyList<FieldValue> ExpandLocal(string localName, IReadOnlyList<string> childPath)
     {
-        RefuseIfDebuggerLost(nameof(ExpandLocal));
+        RefuseIfOver(nameof(ExpandLocal));
         List<Interop.FrameInfo> frames = Frames.WalkManagedFrames(ThreadAtStop);
         if (frames.Count == 0) return Array.Empty<FieldValue>();
 
@@ -1368,7 +1391,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// level per call; see <see cref="ExpandLocal"/>. Valid only while stopped.</summary>
     public IReadOnlyList<FieldValue> ExpandArgument(int argIndex, IReadOnlyList<string> childPath)
     {
-        RefuseIfDebuggerLost(nameof(ExpandArgument));
+        RefuseIfOver(nameof(ExpandArgument));
         return Variables.ExpandArgumentChildren(ThreadAtStop, argIndex, childPath);
     }
 
@@ -1378,7 +1401,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// the stop thread. Valid only while stopped.</summary>
     public string? GetCurrentExceptionTypeName()
     {
-        RefuseIfDebuggerLost(nameof(GetCurrentExceptionTypeName));
+        RefuseIfOver(nameof(GetCurrentExceptionTypeName));
         return ExceptionInspector.CurrentExceptionTypeName(_pump.StopThread);
     }
 
@@ -1393,7 +1416,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// <see cref="WaitForStop"/> is the authority on whether the debuggee is frozen (this session does not
     /// track it; WaitForStop returns the stop and forgets it, so threading state through CaptureState keeps
     /// the hot stepping path untouched). <c>null</c> ⇒ running (no position);
-    /// <see cref="StopReason.ProcessExited"/> ⇒ exited; otherwise stopped, and the position — call stack,
+    /// <see cref="StopReason.ProcessExited"/>, or a target that has ended (<see cref="End"/>), ⇒ exited; otherwise stopped, and the position — call stack,
     /// locals, arguments (depth 0; deeper levels stay on-demand via <see cref="ExpandLocal"/> /
     /// <see cref="ExpandArgument"/>), and exception type at an <see cref="StopReason.Exception"/> stop — is
     /// walked from the synchronized frame.</para>
@@ -1414,7 +1437,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
         // A lost debugger is reported as lost whatever stop the driver holds: no frame may be walked (only
         // ICorDebugProcess::GetID may be called after DebuggerError).
         bool lost = IsDebuggerLost;
-        bool exited = !lost && currentStop?.Reason == StopReason.ProcessExited;
+        bool exited = !lost && (currentStop?.Reason == StopReason.ProcessExited || End is not null);
         bool stopped = !lost && currentStop is not null && !exited;
         ExecutionState execution = lost ? ExecutionState.DebuggerLost
                                  : exited ? ExecutionState.Exited
@@ -1461,7 +1484,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     public EvalStatus TryEvalStaticCall(string moduleNameSubstring, string typeName, string methodName,
                                         TimeSpan timeout, out ArgumentValue result)
     {
-        RefuseIfDebuggerLost(nameof(TryEvalStaticCall));
+        RefuseIfOver(nameof(TryEvalStaticCall));
         result = default;
         nint pModule = RuntimeNavigation.FindModule(_pProcess, moduleNameSubstring);
         if (pModule == 0) return EvalStatus.SetupFailed;
@@ -1500,7 +1523,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     public EvalStatus TryEvalStaticCallInt(string moduleNameSubstring, string typeName, string methodName,
                                            int argument, TimeSpan timeout, out ArgumentValue result)
     {
-        RefuseIfDebuggerLost(nameof(TryEvalStaticCallInt));
+        RefuseIfOver(nameof(TryEvalStaticCallInt));
         result = default;
         nint pModule = RuntimeNavigation.FindModule(_pProcess, moduleNameSubstring);
         if (pModule == 0) return EvalStatus.SetupFailed;
@@ -1550,7 +1573,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                                           string declaringTypeName, string methodName,
                                           TimeSpan timeout, out ArgumentValue result)
     {
-        RefuseIfDebuggerLost(nameof(TryEvalInstanceCall));
+        RefuseIfOver(nameof(TryEvalInstanceCall));
         result = default;
 
         // 1. Resolve the receiver (`this`) by name to its value — a named local or an argument.
@@ -1603,7 +1626,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                                                 string staticFactory, string instanceMethod,
                                                 TimeSpan timeout, out ArgumentValue result)
     {
-        RefuseIfDebuggerLost(nameof(TryEvalStaticThenInstance));
+        RefuseIfOver(nameof(TryEvalStaticThenInstance));
         result = default;
         nint pModule = RuntimeNavigation.FindModule(_pProcess, moduleSubstring);
         if (pModule == 0) return EvalStatus.SetupFailed;
@@ -1674,7 +1697,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     public EvalStatus TryEvalStaticGetterChain(string moduleSubstring, string typeName, string staticGetter,
                                                string[] memberChain, TimeSpan timeout, out ArgumentValue result)
     {
-        RefuseIfDebuggerLost(nameof(TryEvalStaticGetterChain));
+        RefuseIfOver(nameof(TryEvalStaticGetterChain));
         result = default;
         nint pModule = RuntimeNavigation.FindModule(_pProcess, moduleSubstring);
         if (pModule == 0) return EvalStatus.SetupFailed;
@@ -1750,7 +1773,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     public EvalStatus TryEvalStaticThenInstanceInt(string moduleSubstring, string typeName, string staticFactory,
                                                    string instanceMethod, int arg, TimeSpan timeout, out ArgumentValue result)
     {
-        RefuseIfDebuggerLost(nameof(TryEvalStaticThenInstanceInt));
+        RefuseIfOver(nameof(TryEvalStaticThenInstanceInt));
         result = default;
         nint pModule = RuntimeNavigation.FindModule(_pProcess, moduleSubstring);
         if (pModule == 0) return EvalStatus.SetupFailed;
@@ -1827,7 +1850,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     public EvalStatus TryEvalNewObjectThenGetter(string moduleSubstring, string typeName, int ctorArg,
                                                  string getterMember, TimeSpan timeout, out ArgumentValue result)
     {
-        RefuseIfDebuggerLost(nameof(TryEvalNewObjectThenGetter));
+        RefuseIfOver(nameof(TryEvalNewObjectThenGetter));
         result = default;
         nint pModule = RuntimeNavigation.FindModule(_pProcess, moduleSubstring);
         if (pModule == 0) return EvalStatus.SetupFailed;
@@ -1901,7 +1924,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     public EvalStatus TryEvalNewStringThenStaticCall(string moduleSubstring, string typeName, string staticMethod,
                                                      string text, TimeSpan timeout, out ArgumentValue result)
     {
-        RefuseIfDebuggerLost(nameof(TryEvalNewStringThenStaticCall));
+        RefuseIfOver(nameof(TryEvalNewStringThenStaticCall));
         result = default;
         nint pModule = RuntimeNavigation.FindModule(_pProcess, moduleSubstring);
         if (pModule == 0) return EvalStatus.SetupFailed;
@@ -1966,7 +1989,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                                                               int[] ctorArgs, string consumerType,
                                                               string consumerMethod, TimeSpan timeout, out ArgumentValue result)
     {
-        RefuseIfDebuggerLost(nameof(TryEvalConstructValueTypeViaCtorAndPass));
+        RefuseIfOver(nameof(TryEvalConstructValueTypeViaCtorAndPass));
         result = default;
         nint pModule = RuntimeNavigation.FindModule(_pProcess, moduleSubstring);
         if (pModule == 0) return EvalStatus.SetupFailed;
@@ -2048,7 +2071,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// <see cref="Expressions.CSharpCondition"/> and by all conditional / logpoint policy paths.</summary>
     public EvalStatus TryEvalMemberCall(string thisLocalName, string memberName, TimeSpan timeout, out ArgumentValue result)
     {
-        RefuseIfDebuggerLost(nameof(TryEvalMemberCall));
+        RefuseIfOver(nameof(TryEvalMemberCall));
         result = default;
         nint thisValue = ResolveReceiverValue(thisLocalName);
         if (thisValue == 0) return EvalStatus.SetupFailed;
@@ -2094,7 +2117,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// (<c>ex.Code == 42</c>). Valid only at an exception stop.</summary>
     public EvalStatus TryEvalCurrentExceptionMember(string memberName, TimeSpan timeout, out ArgumentValue result)
     {
-        RefuseIfDebuggerLost(nameof(TryEvalCurrentExceptionMember));
+        RefuseIfOver(nameof(TryEvalCurrentExceptionMember));
         result = default;
         nint thisValue = Interop.ExceptionInspector.CurrentExceptionValue(_pump.StopThread);
         if (thisValue == 0) return EvalStatus.SetupFailed;
@@ -2166,7 +2189,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// creation (<c>GetFunctionFromToken</c>).</summary>
     public uint ResolveMethodToken(string moduleNameSubstring, string typeName, string methodName)
     {
-        RefuseIfDebuggerLost(nameof(ResolveMethodToken));
+        RefuseIfOver(nameof(ResolveMethodToken));
         return RuntimeNavigation.ResolveMethodToken(_pProcess, moduleNameSubstring, typeName, methodName);
     }
 
@@ -2212,7 +2235,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// <see cref="WaitForStop"/>.</summary>
     public int SetBreakpoint(string moduleNameSubstring, string typeName, string methodName, BreakpointPolicy? policy = null)
     {
-        RefuseIfDebuggerLost(nameof(SetBreakpoint));
+        RefuseIfOver(nameof(SetBreakpoint));
         nint pModule = RuntimeNavigation.FindModule(_pProcess, moduleNameSubstring);
         if (pModule == 0) return 0;
         try
@@ -2241,7 +2264,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// <see cref="StopReason.Breakpoint"/>.</summary>
     public int SetBreakpointAtLine(string moduleNameSubstring, string fileHint, int line, BreakpointPolicy? policy = null)
     {
-        RefuseIfDebuggerLost(nameof(SetBreakpointAtLine));
+        RefuseIfOver(nameof(SetBreakpointAtLine));
         nint pModule = RuntimeNavigation.FindModule(_pProcess, moduleNameSubstring);
         if (pModule == 0) return 0;
         try
@@ -2274,7 +2297,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// runtime would not create the breakpoint there: then it has nowhere to bind.</summary>
     public int SetBreakpointAtLine(string fileHint, int line, BreakpointPolicy? policy = null)
     {
-        RefuseIfDebuggerLost(nameof(SetBreakpointAtLine));
+        RefuseIfOver(nameof(SetBreakpointAtLine));
         bool builtFromFile = false;
         foreach (string moduleName in EnumerateModules())
         {
@@ -2380,7 +2403,12 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// <see cref="AnomalyKind.UnexpectedHResult"/>, and the breakpoint is removed all the same.</summary>
     public bool RemoveBreakpoint(int id)
     {
-        RefuseIfDebuggerLost(nameof(RemoveBreakpoint));
+        RefuseIfOver(nameof(RemoveBreakpoint));
+        return DeactivateAndForget(id);
+    }
+
+    private bool DeactivateAndForget(int id)
+    {
         for (int i = 0; i < _breakpoints.Count; i++)
         {
             if (_breakpoints[i].Info.Id == id)
@@ -2437,9 +2465,19 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// has been terminated, so deactivation is moot).</summary>
     public int ClearBreakpoints()
     {
-        RefuseIfDebuggerLost(nameof(ClearBreakpoints));
+        RefuseIfOver(nameof(ClearBreakpoints));
+        return DeactivateAndForgetAll();
+    }
+
+    // The teardown's too (DetachSynchronized), which goes on when its target ends meanwhile: only a lost debugger stops it.
+    private int DeactivateAndForgetAll()
+    {
         int[] ids = _breakpoints.Select(e => e.Info.Id).Concat(_pending.Select(p => p.Id)).ToArray();
-        foreach (int id in ids) RemoveBreakpoint(id);
+        foreach (int id in ids)
+        {
+            RefuseIfDebuggerLost(nameof(ClearBreakpoints));
+            DeactivateAndForget(id);
+        }
         return ids.Length;
     }
 
@@ -2598,7 +2636,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
         AwaitAttachEventsQueued();
         Quiesce();
         _pump.ContinueUntilDetached();
-        ClearBreakpoints();
+        DeactivateAndForgetAll();
         lock (_stepGate) _stepsEnded = true;
         CancelUnfinishedStep();
         Detach();
@@ -3195,6 +3233,19 @@ public sealed class DebuggerLostException : InvalidOperationException
 
     /// <summary>What <c>DebuggerError</c> reported; null when the loss was the undelivered exit.</summary>
     public DebuggerErrorInfo? Error { get; }
+}
+
+/// <summary>Raised when an operation that would call ICorDebug is asked of a session whose target has ended, as the
+/// operating system shows it (finding 140). The operation was not attempted. <see cref="DebugSession.End"/> and
+/// <see cref="DebugSession.WaitForStop(TimeSpan)"/> tell the end, and <see cref="DebugSession.TargetExitWithin"/> how it
+/// came.</summary>
+public sealed class TargetEndedException : InvalidOperationException
+{
+    public TargetEndedException(string operation)
+        : base($"{operation} refused: the target has ended. End the session.") => Operation = operation;
+
+    /// <summary>The refused operation.</summary>
+    public string Operation { get; }
 }
 
 /// <summary>Outcome of a function evaluation.</summary>

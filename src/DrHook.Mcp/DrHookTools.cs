@@ -20,7 +20,9 @@ public sealed class DrHookTools
     private const string ASessionRunsInAWorker =
         "The session runs in a debugger worker of its own (ADR-016 6.7): any session tool may instead answer " +
         "status: workerDiscarded, or stoppedReason: debuggerLost, and the session is then over; the next " +
-        "drhook_launch or drhook_attach starts afresh (ADR-016 6.8).";
+        "drhook_launch or drhook_attach starts afresh (ADR-016 6.8). Once the target has ended, by itself or killed from " +
+        "outside, the next session tool, a launch or an attach too, does nothing and answers stoppedReason: processExited with how it " +
+        "ended (targetExit): drain the console and logs, and ask again.";
 
     public DrHookTools(Supervisor supervisor)
     {

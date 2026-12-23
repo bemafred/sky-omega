@@ -580,10 +580,16 @@ public sealed class CallbackPumpTests
         Assert.Null(pump.WaitForStop(TimeSpan.FromMilliseconds(500), TestContext.Current.CancellationToken)); // the end is seen; the exit has not come yet
         pump.OnCallback(CallbackKind.Informational, "ExitProcess", 0, 0, 0);
         StopInfo? exited = pump.WaitForStop(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
-        StopInfo? afterwards = pump.WaitForStop(CallbackPump.ExitDeliveryBound + TimeSpan.FromMilliseconds(500), TestContext.Current.CancellationToken);
+        var asked = System.Diagnostics.Stopwatch.StartNew();
+        StopInfo? again = pump.WaitForStop(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        TimeSpan answered = asked.Elapsed;
+        Thread.Sleep(CallbackPump.ExitDeliveryBound + TimeSpan.FromMilliseconds(500));
+        StopInfo? pastTheBound = pump.WaitForStop(TimeSpan.FromMilliseconds(500), TestContext.Current.CancellationToken);
 
         Assert.Equal(StopReason.ProcessExited, exited?.Reason);
-        Assert.Null(afterwards);      // the exit was delivered, so a wait after it is not a loss
+        Assert.Equal(StopReason.ProcessExited, again?.Reason);   // the end stays told (finding 140), and at once: nothing else can come
+        Assert.True(answered < TimeSpan.FromSeconds(10), $"a wait after the exit took {answered}");
+        Assert.Equal(StopReason.ProcessExited, pastTheBound?.Reason); // the exit was delivered, so a wait after it is not a loss
         Assert.Null(pump.LostStop);
         Assert.Empty(sink.Anomalies);
     }

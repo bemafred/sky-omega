@@ -81,7 +81,8 @@ public enum ExceptionStopKind
 /// <see cref="Detail"/> says what the session found at a stop it made itself (ADR-020): at a
 /// <see cref="StopReason.ConditionError"/> why the condition could not be evaluated or the log message not rendered, such as a getter that did not return
 /// and where it was; at an <see cref="StopReason.EvalComplete"/> or <see cref="StopReason.EvalException"/> that a held
-/// evaluation has ended.</summary>
+/// evaluation has ended; at a <see cref="StopReason.ProcessExited"/> that the target ended while a condition was
+/// evaluated.</summary>
 public sealed record StopInfo(StopReason Reason, ExceptionStopKind ExceptionKind = ExceptionStopKind.None, DebuggerErrorInfo? DebuggerError = null, bool ExitNotDelivered = false, string? Detail = null)
 {
     /// <summary>True when no further stop can come and the session is over: the debuggee exited

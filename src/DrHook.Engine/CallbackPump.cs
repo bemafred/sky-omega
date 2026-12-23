@@ -109,6 +109,11 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
     /// call may be made on it (only <c>ICorDebugProcess::GetID</c> is documented as safe).</summary>
     public StopInfo? LostStop => Volatile.Read(ref _lostStop);
 
+    /// <summary>The session's end once the pump has it, else null: <see cref="LostStop"/>, or
+    /// <see cref="StopReason.ProcessExited"/> once mscordbi has delivered <c>ExitProcess</c>. Never cleared: nothing else
+    /// can come.</summary>
+    public StopInfo? End => LostStop ?? (Volatile.Read(ref _exitPublished) == 1 ? new StopInfo(StopReason.ProcessExited) : null);
+
     // Set when mscordbi dispatches the session's CreateProcess callback. Never disposed: a ManualResetEventSlim that
     // was never waited on with a timeout long enough to allocate its kernel handle needs no disposal, and a wait after
     // the pump's Dispose must still work.
@@ -280,8 +285,8 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
 
     /// <summary>Block until the next stop (or process exit), up to <paramref name="timeout"/>.
     /// Returns null on timeout (the debuggee is still running). A <see cref="StopReason.ProcessExited"/>
-    /// result means the session is over. Once the debugger is lost (<see cref="LostStop"/>), returns that stop at
-    /// once, every time: nothing else can come. The debugger is lost when mscordbi sends <c>DebuggerError</c>, or when
+    /// result means the session is over. Once it has come, or the debugger is lost (<see cref="End"/>), returns that stop
+    /// at once, every time: nothing else can come. The debugger is lost when mscordbi sends <c>DebuggerError</c>, or when
     /// the target has ended and mscordbi has delivered no <c>ExitProcess</c> within <see cref="ExitDeliveryBound"/>,
     /// which the wait reads from the operating system every <see cref="EndPoll"/>.</summary>
     public StopInfo? WaitForStop(TimeSpan timeout) => WaitForStop(timeout, CancellationToken.None);
@@ -323,7 +328,7 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
     {
         while (true)
         {
-            if (Volatile.Read(ref _lostStop) is { } lost) return lost;
+            if (End is { } end) return end;
             TimeSpan remaining = timeout - System.Diagnostics.Stopwatch.GetElapsedTime(started);
             if (remaining < TimeSpan.Zero) remaining = TimeSpan.Zero;
             TimeSpan slice = remaining < EndPoll ? remaining : EndPoll;

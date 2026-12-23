@@ -6,6 +6,7 @@
 //   Late            sleeps for 8 s, then returns: the abort takes effect when it returns.
 //   Slow            sleeps for 1 s, then returns: the side thread runs meanwhile.
 //   SpinsInFinally  spins for ever in a finally block, which an abort waits for: held.
+//   Ends            ends the process with exit code 5: there is no return.
 // The lines are found by their markers; keep each marker on its line.
 
 var holder = new Holder();
@@ -34,5 +35,6 @@ sealed class Holder
     public int Spins { get { while (!_never) { } return 1; } }   // SPINS_HERE
     public int Late { get { Thread.Sleep(8000); return 1; } }
     public int Slow { get { Thread.Sleep(1000); return 1; } }
+    public int Ends { get { Environment.Exit(5); return 1; } }
     public int SpinsInFinally { get { try { } finally { while (!_never) { } } return 1; } }
 }

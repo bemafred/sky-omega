@@ -221,13 +221,6 @@ public sealed class EngineSteppingSession : IDisposable
     // fill them again each time.
     private static readonly TimeSpan RunningNotice = TimeSpan.FromMilliseconds(250);
 
-    /// <summary>Wait for the resumed target's next stop, as <see cref="DebugSession.WaitForStop(TimeSpan, CancellationToken)"/>
-    /// does, and tell the views that it runs when it has not stopped again within <see cref="RunningNotice"/>. Without
-    /// this a view keeps showing the stop the target left, for as long as the target runs. The running snapshot reads
-    /// no target state: no frame is walked, and the breakpoints and their counts are the debugger's own records.
-    /// This is the wait whose length the target sets (a launch or attach to its breakpoint, a continue, a step), so it
-    /// is the one the request's token ends: the worker cancels it when its end is asked for (ADR-016 6.7, finding 116),
-    /// and the request fails with <see cref="OperationCanceledException"/>'s message.</summary>
     /// <summary>Whether a target runs that the worker watches between requests (<see cref="_watching"/>).</summary>
     public bool Watching => _watching;
 
@@ -255,15 +248,30 @@ public sealed class EngineSteppingSession : IDisposable
         if (!stop.EndsSession) PublishTransportSnapshot(stop);
     }
 
+    /// <summary>The end of a session that is over before <paramref name="operation"/> begins, as its result: the target
+    /// ended while it ran with no request waiting for it, or it was killed at a stop, or an evaluation ended it. The
+    /// operation does nothing, and the session is torn down. Null while the session goes on, or without one. Asked before
+    /// every session tool runs (<see cref="SessionTools"/>). Until 2026-12-23 only a continue, a step, a pause or a stop told
+    /// an end that came while the target ran: a launch was refused as "already active", an inspection found nothing, and a
+    /// new breakpoint crashed the debugger (finding 140).</summary>
+    public string? ReportEnd(string operation, string? hypothesis)
+    {
+        if (_session is not { } session) return null;
+        StopInfo? end = _heldStop is { EndsSession: true } ? _heldStop : session.End;
+        // Ended while it ran, with its exit not delivered yet: the wait gives the exit, or the debugger's loss at the bound.
+        if (end is null && session.TargetHasExited) end = session.WaitForStop(2 * DebugSession.ExitDeliveryBound);
+        if (end is not { EndsSession: true }) return null;
+        EmitHypothesis(hypothesis, HypothesisLens.Navigation);
+        return RenderSessionEnd(operation, end,
+            ended => $"{ended} before this {operation}, which did nothing: the session is over. Drain drhook_drain_log / drhook_drain_console for any final output; start the next session with drhook_launch or drhook_attach.",
+            hypothesis);
+    }
+
     /// <summary>Report the stop held while the target ran (<see cref="_heldStop"/>) as <paramref name="operation"/>'s
     /// result: the operation did nothing, and the target is at that stop.</summary>
     private string ReportHeldStop(string operation, StopInfo held, string? hypothesis)
     {
         _heldStop = null;
-        if (held.EndsSession)
-            return RenderSessionEnd(operation, held,
-                end => $"{end} while the target ran with no request waiting, before this {operation}: the session is over. Drain drhook_drain_log / drhook_drain_console for any final output; start the next session with drhook_launch or drhook_attach.",
-                hypothesis);
         JsonObject result = new()
         {
             ["operation"] = operation,
@@ -279,6 +287,13 @@ public sealed class EngineSteppingSession : IDisposable
         return Render(result);
     }
 
+    /// <summary>Wait for the resumed target's next stop, as <see cref="DebugSession.WaitForStop(TimeSpan, CancellationToken)"/>
+    /// does, and tell the views that it runs when it has not stopped again within <see cref="RunningNotice"/>. Without
+    /// this a view keeps showing the stop the target left, for as long as the target runs. The running snapshot reads
+    /// no target state: no frame is walked, and the breakpoints and their counts are the debugger's own records.
+    /// This is the wait whose length the target sets (a launch or attach to its breakpoint, a continue, a step), so it
+    /// is the one the request's token ends: the worker cancels it when its end is asked for (ADR-016 6.7, finding 116),
+    /// and the request fails with <see cref="OperationCanceledException"/>'s message.</summary>
     private StopInfo? WaitForStopShowingRunning(TimeSpan budget, CancellationToken ct)
     {
         StopInfo? stop = _session!.WaitForStop(RunningNotice, ct);
@@ -1499,6 +1514,7 @@ public sealed class EngineSteppingSession : IDisposable
             TargetExit known = exit ?? TargetExit.Unknown($"no exit record within {TargetExitWait.TotalSeconds:0} s of the exit");
             ended["targetExit"] = TargetExitToJson(known);
             ended["prompt"] = exitNote($"The debuggee {known.Description}");
+            if (stop.Detail is { } detail) ended["prompt"] += $" {detail}.";
         }
         if (lastCollections is not null) ended["metrics"] = new JsonObject { ["gc"] = lastCollections };
         if (neverBound.Length > 0)

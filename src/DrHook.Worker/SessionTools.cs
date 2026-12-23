@@ -9,11 +9,16 @@ internal sealed record ToolAnswer(string? Result, string? Caption = null, byte[]
 /// <summary>The session's tools as the worker runs them: each request from drhook-mcp, by the tool's MCP name, with the
 /// arguments drhook-mcp's tool received (ADR-016 6.7). The results are the session's own, unchanged. Each tool is given
 /// <c>ending</c>, which the worker cancels when its end is asked for: a request waiting for its target to stop then
-/// ends, and the session ends after it as drhook_stop ends it (finding 116).</summary>
+/// ends, and the session ends after it as drhook_stop ends it (finding 116). A tool asked for once the session's target
+/// has ended does nothing, whichever it is, and answers with how it ended (finding 140).</summary>
 internal static class SessionTools
 {
     public static ToolAnswer Run(EngineSteppingSession session, string tool, JsonObject a, CancellationToken ending)
     {
+        // A launch's or an attach's hypothesis is about the session it was to begin, not the one that is over.
+        string? hypothesis = tool is "drhook_launch" or "drhook_attach" ? null : (string?)a["hypothesis"];
+        if (session.ReportEnd(tool["drhook_".Length..], hypothesis) is { } end) return new(end);
+
         switch (tool)
         {
             case "drhook_launch":
