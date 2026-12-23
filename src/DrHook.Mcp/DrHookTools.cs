@@ -424,8 +424,8 @@ public sealed class DrHookTools
         "The complement to drhook_snapshot_image: that shows the DEBUGGER's view of state (locals/stack/source); " +
         "this shows the DEBUGGEE's actual pixels — the visual half of the picture. PRECONDITION: stopped on the UI " +
         "THREAD — break at a UI-thread site (a timer tick, an event handler) and continue to it first; the render " +
-        "runs on the stop's thread. Type/method names default to Avalonia; override the *Type / *Module / getter " +
-        "params for WPF/WinUI (the chain is app-current → window getters → construct pixel-size + render-target " +
+        "runs on the stop's thread. For Avalonia: WPF and WinUI are not built yet. The *Type / *Module / getter params " +
+        "name another type in the same chain (app-current → window getters → construct pixel-size + render-target " +
         "bitmap → render(window) → save(path)). Returns a caption with the capture trace plus the image. Requires a " +
         "hypothesis: state what you expect the window to show before you look. CHARACTERIZED LIMIT: low-risk, not " +
         "zero-risk — in 1 of 41 observed captures the app's UI thread was left hung after detach (root cause " +
