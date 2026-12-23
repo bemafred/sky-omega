@@ -1,0 +1,244 @@
+--- none, .NET 11.0.1
+launch             1.0 s status=launched stoppedReason=breakpoint prompt=Launched and stopped at breakpoint. Compare state with hypothesis: "h"
+attach           120.1 s SLOW status=error message=Timed out waiting for the breakpoint to hit. The breakpoint has not bound: no module loaded so far has code at or after line 204 of …/tests/DrHook.Engine.IntegrationTargets.Snapshot/Program.cs in its PDB; check the path. The target runs on, watched: drhook_continue waits for its n
+step_over          0.1 s status=error message=No active stepping session. Use drhook_launch or drhook_attach first.
+step_into          0.0 s status=error message=No active stepping session. Use drhook_launch or drhook_attach first.
+step_out           0.0 s status=error message=No active stepping session. Use drhook_launch or drhook_attach first.
+continue           0.0 s status=error message=No active stepping session. Use drhook_launch or drhook_attach first.
+continue_nowait    0.0 s status=error message=No active stepping session. Use drhook_launch or drhook_attach first.
+pause              0.0 s status=error message=No active stepping session.
+break_source       0.0 s status=error message=No active stepping session.
+break_function     0.0 s status=error message=No active stepping session.
+break_exception    0.0 s status=error message=No active stepping session.
+break_remove       0.0 s status=error message=No active stepping session.
+break_list         0.0 s status=error message=No active stepping session.
+break_clear        0.0 s status=error message=No active stepping session.
+locals             0.0 s status=error message=No active stepping session.
+expand             0.0 s status=error message=No active stepping session.
+snapshot_image     0.0 s No active stepping session. Launch or attach first.
+capture_visual     0.0 s No active stepping session. Attach/launch, then break on the UI thread first.
+snapshot           0.6 s 
+processes          0.0 s 
+drain_console      0.0 s status=ok prompt=No debuggee console output captured since the previous drain.
+drain_log          0.0 s status=ok prompt=No logpoint records since the previous drain.
+drain_anomalies    0.0 s status=ok prompt=No anomalies captured since previous drain.
+stop               0.0 s status=error message=No active stepping session.
+detach             0.0 s status=error message=No active stepping session.
+kill               0.0 s status=error message=No active stepping session, and no target that drhook_stop left running.
+--- stopped, .NET 11.0.1
+launch             0.0 s status=error message=A stepping session is already active. Use drhook_stop first.
+attach             0.0 s status=error message=A stepping session is already active. Use drhook_stop first.
+step_over          0.3 s stoppedReason=step prompt=Step 1 complete (stepOver). Compare state with hypothesis: "h"
+step_into          0.3 s stoppedReason=step prompt=Step 1 complete (stepIn). Compare state with hypothesis: "h"
+step_out           0.3 s stoppedReason=step prompt=Step 1 complete (stepOut). Compare state with hypothesis: "h"
+continue           0.4 s stoppedReason=breakpoint prompt=Continued to a stop. Compare state with hypothesis: "h"
+continue_nowait    0.0 s status=running prompt=Process resumed without waiting. Logpoints log, and the stops DrHook resumes by itself are resumed, while it runs. Use drhook_pause to interrupt or drhook_continue with waitForBreakpoint=true to block on a stop; a stop that comes first is held, and either reports it.
+pause              0.0 s status=error message=The target is at a stop, not running: drhook_pause halts a running target. Inspect this stop, or step or continue from it.
+break_source       0.0 s status=added prompt=Breakpoint added at …/tests/DrHook.Engine.IntegrationTargets.Snapshot/Program.cs:204 (id=2). Use drhook_continue to run to it.
+break_function     0.0 s status=added prompt=Function breakpoint set at the entry of Worker.Compute(n, label) (id=2). Use drhook_continue to run to it.
+break_exception    0.0 s status=added prompt=Exception filter armed (id=2, type="System.InvalidOperationException", phase=None). Use drhook_break_remove with this id to remove.
+break_remove       0.0 s status=removed
+break_list         0.0 s status=ok
+break_clear        0.0 s status=cleared
+locals             0.0 s prompt=Step 0 variables inspected. Compare values with hypothesis: "h"
+expand             0.0 s SILENT prompt='n' is 1, a value with no children.
+snapshot_image     0.0 s debug-state image: pid=98469 Stopped, Breakpoint — hypothesis: h + ImageContentBlock
+capture_visual     0.0 s Visual capture did not complete: SetupFailed (trace: module-not-found:Avalonia.Controls) — hypothesis: h. Stopped on the UI thread? And do the framework type/module names match this app?
+snapshot           0.0 s status=heldAtAStop message=Process 98525 is this debug session's target, stopped (Breakpoint) at Worker.Compute @ Program.cs:204, reported by the worker at 2026-12-23T07:50:57.6352640+00:00. A runtime that a debugger holds answers nothing, so it was not asked. drhook_locals and the stop's stack show where it is; drhook_continue 
+processes          0.0 s 
+drain_console      0.0 s status=ok prompt=No debuggee console output captured since the previous drain.
+drain_log          0.0 s status=ok prompt=No logpoint records since the previous drain.
+drain_anomalies    0.0 s status=ok prompt=No anomalies captured since previous drain.
+stop               0.2 s status=stopped prompt=Session ended after 0 steps (Owned: the target was killed by signal 15 (SIGTERM)). Did the observations confirm or challenge the hypothesis: "h"?
+detach             0.3 s status=detached prompt=Detached after 0 steps; the launched target keeps running. Did the observations confirm or challenge the hypothesis: "h"?
+kill               0.4 s status=killed prompt=Target 98662 killed after 0 steps: it was killed by signal 9 (SIGKILL). Reason given: "h". drhook_kill is an anomaly path; a well-behaved target ends via drhook_stop.
+--- paused, .NET 11.0.1
+launch             0.0 s status=error message=A stepping session is already active. Use drhook_stop first.
+attach             0.0 s status=error message=A stepping session is already active. Use drhook_stop first.
+step_over          0.0 s status=error message=stepOver failed: This stop names no thread to step: a Pause halts every thread, and no thread stopped the process. Continue, or set a breakpoint and continue to it, to stop on a thread.
+step_into          0.0 s status=error message=stepIn failed: This stop names no thread to step: a Pause halts every thread, and no thread stopped the process. Continue, or set a breakpoint and continue to it, to stop on a thread.
+step_out           0.0 s status=error message=stepOut failed: This stop names no thread to step: a Pause halts every thread, and no thread stopped the process. Continue, or set a breakpoint and continue to it, to stop on a thread.
+continue          34.1 s SLOW stoppedReason=processExited prompt=The debuggee exited with code 0 — no further stops, the session is over. Drain drhook_drain_log / drhook_drain_console for any final output; start the next session with drhook_launch or drhook_attach.
+continue_nowait    0.0 s status=running prompt=Process resumed without waiting. Logpoints log, and the stops DrHook resumes by itself are resumed, while it runs. Use drhook_pause to interrupt or drhook_continue with waitForBreakpoint=true to block on a stop; a stop that comes first is held, and either reports it.
+pause              0.0 s status=error message=The target is at a stop, not running: drhook_pause halts a running target. Inspect this stop, or step or continue from it.
+break_source       0.0 s status=added prompt=Breakpoint added at …/tests/DrHook.Engine.IntegrationTargets.Snapshot/Program.cs:204 (id=2). Use drhook_continue to run to it.
+break_function     0.0 s status=added prompt=Function breakpoint set at the entry of Worker.Compute(n, label) (id=2). Use drhook_continue to run to it.
+break_exception    0.0 s status=added prompt=Exception filter armed (id=2, type="System.InvalidOperationException", phase=None). Use drhook_break_remove with this id to remove.
+break_remove       0.0 s status=error message=No breakpoint has id=1. Use drhook_break_list to discover armed ids.
+break_list         0.0 s status=ok
+break_clear        0.0 s status=cleared
+locals             0.0 s status=error message=A Pause stop names no thread, so there are no variables to read: every thread is halted, and none stopped the process. To stop on a thread, set a breakpoint and continue to it; drhook_snapshot shows each thread's stack while the target runs.
+expand             0.0 s status=error message=A Pause stop names no thread, so there are no variables to read: every thread is halted, and none stopped the process. To stop on a thread, set a breakpoint and continue to it; drhook_snapshot shows each thread's stack while the target runs.
+snapshot_image     0.0 s debug-state image: pid=99594 Stopped, Pause — hypothesis: h + ImageContentBlock
+capture_visual     0.0 s A Pause stop names no thread to run the capture on: every thread is halted, and none stopped the process. Break at a UI-thread site (a timer tick, an event handler), continue to it, then call this.
+snapshot           0.0 s status=heldAtAStop message=Process 99649 is this debug session's target, stopped (Pause), reported by the worker at 2026-12-23T07:52:13.0614470+00:00. A runtime that a debugger holds answers nothing, so it was not asked. drhook_locals and the stop's stack show where it is; drhook_continue with waitForBreakpoint=false lets it run
+processes          0.0 s 
+drain_console      0.0 s status=ok prompt=No debuggee console output captured since the previous drain.
+drain_log          0.0 s status=ok prompt=No logpoint records since the previous drain.
+drain_anomalies    0.0 s status=ok prompt=No anomalies captured since previous drain.
+stop               0.3 s status=stopped prompt=Session ended after 0 steps (Owned: the target was killed by signal 15 (SIGTERM)). Did the observations confirm or challenge the hypothesis: "h"?
+detach             0.2 s status=detached prompt=Detached after 0 steps; the launched target keeps running. Did the observations confirm or challenge the hypothesis: "h"?
+kill               0.4 s status=killed prompt=Target 99823 killed after 0 steps: it was killed by signal 9 (SIGKILL). Reason given: "h". drhook_kill is an anomaly path; a well-behaved target ends via drhook_stop.
+--- running, .NET 11.0.1
+launch             0.1 s status=error message=A stepping session is already active. Use drhook_stop first.
+attach             0.1 s status=error message=A stepping session is already active. Use drhook_stop first.
+step_over          0.1 s status=error message=The target is running: a step starts from a stop. drhook_pause halts it, or drhook_continue waits for its next stop.
+step_into          0.1 s status=error message=The target is running: a step starts from a stop. drhook_pause halts it, or drhook_continue waits for its next stop.
+step_out           0.1 s status=error message=The target is running: a step starts from a stop. drhook_pause halts it, or drhook_continue waits for its next stop.
+continue          34.5 s SLOW stoppedReason=processExited prompt=The debuggee exited with code 0 — no further stops, the session is over. Drain drhook_drain_log / drhook_drain_console for any final output; start the next session with drhook_launch or drhook_attach.
+continue_nowait    0.1 s status=running prompt=Process resumed without waiting. Logpoints log, and the stops DrHook resumes by itself are resumed, while it runs. Use drhook_pause to interrupt or drhook_continue with waitForBreakpoint=true to block on a stop; a stop that comes first is held, and either reports it.
+pause              0.4 s stoppedReason=pause prompt=Execution halted: every thread stopped where it was, and no one thread stopped it, so this stop has no location, stack or locals, and cannot be stepped. drhook_continue resumes; to stop on a thread, set a breakpoint and continue to it; drhook_snapshot shows each thread's stack while the target runs.
+break_source       0.1 s status=added prompt=Breakpoint added at …/tests/DrHook.Engine.IntegrationTargets.Snapshot/Program.cs:204 (id=2). Use drhook_continue to run to it.
+break_function     0.1 s status=added prompt=Function breakpoint set at the entry of Worker.Compute(n, label) (id=2). Use drhook_continue to run to it.
+break_exception    0.1 s status=added prompt=Exception filter armed (id=2, type="System.InvalidOperationException", phase=None). Use drhook_break_remove with this id to remove.
+break_remove       0.1 s status=error message=No breakpoint has id=1. Use drhook_break_list to discover armed ids.
+break_list         0.1 s status=ok
+break_clear        0.1 s status=cleared
+locals             0.1 s status=error message=The target is running: variables are read at a stop. drhook_continue waits for its next stop; to stop on a thread, set a breakpoint first.
+expand             0.1 s status=error message=The target is running: variables are read at a stop. drhook_continue waits for its next stop; to stop on a thread, set a breakpoint first.
+snapshot_image     0.1 s debug-state image: pid=1409 Running — hypothesis: h + ImageContentBlock
+capture_visual     0.1 s Not stopped — drhook_capture_visual needs an active stop on the UI thread (break at a UI-thread site, continue to it, then call this).
+snapshot           0.5 s 
+processes          0.0 s 
+drain_console      0.0 s status=ok prompt=No debuggee console output captured since the previous drain.
+drain_log          0.0 s status=ok prompt=No logpoint records since the previous drain.
+drain_anomalies    0.0 s status=ok prompt=No anomalies captured since previous drain.
+stop               0.2 s status=stopped prompt=Session ended after 0 steps (Owned: the target was killed by signal 15 (SIGTERM)). Did the observations confirm or challenge the hypothesis: "h"?
+detach             0.3 s status=detached prompt=Detached after 0 steps; the launched target keeps running. Did the observations confirm or challenge the hypothesis: "h"?
+kill               0.5 s status=killed prompt=Target 1646 killed after 0 steps: it was killed by signal 9 (SIGKILL). Reason given: "h". drhook_kill is an anomaly path; a well-behaved target ends via drhook_stop.
+--- hit, .NET 11.0.1
+launch             0.0 s status=error message=A stepping session is already active. Use drhook_stop first.
+attach             0.0 s status=error message=A stepping session is already active. Use drhook_stop first.
+step_over          0.0 s stoppedReason=breakpoint prompt=A breakpoint stop came while the target ran with no request waiting, so this stepOver did nothing: the target is at that stop now. Inspect it, or step or continue from it.
+step_into          0.0 s stoppedReason=breakpoint prompt=A breakpoint stop came while the target ran with no request waiting, so this stepIn did nothing: the target is at that stop now. Inspect it, or step or continue from it.
+step_out           0.0 s stoppedReason=breakpoint prompt=A breakpoint stop came while the target ran with no request waiting, so this stepOut did nothing: the target is at that stop now. Inspect it, or step or continue from it.
+continue           0.0 s stoppedReason=breakpoint prompt=A breakpoint stop came while the target ran with no request waiting, so this continue did nothing: the target is at that stop now. Inspect it, or step or continue from it.
+continue_nowait    0.0 s stoppedReason=breakpoint prompt=A breakpoint stop came while the target ran with no request waiting, so this continue did nothing: the target is at that stop now. Inspect it, or step or continue from it.
+pause              0.0 s stoppedReason=breakpoint prompt=A breakpoint stop came while the target ran with no request waiting, so this pause did nothing: the target is at that stop now. Inspect it, or step or continue from it.
+break_source       0.0 s status=added prompt=Breakpoint added at …/tests/DrHook.Engine.IntegrationTargets.Snapshot/Program.cs:204 (id=2). Use drhook_continue to run to it.
+break_function     0.0 s status=added prompt=Function breakpoint set at the entry of Worker.Compute(n, label) (id=2). Use drhook_continue to run to it.
+break_exception    0.0 s status=added prompt=Exception filter armed (id=2, type="System.InvalidOperationException", phase=None). Use drhook_break_remove with this id to remove.
+break_remove       0.0 s status=removed
+break_list         0.0 s status=ok
+break_clear        0.0 s status=cleared
+locals             0.0 s prompt=Step 0 variables inspected. The target has stopped (breakpoint) since the last reply, while it ran with no request waiting, and these are the variables there. The next continue, step or pause tells that stop, and does nothing else. Compare values with hypothesis: "h"
+expand             0.0 s SILENT prompt='n' is 2, a value with no children.
+snapshot_image     0.0 s debug-state image: pid=2230 Stopped, Breakpoint — hypothesis: h + ImageContentBlock
+capture_visual     0.0 s Visual capture did not complete: SetupFailed (trace: module-not-found:Avalonia.Controls) — hypothesis: h. Stopped on the UI thread? And do the framework type/module names match this app?
+snapshot           0.0 s status=heldAtAStop message=Process 2307 is this debug session's target, stopped (Breakpoint) at Worker.Compute @ Program.cs:204, reported by the worker at 2026-12-23T07:54:19.7903620+00:00. A runtime that a debugger holds answers nothing, so it was not asked. drhook_locals and the stop's stack show where it is; drhook_continue w
+processes          0.0 s 
+drain_console      0.0 s status=ok prompt=No debuggee console output captured since the previous drain.
+drain_log          0.0 s status=ok prompt=No logpoint records since the previous drain.
+drain_anomalies    0.0 s status=ok prompt=No anomalies captured since previous drain.
+stop               0.3 s status=stopped prompt=Session ended after 0 steps (Owned: the target was killed by signal 15 (SIGTERM)). Did the observations confirm or challenge the hypothesis: "h"?
+detach             0.4 s status=detached prompt=Detached after 0 steps; the launched target keeps running. Did the observations confirm or challenge the hypothesis: "h"?
+kill               0.4 s status=killed prompt=Target 2538 killed after 0 steps: it was killed by signal 9 (SIGKILL). Reason given: "h". drhook_kill is an anomaly path; a well-behaved target ends via drhook_stop.
+--- exited, .NET 11.0.1
+launch             0.2 s stoppedReason=processExited prompt=The debuggee exited with code 3 before this launch, which did nothing: the session is over. Drain drhook_drain_log / drhook_drain_console for any final output; start the next session with drhook_launch or drhook_attach.
+attach             0.2 s stoppedReason=processExited prompt=The debuggee exited with code 3 before this attach, which did nothing: the session is over. Drain drhook_drain_log / drhook_drain_console for any final output; start the next session with drhook_launch or drhook_attach.
+step_over          0.2 s stoppedReason=processExited prompt=The debuggee exited with code 3 before this step_over, which did nothing: the session is over. Drain drhook_drain_log / drhook_drain_console for any final output; start the next session with drhook_launch or drhook_attach.
+step_into          0.2 s stoppedReason=processExited prompt=The debuggee exited with code 3 before this step_into, which did nothing: the session is over. Drain drhook_drain_log / drhook_drain_console for any final output; start the next session with drhook_launch or drhook_attach.
+step_out           0.2 s stoppedReason=processExited prompt=The debuggee exited with code 3 before this step_out, which did nothing: the session is over. Drain drhook_drain_log / drhook_drain_console for any final output; start the next session with drhook_launch or drhook_attach.
+continue           0.2 s stoppedReason=processExited prompt=The debuggee exited with code 3 before this continue, which did nothing: the session is over. Drain drhook_drain_log / drhook_drain_console for any final output; start the next session with drhook_launch or drhook_attach.
+continue_nowait    0.2 s stoppedReason=processExited prompt=The debuggee exited with code 3 before this continue, which did nothing: the session is over. Drain drhook_drain_log / drhook_drain_console for any final output; start the next session with drhook_launch or drhook_attach.
+pause              0.2 s stoppedReason=processExited prompt=The debuggee exited with code 3 before this pause, which did nothing: the session is over. Drain drhook_drain_log / drhook_drain_console for any final output; start the next session with drhook_launch or drhook_attach.
+break_source       0.2 s stoppedReason=processExited prompt=The debuggee exited with code 3 before this break_source, which did nothing: the session is over. Drain drhook_drain_log / drhook_drain_console for any final output; start the next session with drhook_launch or drhook_attach.
+break_function     0.2 s stoppedReason=processExited prompt=The debuggee exited with code 3 before this break_function, which did nothing: the session is over. Drain drhook_drain_log / drhook_drain_console for any final output; start the next session with drhook_launch or drhook_attach.
+break_exception    0.2 s stoppedReason=processExited prompt=The debuggee exited with code 3 before this break_exception, which did nothing: the session is over. Drain drhook_drain_log / drhook_drain_console for any final output; start the next session with drhook_launch or drhook_attach.
+break_remove       0.2 s stoppedReason=processExited prompt=The debuggee exited with code 3 before this break_remove, which did nothing: the session is over. Drain drhook_drain_log / drhook_drain_console for any final output; start the next session with drhook_launch or drhook_attach.
+break_list         0.2 s stoppedReason=processExited prompt=The debuggee exited with code 3 before this break_list, which did nothing: the session is over. Drain drhook_drain_log / drhook_drain_console for any final output; start the next session with drhook_launch or drhook_attach.
+break_clear        0.2 s stoppedReason=processExited prompt=The debuggee exited with code 3 before this break_clear, which did nothing: the session is over. Drain drhook_drain_log / drhook_drain_console for any final output; start the next session with drhook_launch or drhook_attach.
+locals             0.2 s stoppedReason=processExited prompt=The debuggee exited with code 3 before this locals, which did nothing: the session is over. Drain drhook_drain_log / drhook_drain_console for any final output; start the next session with drhook_launch or drhook_attach.
+expand             0.2 s stoppedReason=processExited prompt=The debuggee exited with code 3 before this expand, which did nothing: the session is over. Drain drhook_drain_log / drhook_drain_console for any final output; start the next session with drhook_launch or drhook_attach.
+snapshot_image     0.2 s stoppedReason=processExited prompt=The debuggee exited with code 3 before this snapshot_image, which did nothing: the session is over. Drain drhook_drain_log / drhook_drain_console for any final output; start the next session with drhook_launch or drhook_attach.
+capture_visual     0.2 s stoppedReason=processExited prompt=The debuggee exited with code 3 before this capture_visual, which did nothing: the session is over. Drain drhook_drain_log / drhook_drain_console for any final output; start the next session with drhook_launch or drhook_attach.
+snapshot           0.0 s status=error message=Process 3208 has no .NET diagnostics server to ask: it is not running, is not a .NET process, or was started with DOTNET_EnableDiagnostics_IPC=0. Process 3208 is not running.
+processes          0.0 s 
+drain_console      0.0 s status=ok prompt=No debuggee console output captured since the previous drain.
+drain_log          0.0 s status=ok prompt=No logpoint records since the previous drain.
+drain_anomalies    0.0 s status=ok prompt=No anomalies captured since previous drain.
+stop               0.2 s stoppedReason=processExited prompt=The debuggee exited with code 3 before this stop, which did nothing: the session is over. Drain drhook_drain_log / drhook_drain_console for any final output; start the next session with drhook_launch or drhook_attach.
+detach             0.2 s stoppedReason=processExited prompt=The debuggee exited with code 3 before this detach, which did nothing: the session is over. Drain drhook_drain_log / drhook_drain_console for any final output; start the next session with drhook_launch or drhook_attach.
+kill               0.2 s stoppedReason=processExited prompt=The debuggee exited with code 3 before this kill, which did nothing: the session is over. Drain drhook_drain_log / drhook_drain_console for any final output; start the next session with drhook_launch or drhook_attach.
+--- killed, .NET 11.0.1
+launch             0.2 s stoppedReason=processExited prompt=The debuggee was killed by signal 9 (SIGKILL) before this launch, which did nothing: the session is over. Drain drhook_drain_log / drhook_drain_console for any final output; start the next session with drhook_launch or drhook_attach.
+attach             0.2 s stoppedReason=processExited prompt=The debuggee was killed by signal 9 (SIGKILL) before this attach, which did nothing: the session is over. Drain drhook_drain_log / drhook_drain_console for any final output; start the next session with drhook_launch or drhook_attach.
+step_over          0.2 s stoppedReason=processExited prompt=The debuggee was killed by signal 9 (SIGKILL) before this step_over, which did nothing: the session is over. Drain drhook_drain_log / drhook_drain_console for any final output; start the next session with drhook_launch or drhook_attach.
+step_into          0.2 s stoppedReason=processExited prompt=The debuggee was killed by signal 9 (SIGKILL) before this step_into, which did nothing: the session is over. Drain drhook_drain_log / drhook_drain_console for any final output; start the next session with drhook_launch or drhook_attach.
+step_out           0.2 s stoppedReason=processExited prompt=The debuggee was killed by signal 9 (SIGKILL) before this step_out, which did nothing: the session is over. Drain drhook_drain_log / drhook_drain_console for any final output; start the next session with drhook_launch or drhook_attach.
+continue           0.2 s stoppedReason=processExited prompt=The debuggee was killed by signal 9 (SIGKILL) before this continue, which did nothing: the session is over. Drain drhook_drain_log / drhook_drain_console for any final output; start the next session with drhook_launch or drhook_attach.
+continue_nowait    0.2 s stoppedReason=processExited prompt=The debuggee was killed by signal 9 (SIGKILL) before this continue, which did nothing: the session is over. Drain drhook_drain_log / drhook_drain_console for any final output; start the next session with drhook_launch or drhook_attach.
+pause              0.2 s stoppedReason=processExited prompt=The debuggee was killed by signal 9 (SIGKILL) before this pause, which did nothing: the session is over. Drain drhook_drain_log / drhook_drain_console for any final output; start the next session with drhook_launch or drhook_attach.
+break_source       0.2 s stoppedReason=processExited prompt=The debuggee was killed by signal 9 (SIGKILL) before this break_source, which did nothing: the session is over. Drain drhook_drain_log / drhook_drain_console for any final output; start the next session with drhook_launch or drhook_attach.
+break_function     0.2 s stoppedReason=processExited prompt=The debuggee was killed by signal 9 (SIGKILL) before this break_function, which did nothing: the session is over. Drain drhook_drain_log / drhook_drain_console for any final output; start the next session with drhook_launch or drhook_attach.
+break_exception    0.2 s stoppedReason=processExited prompt=The debuggee was killed by signal 9 (SIGKILL) before this break_exception, which did nothing: the session is over. Drain drhook_drain_log / drhook_drain_console for any final output; start the next session with drhook_launch or drhook_attach.
+break_remove       0.2 s stoppedReason=processExited prompt=The debuggee was killed by signal 9 (SIGKILL) before this break_remove, which did nothing: the session is over. Drain drhook_drain_log / drhook_drain_console for any final output; start the next session with drhook_launch or drhook_attach.
+break_list         0.2 s stoppedReason=processExited prompt=The debuggee was killed by signal 9 (SIGKILL) before this break_list, which did nothing: the session is over. Drain drhook_drain_log / drhook_drain_console for any final output; start the next session with drhook_launch or drhook_attach.
+break_clear        0.2 s stoppedReason=processExited prompt=The debuggee was killed by signal 9 (SIGKILL) before this break_clear, which did nothing: the session is over. Drain drhook_drain_log / drhook_drain_console for any final output; start the next session with drhook_launch or drhook_attach.
+locals             0.2 s stoppedReason=processExited prompt=The debuggee was killed by signal 9 (SIGKILL) before this locals, which did nothing: the session is over. Drain drhook_drain_log / drhook_drain_console for any final output; start the next session with drhook_launch or drhook_attach.
+expand             0.2 s stoppedReason=processExited prompt=The debuggee was killed by signal 9 (SIGKILL) before this expand, which did nothing: the session is over. Drain drhook_drain_log / drhook_drain_console for any final output; start the next session with drhook_launch or drhook_attach.
+snapshot_image     0.2 s stoppedReason=processExited prompt=The debuggee was killed by signal 9 (SIGKILL) before this snapshot_image, which did nothing: the session is over. Drain drhook_drain_log / drhook_drain_console for any final output; start the next session with drhook_launch or drhook_attach.
+capture_visual     0.2 s stoppedReason=processExited prompt=The debuggee was killed by signal 9 (SIGKILL) before this capture_visual, which did nothing: the session is over. Drain drhook_drain_log / drhook_drain_console for any final output; start the next session with drhook_launch or drhook_attach.
+snapshot           0.0 s status=error message=Process 3976 has no .NET diagnostics server to ask: it is not running, is not a .NET process, or was started with DOTNET_EnableDiagnostics_IPC=0. Process 3976 is not running.
+processes          0.0 s 
+drain_console      0.0 s status=ok prompt=No debuggee console output captured since the previous drain.
+drain_log          0.0 s status=ok prompt=No logpoint records since the previous drain.
+drain_anomalies    0.0 s status=ok prompt=No anomalies captured since previous drain.
+stop               0.2 s stoppedReason=processExited prompt=The debuggee was killed by signal 9 (SIGKILL) before this stop, which did nothing: the session is over. Drain drhook_drain_log / drhook_drain_console for any final output; start the next session with drhook_launch or drhook_attach.
+detach             0.2 s stoppedReason=processExited prompt=The debuggee was killed by signal 9 (SIGKILL) before this detach, which did nothing: the session is over. Drain drhook_drain_log / drhook_drain_console for any final output; start the next session with drhook_launch or drhook_attach.
+kill               0.2 s stoppedReason=processExited prompt=The debuggee was killed by signal 9 (SIGKILL) before this kill, which did nothing: the session is over. Drain drhook_drain_log / drhook_drain_console for any final output; start the next session with drhook_launch or drhook_attach.
+--- held, .NET 11.0.1
+launch             0.0 s status=error message=A stepping session is already active. Use drhook_stop first.
+attach             0.0 s status=error message=A stepping session is already active. Use drhook_stop first.
+step_over          0.0 s status=error message=holder.Sleeps did not return within 10 s: thread 76795512 is held in ThreadWaitInfo.Wait ← ThreadWaitInfo.Sleep ← System.Threading.Thread.Sleep ← Holder.get_Sleeps @ Program.cs:35. DrHook asked the runtime to abort it, and it did not end, so the evaluation is held there and the target is halted. It ends if t
+step_into          0.0 s status=error message=holder.Sleeps did not return within 10 s: thread 76797595 is held in ThreadWaitInfo.Wait ← ThreadWaitInfo.Sleep ← System.Threading.Thread.Sleep ← Holder.get_Sleeps @ Program.cs:35. DrHook asked the runtime to abort it, and it did not end, so the evaluation is held there and the target is halted. It ends if t
+step_out           0.0 s status=error message=holder.Sleeps did not return within 10 s: thread 76799633 is held in ThreadWaitInfo.Wait ← ThreadWaitInfo.Sleep ← System.Threading.Thread.Sleep ← Holder.get_Sleeps @ Program.cs:35. DrHook asked the runtime to abort it, and it did not end, so the evaluation is held there and the target is halted. It ends if t
+continue         120.0 s SLOW status=error message=Timed out waiting for a stop, after 2 minutes. The target runs on, watched: drhook_continue waits again, drhook_pause halts it.
+continue_nowait    0.0 s status=running prompt=Process resumed without waiting. Logpoints log, and the stops DrHook resumes by itself are resumed, while it runs. Use drhook_pause to interrupt or drhook_continue with waitForBreakpoint=true to block on a stop; a stop that comes first is held, and either reports it.
+pause              0.0 s status=error message=The target is at a stop, not running: drhook_pause halts a running target. Inspect this stop, or step or continue from it.
+break_source       0.0 s status=pending prompt=No loaded module's PDB names …/tests/DrHook.Engine.IntegrationTargets.Snapshot/Program.cs, so the breakpoint is pending (id=3): it binds when a module built from that file loads. A wrong path never binds; drhook_break_list lists the breakpoint under pending until it binds.
+break_function     0.0 s status=error message=No breakpoint was set at Compute: no loaded module with a PDB has a method called Compute. For a method of a library or the framework give its type too, as Type.Method. A module is loaded when its code is first used, so stop later if it is not loaded yet.
+break_exception    0.0 s status=added prompt=Exception filter armed (id=3, type="System.InvalidOperationException", phase=None). Use drhook_break_remove with this id to remove.
+break_remove       0.0 s status=error message=No breakpoint has id=1. Use drhook_break_list to discover armed ids.
+break_list         0.0 s status=ok
+break_clear        0.0 s status=cleared
+locals             0.0 s prompt=Step 0 variables inspected. The evaluation of holder.Sleeps is held, and these are the variables of ThreadWaitInfo.Wait. Compare values with hypothesis: "h"
+expand             0.0 s status=error message=There is no variable 'n' at this stop. There are: this, timeoutMilliseconds, interruptible, isSleep, lockHolder.
+snapshot_image     0.0 s debug-state image: pid=8935 Stopped, ConditionError — hypothesis: h + ImageContentBlock
+capture_visual     0.0 s holder.Sleeps did not return within 10 s: thread 76839625 is held in ThreadWaitInfo.Wait ← ThreadWaitInfo.Sleep ← System.Threading.Thread.Sleep ← Holder.get_Sleeps @ Program.cs:35. DrHook asked the runtime to abort it, and it did not end, so the evaluation is held there and the target is halted. It ends if that code returns, whi
+snapshot           0.0 s status=heldAtAStop message=Process 9349 is this debug session's target, stopped (ConditionError) at ThreadWaitInfo.Wait, reported by the worker at 2026-12-23T08:02:55.9415040+00:00. A runtime that a debugger holds answers nothing, so it was not asked. drhook_locals and the stop's stack show where it is; drhook_continue with wait
+processes          0.0 s 
+drain_console      0.0 s status=ok prompt=No debuggee console output captured since the previous drain.
+drain_log          0.0 s status=ok prompt=1 logpoint record(s) since previous drain (0 dropped to capacity). Each is a rendered logMessage template from a suspend='none' breakpoint (or a fault, isFault=true: a condition that could not be evaluated, or a message that could not be rendered).
+drain_anomalies    0.0 s status=ok prompt=No anomalies captured since previous drain.
+stop               0.4 s status=stopped prompt=Session ended after 0 steps (Owned: the target was killed by signal 9 (SIGKILL)). Did the observations confirm or challenge the hypothesis: "h"?
+detach             0.0 s status=refused prompt=drhook_detach is refused: holder.Sleeps did not return within 10 s: thread 76853614 is held in ThreadWaitInfo.Wait ← ThreadWaitInfo.Sleep ← System.Threading.Thread.Sleep ← Holder.get_Sleeps @ Program.cs:35. DrHook asked the runtime to abort it, and it did not end, so the evaluation is held there and the tar
+kill               0.4 s status=killed prompt=Target 10782 killed after 0 steps: it was killed by signal 9 (SIGKILL). Reason given: "h". drhook_kill is an anomaly path; a well-behaved target ends via drhook_stop.
+--- left, .NET 11.0.1
+launch             1.0 s status=launched stoppedReason=breakpoint prompt=Launched and stopped at breakpoint. Compare state with hypothesis: "h"
+attach             0.4 s status=attached stoppedReason=breakpoint prompt=Attached and stopped at breakpoint. Compare state with hypothesis: "h"
+step_over          0.1 s status=error message=No active stepping session. Use drhook_launch or drhook_attach first.
+step_into          0.1 s status=error message=No active stepping session. Use drhook_launch or drhook_attach first.
+step_out           0.1 s status=error message=No active stepping session. Use drhook_launch or drhook_attach first.
+continue           0.1 s status=error message=No active stepping session. Use drhook_launch or drhook_attach first.
+continue_nowait    0.1 s status=error message=No active stepping session. Use drhook_launch or drhook_attach first.
+pause              0.1 s status=error message=No active stepping session.
+break_source       0.1 s status=error message=No active stepping session.
+break_function     0.1 s status=error message=No active stepping session.
+break_exception    0.1 s status=error message=No active stepping session.
+break_remove       0.0 s status=error message=No active stepping session.
+break_list         0.1 s status=error message=No active stepping session.
+break_clear        0.1 s status=error message=No active stepping session.
+locals             0.1 s status=error message=No active stepping session.
+expand             0.1 s status=error message=No active stepping session.
+snapshot_image     0.1 s No active stepping session. Launch or attach first.
+capture_visual     0.1 s No active stepping session. Attach/launch, then break on the UI thread first.
+snapshot           0.5 s 
+processes          0.0 s 
+drain_console      0.0 s status=ok prompt=No debuggee console output captured since the previous drain.
+drain_log          0.0 s status=ok prompt=No logpoint records since the previous drain.
+drain_anomalies    0.0 s status=ok prompt=No anomalies captured since previous drain.
+stop               0.1 s status=error message=No active stepping session.
+detach             0.0 s status=error message=No active stepping session.
+kill               0.1 s status=killed prompt=Target 12370, left running by drhook_stop: it was killed by signal 9 (SIGKILL). Reason given: "h".
+6 marked

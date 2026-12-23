@@ -862,7 +862,8 @@ public sealed class EngineSteppingSession : IDisposable
             if (stop is null)
             {
                 _watching = true;
-                return Task.FromResult(Error($"Timed out waiting for a stop, after 2 minutes. The target runs on, watched: drhook_continue waits again, drhook_pause halts it.{SayIfWaitingOnDebugger()}"));
+                return Task.FromResult(Error($"Timed out waiting for a stop, after 2 minutes. The target runs on, watched: drhook_continue waits again, drhook_pause halts it.{SayIfWaitingOnDebugger()}" +
+                    (_session.HeldEvaluation is { } still ? $" The evaluation of {still.Expression} has not ended: thread {still.ThreadId} is still in its code, and while it is drhook_detach is refused." : "")));
             }
 
             // The debuggee can run to completion during continue (e.g. a suspend=none logpoint that
@@ -1365,8 +1366,7 @@ public sealed class EngineSteppingSession : IDisposable
     public Task<string> InspectVariablesAsync(int depth, string? hypothesis, CancellationToken ct)
     {
         if (_session is null) return Task.FromResult(Error("No active stepping session."));
-        if (_watching)
-            return Task.FromResult(Error("The target is running: variables are read at a stop. drhook_continue waits for its next stop; to stop on a thread, set a breakpoint first."));
+        if (NothingToRead() is { } why) return Task.FromResult(Error(why));
         EmitHypothesis(hypothesis, HypothesisLens.Inspection);
         try
         {
@@ -1388,13 +1388,16 @@ public sealed class EngineSteppingSession : IDisposable
                 ["metrics"] = MeasureTarget(),
             };
             if (hypothesis is not null) result["hypothesis"] = hypothesis;
-            // At a held evaluation's halt the variables are those of the thread it holds, in the code it called (ADR-020 D4).
+            // Whose variables these are. At a held evaluation's halt they are those of the thread it holds, in the code it called
+            // (ADR-020 D4).
             string inspected = $"Step {_stepCount} variables inspected.";
-            if (_session.HeldEvaluation is { } held && _session.GetStackFrames() is { Count: > 0 } frames)
+            if (_session.GetStackFrames() is { Count: > 0 } frames)
             {
                 result["frame"] = frames[0];
-                inspected += $" The evaluation of {held.Expression} is held, and these are the variables of {frames[0]}.";
+                if (_session.HeldEvaluation is { } held) inspected += $" The evaluation of {held.Expression} is held, and these are the variables of {frames[0]}.";
             }
+            if (_heldStop is { } untold)
+                inspected += $" The target has stopped ({MapStopReason(untold)}) since the last reply, while it ran with no request waiting, and these are the variables there. The next continue, step or pause tells that stop, and does nothing else.";
             result["prompt"] = hypothesis is not null
                 ? $"{inspected} Compare values with hypothesis: \"{hypothesis}\""
                 : $"{inspected} Describe what you observe.";
@@ -1411,8 +1414,7 @@ public sealed class EngineSteppingSession : IDisposable
     public Task<string> ExpandAsync(string target, IReadOnlyList<string> path, string? hypothesis, CancellationToken ct)
     {
         if (_session is null) return Task.FromResult(Error("No active stepping session."));
-        if (_watching)
-            return Task.FromResult(Error("The target is running: variables are read at a stop. drhook_continue waits for its next stop; to stop on a thread, set a breakpoint first."));
+        if (NothingToRead() is { } why) return Task.FromResult(Error(why));
         EmitHypothesis(hypothesis, HypothesisLens.Inspection);
         try
         {
@@ -1440,12 +1442,55 @@ public sealed class EngineSteppingSession : IDisposable
                 ["children"] = FieldsToJson(children),
             };
             if (hypothesis is not null) result["hypothesis"] = hypothesis;
-            result["prompt"] = children.Count == 0
-                ? "No children (null reference, primitive, or unresolved path). Check target/path against drhook_locals."
-                : "Expanded one level. To go deeper, append a child name (or '[i]') to the path and call drhook_expand again.";
+            if (children.Count == 0)
+            {
+                (string said, bool found) = WhyNoChildren(target, path, args, level => argIndex >= 0 ? _session.ExpandArgument(argIndex, level) : _session.ExpandLocal(target, level));
+                if (!found) return Task.FromResult(Error(said));
+                result["prompt"] = said;
+            }
+            else
+                result["prompt"] = "Expanded one level. To go deeper, append a child name (or '[i]') to the path and call drhook_expand again.";
             return Task.FromResult(Render(result));
         }
         catch (Exception ex) { return Task.FromResult(Error($"Expand failed: {ex.Message}")); }
+    }
+
+    /// <summary>Why there are no variables to read now, or null: the target runs, or it is at a stop that names no thread. A
+    /// held evaluation's halt has its thread.</summary>
+    private string? NothingToRead()
+    {
+        if (_watching)
+            return "The target is running: variables are read at a stop. drhook_continue waits for its next stop; to stop on a thread, set a breakpoint first.";
+        if (_lastStop is { Reason: StopReason.Pause } && _session!.HeldEvaluation is null)
+            return "A Pause stop names no thread, so there are no variables to read: every thread is halted, and none stopped the process. To stop on a thread, set a breakpoint and continue to it; drhook_snapshot shows each thread's stack while the target runs.";
+        return null;
+    }
+
+    /// <summary>What an expansion with no children found, and whether what it was asked for is there at all: the names are walked one by
+    /// one, so that a wrong one is told with those there are.</summary>
+    private (string Said, bool Found) WhyNoChildren(string target, IReadOnlyList<string> path, IReadOnlyList<ArgumentValue> arguments, Func<IReadOnlyList<string>, IReadOnlyList<FieldValue>> expand)
+    {
+        IReadOnlyList<LocalValue> locals = _session!.GetLocals();
+        bool isLocal = locals.Any(l => l.Name == target);
+        if (!isLocal && !arguments.Any(a => a.Name == target))
+            return ($"There is no variable '{target}' at this stop. There are: {string.Join(", ", locals.Select(l => l.Name).Concat(arguments.Select(a => a.Name)))}.", false);
+
+        object? value; string? typeName; int elementType; bool hasChildren;
+        if (isLocal) { LocalValue l = locals.First(v => v.Name == target); (value, typeName, elementType, hasChildren) = (l.RawValue ?? l.StringValue, l.TypeName, l.ElementType, l.HasChildren); }
+        else { ArgumentValue a = arguments.First(v => v.Name == target); (value, typeName, elementType, hasChildren) = (a.RawValue ?? a.StringValue, a.TypeName, a.ElementType, a.HasChildren); }
+        string at = target;
+        for (int i = 0; i < path.Count; i++)
+        {
+            IReadOnlyList<FieldValue> children = expand(path.Take(i).ToArray());
+            if (!children.Any(c => c.Name == path[i]))
+                return ($"'{at}' has no child '{path[i]}'. {(children.Count == 0 ? "It has none." : $"It has: {string.Join(", ", children.Take(20).Select(c => c.Name))}{(children.Count > 20 ? $", and {children.Count - 20} more" : "")}.")}", false);
+            FieldValue child = children.First(c => c.Name == path[i]);
+            (value, typeName, elementType, hasChildren) = (child.RawValue ?? child.StringValue, child.TypeName, child.ElementType, child.HasChildren);
+            at = $"{at}/{path[i]}";
+        }
+        if (elementType == 0) return ($"'{at}' is not available at this stop, as in optimized code that no longer keeps it.", true);
+        if (value is not null) return ($"'{at}' is {(value is string text ? $"the text \"{text}\"" : string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0}", value))}, a value with no children.", true);
+        return (typeName is null && !hasChildren ? $"'{at}' is null." : $"'{at}' is a {typeName ?? "value"} with no fields or elements.", true);
     }
 
     // ─── Helpers ──────────────────────────────────────────────────────────────────────────────

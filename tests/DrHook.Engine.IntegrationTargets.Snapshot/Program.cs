@@ -143,6 +143,13 @@ if (args is ["names-and-text"])
     static int Shout(string whom) => whom.Length;
 }
 
+// `say-running`: the DeletedExecutableListingTest mode. It says that its own code runs, and goes on to the loop below.
+if (args is ["say-running"])
+{
+    Console.WriteLine("running");
+    Console.Out.Flush();
+}
+
 // `kill-self`: the TargetExitTest mode for a death the process does not choose. Process.Kill is SIGKILL on POSIX and
 // TerminateProcess with exit code -1 on Windows.
 if (args is ["kill-self"])

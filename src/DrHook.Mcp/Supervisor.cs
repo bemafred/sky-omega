@@ -78,7 +78,8 @@ public sealed class Supervisor : IDisposable
     /// <summary>Whether the session's debugger holds <paramref name="pid"/> at a stop, as the worker last reported it: its
     /// runtime answers nothing then. Null when it does not; otherwise that state.</summary>
     public string? HeldAtAStop(int pid) =>
-        _inSession is { Target: { } target } worker && target.Pid == pid && worker.LastState is { } state && state.StartsWith("stopped", StringComparison.Ordinal) ? state : null;
+        _inSession is { Target: { } target } worker && target.Pid == pid && worker.LastState is { } state && state.StartsWith("stopped", StringComparison.Ordinal)
+        && worker.TargetHasEnded() != true ? state : null; // one killed at its stop is not held: it is gone
 
     /// <summary>Run a session tool in its worker: the session's, or a fresh one when no session is open. A
     /// <c>drhook_kill</c> with no session open goes to the worker that holds the target it names.</summary>
