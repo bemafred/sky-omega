@@ -20,6 +20,7 @@ Foundational decisions affecting the entire repository:
 | [ADR-009](ADR-009-substrate-dependency-policy.md) | Substrate Dependency Policy — Four-Axis Admission Rule | Accepted |
 | [ADR-010](ADR-010-shared-semantic-environment.md) | The Shared Semantic Environment — Collective Knowledge and Autonomous Participants | Proposed |
 | [ADR-011](ADR-011-dotnet-11-sdk-builds-for-dotnet-10.md) | SDK 11 Builds for .NET 10 — One Repository, Two SDKs | Accepted |
+| [ADR-012](ADR-012-releases-on-github.md) | Releases on GitHub — One Version, One Build | Accepted |
 
 ## Substrate-Specific ADRs
 
