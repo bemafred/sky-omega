@@ -134,11 +134,10 @@ public sealed class WorkerExceptionTest
         // fails or times out. Two sibling tests have hit the 120 s limit on the GitHub macOS runners with nothing to
         // show where the time went (2026-10-30).
         using VstestRun run = TargetSpawn.Vstest(targetProject, methodFilter: "RunBriefObservableWork");
-        Process dotnetTest = run.Shell;
         Console.WriteLine($"{DateTime.UtcNow.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture)}  dotnet test started, process group {run.ProcessGroup}");
         try
         {
-            int testHostPid = TargetSpawn.ExtractPid(dotnetTest, TimeSpan.FromSeconds(60));
+            int testHostPid = run.ExtractPid(TimeSpan.FromSeconds(60));
             Console.WriteLine($"{DateTime.UtcNow.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture)}  testhost pid {testHostPid}");
             var sink = new ThrowingSink();
 
@@ -179,9 +178,9 @@ public sealed class WorkerExceptionTest
             }
             else
             {
-                bool ended = dotnetTest.WaitForExit(10000);
+                bool ended = run.EndsByItself();
                 Console.WriteLine($"{DateTime.UtcNow.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture)}  dotnet test exited: {ended}");
-                Assert.IsTrue(ended, "VSTest dotnet-test bootstrap did not end within 10s of Dispose's exit request.");
+                Assert.IsTrue(ended, "VSTest dotnet-test bootstrap did not end within a minute of Dispose's exit request.");
             }
         }
         finally

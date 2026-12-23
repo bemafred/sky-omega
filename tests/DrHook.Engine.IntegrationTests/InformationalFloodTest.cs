@@ -211,11 +211,10 @@ public sealed class InformationalFloodTest
         // with the test's output when it fails or times out. On the GitHub macOS runners this test has hit the 120 s
         // limit with nothing to show where the time went (2026-10-30).
         using VstestRun run = TargetSpawn.Vstest(targetProject, methodFilter: "RunBriefObservableWork");
-        Process dotnetTest = run.Shell;
         Console.WriteLine($"{DateTime.UtcNow.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture)}  dotnet test started, process group {run.ProcessGroup}");
         try
         {
-            int testHostPid = TargetSpawn.ExtractPid(dotnetTest, TimeSpan.FromSeconds(60));
+            int testHostPid = run.ExtractPid(TimeSpan.FromSeconds(60));
             Console.WriteLine($"{DateTime.UtcNow.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture)}  testhost pid {testHostPid}");
             var sink = new CollectingSink();
 
@@ -273,10 +272,10 @@ public sealed class InformationalFloodTest
             Assert.AreEqual(0, lateCallbacks.Length,
                 $"Expected 0 LateCallback; got {lateCallbacks.Length}: {string.Join("; ", lateCallbacks.Select(a => a.Observed))}. A callback came after the pump had closed.");
 
-            bool exitedNaturally = dotnetTest.WaitForExit(10000);
+            bool exitedNaturally = run.EndsByItself();
             Console.WriteLine($"{DateTime.UtcNow.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture)}  dotnet test exited: {exitedNaturally}");
             Assert.IsTrue(exitedNaturally,
-                "VSTest dotnet-test bootstrap did not exit naturally within 10s — Layer 1 discipline violation.");
+                "VSTest dotnet-test bootstrap did not exit naturally within a minute — Layer 1 discipline violation.");
         }
         finally
         {

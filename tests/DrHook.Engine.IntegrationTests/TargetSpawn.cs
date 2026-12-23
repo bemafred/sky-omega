@@ -24,11 +24,13 @@
 // belongs to — see SpawnedProcessJob.
 
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -199,8 +201,9 @@ internal static class TargetSpawn
         return new VstestRun(shell, processGroup);
     }
 
-    /// <summary>Extract the target PID from stdout. Both MTP and VSTest print "Process Id: NNNN".</summary>
-    public static int ExtractPid(Process bootstrap, TimeSpan timeout)
+    /// <summary>Extract the target PID from stdout. Both MTP and VSTest print "Process Id: NNNN". Each line of stdout goes
+    /// to <paramref name="printed"/> as well.</summary>
+    public static int ExtractPid(Process bootstrap, TimeSpan timeout, Action<string>? printed = null)
     {
         int pid = -1;
         ManualResetEventSlim ready = new(false);
@@ -218,6 +221,7 @@ internal static class TargetSpawn
                 string? line;
                 while ((line = stdout.ReadLine()) is not null)
                 {
+                    printed?.Invoke(line);
                     Match m = Regex.Match(line, @"Process Id:\s*(\d+)");
                     if (m.Success && int.TryParse(m.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsedPid))
                     {
@@ -261,6 +265,47 @@ internal sealed class VstestRun : IDisposable
 
     public Process Shell { get; }
     public int ProcessGroup { get; }
+
+    private readonly ConcurrentQueue<string> _printed = new();
+
+    /// <summary>The testhost's pid, as `dotnet test` prints it. What it prints from then on is kept for
+    /// <see cref="EndsByItself"/>.</summary>
+    public int ExtractPid(TimeSpan timeout) => TargetSpawn.ExtractPid(Shell, timeout,
+        line => _printed.Enqueue($"{DateTime.UtcNow.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture)}  | {line}"));
+
+    /// <summary>Whether `dotnet test` ends by itself, which the caller asserts. It is given a minute: how fast it ends is the
+    /// SDK's and the machine's, not DrHook's. When it has not ended in 10 s, the run's processes and what it has printed are
+    /// written out, so that a run that is slow and one that waits for something can be told apart: on a macOS x64 runner two
+    /// runs had not ended 10 s after the dispose, and nothing said why (CI run 51199686876, the first with SDK 11).</summary>
+    public bool EndsByItself()
+    {
+        var clock = Stopwatch.StartNew();
+        if (Shell.WaitForExit(10_000)) return true;
+        Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"dotnet test has not ended {clock.Elapsed.TotalSeconds:F1} s after the session's end. The run's processes:"));
+        Console.WriteLine(Processes());
+        Console.WriteLine($"What it has printed:{Environment.NewLine}{string.Join(Environment.NewLine, _printed)}");
+        bool ended = Shell.WaitForExit(50_000);
+        Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{(ended ? "It ended by itself" : "It had not ended")} after {clock.Elapsed.TotalSeconds:F1} s."));
+        if (!ended) Console.WriteLine(Processes());
+        return ended;
+    }
+
+    private string Processes()
+    {
+        if (OperatingSystem.IsWindows())
+            return string.Join(Environment.NewLine, SpawnedProcessJob.Members().Select(pid =>
+            {
+                try { using Process p = Process.GetProcessById(pid); return string.Create(CultureInfo.InvariantCulture, $"{pid} {p.ProcessName} cpu {p.TotalProcessorTime.TotalSeconds:F1} s"); }
+                catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or Win32Exception) { return $"{pid} gone"; }
+            }));
+        ProcessStartInfo ps = new("/bin/ps") { RedirectStandardOutput = true, UseShellExecute = false };
+        foreach (string a in new[] { "-A", "-o", "pgid=,pid=,ppid=,stat=,etime=,time=,args=" }) ps.ArgumentList.Add(a);
+        using Process listing = Process.Start(ps)!;
+        string all = listing.StandardOutput.ReadToEnd();
+        listing.WaitForExit();
+        return string.Join(Environment.NewLine, all.Split('\n').Where(
+            line => line.TrimStart().StartsWith($"{ProcessGroup.ToString(CultureInfo.InvariantCulture)} ", StringComparison.Ordinal)));
+    }
 
     /// <summary>SIGKILL every process in the run's group. Idempotent — an emptied group yields ESRCH, ignored.</summary>
     public void KillGroup()

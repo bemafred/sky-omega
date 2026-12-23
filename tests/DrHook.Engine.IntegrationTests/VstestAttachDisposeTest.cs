@@ -49,7 +49,7 @@ public sealed class VstestAttachDisposeTest
         Console.WriteLine($"{DateTime.UtcNow.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture)}  dotnet test started, process group {run.ProcessGroup}");
         try
         {
-            int testHostPid = TargetSpawn.ExtractPid(dotnetTest, TimeSpan.FromSeconds(60));
+            int testHostPid = run.ExtractPid(TimeSpan.FromSeconds(60));
             Console.WriteLine($"{DateTime.UtcNow.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture)}  testhost pid {testHostPid}");
 
             string source = IntegrationTargetPaths.VstestTargetSource();
@@ -104,10 +104,10 @@ public sealed class VstestAttachDisposeTest
 
             // Increment 3 discipline assertion: with the testhost gone after reporting its result, the dotnet-test
             // bootstrap exits naturally — and successfully, because the [Fact] passed.
-            bool exitedNaturally = dotnetTest.WaitForExit(10000);
+            bool exitedNaturally = run.EndsByItself();
             Console.WriteLine($"{DateTime.UtcNow.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture)}  dotnet test exited: {exitedNaturally}");
             Assert.IsTrue(exitedNaturally,
-                "VSTest dotnet-test bootstrap did not exit naturally within 10s after Dispose — Layer 1 " +
+                "VSTest dotnet-test bootstrap did not exit naturally within a minute after Dispose — Layer 1 " +
                 "discipline violation (testhost may be stuck, or vstest reporting may be hanging).");
             Assert.AreEqual(0, dotnetTest.ExitCode, "dotnet test reported a failure: the [Fact] should have run to completion.");
         }

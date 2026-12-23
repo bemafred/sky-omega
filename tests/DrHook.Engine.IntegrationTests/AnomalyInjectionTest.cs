@@ -112,11 +112,10 @@ public sealed class AnomalyInjectionTest
         // fails or times out. Two sibling tests have hit the 120 s limit on the GitHub macOS runners with nothing to
         // show where the time went (2026-10-30).
         using VstestRun run = TargetSpawn.Vstest(targetProject, methodFilter: "RunBriefObservableWork");
-        Process dotnetTest = run.Shell;
         Console.WriteLine($"{DateTime.UtcNow.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture)}  dotnet test started, process group {run.ProcessGroup}");
         try
         {
-            int testHostPid = TargetSpawn.ExtractPid(dotnetTest, TimeSpan.FromSeconds(60));
+            int testHostPid = run.ExtractPid(TimeSpan.FromSeconds(60));
             Console.WriteLine($"{DateTime.UtcNow.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture)}  testhost pid {testHostPid}");
             var sink = new CollectingSink();
 
@@ -147,10 +146,10 @@ public sealed class AnomalyInjectionTest
 
             Assert.AreEqual("999", depthClamped[0].Context!["requested"]);
 
-            bool exitedNaturally = dotnetTest.WaitForExit(10000);
+            bool exitedNaturally = run.EndsByItself();
             Console.WriteLine($"{DateTime.UtcNow.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture)}  dotnet test exited: {exitedNaturally}");
             Assert.IsTrue(exitedNaturally,
-                "VSTest dotnet-test bootstrap did not exit naturally within 10s.");
+                "VSTest dotnet-test bootstrap did not exit naturally within a minute.");
         }
         finally
         {
