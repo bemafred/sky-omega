@@ -1,0 +1,69 @@
+macOS 27.0.1 Arm64, this process and the target on .NET 11.0.1
+== transfers: Pause
+thread 81189906: [external]
+  asked: nothing (0x00000000)
+thread 81189898: [external]
+  asked: nothing (0x00000000)
+thread 81189816: ThreadWaitInfo.Wait < System.Threading.WaitSubsystem.Wait < System.Threading.Thread.JoinInternal < System.Threading.Thread.Join < Program.<Main>$ < System.Environment.CallEntryPoint
+  asked: nothing (0x00000000)
+  in hand: ThreadWaitInfo.Wait argument 0: object 0x7A94803248, held by none (0x1)
+  in hand: System.Threading.Thread.JoinInternal local 0: object 0x7A94803228, held by none (0x1)
+  in hand: Program.<Main>$ argument 0: object 0x7A94802CC0, held by none (0x1)
+  in hand: Program.<Main>$ local 2: object 0x7A94802E08, held by none (0x1)
+  in hand: Program.<Main>$ local 3: object 0x7A94802F08, held by none (0x1)
+  in hand: Program.<Main>$ local 4: object 0x7A94802FD8, held by none (0x1)
+thread 81189908: ThreadWaitInfo.Wait < System.Threading.WaitSubsystem.Wait < System.Threading.WaitHandle.WaitOneNoCheck < System.Threading.Lock.TryEnterSlow < System.Threading.Lock.Enter < System.Threading.Monitor.Enter < System.Threading.Monitor.Enter < Bank.Transfer < <>c__DisplayClass0_0.<<Main>$>b__3 < System.Threading.Thread.StartCallback < [external]
+  asked: nothing (0x00000000)
+  in hand: ThreadWaitInfo.Wait argument 0: object 0x7A94806090, held by none (0x1)
+  in hand: System.Threading.WaitHandle.WaitOneNoCheck local 0: object 0x7A948061E8, held by none (0x1)
+  in hand: System.Threading.Lock.TryEnterSlow argument 0: object 0x7A94806150, held by none (0x1)
+  in hand: System.Threading.Lock.TryEnterSlow local 6: object 0x7A94806190, held by none (0x1)
+  in hand: Bank.Transfer argument 0: object 0x7A94802E80, HELD BY 81189908, 1 time(s)
+  in hand: Bank.Transfer argument 1: object 0x7A94802E30, HELD BY 81189907, 1 time(s)
+  in hand: Bank.Transfer local 3: object 0x7A94802E80, HELD BY 81189908, 1 time(s)
+  in hand: Bank.Transfer local 5: object 0x7A94802E30, HELD BY 81189907, 1 time(s)
+  in hand: <>c__DisplayClass0_0.<<Main>$>b__3 argument 0: object 0x7A94802E08, held by none (0x1)
+thread 81189907: ThreadWaitInfo.Wait < System.Threading.WaitSubsystem.Wait < System.Threading.WaitHandle.WaitOneNoCheck < System.Threading.Lock.TryEnterSlow < System.Threading.Lock.Enter < System.Threading.Monitor.Enter < System.Threading.Monitor.Enter < Bank.Transfer < <>c__DisplayClass0_0.<<Main>$>b__2 < System.Threading.Thread.StartCallback < [external]
+  asked: nothing (0x00000000)
+  in hand: ThreadWaitInfo.Wait argument 0: object 0x7A94804070, held by none (0x1)
+  in hand: System.Threading.WaitHandle.WaitOneNoCheck local 0: object 0x7A948041C8, held by none (0x1)
+  in hand: System.Threading.Lock.TryEnterSlow argument 0: object 0x7A94804130, held by none (0x1)
+  in hand: System.Threading.Lock.TryEnterSlow local 6: object 0x7A94804170, held by none (0x1)
+  in hand: Bank.Transfer argument 0: object 0x7A94802E30, HELD BY 81189907, 1 time(s)
+  in hand: Bank.Transfer argument 1: object 0x7A94802E80, HELD BY 81189908, 1 time(s)
+  in hand: Bank.Transfer local 3: object 0x7A94802E30, HELD BY 81189907, 1 time(s)
+  in hand: Bank.Transfer local 5: object 0x7A94802E80, HELD BY 81189908, 1 time(s)
+  in hand: <>c__DisplayClass0_0.<<Main>$>b__2 argument 0: object 0x7A94802E08, held by none (0x1)
+== transfers lock-type: Pause
+thread 81190281: [external]
+  asked: nothing (0x00000000)
+thread 81190277: [external]
+  asked: nothing (0x00000000)
+thread 81190283: ThreadWaitInfo.Wait < System.Threading.WaitSubsystem.Wait < System.Threading.WaitHandle.WaitOneNoCheck < System.Threading.Lock.TryEnterSlow < System.Threading.Lock.EnterAndGetCurrentThreadId < System.Threading.Lock.EnterScope < Bank.Transfer < <>c__DisplayClass0_0.<<Main>$>b__3 < System.Threading.Thread.StartCallback < [external]
+  asked: nothing (0x00000000)
+  in hand: ThreadWaitInfo.Wait argument 0: object 0x7C85006090, held by none (0x1)
+  in hand: System.Threading.WaitHandle.WaitOneNoCheck local 0: object 0x7C850061C0, held by none (0x1)
+  in hand: System.Threading.Lock.TryEnterSlow argument 0: object 0x7C85002E90, held by none (0x1)
+  in hand: System.Threading.Lock.TryEnterSlow local 6: object 0x7C85006168, held by none (0x1)
+  in hand: System.Threading.Lock.EnterScope argument 0: object 0x7C85002E90, held by none (0x1)
+  in hand: Bank.Transfer argument 0: object 0x7C85002EB8, held by none (0x1)
+  in hand: Bank.Transfer argument 1: object 0x7C85002E68, held by none (0x1)
+  in hand: <>c__DisplayClass0_0.<<Main>$>b__3 argument 0: object 0x7C85002E40, held by none (0x1)
+thread 81190166: ThreadWaitInfo.Wait < System.Threading.WaitSubsystem.Wait < System.Threading.Thread.JoinInternal < System.Threading.Thread.Join < Program.<Main>$ < System.Environment.CallEntryPoint
+  asked: nothing (0x00000000)
+  in hand: ThreadWaitInfo.Wait argument 0: object 0x7C85003280, held by none (0x1)
+  in hand: System.Threading.Thread.JoinInternal local 0: object 0x7C85003260, held by none (0x1)
+  in hand: Program.<Main>$ argument 0: object 0x7C85002CC8, held by none (0x1)
+  in hand: Program.<Main>$ local 2: object 0x7C85002E40, held by none (0x1)
+  in hand: Program.<Main>$ local 3: object 0x7C85002F40, held by none (0x1)
+  in hand: Program.<Main>$ local 4: object 0x7C85003010, held by none (0x1)
+thread 81190282: ThreadWaitInfo.Wait < System.Threading.WaitSubsystem.Wait < System.Threading.WaitHandle.WaitOneNoCheck < System.Threading.Lock.TryEnterSlow < System.Threading.Lock.EnterAndGetCurrentThreadId < System.Threading.Lock.EnterScope < Bank.Transfer < <>c__DisplayClass0_0.<<Main>$>b__2 < System.Threading.Thread.StartCallback < [external]
+  asked: nothing (0x00000000)
+  in hand: ThreadWaitInfo.Wait argument 0: object 0x7C85004070, held by none (0x1)
+  in hand: System.Threading.WaitHandle.WaitOneNoCheck local 0: object 0x7C850041A0, held by none (0x1)
+  in hand: System.Threading.Lock.TryEnterSlow argument 0: object 0x7C85002EE0, held by none (0x1)
+  in hand: System.Threading.Lock.TryEnterSlow local 6: object 0x7C85004148, held by none (0x1)
+  in hand: System.Threading.Lock.EnterScope argument 0: object 0x7C85002EE0, held by none (0x1)
+  in hand: Bank.Transfer argument 0: object 0x7C85002E68, held by none (0x1)
+  in hand: Bank.Transfer argument 1: object 0x7C85002EB8, held by none (0x1)
+  in hand: <>c__DisplayClass0_0.<<Main>$>b__2 argument 0: object 0x7C85002E40, held by none (0x1)

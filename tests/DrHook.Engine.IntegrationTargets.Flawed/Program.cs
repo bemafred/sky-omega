@@ -8,7 +8,23 @@
 //   Slow            sleeps for 1 s, then returns: the side thread runs meanwhile.
 //   SpinsInFinally  spins for ever in a finally block, which an abort waits for: held.
 //   Ends            ends the process with exit code 5: there is no return.
+// Started with `transfers`, it hangs instead: two threads each hold one account's lock and wait for the other's, as two transfers in opposite
+// directions do. With `transfers lock-type` the accounts are locked with System.Threading.Lock instead of the object itself.
 // The lines are found by their markers; keep each marker on its line.
+
+if (args is ["transfers", ..])
+{
+    bool lockType = args is [_, "lock-type"];
+    var savings = new Account("savings", 100);
+    var salary = new Account("salary", 100);
+    var there = new Thread(() => Bank.Transfer(savings, salary, 10, lockType)) { Name = "savings to salary" };
+    var back = new Thread(() => Bank.Transfer(salary, savings, 20, lockType)) { Name = "salary to savings" };
+    there.Start();
+    back.Start();
+    there.Join();
+    back.Join();
+    return;
+}
 
 var holder = new Holder();
 new Thread(() => { for (int i = 1; ; i++) { Side(i); Thread.Sleep(50); } }) { IsBackground = true, Name = "side" }.Start();
@@ -38,4 +54,40 @@ sealed class Holder
     public int Slow { get { Thread.Sleep(1000); return 1; } }
     public int Ends { get { Environment.Exit(5); return 1; } }
     public int SpinsInFinally { get { try { } finally { while (!_never) { } } return 1; } }
+}
+
+sealed class Account(string name, int balance)
+{
+    public string Name { get; } = name;
+    public int Balance { get; set; } = balance;
+    public Lock Gate { get; } = new();
+}
+
+static class Bank
+{
+    public static void Transfer(Account from, Account to, int amount, bool lockType)
+    {
+        if (lockType)
+        {
+            lock (from.Gate)
+            {
+                Thread.Sleep(200);
+                lock (to.Gate) Move(from, to, amount);   // WAITS_FOR_GATE
+            }
+        }
+        else
+        {
+            lock (from)
+            {
+                Thread.Sleep(200);
+                lock (to) Move(from, to, amount);   // WAITS_FOR_ACCOUNT
+            }
+        }
+    }
+
+    private static void Move(Account from, Account to, int amount)
+    {
+        from.Balance -= amount;
+        to.Balance += amount;
+    }
 }

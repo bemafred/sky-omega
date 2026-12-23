@@ -1,0 +1,51 @@
+Ubuntu 26.04.1 LTS Arm64, this process and the target on .NET 10.0.16
+== transfers: Pause
+thread 601486: System.Threading.Thread.Join < System.Threading.Thread.Join < Program.<Main>$
+  asked: nothing (0x00000000)
+  in hand: Program.<Main>$ argument 0: object 0xF096CA00A088, held by none (0x1)
+  in hand: Program.<Main>$ local 2: object 0xF096CA00A1D8, held by none (0x1)
+  in hand: Program.<Main>$ local 3: object 0xF096CA00A2E0, held by none (0x1)
+  in hand: Program.<Main>$ local 4: object 0xF096CA00A3A8, held by none (0x1)
+thread 601501: [external]
+  asked: nothing (0x00000000)
+thread 601494: [external]
+  asked: nothing (0x00000000)
+thread 601503: System.Threading.Monitor.Enter_Slowpath < System.Threading.Monitor.Enter < Bank.Transfer < <>c__DisplayClass0_0.<<Main>$>b__3 < System.Threading.Thread.StartCallback < [external]
+  asked: waits for the lock of object 0xF096CA00A200, HELD BY 601502, 1 time(s)
+  in hand: Bank.Transfer argument 0: object 0xF096CA00A250, HELD BY 601503, 1 time(s)
+  in hand: Bank.Transfer argument 1: object 0xF096CA00A200, HELD BY 601502, 1 time(s)
+  in hand: Bank.Transfer local 3: object 0xF096CA00A250, HELD BY 601503, 1 time(s)
+  in hand: Bank.Transfer local 5: object 0xF096CA00A200, HELD BY 601502, 1 time(s)
+  in hand: <>c__DisplayClass0_0.<<Main>$>b__3 argument 0: object 0xF096CA00A1D8, held by none (0x1)
+thread 601502: System.Threading.Monitor.Enter_Slowpath < System.Threading.Monitor.Enter < Bank.Transfer < <>c__DisplayClass0_0.<<Main>$>b__2 < System.Threading.Thread.StartCallback < [external]
+  asked: waits for the lock of object 0xF096CA00A250, HELD BY 601503, 1 time(s)
+  in hand: Bank.Transfer argument 0: object 0xF096CA00A200, HELD BY 601502, 1 time(s)
+  in hand: Bank.Transfer argument 1: object 0xF096CA00A250, HELD BY 601503, 1 time(s)
+  in hand: Bank.Transfer local 3: object 0xF096CA00A200, HELD BY 601502, 1 time(s)
+  in hand: Bank.Transfer local 5: object 0xF096CA00A250, HELD BY 601503, 1 time(s)
+  in hand: <>c__DisplayClass0_0.<<Main>$>b__2 argument 0: object 0xF096CA00A1D8, held by none (0x1)
+== transfers lock-type: Pause
+thread 601528: System.Threading.WaitHandle.WaitOneNoCheck < System.Threading.Lock.TryEnterSlow < System.Threading.Lock.EnterAndGetCurrentThreadId < System.Threading.Lock.EnterScope < Bank.Transfer < <>c__DisplayClass0_0.<<Main>$>b__3 < System.Threading.Thread.StartCallback < [external]
+  asked: nothing (0x00000000)
+  in hand: System.Threading.WaitHandle.WaitOneNoCheck local 0: object 0xFEC68600CAA0, held by none (0x1)
+  in hand: System.Threading.Lock.TryEnterSlow argument 0: object 0xFEC68600A260, held by none (0x1)
+  in hand: Bank.Transfer argument 0: object 0xFEC68600A288, held by none (0x1)
+  in hand: Bank.Transfer argument 1: object 0xFEC68600A238, held by none (0x1)
+  in hand: <>c__DisplayClass0_0.<<Main>$>b__3 argument 0: object 0xFEC68600A210, held by none (0x1)
+thread 601511: System.Threading.Thread.Join < System.Threading.Thread.Join < Program.<Main>$
+  asked: nothing (0x00000000)
+  in hand: Program.<Main>$ argument 0: object 0xFEC68600A090, held by none (0x1)
+  in hand: Program.<Main>$ local 2: object 0xFEC68600A210, held by none (0x1)
+  in hand: Program.<Main>$ local 3: object 0xFEC68600A318, held by none (0x1)
+  in hand: Program.<Main>$ local 4: object 0xFEC68600A3E0, held by none (0x1)
+thread 601524: [external]
+  asked: nothing (0x00000000)
+thread 601527: System.Threading.WaitHandle.WaitOneNoCheck < System.Threading.Lock.TryEnterSlow < System.Threading.Lock.EnterAndGetCurrentThreadId < System.Threading.Lock.EnterScope < Bank.Transfer < <>c__DisplayClass0_0.<<Main>$>b__2 < System.Threading.Thread.StartCallback < [external]
+  asked: nothing (0x00000000)
+  in hand: System.Threading.WaitHandle.WaitOneNoCheck local 0: object 0xFEC68600ABB8, held by none (0x1)
+  in hand: System.Threading.Lock.TryEnterSlow argument 0: object 0xFEC68600A2B0, held by none (0x1)
+  in hand: Bank.Transfer argument 0: object 0xFEC68600A238, held by none (0x1)
+  in hand: Bank.Transfer argument 1: object 0xFEC68600A288, held by none (0x1)
+  in hand: <>c__DisplayClass0_0.<<Main>$>b__2 argument 0: object 0xFEC68600A210, held by none (0x1)
+thread 601526: [external]
+  asked: nothing (0x00000000)

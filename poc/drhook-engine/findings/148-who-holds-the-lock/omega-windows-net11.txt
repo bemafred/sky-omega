@@ -1,0 +1,73 @@
+Microsoft Windows 10.0.26300 Arm64, this process and the target on .NET 11.0.1
+== transfers: Pause
+thread 2156: [external]
+  asked: nothing (0x00000000)
+thread 2568: [external] < System.Threading.WaitHandle.WaitForMultipleObjectsIgnoringSyncContext < System.Threading.WaitHandle.WaitOneNoCheck < System.Threading.Lock.TryEnterSlow < System.Threading.Lock.Enter < System.Threading.Monitor.Enter < System.Threading.Monitor.Enter < Bank.Transfer < <>c__DisplayClass0_0.<<Main>$>b__2 < System.Threading.Thread.StartCallback < [external]
+  asked: nothing (0x00000000)
+  in hand: System.Threading.WaitHandle.WaitForMultipleObjectsIgnoringSyncContext argument 0: not readable (0x80131305)
+  in hand: System.Threading.WaitHandle.WaitForMultipleObjectsIgnoringSyncContext local 1: object 0x19DF9C97620, held by none (0x1)
+  in hand: System.Threading.WaitHandle.WaitOneNoCheck local 0: object 0x19DF9C9B170, held by none (0x1)
+  in hand: System.Threading.Lock.TryEnterSlow argument 0: object 0x19DF9C9B118, held by none (0x1)
+  in hand: System.Threading.Lock.TryEnterSlow local 6: object 0x19DF9C9B158, held by none (0x1)
+  in hand: Bank.Transfer argument 0: object 0x19DF9C97548, HELD BY 2568, 1 time(s)
+  in hand: Bank.Transfer argument 1: object 0x19DF9C97598, HELD BY 3476, 1 time(s)
+  in hand: Bank.Transfer local 3: object 0x19DF9C97548, HELD BY 2568, 1 time(s)
+  in hand: Bank.Transfer local 5: object 0x19DF9C97598, HELD BY 3476, 1 time(s)
+  in hand: <>c__DisplayClass0_0.<<Main>$>b__2 argument 0: object 0x19DF9C97520, held by none (0x1)
+thread 3476: [external] < System.Threading.WaitHandle.WaitForMultipleObjectsIgnoringSyncContext < System.Threading.WaitHandle.WaitOneNoCheck < System.Threading.Lock.TryEnterSlow < System.Threading.Lock.Enter < System.Threading.Monitor.Enter < System.Threading.Monitor.Enter < Bank.Transfer < <>c__DisplayClass0_0.<<Main>$>b__3 < System.Threading.Thread.StartCallback < [external]
+  asked: nothing (0x00000000)
+  in hand: System.Threading.WaitHandle.WaitForMultipleObjectsIgnoringSyncContext argument 0: not readable (0x80131305)
+  in hand: System.Threading.WaitHandle.WaitForMultipleObjectsIgnoringSyncContext local 1: object 0x19DF9C976E0, held by none (0x1)
+  in hand: System.Threading.WaitHandle.WaitOneNoCheck local 0: object 0x19DF9C99150, held by none (0x1)
+  in hand: System.Threading.Lock.TryEnterSlow argument 0: object 0x19DF9C990F8, held by none (0x1)
+  in hand: System.Threading.Lock.TryEnterSlow local 6: object 0x19DF9C99138, held by none (0x1)
+  in hand: Bank.Transfer argument 0: object 0x19DF9C97598, HELD BY 3476, 1 time(s)
+  in hand: Bank.Transfer argument 1: object 0x19DF9C97548, HELD BY 2568, 1 time(s)
+  in hand: Bank.Transfer local 3: object 0x19DF9C97598, HELD BY 3476, 1 time(s)
+  in hand: Bank.Transfer local 5: object 0x19DF9C97548, HELD BY 2568, 1 time(s)
+  in hand: <>c__DisplayClass0_0.<<Main>$>b__3 argument 0: object 0x19DF9C97520, held by none (0x1)
+thread 6532: [external]
+  asked: nothing (0x00000000)
+thread 3172: [external] < System.Threading.Thread.JoinInternal < System.Threading.Thread.Join < Program.<Main>$ < System.Environment.CallEntryPoint
+  asked: nothing (0x00000000)
+  in hand: System.Threading.Thread.JoinInternal local 0: object 0x19DF9C97930, held by none (0x1)
+  in hand: System.Threading.Thread.JoinInternal local 2: object 0x19DF9C97788, held by none (0x1)
+  in hand: Program.<Main>$ argument 0: object 0x19DF9C973C8, held by none (0x1)
+  in hand: Program.<Main>$ local 2: object 0x19DF9C97520, held by none (0x1)
+  in hand: Program.<Main>$ local 3: object 0x19DF9C97620, held by none (0x1)
+  in hand: Program.<Main>$ local 4: object 0x19DF9C976E0, held by none (0x1)
+== transfers lock-type: Pause
+thread 6868: [external]
+  asked: nothing (0x00000000)
+thread 6368: [external] < System.Threading.WaitHandle.WaitForMultipleObjectsIgnoringSyncContext < System.Threading.WaitHandle.WaitOneNoCheck < System.Threading.Lock.TryEnterSlow < System.Threading.Lock.EnterAndGetCurrentThreadId < System.Threading.Lock.EnterScope < Bank.Transfer < <>c__DisplayClass0_0.<<Main>$>b__2 < System.Threading.Thread.StartCallback < [external]
+  asked: nothing (0x00000000)
+  in hand: System.Threading.WaitHandle.WaitForMultipleObjectsIgnoringSyncContext argument 0: not readable (0x80131305)
+  in hand: System.Threading.WaitHandle.WaitForMultipleObjectsIgnoringSyncContext local 1: object 0x19B8F897658, held by none (0x1)
+  in hand: System.Threading.WaitHandle.WaitOneNoCheck local 0: object 0x19B8F899128, held by none (0x1)
+  in hand: System.Threading.Lock.TryEnterSlow argument 0: object 0x19B8F8975F8, held by none (0x1)
+  in hand: System.Threading.Lock.TryEnterSlow local 6: object 0x19B8F899110, held by none (0x1)
+  in hand: System.Threading.Lock.EnterScope argument 0: object 0x19B8F8975F8, held by none (0x1)
+  in hand: Bank.Transfer argument 0: object 0x19B8F897580, held by none (0x1)
+  in hand: Bank.Transfer argument 1: object 0x19B8F8975D0, held by none (0x1)
+  in hand: <>c__DisplayClass0_0.<<Main>$>b__2 argument 0: object 0x19B8F897558, held by none (0x1)
+thread 6204: [external] < System.Threading.Thread.JoinInternal < System.Threading.Thread.Join < Program.<Main>$ < System.Environment.CallEntryPoint
+  asked: nothing (0x00000000)
+  in hand: System.Threading.Thread.JoinInternal local 0: object 0x19B8F897968, held by none (0x1)
+  in hand: System.Threading.Thread.JoinInternal local 2: object 0x19B8F8977C0, held by none (0x1)
+  in hand: Program.<Main>$ argument 0: object 0x19B8F8973D0, held by none (0x1)
+  in hand: Program.<Main>$ local 2: object 0x19B8F897558, held by none (0x1)
+  in hand: Program.<Main>$ local 3: object 0x19B8F897658, held by none (0x1)
+  in hand: Program.<Main>$ local 4: object 0x19B8F897718, held by none (0x1)
+thread 3628: [external]
+  asked: nothing (0x00000000)
+thread 7044: [external] < System.Threading.WaitHandle.WaitForMultipleObjectsIgnoringSyncContext < System.Threading.WaitHandle.WaitOneNoCheck < System.Threading.Lock.TryEnterSlow < System.Threading.Lock.EnterAndGetCurrentThreadId < System.Threading.Lock.EnterScope < Bank.Transfer < <>c__DisplayClass0_0.<<Main>$>b__3 < System.Threading.Thread.StartCallback < [external]
+  asked: nothing (0x00000000)
+  in hand: System.Threading.WaitHandle.WaitForMultipleObjectsIgnoringSyncContext argument 0: not readable (0x80131305)
+  in hand: System.Threading.WaitHandle.WaitForMultipleObjectsIgnoringSyncContext local 1: object 0x19B8F897718, held by none (0x1)
+  in hand: System.Threading.WaitHandle.WaitOneNoCheck local 0: object 0x19B8F89B148, held by none (0x1)
+  in hand: System.Threading.Lock.TryEnterSlow argument 0: object 0x19B8F8975A8, held by none (0x1)
+  in hand: System.Threading.Lock.TryEnterSlow local 6: object 0x19B8F89B130, held by none (0x1)
+  in hand: System.Threading.Lock.EnterScope argument 0: object 0x19B8F8975A8, held by none (0x1)
+  in hand: Bank.Transfer argument 0: object 0x19B8F8975D0, held by none (0x1)
+  in hand: Bank.Transfer argument 1: object 0x19B8F897580, held by none (0x1)
+  in hand: <>c__DisplayClass0_0.<<Main>$>b__3 argument 0: object 0x19B8F897558, held by none (0x1)

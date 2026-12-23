@@ -1,0 +1,51 @@
+macOS 27.0.1 Arm64, this process and the target on .NET 10.0.16
+== transfers: Pause
+thread 81189037: System.Threading.Thread.Join < System.Threading.Thread.Join < Program.<Main>$
+  asked: nothing (0x00000000)
+  in hand: Program.<Main>$ argument 0: object 0x133611FB8, held by none (0x1)
+  in hand: Program.<Main>$ local 2: object 0x133612100, held by none (0x1)
+  in hand: Program.<Main>$ local 3: object 0x133612218, held by none (0x1)
+  in hand: Program.<Main>$ local 4: object 0x1336122E0, held by none (0x1)
+thread 81189170: System.Threading.Monitor.Enter_Slowpath < System.Threading.Monitor.Enter < Bank.Transfer < <>c__DisplayClass0_0.<<Main>$>b__2 < System.Threading.Thread.StartCallback < [external]
+  asked: waits for the lock of object 0x133612180, HELD BY 81189171, 1 time(s)
+  in hand: Bank.Transfer argument 0: object 0x133612128, HELD BY 81189170, 1 time(s)
+  in hand: Bank.Transfer argument 1: object 0x133612180, HELD BY 81189171, 1 time(s)
+  in hand: Bank.Transfer local 3: object 0x133612128, HELD BY 81189170, 1 time(s)
+  in hand: Bank.Transfer local 5: object 0x133612180, HELD BY 81189171, 1 time(s)
+  in hand: <>c__DisplayClass0_0.<<Main>$>b__2 argument 0: object 0x133612100, held by none (0x1)
+thread 81189169: [external]
+  asked: nothing (0x00000000)
+thread 81189161: [external]
+  asked: nothing (0x00000000)
+thread 81189171: System.Threading.Monitor.Enter_Slowpath < System.Threading.Monitor.Enter < Bank.Transfer < <>c__DisplayClass0_0.<<Main>$>b__3 < System.Threading.Thread.StartCallback < [external]
+  asked: waits for the lock of object 0x133612128, HELD BY 81189170, 1 time(s)
+  in hand: Bank.Transfer argument 0: object 0x133612180, HELD BY 81189171, 1 time(s)
+  in hand: Bank.Transfer argument 1: object 0x133612128, HELD BY 81189170, 1 time(s)
+  in hand: Bank.Transfer local 3: object 0x133612180, HELD BY 81189171, 1 time(s)
+  in hand: Bank.Transfer local 5: object 0x133612128, HELD BY 81189170, 1 time(s)
+  in hand: <>c__DisplayClass0_0.<<Main>$>b__3 argument 0: object 0x133612100, held by none (0x1)
+== transfers lock-type: Pause
+thread 81189485: System.Threading.WaitHandle.WaitOneNoCheck < System.Threading.Lock.TryEnterSlow < System.Threading.Lock.EnterAndGetCurrentThreadId < System.Threading.Lock.EnterScope < Bank.Transfer < <>c__DisplayClass0_0.<<Main>$>b__2 < System.Threading.Thread.StartCallback < [external]
+  asked: nothing (0x00000000)
+  in hand: System.Threading.WaitHandle.WaitOneNoCheck local 0: object 0x147613E10, held by none (0x1)
+  in hand: System.Threading.Lock.TryEnterSlow argument 0: object 0x1476121E0, held by none (0x1)
+  in hand: Bank.Transfer argument 0: object 0x147612160, held by none (0x1)
+  in hand: Bank.Transfer argument 1: object 0x1476121B8, held by none (0x1)
+  in hand: <>c__DisplayClass0_0.<<Main>$>b__2 argument 0: object 0x147612138, held by none (0x1)
+thread 81189484: [external]
+  asked: nothing (0x00000000)
+thread 81189477: [external]
+  asked: nothing (0x00000000)
+thread 81189394: System.Threading.Thread.Join < System.Threading.Thread.Join < Program.<Main>$
+  asked: nothing (0x00000000)
+  in hand: Program.<Main>$ argument 0: object 0x147611FC0, held by none (0x1)
+  in hand: Program.<Main>$ local 2: object 0x147612138, held by none (0x1)
+  in hand: Program.<Main>$ local 3: object 0x147612250, held by none (0x1)
+  in hand: Program.<Main>$ local 4: object 0x147612318, held by none (0x1)
+thread 81189486: System.Threading.WaitHandle.WaitOneNoCheck < System.Threading.Lock.TryEnterSlow < System.Threading.Lock.EnterAndGetCurrentThreadId < System.Threading.Lock.EnterScope < Bank.Transfer < <>c__DisplayClass0_0.<<Main>$>b__3 < System.Threading.Thread.StartCallback < [external]
+  asked: nothing (0x00000000)
+  in hand: System.Threading.WaitHandle.WaitOneNoCheck local 0: object 0x147615E30, held by none (0x1)
+  in hand: System.Threading.Lock.TryEnterSlow argument 0: object 0x147612188, held by none (0x1)
+  in hand: Bank.Transfer argument 0: object 0x1476121B8, held by none (0x1)
+  in hand: Bank.Transfer argument 1: object 0x147612160, held by none (0x1)
+  in hand: <>c__DisplayClass0_0.<<Main>$>b__3 argument 0: object 0x147612138, held by none (0x1)
