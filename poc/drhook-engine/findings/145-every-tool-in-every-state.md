@@ -1,6 +1,7 @@
 # Finding 145 — every drhook tool in every state a session can be in
 
-**Status:** run on omega (macOS 27.0.1 arm64) on .NET 10.0.16 and 11.0.1, 2026-12-23. What it found is fixed.
+**Status:** run on omega (macOS 27.0.1 arm64), omega-ubuntu (Ubuntu 26.04.1 arm64) and omega-windows (Windows 11 arm64), each on .NET 10.0.16
+and 11.0.1, 2026-12-23. What it found is fixed.
 
 ## Why
 
@@ -36,4 +37,5 @@ No call lost the debugger, gave a null reference, or raised an anomaly, on eithe
 - `drhook_capture_visual` with a program it can capture.
 - A lost debugger: its state is ADR-016 6.8's, tested by `WorkerTest`.
 
-Record, after the fixes: [`145-every-tool-in-every-state/omega-net11-after.txt`](145-every-tool-in-every-state/omega-net11-after.txt).
+Records, after the fixes: [`145-every-tool-in-every-state/`](145-every-tool-in-every-state/). On all three machines no worker was lost, and no
+answer was a null reference or a raw error code.

@@ -1,0 +1,10 @@
+macOS 27.0.1 Arm64, this process on .NET 10.0.16, DOTNET_ROLL_FORWARD=Minor, 3 runs of each
+no request      3 of 3: goes on, and answers
+not cut         3 of 3: not opened while held, goes on, and answers
+DrHook's own    3 of 3: gave up, goes on, and answers
+cut after 1 s   3 of 3: not opened while held, goes on, and answers
+cut after 3 s   3 of 3: not opened while held, goes on, and answers
+cut after 6 s   3 of 3: not opened while held, goes on, and answers
+cut after 9 s   3 of 3: not opened while held, goes on, and answers
+cut after 12 s  3 of 3: not opened while held, goes on, and answers
+RESULT harm with nothing cut: 0; harm after a cut: 0

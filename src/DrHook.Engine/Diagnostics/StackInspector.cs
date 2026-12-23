@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text.Json.Nodes;
 using Microsoft.Diagnostics.NETCore.Client;
@@ -62,6 +63,19 @@ public sealed class StackInspector
     /// <summary>The most frames named per sampled stack, from the innermost outwards; deeper frames are counted.</summary>
     public const int MaxFramesPerStack = 64;
 
+    // The runtimes that have not answered a request yet, by process, with what goes on once they do. On .NET 11 a connection closed after
+    // a debugger had held the runtime for 6 s or more cost that debugger its session, 15 of 24 times on macOS and 6 of 120 on
+    // Linux x64. The same requests left open did no harm (finding 143). So a request is answered or left open, never cut. The
+    // runtime answers when it is let go, and its end closes the connection.
+    private static readonly ConcurrentDictionary<int, Task> s_unanswered = new();
+
+    private static void Leave(int pid, Task untilAnswered)
+    {
+        Task rest = Task.Run(async () => { try { await untilAnswered; } catch (Exception) { /* the process ended, or its runtime closed the connection */ } });
+        s_unanswered[pid] = rest;
+        rest.ContinueWith(_ => s_unanswered.TryRemove(new KeyValuePair<int, Task>(pid, rest)), TaskScheduler.Default);
+    }
+
     /// <summary>Sample the process for <paramref name="durationMs"/> and summarize what its threads did.</summary>
     /// <exception cref="RuntimeNotAnsweringException">The runtime did not answer within <see cref="AnswerBound"/>.</exception>
     public async Task<ObservationSnapshot> CaptureAsync(int pid, int durationMs, string hypothesis, CancellationToken ct)
@@ -96,50 +110,73 @@ public sealed class StackInspector
         bool truncated;
         try
         {
+            // One request at a time to a runtime that has not answered: an earlier snapshot's is still open (Leave).
+            if (s_unanswered.TryGetValue(pid, out Task? earlier)) await Answered(earlier, "answer an earlier snapshot's request", leave: null);
+
             var client = new DiagnosticsClient(pid);
             var observed = Stopwatch.StartNew();
-            using (var session = await Answered("open a session", bounded =>
-                client.StartEventPipeSessionAsync(DefaultProviders, requestRundown: true, circularBufferMB: 256, bounded)))
-            await using (var file = File.Create(tracePath))
-            using (var abandoned = new CancellationTokenSource())
+            Task<EventPipeSession> opening = client.StartEventPipeSessionAsync(DefaultProviders, requestRundown: true, circularBufferMB: 256, CancellationToken.None);
+            await Answered(opening, "open a session", leave: async () =>
             {
-                var limitReached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-                // The copy runs until the stream ends, after the stop and its rundown; it is not cancelled with ct,
-                // because a trace cut before its rundown has no names. It is given up only when the runtime falls silent.
-                long lastRead = Stopwatch.GetTimestamp();
-                var copy = Task.Run(async () =>
-                {
-                    var buffer = new byte[81920];
-                    long written = 0;
-                    int read;
-                    while ((read = await session.EventStream.ReadAsync(buffer, abandoned.Token)) > 0)
-                    {
-                        Volatile.Write(ref lastRead, Stopwatch.GetTimestamp());
-                        await file.WriteAsync(buffer.AsMemory(0, read), CancellationToken.None);
-                        written += read;
-                        if (written > MaxSampleTraceBytes) limitReached.TrySetResult();
-                    }
-                }, CancellationToken.None);
-
-                var window = Task.Delay(durationMs, ct);
-                truncated = await Task.WhenAny(window, limitReached.Task) == limitReached.Task;
-                observedMs = (int)observed.ElapsedMilliseconds;
+                using EventPipeSession late = await opening;
+                Task drained = late.EventStream.CopyToAsync(Stream.Null);
+                await late.StopAsync(CancellationToken.None);
+                await drained;
+            });
+            EventPipeSession session = await opening;
+            bool leftOpen = false;
+            try
+            {
+                FileStream file = File.Create(tracePath);
                 try
                 {
-                    await Answered("stop the session", async bounded => { await session.StopAsync(bounded); return true; });
+                    var limitReached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                    // The copy runs until the stream ends, after the stop and its rundown; it is not cancelled with ct, because a trace
+                    // cut before its rundown has no names. Once the file is closed it reads on into nothing, for a runtime that is
+                    // left to answer when it can (Leave).
+                    long lastRead = Stopwatch.GetTimestamp();
+                    Task copy = Task.Run(async () =>
+                    {
+                        var buffer = new byte[81920];
+                        long written = 0;
+                        int read;
+                        while ((read = await session.EventStream.ReadAsync(buffer, CancellationToken.None)) > 0)
+                        {
+                            Volatile.Write(ref lastRead, Stopwatch.GetTimestamp());
+                            lock (file)
+                            {
+                                if (!file.CanWrite) continue;
+                                file.Write(buffer, 0, read);
+                            }
+                            written += read;
+                            if (written > MaxSampleTraceBytes) limitReached.TrySetResult();
+                        }
+                    }, CancellationToken.None);
+
+                    Task window = Task.Delay(durationMs, ct);
+                    truncated = await Task.WhenAny(window, limitReached.Task) == limitReached.Task;
+                    observedMs = (int)observed.ElapsedMilliseconds;
+
+                    Task stopping = session.StopAsync(CancellationToken.None);
+                    async Task ToItsEnd()
+                    {
+                        leftOpen = true;
+                        try { await stopping; await copy; }
+                        finally { session.Dispose(); }
+                    }
+                    await Answered(stopping, "stop the session", ToItsEnd);
                     Volatile.Write(ref lastRead, Math.Max(Volatile.Read(ref lastRead), Stopwatch.GetTimestamp()));
                     while (await Task.WhenAny(copy, Task.Delay(200, CancellationToken.None)) != copy)
                         if (Stopwatch.GetElapsedTime(Volatile.Read(ref lastRead)) > AnswerBound)
+                        {
+                            Leave(pid, ToItsEnd());
                             throw new RuntimeNotAnsweringException(pid, "send the end of the trace", AnswerBound);
+                        }
                     await copy;
                 }
-                catch (RuntimeNotAnsweringException)
-                {
-                    abandoned.Cancel(); // the copy lets go of the file before it is deleted
-                    try { await copy; } catch { /* given up */ }
-                    throw;
-                }
+                finally { lock (file) file.Dispose(); }
             }
+            finally { if (!leftOpen) session.Dispose(); }
             ct.ThrowIfCancellationRequested();
 
             TraceLog.CreateFromEventPipeDataFile(tracePath, etlxPath);
@@ -196,13 +233,14 @@ public sealed class StackInspector
             File.Delete(etlxPath);
         }
 
-        // Ask the runtime for something, for at most AnswerBound. A cancellation by the caller stays one.
-        async Task<T> Answered<T>(string request, Func<CancellationToken, Task<T>> ask)
+        // Wait for the runtime's answer to a request for at most AnswerBound. The request is not cancelled then, nor when the
+        // caller cancels: its connection stays open, and what is left to do goes on without the caller.
+        async Task Answered(Task request, string what, Func<Task>? leave)
         {
-            using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            limit.CancelAfter(AnswerBound);
-            try { return await ask(limit.Token); }
-            catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw new RuntimeNotAnsweringException(pid, request, AnswerBound); }
+            if (await Task.WhenAny(request, Task.Delay(AnswerBound, ct)) == request) { await request; return; }
+            if (leave is not null) Leave(pid, leave());
+            ct.ThrowIfCancellationRequested();
+            throw new RuntimeNotAnsweringException(pid, what, AnswerBound);
         }
 
         // ─── Build summary (refinement #1: summarization) ──────────────

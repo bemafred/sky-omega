@@ -12,6 +12,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Diagnostics.NETCore.Client;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using SkyOmega.DrHook.Engine;
 using SkyOmega.DrHook.Engine.Diagnostics;
@@ -49,9 +50,12 @@ public sealed class SnapshotAnswerTest
             }
             Assert.IsTrue(clock.Elapsed < TimeSpan.FromSeconds(30), $"The snapshot ends near its bound of 10 s; it took {clock.Elapsed}.");
 
-            // On .NET 11 the request itself can hang the runtime's diagnostics for good, and lose this session at the continue
-            // (finding 143), so there is no snapshot to ask for afterwards. drhook_snapshot does not ask its own held target.
-            if (DebugSession.ProcessRuntimeMajor is not 10) return;
+            // The first request is still open, so a second snapshot waits for that one and makes none of its own.
+            string again = await tools.Snapshot(session.ProcessId, "no answer: the debugger still holds the runtime", 500, CancellationToken.None);
+            StringAssert.Contains(JsonDocument.Parse(again).RootElement.GetProperty("message").GetString(), "did not answer an earlier snapshot's request within 10 s", $"snapshot: {again}");
+
+            // The debugger that holds the target, here this test's own, keeps its session, and the next snapshot is taken. On .NET 11 the
+            // first one's giving up lost the session, or hung the runtime's diagnostics, 8 of 10 times (finding 143).
             session.ClearBreakpoints();
             session.Resume();
             string running = await tools.Snapshot(session.ProcessId, "threads: the target runs", 500, CancellationToken.None);
@@ -61,8 +65,8 @@ public sealed class SnapshotAnswerTest
         finally { session.Dispose(); }
     }
 
-    // Finding 143. The session's own target is not asked while it is at a stop. On .NET 11 the request hung the runtime's
-    // diagnostics in 4 of 5 runs and lost the session at the next continue in 3 of 4; on .NET 10 it cost 10 s.
+    // The session's own target is not asked while it is at a stop: its managed threads stand still, so there is nothing to sample,
+    // and its runtime does not finish the request before it is let go.
     [TestMethod]
     public async Task ASnapshotOfTheSessionsOwnTargetAtAStop_IsRefusedAtOnce_AndTheSessionGoesOn()
     {
@@ -121,5 +125,27 @@ public sealed class SnapshotAnswerTest
             session.Resume();
         }
         finally { session.Dispose(); }
+    }
+
+    [TestMethod]
+    public async Task ATargetThatEndsDuringTheCapture_EndsTheSnapshotAtOnce_AndLeavesNoFile()
+    {
+        using Process target = Process.Start(new ProcessStartInfo(IntegrationTargetPaths.DotnetHost(), new[] { IntegrationTargetPaths.SnapshotTargetDll() }) { RedirectStandardOutput = true })!;
+        try
+        {
+            Thread.Sleep(1500); // main runs, and its loop beats
+            var clock = Stopwatch.StartNew();
+            Task<ObservationSnapshot> capture = new StackInspector().CaptureAsync(target.Id, 3000, "ends on the way", CancellationToken.None);
+            await Task.Delay(1500);
+            Assert.AreEqual(1, Directory.GetFiles(Path.GetTempPath(), $"drhook-snapshot-{target.Id}-*").Length, "The capture is under way.");
+            target.Kill();
+
+            Exception? told = null;
+            try { await capture; } catch (Exception ex) { told = ex; }
+            Assert.IsInstanceOfType<ServerNotAvailableException>(told, $"The process is gone, and that is what the caller is told: {told}");
+            Assert.IsTrue(clock.Elapsed < TimeSpan.FromSeconds(8), $"The capture of 3 s, and no wait for an answer that cannot come; it took {clock.Elapsed}.");
+            Assert.AreEqual(0, Directory.GetFiles(Path.GetTempPath(), $"drhook-snapshot-{target.Id}-*").Length, "Its trace file is deleted.");
+        }
+        finally { if (!target.HasExited) target.Kill(); }
     }
 }

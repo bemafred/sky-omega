@@ -1,0 +1,136 @@
+Thread (0x1819C):
+  [Native Frames]
+  System.Private.CoreLib!System.Threading.WaitSubsystem+ThreadWaitInfo.Wait(int32,bool,bool,value class LockHolder&)
+  System.Private.CoreLib!System.Threading.WaitSubsystem.Wait(class IWaitableObject,class ThreadWaitInfo,int32,bool)
+  System.Private.CoreLib!System.Threading.WaitHandle.WaitOneNoCheck(int32,bool,class System.Object,value class WaitHandleWaitSourceMap)
+  System.Private.CoreLib!System.Threading.Condition.Wait(int32,class System.Object)
+  System.Private.CoreLib!System.Threading.ManualResetEventSlim.Wait(int32,value class System.Threading.CancellationToken)
+  System.Private.CoreLib!System.Threading.Tasks.Task.SpinThenBlockingWait(int32,value class System.Threading.CancellationToken)
+  System.Private.CoreLib!System.Threading.Tasks.Task.InternalWaitCore(int32,value class System.Threading.CancellationToken)
+  System.Private.CoreLib!System.Threading.Tasks.Task.InternalWait(int32,value class System.Threading.CancellationToken)
+  System.Private.CoreLib!System.Runtime.CompilerServices.TaskAwaiter.HandleNonSuccessAndDebuggerNotification(class System.Threading.Tasks.Task,value class System.Threading.Tasks.ConfigureAwaitOptions)
+  143-giving-up-on-a-held-runtime!Program.<Main>(class System.String[])
+  System.Private.CoreLib!System.Environment.CallEntryPoint(int,class System.String[]*,int32*,bool,class System.Exception*)
+
+Thread (0x181B4):
+  [Native Frames]
+  System.Private.CoreLib!System.Threading.WaitHandle.WaitOneNoCheck(int32,bool,class System.Object,value class WaitHandleWaitSourceMap)
+  System.Private.CoreLib!System.Threading.TimerQueue.TimerThread()
+  System.Private.CoreLib!System.Threading.Thread.StartCallback(class System.Threading.Thread*)
+
+Thread (0x181DB):
+  [Native Frames]
+  System.Private.CoreLib!System.Threading.WaitHandle.WaitOneNoCheck(int32,bool,class System.Object,value class WaitHandleWaitSourceMap)
+  System.Private.CoreLib!System.Threading.PortableThreadPool+GateThread.GateThreadStart()
+  System.Private.CoreLib!System.Threading.Thread.StartCallback(class System.Threading.Thread*)
+
+Thread (0x181E4):
+  [Native Frames]
+  System.Net.Sockets!Interop+Sys.WaitForSocketEvents(int,value class SocketEvent*,int32*)
+  System.Net.Sockets!System.Net.Sockets.SocketAsyncEngine.EventLoop()
+  System.Private.CoreLib!System.Threading.Thread.StartCallback(class System.Threading.Thread*)
+
+Thread (0x186E0):
+  [Native Frames]
+  SkyOmega.DrHook.Engine!<SkyOmega_DrHook_Engine_Interop_ICorDebugController>F66FCD7B7860C0BC63B330C4FFBF0F3068EFC5B96AE419E7968E812C01CFE482B__InterfaceImplementation.global::SkyOmega.DrHook.Engine.Interop.ICorDebugController.Stop(unsigned int32)
+  SkyOmega.DrHook.Engine!SkyOmega.DrHook.Engine.DebugSession.Quiesce()
+  SkyOmega.DrHook.Engine!SkyOmega.DrHook.Engine.DebugSession.DetachSynchronized()
+  SkyOmega.DrHook.Engine!SkyOmega.DrHook.Engine.DebugSession.Dispose()
+  143-giving-up-on-a-held-runtime!Program+<<Main>$>d__0.MoveNext()
+  System.Private.CoreLib!System.Threading.ExecutionContext.RunInternal(class System.Threading.ExecutionContext,class System.Threading.ContextCallback,class System.Object)
+  System.Private.CoreLib!System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1+AsyncStateMachineBox`1[System.Threading.Tasks.VoidTaskResult,System.__Canon].MoveNext()
+  System.Private.CoreLib!System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction(class System.Runtime.CompilerServices.IAsyncStateMachineBox,bool)
+  System.Private.CoreLib!System.Threading.Tasks.Task.RunContinuations(class System.Object)
+  System.Private.CoreLib!System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1[System.__Canon].SetResult(!0)
+  SkyOmega.DrHook.Engine!SkyOmega.DrHook.Engine.Diagnostics.StackInspector+<CaptureAsync>d__6.MoveNext()
+  System.Private.CoreLib!System.Threading.ExecutionContext.RunInternal(class System.Threading.ExecutionContext,class System.Threading.ContextCallback,class System.Object)
+  System.Private.CoreLib!System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction(class System.Runtime.CompilerServices.IAsyncStateMachineBox,bool)
+  System.Private.CoreLib!System.Threading.Tasks.Task.RunContinuations(class System.Object)
+  System.Private.CoreLib!System.Runtime.CompilerServices.AsyncTaskMethodBuilder.SetResult()
+  SkyOmega.DrHook.Engine!SkyOmega.DrHook.Engine.Diagnostics.StackInspector+<>c__DisplayClass6_0+<<CaptureAsync>g__Answered|0>d.MoveNext()
+  System.Private.CoreLib!System.Threading.ExecutionContext.RunInternal(class System.Threading.ExecutionContext,class System.Threading.ContextCallback,class System.Object)
+  System.Private.CoreLib!System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1+AsyncStateMachineBox`1[System.Threading.Tasks.VoidTaskResult,System.__Canon].MoveNext()
+  System.Private.CoreLib!System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction(class System.Runtime.CompilerServices.IAsyncStateMachineBox,bool)
+  System.Private.CoreLib!System.Threading.Tasks.Task.RunContinuations(class System.Object)
+  System.Private.CoreLib!System.Threading.Tasks.Task+TwoTaskWhenAnyPromise`1[System.__Canon].Invoke(class System.Threading.Tasks.Task)
+  System.Private.CoreLib!System.Threading.Tasks.Task.RunContinuations(class System.Object)
+  Microsoft.Diagnostics.NETCore.Client!Microsoft.Diagnostics.NETCore.Client.EventPipeSession+<StopAsync>d__12.MoveNext()
+  System.Private.CoreLib!System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1+AsyncStateMachineBox`1[System.Threading.Tasks.VoidTaskResult,Microsoft.Diagnostics.NETCore.Client.EventPipeSession+<StopAsync>d__12].ExecutionContextCallback(class System.Object)
+  System.Private.CoreLib!System.Threading.ExecutionContext.RunInternal(class System.Threading.ExecutionContext,class System.Threading.ContextCallback,class System.Object)
+  System.Private.CoreLib!System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1+AsyncStateMachineBox`1[System.Threading.Tasks.VoidTaskResult,Microsoft.Diagnostics.NETCore.Client.EventPipeSession+<StopAsync>d__12].MoveNext(class System.Threading.Thread,value class Flags)
+  System.Private.CoreLib!System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1+AsyncStateMachineBox`1[System.Threading.Tasks.VoidTaskResult,Microsoft.Diagnostics.NETCore.Client.EventPipeSession+<StopAsync>d__12].MoveNext(class System.Threading.Thread)
+  System.Private.CoreLib!System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1+AsyncStateMachineBox`1[System.Threading.Tasks.VoidTaskResult,Microsoft.Diagnostics.NETCore.Client.EventPipeSession+<StopAsync>d__12].MoveNext()
+  System.Private.CoreLib!System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction(class System.Runtime.CompilerServices.IAsyncStateMachineBox,bool)
+  System.Private.CoreLib!System.Threading.Tasks.Task.RunContinuations(class System.Object)
+  Microsoft.Diagnostics.NETCore.Client!Microsoft.Diagnostics.NETCore.Client.IpcClient+<SendMessageAsync>d__3.MoveNext()
+  System.Private.CoreLib!System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1+AsyncStateMachineBox`1[System.__Canon,Microsoft.Diagnostics.NETCore.Client.IpcClient+<SendMessageAsync>d__3].ExecutionContextCallback(class System.Object)
+  System.Private.CoreLib!System.Threading.ExecutionContext.RunInternal(class System.Threading.ExecutionContext,class System.Threading.ContextCallback,class System.Object)
+  System.Private.CoreLib!System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1+AsyncStateMachineBox`1[System.__Canon,Microsoft.Diagnostics.NETCore.Client.IpcClient+<SendMessageAsync>d__3].MoveNext(class System.Threading.Thread,value class Flags)
+  System.Private.CoreLib!System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1+AsyncStateMachineBox`1[System.__Canon,Microsoft.Diagnostics.NETCore.Client.IpcClient+<SendMessageAsync>d__3].MoveNext(class System.Threading.Thread)
+  System.Private.CoreLib!System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1+AsyncStateMachineBox`1[System.__Canon,Microsoft.Diagnostics.NETCore.Client.IpcClient+<SendMessageAsync>d__3].MoveNext()
+  System.Private.CoreLib!System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction(class System.Runtime.CompilerServices.IAsyncStateMachineBox,bool)
+  System.Private.CoreLib!System.Threading.Tasks.Task.RunContinuations(class System.Object)
+  Microsoft.Diagnostics.NETCore.Client!Microsoft.Diagnostics.NETCore.Client.IpcClient+<SendMessageGetContinuationAsync>d__4.MoveNext()
+  System.Private.CoreLib!System.Threading.ExecutionContext.RunInternal(class System.Threading.ExecutionContext,class System.Threading.ContextCallback,class System.Object)
+  System.Private.CoreLib!System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1+AsyncStateMachineBox`1[Microsoft.Diagnostics.NETCore.Client.IpcResponse,Microsoft.Diagnostics.NETCore.Client.IpcClient+<SendMessageGetContinuationAsync>d__4].MoveNext()
+  System.Private.CoreLib!System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction(class System.Runtime.CompilerServices.IAsyncStateMachineBox,bool)
+  System.Private.CoreLib!System.Threading.Tasks.Task.RunContinuations(class System.Object)
+  Microsoft.Diagnostics.NETCore.Client!Microsoft.Diagnostics.NETCore.Client.IpcMessage+<ParseAsync>d__13.MoveNext()
+  System.Private.CoreLib!System.Threading.ExecutionContext.RunInternal(class System.Threading.ExecutionContext,class System.Threading.ContextCallback,class System.Object)
+  System.Private.CoreLib!System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1+AsyncStateMachineBox`1[System.__Canon,Microsoft.Diagnostics.NETCore.Client.IpcMessage+<ParseAsync>d__13].MoveNext()
+  System.Private.CoreLib!System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction(class System.Runtime.CompilerServices.IAsyncStateMachineBox,bool)
+  System.Private.CoreLib!System.Threading.Tasks.Task.RunContinuations(class System.Object)
+  Microsoft.Diagnostics.NETCore.Client!Microsoft.Diagnostics.NETCore.Client.IpcHeader+<ParseAsync>d__13.MoveNext()
+  System.Private.CoreLib!System.Threading.ExecutionContext.RunInternal(class System.Threading.ExecutionContext,class System.Threading.ContextCallback,class System.Object)
+  System.Private.CoreLib!System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1+AsyncStateMachineBox`1[System.__Canon,Microsoft.Diagnostics.NETCore.Client.IpcHeader+<ParseAsync>d__13].MoveNext()
+  System.Private.CoreLib!System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction(class System.Runtime.CompilerServices.IAsyncStateMachineBox,bool)
+  System.Private.CoreLib!System.Threading.Tasks.Task.RunContinuations(class System.Object)
+  Microsoft.Diagnostics.NETCore.Client!Microsoft.Diagnostics.NETCore.Client.StreamExtensions+<ReadBytesAsync>d__0.MoveNext()
+  System.Private.CoreLib!System.Threading.ExecutionContext.RunInternal(class System.Threading.ExecutionContext,class System.Threading.ContextCallback,class System.Object)
+  System.Private.CoreLib!System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1+AsyncStateMachineBox`1[System.__Canon,Microsoft.Diagnostics.NETCore.Client.StreamExtensions+<ReadBytesAsync>d__0].MoveNext()
+  System.Private.CoreLib!System.Threading.Tasks.AwaitTaskContinuation.RunOrScheduleAction(class System.Runtime.CompilerServices.IAsyncStateMachineBox,bool)
+  System.Private.CoreLib!System.Threading.Tasks.Task.RunContinuations(class System.Object)
+  System.Private.CoreLib!System.Threading.Tasks.ValueTask`1+ValueTaskSourceAsTask+<>c[System.Int32].<.cctor>b__4_0(class System.Object)
+  System.Net.Sockets!System.Net.Sockets.SocketAsyncEventArgs.TransferCompletionCallbackCore(int32,value class System.Memory`1<unsigned int8>,value class System.Net.Sockets.SocketFlags,value class System.Net.Sockets.SocketError)
+  System.Private.CoreLib!System.Threading.ThreadPoolWorkQueue.Dispatch()
+  System.Private.CoreLib!System.Threading.PortableThreadPool+WorkerThread.WorkerDoWork(class System.Threading.PortableThreadPool)
+  System.Private.CoreLib!System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()
+  System.Private.CoreLib!System.Threading.Thread.StartCallback(class System.Threading.Thread*)
+
+Thread (0x18735):
+  [Native Frames]
+  SkyOmega.DrHook.Engine!SkyOmega.DrHook.Engine.Interop.ProcessLifetime.waitid(int32,unsigned int32,unsigned int8*,int32)
+  SkyOmega.DrHook.Engine!SkyOmega.DrHook.Engine.Interop.ProcessLifetime.WaitForChildEnd(int32)
+  SkyOmega.DrHook.Engine!SkyOmega.DrHook.Engine.Interop.ProcessLifetime+<>c__DisplayClass28_0.<ObserveEnd>b__0()
+  SkyOmega.DrHook.Engine!SkyOmega.DrHook.Engine.Interop.ProcessLifetime+<>c__DisplayClass28_0.<ObserveEnd>b__2()
+  System.Private.CoreLib!System.Threading.Thread.StartCallback(class System.Threading.Thread*)
+
+Thread (0x18740):
+  [Native Frames]
+  System.Private.CoreLib!System.Threading.SemaphoreSlim.WaitUntilCountOrTimeout(int64,int64,value class System.Threading.CancellationToken)
+  System.Private.CoreLib!System.Threading.SemaphoreSlim.WaitCore(int64,value class System.Threading.CancellationToken)
+  System.Collections.Concurrent!System.Collections.Concurrent.BlockingCollection`1[SkyOmega.DrHook.Engine.CallbackEvent].TryTakeWithNoTimeValidation(!0&,int32,value class System.Threading.CancellationToken,class System.Threading.CancellationTokenSource)
+  System.Collections.Concurrent!System.Collections.Concurrent.BlockingCollection`1+<GetConsumingEnumerable>d__68[SkyOmega.DrHook.Engine.CallbackEvent].MoveNext()
+  SkyOmega.DrHook.Engine!SkyOmega.DrHook.Engine.CallbackPump.Pump()
+  System.Private.CoreLib!System.Threading.Thread.StartCallback(class System.Threading.Thread*)
+
+Thread (0x18741):
+  [Native Frames]
+  SkyOmega.DrHook.Engine!SkyOmega.DrHook.Engine.Interop.PosixSpawn.read(int32,unsigned int8*,int)
+  SkyOmega.DrHook.Engine!SkyOmega.DrHook.Engine.Interop.PosixSpawn.Read(int32,unsigned int8*,int)
+  SkyOmega.DrHook.Engine!SkyOmega.DrHook.Engine.DebugSession.ReadFd(int32,unsigned int8[])
+  SkyOmega.DrHook.Engine!SkyOmega.DrHook.Engine.DebugSession+<>c__DisplayClass91_0.<BeginConsoleDrain>b__0(unsigned int8[])
+  SkyOmega.DrHook.Engine!SkyOmega.DrHook.Engine.DebugSession.DrainToSink(class System.Func`2<unsigned int8[],int32>,value class SkyOmega.DrHook.Engine.ConsoleStream)
+  SkyOmega.DrHook.Engine!SkyOmega.DrHook.Engine.DebugSession+<>c__DisplayClass93_0.<StartConsoleDrain>b__0()
+  System.Private.CoreLib!System.Threading.Thread.StartCallback(class System.Threading.Thread*)
+
+Thread (0x18742):
+  [Native Frames]
+  SkyOmega.DrHook.Engine!SkyOmega.DrHook.Engine.Interop.PosixSpawn.read(int32,unsigned int8*,int)
+  SkyOmega.DrHook.Engine!SkyOmega.DrHook.Engine.Interop.PosixSpawn.Read(int32,unsigned int8*,int)
+  SkyOmega.DrHook.Engine!SkyOmega.DrHook.Engine.DebugSession.ReadFd(int32,unsigned int8[])
+  SkyOmega.DrHook.Engine!SkyOmega.DrHook.Engine.DebugSession+<>c__DisplayClass91_0.<BeginConsoleDrain>b__1(unsigned int8[])
+  SkyOmega.DrHook.Engine!SkyOmega.DrHook.Engine.DebugSession.DrainToSink(class System.Func`2<unsigned int8[],int32>,value class SkyOmega.DrHook.Engine.ConsoleStream)
+  SkyOmega.DrHook.Engine!SkyOmega.DrHook.Engine.DebugSession+<>c__DisplayClass93_0.<StartConsoleDrain>b__0()
+  System.Private.CoreLib!System.Threading.Thread.StartCallback(class System.Threading.Thread*)
+

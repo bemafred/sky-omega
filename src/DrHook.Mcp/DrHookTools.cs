@@ -61,8 +61,8 @@ public sealed class DrHookTools
         "collapsed stacks (one entry per distinct managed stack, naming the threads in it), " +
         "hotspots, exceptions, GC and lock-contention counts, and anomaly flags. The threads are those the sampler saw: a thread with no managed frame for the whole capture (an idle finalizer, a native thread) is never sampled and is not listed. " +
         "This session's own target is refused while it is at a stop (status: heldAtAStop): continue it first. " +
-        "Do not ask for a process that another debugger holds at a stop: on .NET 11 that can hang its diagnostics for good and end that debug session. " +
-        "A runtime that does not answer within 10 s is told as status: notAnswering, with what can cause it. " +
+        "A process that another debugger holds at a stop does not answer either: its managed threads stand still, so there is nothing to sample. " +
+        "A runtime that does not answer within 10 s is told as status: notAnswering, with what can cause it; the request stays open until it answers, and the next snapshot of that process waits for it. " +
         "Requires a hypothesis: state what you expect BEFORE inspecting.")]
     public async Task<string> Snapshot(
         [Description("Target process ID")] int pid,
@@ -70,15 +70,15 @@ public sealed class DrHookTools
         [Description("Trace duration in milliseconds")] int durationMs = 2000,
         CancellationToken ct = default)
     {
-        // Not asked at all: .NET 10 leaves the request unanswered, and on .NET 11 a request made of a held runtime can hang its
-        // diagnostics for good and lose the debug session at the next continue (finding 143).
+        // Not asked at all: every managed thread stands still, so there is nothing to sample, and the runtime does not finish the
+        // request before it is let go (finding 143).
         if (_supervisor.HeldAtAStop(pid) is { } held)
             return new JsonObject
             {
                 ["status"] = "heldAtAStop",
                 ["pid"] = pid,
                 ["hypothesis"] = hypothesis,
-                ["message"] = $"Process {pid} is this debug session's target, {held}. A runtime that a debugger holds answers nothing, so it was not asked. " +
+                ["message"] = $"Process {pid} is this debug session's target, {held}. Its managed threads stand still, so there is nothing to sample. " +
                               "drhook_locals and the stop's stack show where it is; drhook_continue with waitForBreakpoint=false lets it run, and a snapshot can be taken then.",
             }.ToJsonString(OperatorJson.Options);
 

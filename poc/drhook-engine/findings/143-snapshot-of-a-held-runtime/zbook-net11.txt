@@ -1,0 +1,50 @@
+Ubuntu 26.04.1 LTS X64, this process on .NET 11.0.1, DOTNET_ROLL_FORWARD=LatestMajor, 8 runs of each
+no request      8 of 8: goes on, and answers
+not cut         8 of 8: opened while held, goes on, and answers
+DrHook's own    8 of 8: gave up, goes on, and answers
+cut after 1 s   8 of 8: opened while held, goes on, and answers
+cut after 3 s   8 of 8: opened while held, goes on, and answers
+cut after 6 s   7 of 8: opened while held, goes on, and answers | 1 of 8: opened while held, the session is over: DebuggerLost
+cut after 9 s   7 of 8: opened while held, goes on, and answers | 1 of 8: opened while held, the session is over: DebuggerLost
+cut after 12 s  7 of 8: opened while held, goes on, and answers | 1 of 8: opened while held, the session is over: DebuggerLost
+RESULT harm with nothing cut: 0; harm after a cut: 3
+Ubuntu 26.04.1 LTS X64, this process on .NET 11.0.1, DOTNET_ROLL_FORWARD=LatestMajor, 8 runs of each
+no request      8 of 8: goes on, and answers
+not cut         8 of 8: opened while held, goes on, and answers
+DrHook's own    8 of 8: gave up, goes on, and answers
+cut after 1 s   8 of 8: opened while held, goes on, and answers
+cut after 3 s   8 of 8: opened while held, goes on, and answers
+cut after 6 s   8 of 8: opened while held, goes on, and answers
+cut after 9 s   7 of 8: opened while held, goes on, and answers | 1 of 8: opened while held, the session is over: DebuggerLost
+cut after 12 s  8 of 8: opened while held, goes on, and answers
+RESULT harm with nothing cut: 0; harm after a cut: 1
+Ubuntu 26.04.1 LTS X64, this process on .NET 11.0.1, DOTNET_ROLL_FORWARD=LatestMajor, 8 runs of each
+no request      8 of 8: goes on, and answers
+not cut         8 of 8: opened while held, goes on, and answers
+DrHook's own    8 of 8: gave up, goes on, and answers
+cut after 1 s   8 of 8: opened while held, goes on, and answers
+cut after 3 s   8 of 8: opened while held, goes on, and answers
+cut after 6 s   8 of 8: opened while held, goes on, and answers
+cut after 9 s   7 of 8: opened while held, goes on, and answers | 1 of 8: opened while held, the session is over: DebuggerLost
+cut after 12 s  8 of 8: opened while held, goes on, and answers
+RESULT harm with nothing cut: 0; harm after a cut: 1
+Ubuntu 26.04.1 LTS X64, this process on .NET 11.0.1, DOTNET_ROLL_FORWARD=LatestMajor, 8 runs of each
+no request      8 of 8: goes on, and answers
+not cut         8 of 8: opened while held, goes on, and answers
+DrHook's own    8 of 8: gave up, goes on, and answers
+cut after 1 s   8 of 8: opened while held, goes on, and answers
+cut after 3 s   8 of 8: opened while held, goes on, and answers
+cut after 6 s   8 of 8: opened while held, goes on, and answers
+cut after 9 s   7 of 8: opened while held, goes on, and answers | 1 of 8: opened while held, the session is over: DebuggerLost
+cut after 12 s  8 of 8: opened while held, goes on, and answers
+RESULT harm with nothing cut: 0; harm after a cut: 1
+Ubuntu 26.04.1 LTS X64, this process on .NET 11.0.1, DOTNET_ROLL_FORWARD=LatestMajor, 8 runs of each
+no request      8 of 8: goes on, and answers
+not cut         8 of 8: opened while held, goes on, and answers
+DrHook's own    8 of 8: gave up, goes on, and answers
+cut after 1 s   8 of 8: opened while held, goes on, and answers
+cut after 3 s   8 of 8: opened while held, goes on, and answers
+cut after 6 s   8 of 8: opened while held, goes on, and answers
+cut after 9 s   8 of 8: opened while held, goes on, and answers
+cut after 12 s  8 of 8: opened while held, goes on, and answers
+RESULT harm with nothing cut: 0; harm after a cut: 0
