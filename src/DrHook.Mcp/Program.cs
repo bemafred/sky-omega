@@ -103,6 +103,8 @@ builder.Services
             state-changing tool and every inspection that reads target state takes a `hypothesis` parameter:
             state what you expect BEFORE you observe (Sky Omega epistemic discipline).
 
+            For a program that hangs: drhook_attach without a breakpoint, then drhook_threads.
+
             Full debugging workflow, the complete tool reference, how to run each test kind, and the probe
             corpus: DRHOOK.md in the Sky Omega repo —
             https://github.com/bemafred/sky-omega/blob/main/DRHOOK.md

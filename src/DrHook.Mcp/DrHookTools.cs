@@ -60,7 +60,8 @@ public sealed class DrHookTools
         "with thread states (each thread's state and the innermost named frame it is at), " +
         "collapsed stacks (one entry per distinct managed stack, naming the threads in it), " +
         "hotspots, exceptions, GC and lock-contention counts, and anomaly flags. The threads are those the sampler saw: a thread with no managed frame for the whole capture (an idle finalizer, a native thread) is never sampled and is not listed. " +
-        "This session's own target is refused while it is at a stop (status: heldAtAStop): continue it first. " +
+        "This is for a program that runs. This session's own target is refused while it is at a stop (status: heldAtAStop): drhook_threads shows its threads there, " +
+        "with lines and the locks they wait for. " +
         "A process that another debugger holds at a stop does not answer either: its managed threads stand still, so there is nothing to sample. " +
         "A runtime that does not answer within 10 s is told as status: notAnswering, with what can cause it; the request stays open until it answers, and the next snapshot of that process waits for it. " +
         "Requires a hypothesis: state what you expect BEFORE inspecting.")]
@@ -79,7 +80,7 @@ public sealed class DrHookTools
                 ["pid"] = pid,
                 ["hypothesis"] = hypothesis,
                 ["message"] = $"Process {pid} is this debug session's target, {held}. Its managed threads stand still, so there is nothing to sample. " +
-                              "drhook_locals and the stop's stack show where it is; drhook_continue with waitForBreakpoint=false lets it run, and a snapshot can be taken then.",
+                              "drhook_threads shows where each one is and what it waits for; drhook_continue with waitForBreakpoint=false lets it run, and a snapshot can be taken then.",
             }.ToJsonString(OperatorJson.Options);
 
         var inspector = new StackInspector();
@@ -109,6 +110,8 @@ public sealed class DrHookTools
         "DrHook owns the process (Owned session): it starts it, and drhook_stop or its own end finishes the session. " +
         "The process starts paused, breakpoints are set, then execution continues to the first hit. " +
         "Use this for console apps, prebuilt test wrappers, or any .NET executable. " +
+        "A launch whose .NET runtime never answers the debugger, a rare fault of the runtime, is ended and made once more by itself, before any of the program's " +
+        "code has run; the reply says so in launchedAgain. " +
         "The reply's monitor field says whether the target's garbage collections are watched (metrics.gc). " +
         "To debug a test, attach to the testhost child with drhook_attach; project-aware launch directly from a " +
         ".csproj (dispatching MTP / VSTest internally) is planned — ADR-010 Tier 3. " +
@@ -150,8 +153,8 @@ public sealed class DrHookTools
     [McpServerTool(Name = "drhook_attach"), Description(
         "Attach to an ALREADY-RUNNING .NET process by PID (Borrowed session — the target survives when the session ends; " +
         "on Windows the detach can, rarely, close one handle of a target that is opening handles at that moment, see drhook_detach). " +
-        "With sourceFile and line it sets a breakpoint and runs to it. Without them it halts the program at once, where each of its threads is: " +
-        "for a program that hangs, which reaches no breakpoint; drhook_threads shows its threads then. The process halts at the breakpoint — use drhook_step_over to advance. " +
+        "With sourceFile and line it sets a breakpoint, runs to it and halts there: drhook_step_over advances. Without them it halts the program at " +
+        "once, wherever each of its threads is: for a program that hangs, which reaches no breakpoint. drhook_threads shows its threads then. " +
         "A target that waits for a debugger, as a test host under VSTEST_HOST_DEBUG=1, can stop first at a Debugger.Break() of " +
         "its own: stoppedReason is then debuggerBreak, and drhook_continue goes on to the breakpoint. " +
         "Prefer drhook_launch when you control process startup. Use drhook_processes to discover PIDs. " +
@@ -229,9 +232,9 @@ public sealed class DrHookTools
 
     [McpServerTool(Name = "drhook_pause"), Description(
         "Halt a running process: every thread stops where it is. At a stop it is refused: the target is halted " +
-        "already. No one thread stopped it, so a Pause stop " +
-        "has no location, stack or locals, and cannot be stepped; to stop on a thread, set a breakpoint and " +
-        "continue to it, and to see where each thread is, use drhook_snapshot while the process runs. If a " +
+        "already. drhook_threads then shows where each thread is and what it waits for, and drhook_locals reads the variables of the " +
+        "thread and frame you name. No one thread stopped it, so a Pause stop has no location of its own and cannot be stepped; to stop on a " +
+        "thread, set a breakpoint and continue to it. If a " +
         "breakpoint or another stop comes first, the result is that stop, with its thread.")]
     public async Task<string> Pause(
         [Description("What you expect to find when execution is interrupted (optional but valuable)")] string? hypothesis = null,
@@ -404,7 +407,8 @@ public sealed class DrHookTools
         "optional '/'-separated path of child node names to walk into first (field names, or '[i]' for an " +
         "array index — exactly as drhook_locals shows them). Returns that node's immediate children, each " +
         "flagged hasChildren if it can be expanded further. Bounded per call, so an arbitrarily large or " +
-        "deep object graph stays fully observable without the wide eager walk that faulted at scale.")]
+        "deep object graph stays fully observable without the wide eager walk that faulted at scale. " +
+        "thread and frame choose whose variable it is, as in drhook_locals.")]
     public async Task<string> Expand(
         [Description("Variable to expand by the name drhook_locals shows: a local name, 'this', or an argument's parameter name (e.g. 'box'); 'argN' still resolves for metadata-less frames.")] string target,
         [Description("REQUIRED: what you expect to find at this node — state it before you look (epistemic discipline).")] string hypothesis,
@@ -490,6 +494,8 @@ public sealed class DrHookTools
         "With an evaluation held (heldEvaluation, ADR-020), ICorDebug cannot detach: an Owned target is killed, and " +
         "the result says why; a Borrowed session's stop is refused, and the session goes on (drhook_continue, or " +
         "drhook_kill). " +
+        "A program that does not answer, because something holds the whole process, costs up to 15 s: the answer is then status: debuggerLost with cause " +
+        "DetachNotAnswered, and says what becomes of it. " +
         "Requires a hypothesis — your closing read of the session.")]
     public async Task<string> Stop(
         [Description("Your closing read — what you concluded or expected at session end (e.g. 'confirmed the off-by-one at line 42').")] string hypothesis,
@@ -512,7 +518,10 @@ public sealed class DrHookTools
         "uiLiveness (alive / unresponsive / not-checked) — whether the app's UI thread still drains a queued job once " +
         "released; detach while stopped to get a verdict. " +
         "Refused while an evaluation is held (heldEvaluation, ADR-020): ICorDebug cannot detach then. drhook_continue " +
-        "lets its code return; drhook_kill ends the target. Requires a hypothesis.")]
+        "lets its code return; drhook_kill ends the target. " +
+        "A program that does not answer, because something holds the whole process, costs up to 15 s: the answer is then status: debuggerLost with cause " +
+        "DetachNotAnswered, and says what becomes of it. " +
+        "Requires a hypothesis.")]
     public async Task<string> Detach(
         [Description("What you expect the target to do after you disconnect (e.g. 'keeps serving requests un-debugged').")] string hypothesis,
         CancellationToken ct = default)
