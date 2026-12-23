@@ -198,7 +198,8 @@ public sealed class DrHookTools
         "breakpoint is hit and returns the stopped state. If false, returns immediately " +
         "with status 'running' — use drhook_pause to interrupt later. While it runs, logpoints log and the stops " +
         "DrHook resumes by itself are resumed; a stop that comes is held, and the next continue, step or pause " +
-        "reports it instead of acting. With an evaluation held (heldEvaluation, ADR-020) the continue runs the target, " +
+        "reports it instead of acting. Breakpoints can be set, removed and cleared meanwhile: the target is halted for the " +
+        "change and runs on. With an evaluation held (heldEvaluation, ADR-020) the continue runs the target, " +
         "and the evaluation ends if its code returns, told at that stop.")]
     public async Task<string> Continue(
         [Description("What you expect at the next breakpoint (optional but valuable)")] string? hypothesis = null,

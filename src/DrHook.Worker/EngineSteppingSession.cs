@@ -287,6 +287,30 @@ public sealed class EngineSteppingSession : IDisposable
         return Render(result);
     }
 
+    /// <summary>Do <paramref name="act"/>, a change of the breakpoints, with the watched target halted, and let it run on
+    /// (<see cref="DebugSession.WhileHalted"/>). A stop of the target's own that comes first is held, as any that comes
+    /// while it runs watched. Until 2026-12-23 the change was made while the target ran (finding 141).</summary>
+    private string WhileHalted(string operation, Func<Task<string>> act)
+    {
+        _watching = false;
+        string reply = "";
+        StopInfo? stop = _session!.WhileHalted(TimeSpan.FromSeconds(10), () =>
+        {
+            try { reply = act().GetAwaiter().GetResult(); }
+            catch (Exception ex) { reply = Error($"{operation} failed: {ex.GetType().Name}: {ex.Message}"); }
+        });
+        if (stop is null)
+        {
+            _watching = true;
+            return Error($"The target did not halt within 10 s, so this {operation} did nothing. The pause stays asked, and the target is watched: drhook_continue (waiting) or drhook_pause reports the stop when it comes.{SayIfWaitingOnDebugger()}");
+        }
+        if (stop.EndsSession) return ReportEnd(operation, hypothesis: null)!;
+        if (stop.Reason == StopReason.Pause) { _watching = true; return reply; }
+        _heldStop = stop;
+        PublishTransportSnapshot(stop);
+        return reply;
+    }
+
     /// <summary>Wait for the resumed target's next stop, as <see cref="DebugSession.WaitForStop(TimeSpan, CancellationToken)"/>
     /// does, and tell the views that it runs when it has not stopped again within <see cref="RunningNotice"/>. Without
     /// this a view keeps showing the stop the target left, for as long as the target runs. The running snapshot reads
@@ -978,6 +1002,7 @@ public sealed class EngineSteppingSession : IDisposable
     public Task<string> SetBreakpointAsync(string sourceFile, int line, string? condition, int? hitCount, string? logMessage, string? suspend, CancellationToken ct)
     {
         if (_session is null) return Task.FromResult(Error("No active stepping session."));
+        if (_watching) return Task.FromResult(WhileHalted("break_source", () => SetBreakpointAsync(sourceFile, line, condition, hitCount, logMessage, suspend, ct)));
 
         BreakpointPolicy? policy = null;
         BreakpointPolicySpec? spec = null;
@@ -1033,6 +1058,7 @@ public sealed class EngineSteppingSession : IDisposable
     public Task<string> SetFunctionBreakpointAsync(string functionName, string? condition, int? hitCount, string? logMessage, string? suspend, CancellationToken ct)
     {
         if (_session is null) return Task.FromResult(Error("No active stepping session."));
+        if (_watching) return Task.FromResult(WhileHalted("break_function", () => SetFunctionBreakpointAsync(functionName, condition, hitCount, logMessage, suspend, ct)));
 
         BreakpointPolicy? policy = null;
         BreakpointPolicySpec? spec = null;
@@ -1153,6 +1179,7 @@ public sealed class EngineSteppingSession : IDisposable
     public Task<string> RemoveByIdAsync(int id, CancellationToken ct)
     {
         if (_session is null) return Task.FromResult(Error("No active stepping session."));
+        if (_watching) return Task.FromResult(WhileHalted("break_remove", () => RemoveByIdAsync(id, ct)));
 
         JsonObject result = new() { ["status"] = "removed", ["id"] = id };
         BreakpointInfo? breakpoint = _session.ListBreakpoints().FirstOrDefault(b => b.Id == id);
@@ -1290,6 +1317,7 @@ public sealed class EngineSteppingSession : IDisposable
     public Task<string> ClearBreakpointsAsync(string? category, CancellationToken ct)
     {
         if (_session is null) return Task.FromResult(Error("No active stepping session."));
+        if (_watching) return Task.FromResult(WhileHalted("break_clear", () => ClearBreakpointsAsync(category, ct)));
 
         // Until 2026-12-15 a category other than the three exact names cleared nothing and said "cleared" (DrHook audit,
         // item 10). Case is not a reason to refuse one.
@@ -1336,6 +1364,8 @@ public sealed class EngineSteppingSession : IDisposable
     public Task<string> InspectVariablesAsync(int depth, string? hypothesis, CancellationToken ct)
     {
         if (_session is null) return Task.FromResult(Error("No active stepping session."));
+        if (_watching)
+            return Task.FromResult(Error("The target is running: variables are read at a stop. drhook_continue waits for its next stop; to stop on a thread, set a breakpoint first."));
         EmitHypothesis(hypothesis, HypothesisLens.Inspection);
         try
         {
@@ -1380,6 +1410,8 @@ public sealed class EngineSteppingSession : IDisposable
     public Task<string> ExpandAsync(string target, IReadOnlyList<string> path, string? hypothesis, CancellationToken ct)
     {
         if (_session is null) return Task.FromResult(Error("No active stepping session."));
+        if (_watching)
+            return Task.FromResult(Error("The target is running: variables are read at a stop. drhook_continue waits for its next stop; to stop on a thread, set a breakpoint first."));
         EmitHypothesis(hypothesis, HypothesisLens.Inspection);
         try
         {

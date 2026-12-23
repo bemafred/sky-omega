@@ -135,11 +135,12 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     private int _nextBreakpointId;
 
     // Pending line breakpoints whose module is not yet loaded — bound by TryBindPending when the
-    // module loads (full pending-breakpoints, ADR-011 Layer 2 follow-on). Accessed under the
-    // caller/pump alternation invariant: the caller registers (SetBreakpointAtLine) only while the
-    // pump is parked at a stop; the pump binds (TryBindPending) only while the caller is blocked in
-    // WaitForStop — never concurrently, so no lock (matching _breakpoints).
+    // module loads (full pending-breakpoints, ADR-011 Layer 2 follow-on). The caller and the pump take turns with this list
+    // and _breakpoints: the caller changes them only while the pump is parked at a stop (RefuseUnlessStopped); the pump
+    // changes them (TryBindPending) only while the target runs. Listing them is for any time, a running target's too, so
+    // the pump's change and the caller's reading of the lists hold _listsGate.
     private readonly List<(int Id, string FileHint, int Line, BreakpointPolicy? Policy)> _pending = new();
+    private readonly object _listsGate = new();
 
     // Armed exception filters: consulted by WaitForStop on Exception stops. No native resources to
     // release; purely consumer-side state.
@@ -314,6 +315,17 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     {
         RefuseIfDebuggerLost(operation);
         if (TargetHasExited) throw new TargetEndedException(operation);
+    }
+
+    /// <summary>Refuse an operation that reads the target, or walks its modules, unless the target is at a stop. mscordbi ends
+    /// every enumeration at the next Continue, and the pump continues a running target after each of its callbacks, on a thread
+    /// of its own: a walk through the modules crashed the debugger there, and a breakpoint set as its module loaded was
+    /// left pending for good (finding 141). <see cref="WhileHalted"/> halts a running target for such an operation.</summary>
+    private void RefuseUnlessStopped(string operation)
+    {
+        RefuseIfOver(operation);
+        if (!_pump.IsParked)
+            throw new InvalidOperationException($"{operation} refused: the target is running, and it is read at a stop.");
     }
 
     /// <summary>Refuse an operation that would call ICorDebug once the debugger is lost. Documented for
@@ -1075,6 +1087,25 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
         _pump.RequestPause();
     }
 
+    /// <summary>Halt the running debuggee, do <paramref name="act"/>, and let it run on: for an operation that is valid
+    /// only while stopped, such as setting a breakpoint, asked of a debuggee that runs. A step that has not completed goes
+    /// on. Returns the stop it halted at:
+    /// <list type="bullet">
+    /// <item><see cref="StopReason.Pause"/>: done, and the debuggee runs again;</item>
+    /// <item>a stop of the debuggee's own that came first: done, and the debuggee is at that stop, the caller's to resume;</item>
+    /// <item>the session's end: not done;</item>
+    /// <item>null, no stop within <paramref name="bound"/>: not done. The pause stays asked, and its stop may still come.</item>
+    /// </list></summary>
+    public StopInfo? WhileHalted(TimeSpan bound, Action act)
+    {
+        Pause();
+        StopInfo? stop = WaitForStop(bound);
+        if (stop is null || stop.EndsSession) return stop;
+        try { act(); }
+        finally { if (stop.Reason == StopReason.Pause) _pump.Resume(); }
+        return stop;
+    }
+
     private enum PolicyOutcome { Resume, Surface, ConditionFault }
 
     /// <summary>A policy's verdict, and what made a <see cref="PolicyOutcome.ConditionFault"/>.</summary>
@@ -1164,7 +1195,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// ICorDebug enumeration requires the process to be synchronized.</summary>
     public IReadOnlyList<string> EnumerateModules()
     {
-        RefuseIfOver(nameof(EnumerateModules));
+        RefuseUnlessStopped(nameof(EnumerateModules));
         return RuntimeNavigation.ModuleNames(_pProcess);
     }
 
@@ -1174,7 +1205,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// (after <see cref="WaitForStop"/>).</summary>
     public IReadOnlyList<string> GetStackFrames()
     {
-        RefuseIfOver(nameof(GetStackFrames));
+        RefuseUnlessStopped(nameof(GetStackFrames));
         IReadOnlyList<FrameLocation> frames = GetStackFrameLocations();
         List<string> result = new(frames.Count);
         foreach (FrameLocation f in frames) result.Add(f.Display);
@@ -1190,7 +1221,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// Valid only while the debuggee is stopped (after <see cref="WaitForStop"/>).</summary>
     public IReadOnlyList<FrameLocation> GetStackFrameLocations()
     {
-        RefuseIfOver(nameof(GetStackFrameLocations));
+        RefuseUnlessStopped(nameof(GetStackFrameLocations));
         return FrameLocationsOf(ThreadAtStop);
     }
 
@@ -1296,7 +1327,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// runtime's unwinder at scale (ADR-007). Valid only while stopped.</summary>
     public IReadOnlyList<ArgumentValue> GetArguments(int depth = 0)
     {
-        RefuseIfOver(nameof(GetArguments));
+        RefuseUnlessStopped(nameof(GetArguments));
         if (depth > MaxInspectionDepth)
         {
             _sink.OnAnomaly(new EngineAnomaly(
@@ -1344,7 +1375,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// while stopped.</summary>
     public IReadOnlyList<LocalValue> GetLocals(int depth = 0)
     {
-        RefuseIfOver(nameof(GetLocals));
+        RefuseUnlessStopped(nameof(GetLocals));
         if (depth > MaxInspectionDepth)
         {
             _sink.OnAnomaly(new EngineAnomaly(
@@ -1372,7 +1403,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// not stopped, the local is absent, or the path doesn't resolve. Valid only while stopped.</summary>
     public IReadOnlyList<FieldValue> ExpandLocal(string localName, IReadOnlyList<string> childPath)
     {
-        RefuseIfOver(nameof(ExpandLocal));
+        RefuseUnlessStopped(nameof(ExpandLocal));
         List<Interop.FrameInfo> frames = Frames.WalkManagedFrames(ThreadAtStop);
         if (frames.Count == 0) return Array.Empty<FieldValue>();
 
@@ -1391,7 +1422,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// level per call; see <see cref="ExpandLocal"/>. Valid only while stopped.</summary>
     public IReadOnlyList<FieldValue> ExpandArgument(int argIndex, IReadOnlyList<string> childPath)
     {
-        RefuseIfOver(nameof(ExpandArgument));
+        RefuseUnlessStopped(nameof(ExpandArgument));
         return Variables.ExpandArgumentChildren(ThreadAtStop, argIndex, childPath);
     }
 
@@ -1401,7 +1432,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// the stop thread. Valid only while stopped.</summary>
     public string? GetCurrentExceptionTypeName()
     {
-        RefuseIfOver(nameof(GetCurrentExceptionTypeName));
+        RefuseUnlessStopped(nameof(GetCurrentExceptionTypeName));
         return ExceptionInspector.CurrentExceptionTypeName(_pump.StopThread);
     }
 
@@ -1484,7 +1515,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     public EvalStatus TryEvalStaticCall(string moduleNameSubstring, string typeName, string methodName,
                                         TimeSpan timeout, out ArgumentValue result)
     {
-        RefuseIfOver(nameof(TryEvalStaticCall));
+        RefuseUnlessStopped(nameof(TryEvalStaticCall));
         result = default;
         nint pModule = RuntimeNavigation.FindModule(_pProcess, moduleNameSubstring);
         if (pModule == 0) return EvalStatus.SetupFailed;
@@ -1523,7 +1554,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     public EvalStatus TryEvalStaticCallInt(string moduleNameSubstring, string typeName, string methodName,
                                            int argument, TimeSpan timeout, out ArgumentValue result)
     {
-        RefuseIfOver(nameof(TryEvalStaticCallInt));
+        RefuseUnlessStopped(nameof(TryEvalStaticCallInt));
         result = default;
         nint pModule = RuntimeNavigation.FindModule(_pProcess, moduleNameSubstring);
         if (pModule == 0) return EvalStatus.SetupFailed;
@@ -1573,7 +1604,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                                           string declaringTypeName, string methodName,
                                           TimeSpan timeout, out ArgumentValue result)
     {
-        RefuseIfOver(nameof(TryEvalInstanceCall));
+        RefuseUnlessStopped(nameof(TryEvalInstanceCall));
         result = default;
 
         // 1. Resolve the receiver (`this`) by name to its value — a named local or an argument.
@@ -1626,7 +1657,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                                                 string staticFactory, string instanceMethod,
                                                 TimeSpan timeout, out ArgumentValue result)
     {
-        RefuseIfOver(nameof(TryEvalStaticThenInstance));
+        RefuseUnlessStopped(nameof(TryEvalStaticThenInstance));
         result = default;
         nint pModule = RuntimeNavigation.FindModule(_pProcess, moduleSubstring);
         if (pModule == 0) return EvalStatus.SetupFailed;
@@ -1697,7 +1728,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     public EvalStatus TryEvalStaticGetterChain(string moduleSubstring, string typeName, string staticGetter,
                                                string[] memberChain, TimeSpan timeout, out ArgumentValue result)
     {
-        RefuseIfOver(nameof(TryEvalStaticGetterChain));
+        RefuseUnlessStopped(nameof(TryEvalStaticGetterChain));
         result = default;
         nint pModule = RuntimeNavigation.FindModule(_pProcess, moduleSubstring);
         if (pModule == 0) return EvalStatus.SetupFailed;
@@ -1773,7 +1804,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     public EvalStatus TryEvalStaticThenInstanceInt(string moduleSubstring, string typeName, string staticFactory,
                                                    string instanceMethod, int arg, TimeSpan timeout, out ArgumentValue result)
     {
-        RefuseIfOver(nameof(TryEvalStaticThenInstanceInt));
+        RefuseUnlessStopped(nameof(TryEvalStaticThenInstanceInt));
         result = default;
         nint pModule = RuntimeNavigation.FindModule(_pProcess, moduleSubstring);
         if (pModule == 0) return EvalStatus.SetupFailed;
@@ -1850,7 +1881,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     public EvalStatus TryEvalNewObjectThenGetter(string moduleSubstring, string typeName, int ctorArg,
                                                  string getterMember, TimeSpan timeout, out ArgumentValue result)
     {
-        RefuseIfOver(nameof(TryEvalNewObjectThenGetter));
+        RefuseUnlessStopped(nameof(TryEvalNewObjectThenGetter));
         result = default;
         nint pModule = RuntimeNavigation.FindModule(_pProcess, moduleSubstring);
         if (pModule == 0) return EvalStatus.SetupFailed;
@@ -1924,7 +1955,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     public EvalStatus TryEvalNewStringThenStaticCall(string moduleSubstring, string typeName, string staticMethod,
                                                      string text, TimeSpan timeout, out ArgumentValue result)
     {
-        RefuseIfOver(nameof(TryEvalNewStringThenStaticCall));
+        RefuseUnlessStopped(nameof(TryEvalNewStringThenStaticCall));
         result = default;
         nint pModule = RuntimeNavigation.FindModule(_pProcess, moduleSubstring);
         if (pModule == 0) return EvalStatus.SetupFailed;
@@ -1989,7 +2020,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                                                               int[] ctorArgs, string consumerType,
                                                               string consumerMethod, TimeSpan timeout, out ArgumentValue result)
     {
-        RefuseIfOver(nameof(TryEvalConstructValueTypeViaCtorAndPass));
+        RefuseUnlessStopped(nameof(TryEvalConstructValueTypeViaCtorAndPass));
         result = default;
         nint pModule = RuntimeNavigation.FindModule(_pProcess, moduleSubstring);
         if (pModule == 0) return EvalStatus.SetupFailed;
@@ -2071,7 +2102,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// <see cref="Expressions.CSharpCondition"/> and by all conditional / logpoint policy paths.</summary>
     public EvalStatus TryEvalMemberCall(string thisLocalName, string memberName, TimeSpan timeout, out ArgumentValue result)
     {
-        RefuseIfOver(nameof(TryEvalMemberCall));
+        RefuseUnlessStopped(nameof(TryEvalMemberCall));
         result = default;
         nint thisValue = ResolveReceiverValue(thisLocalName);
         if (thisValue == 0) return EvalStatus.SetupFailed;
@@ -2117,7 +2148,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// (<c>ex.Code == 42</c>). Valid only at an exception stop.</summary>
     public EvalStatus TryEvalCurrentExceptionMember(string memberName, TimeSpan timeout, out ArgumentValue result)
     {
-        RefuseIfOver(nameof(TryEvalCurrentExceptionMember));
+        RefuseUnlessStopped(nameof(TryEvalCurrentExceptionMember));
         result = default;
         nint thisValue = Interop.ExceptionInspector.CurrentExceptionValue(_pump.StopThread);
         if (thisValue == 0) return EvalStatus.SetupFailed;
@@ -2189,7 +2220,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// creation (<c>GetFunctionFromToken</c>).</summary>
     public uint ResolveMethodToken(string moduleNameSubstring, string typeName, string methodName)
     {
-        RefuseIfOver(nameof(ResolveMethodToken));
+        RefuseUnlessStopped(nameof(ResolveMethodToken));
         return RuntimeNavigation.ResolveMethodToken(_pProcess, moduleNameSubstring, typeName, methodName);
     }
 
@@ -2235,7 +2266,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// <see cref="WaitForStop"/>.</summary>
     public int SetBreakpoint(string moduleNameSubstring, string typeName, string methodName, BreakpointPolicy? policy = null)
     {
-        RefuseIfOver(nameof(SetBreakpoint));
+        RefuseUnlessStopped(nameof(SetBreakpoint));
         nint pModule = RuntimeNavigation.FindModule(_pProcess, moduleNameSubstring);
         if (pModule == 0) return 0;
         try
@@ -2264,7 +2295,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// <see cref="StopReason.Breakpoint"/>.</summary>
     public int SetBreakpointAtLine(string moduleNameSubstring, string fileHint, int line, BreakpointPolicy? policy = null)
     {
-        RefuseIfOver(nameof(SetBreakpointAtLine));
+        RefuseUnlessStopped(nameof(SetBreakpointAtLine));
         nint pModule = RuntimeNavigation.FindModule(_pProcess, moduleNameSubstring);
         if (pModule == 0) return 0;
         try
@@ -2297,7 +2328,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// runtime would not create the breakpoint there: then it has nowhere to bind.</summary>
     public int SetBreakpointAtLine(string fileHint, int line, BreakpointPolicy? policy = null)
     {
-        RefuseIfOver(nameof(SetBreakpointAtLine));
+        RefuseUnlessStopped(nameof(SetBreakpointAtLine));
         bool builtFromFile = false;
         foreach (string moduleName in EnumerateModules())
         {
@@ -2377,10 +2408,13 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                 RuntimeNavigation.Release(owned);
                 continue;
             }
-            _breakpoints.Add(new BreakpointEntry(
-                new LineBreakpointInfo(id, moduleName, fileHint, line, boundLine),
-                owned, function, breakpoint, policy));
-            _pending.RemoveAt(i);
+            lock (_listsGate)
+            {
+                _breakpoints.Add(new BreakpointEntry(
+                    new LineBreakpointInfo(id, moduleName, fileHint, line, boundLine),
+                    owned, function, breakpoint, policy));
+                _pending.RemoveAt(i);
+            }
         }
     }
 
@@ -2388,12 +2422,15 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// <see cref="LineBreakpointInfo"/> or <see cref="FunctionBreakpointInfo"/> for one that is set, a
     /// <see cref="PendingLineBreakpointInfo"/> for one that has not bound. The MCP list /
     /// remove-by-natural-key flows pattern-match on the concrete subtype to recover file/line or
-    /// type/method.</summary>
+    /// type/method. Valid while the debuggee runs too.</summary>
     public IReadOnlyList<BreakpointInfo> ListBreakpoints()
-        => _breakpoints.Select(e => e.Info)
-            .Concat(_pending.Select(p => (BreakpointInfo)new PendingLineBreakpointInfo(p.Id, p.FileHint, p.Line)))
-            .OrderBy(b => b.Id)
-            .ToArray();
+    {
+        lock (_listsGate)
+            return _breakpoints.Select(e => e.Info)
+                .Concat(_pending.Select(p => (BreakpointInfo)new PendingLineBreakpointInfo(p.Id, p.FileHint, p.Line)))
+                .OrderBy(b => b.Id)
+                .ToArray();
+    }
 
     /// <summary>Deactivate (via <c>ICorDebugBreakpoint.Activate(FALSE)</c>) and release the
     /// breakpoint with <paramref name="id"/>, or forget it while it is pending (its module not yet loaded, so
@@ -2403,7 +2440,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// <see cref="AnomalyKind.UnexpectedHResult"/>, and the breakpoint is removed all the same.</summary>
     public bool RemoveBreakpoint(int id)
     {
-        RefuseIfOver(nameof(RemoveBreakpoint));
+        RefuseUnlessStopped(nameof(RemoveBreakpoint));
         return DeactivateAndForget(id);
     }
 
@@ -2449,8 +2486,9 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// surfaced for breakpoint introspection.</summary>
     public int GetBreakpointHits(int id)
     {
-        for (int i = 0; i < _breakpoints.Count; i++)
-            if (_breakpoints[i].Info.Id == id) return _breakpoints[i].HitCount;
+        lock (_listsGate)
+            for (int i = 0; i < _breakpoints.Count; i++)
+                if (_breakpoints[i].Info.Id == id) return _breakpoints[i].HitCount;
         return 0;
     }
 
@@ -2465,7 +2503,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// has been terminated, so deactivation is moot).</summary>
     public int ClearBreakpoints()
     {
-        RefuseIfOver(nameof(ClearBreakpoints));
+        RefuseUnlessStopped(nameof(ClearBreakpoints));
         return DeactivateAndForgetAll();
     }
 
