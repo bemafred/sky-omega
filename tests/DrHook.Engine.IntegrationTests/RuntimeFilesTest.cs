@@ -51,7 +51,7 @@ public sealed class RuntimeFilesTest
             try
             {
                 Thread.Sleep(1500); // main runs, and its loop beats
-                string attach = await tools.Attach(attached.Id, source, marker, "stops at the beat");
+                string attach = await tools.Attach(attached.Id, "stops at the beat", source, marker);
                 StringAssert.Contains(attach, "\"stoppedReason\": \"breakpoint\"", $"attach: {attach}");
                 await tools.Detach("runs on");
                 Assert.IsFalse(attached.HasExited, "It runs on after the detach.");

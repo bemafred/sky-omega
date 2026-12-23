@@ -68,15 +68,26 @@ internal static unsafe class Frames
     /// 0 if it has none. A thread whose newest frame is native has no active frame: on Windows a thread waiting in the
     /// runtime (<c>Thread.Sleep</c>) or in a P/Invoke gave none (probe 138, step 1). Its managed frames are in the chains
     /// below the native one.</summary>
-    public static nint NewestFrame(nint pThread)
+    public static nint NewestFrame(nint pThread) => FrameAt(pThread, 0);
+
+    /// <summary>The frame that <see cref="WalkManagedFrames"/> gives at <paramref name="index"/>, OWNED by the caller; 0 if the
+    /// thread has no such frame.</summary>
+    public static nint FrameAt(nint pThread, int index)
     {
+        if (pThread == 0 || index < 0) return 0;
         nint chain = OutPtr(pThread, ThreadGetActiveChain);
-        for (int chains = 0; chain != 0 && chains < 64; chains++)
+        for (int chains = 0, at = 0; chain != 0 && chains < 64; chains++)
         {
             nint frame = OutPtr(chain, ChainGetActiveFrame);
-            nint older = frame != 0 ? 0 : OutPtr(chain, ChainGetCaller);
+            for (; frame != 0; at++)
+            {
+                if (at == index) { RuntimeNavigation.Release(chain); return frame; }
+                nint caller = OutPtr(frame, FrameGetCaller);
+                RuntimeNavigation.Release(frame);
+                frame = caller;
+            }
+            nint older = OutPtr(chain, ChainGetCaller);
             RuntimeNavigation.Release(chain);
-            if (frame != 0) return frame;
             chain = older;
         }
         if (chain != 0) RuntimeNavigation.Release(chain);

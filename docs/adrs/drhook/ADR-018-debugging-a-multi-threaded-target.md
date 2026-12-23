@@ -1,6 +1,9 @@
 # ADR-018: Debugging a Multi-Threaded Target — What a Stop Shows of Each Thread, Choosing One, and What a Step Does to the Others
 
-**Status:** Proposed — 2026-12-15. The questions, not their answers: each needs analysis before anything is decided.
+**Status:** Accepted — 2026-12-23
+
+What a stop shows of its threads, and choosing one (questions 1, 2, 5 and 6), are decided below; Martin approved the design on 2026-12-23. What a step does to the
+other threads, the hits that wait behind a stop, and async (questions 3, 4 and 7) are still questions.
 
 ## The question
 
@@ -72,6 +75,30 @@ macOS is DrHook's reference for ICorDebug behaviour.
 6. **A Pause that takes long.** If thread debugging starts from a Pause, does it hold where a Pause takes seconds?
 7. **Async.** A logical stack across continuations on several threads. Out of scope here unless the analysis says
    otherwise.
+
+## Decisions (2026-12-23)
+
+They were called for by a hang: a deadlock could not be diagnosed from its start to its end
+([finding 148](../../../poc/drhook-engine/findings/148-who-holds-the-lock.md)). The snapshot showed where two threads waited, an attach needed a breakpoint that a hung
+program never reaches, and a pause named no thread. Probe 148 did the first of the analysis below: at a pause, every thread and its stack can be read.
+
+1. **`drhook_threads` shows every thread, on request, at any stop** (question 1). Each with the operating system's id, its managed id, its name, and its stack with lines, as far as it is
+   given. The stop's own thread, if there is one, is marked. Threads with no managed frame are counted and not listed. No other reply grows: a stop still tells its own thread only.
+2. **It tells what a thread waits for, and who holds it,** for a monitor and for a `System.Threading.Lock`:
+   - On .NET 10 the debugger answers for a monitor. On .NET 11 it answers with nothing and no error, which is never told as "waits for nothing": the holder is then read from the lock the
+     waiting frame has in hand.
+   - The awaited object is named by the variable that holds it, when one does. Where several could be meant, all are given, and the reply says that it is not certain.
+   - A holder that cannot be read is told as not known.
+   - Threads that wait for each other in a circle are told as a deadlock.
+3. **A thread and a frame are chosen in each call** (question 2). `drhook_locals` and `drhook_expand` take `thread` and `frame`; without them they read the stop's thread and its newest frame, as
+   today. Nothing stays chosen between two calls, so no reply depends on an earlier one. At a Pause stop there is no thread to fall back on, and `thread` is required.
+   This is ADR-010's frame selection too, without a tool of its own: `drhook_threads` gives the frames.
+4. **`drhook_attach` without a breakpoint halts the program at once.** `sourceFile` and `line` are given together or not at all.
+5. **Two views, not one** (question 5). `drhook_snapshot` is for a program that runs, `drhook_threads` for one that is halted
+   ([finding 143](../../../poc/drhook-engine/findings/143-snapshot-of-a-held-runtime.md)'s rule).
+6. **A Pause that takes long** (question 6) changes nothing here: the threads are read once it has come.
+
+Steps, conditions and evaluations stay on the stop's own thread.
 
 ## Analysis before any decision
 

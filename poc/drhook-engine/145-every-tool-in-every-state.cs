@@ -44,13 +44,13 @@ string workers = Path.Combine(tests, "DrHook.Engine.IntegrationTests/bin/Debug/n
 (string Name, Func<DrHookTools, int, Task<string>> Call)[] tools =
 [
     ("launch", (t, _) => t.Launch(dotnetHost, ["exec", snapshotDll], snapshotSource, beat, "h")),
-    ("attach", (t, pid) => t.Attach(pid == 0 ? Environment.ProcessId : pid, snapshotSource, beat, "h")),
+    ("attach", (t, pid) => t.Attach(pid == 0 ? Environment.ProcessId : pid, "h", snapshotSource, beat)),
     ("step_over", (t, _) => t.StepOver("h")), ("step_into", (t, _) => t.StepInto("h")), ("step_out", (t, _) => t.StepOut("h")),
     ("continue", (t, _) => t.Continue("h")), ("continue_nowait", (t, _) => t.Continue("h", false)), ("pause", (t, _) => t.Pause("h")),
     ("break_source", (t, _) => t.BreakSource(snapshotSource, beat)), ("break_function", (t, _) => t.BreakFunction("Compute")),
     ("break_exception", (t, _) => t.BreakException("System.InvalidOperationException")), ("break_remove", (t, _) => t.BreakRemove(1)),
     ("break_list", (t, _) => t.BreakList()), ("break_clear", (t, _) => t.BreakClear()),
-    ("locals", (t, _) => t.Locals("h")), ("expand", (t, _) => t.Expand("n", "h")),
+    ("locals", (t, _) => t.Locals("h")), ("threads", (t, _) => t.Threads("h")), ("expand", (t, _) => t.Expand("n", "h")),
     ("snapshot_image", async (t, _) => Text(await t.SnapshotImage("h"))),
     ("capture_visual", async (t, _) => Text(await t.CaptureVisual("h"))),
     ("snapshot", (t, pid) => t.Snapshot(pid == 0 ? Environment.ProcessId : pid, "h", 300)), ("processes", (t, _) => t.Processes(CancellationToken.None)),

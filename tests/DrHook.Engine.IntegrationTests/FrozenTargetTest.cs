@@ -87,7 +87,7 @@ public sealed class FrozenTargetTest
         try
         {
             Thread.Sleep(1500); // main runs, and its loop beats
-            string attach = await tools.Attach(target.Id, source, marker, "stops at the beat");
+            string attach = await tools.Attach(target.Id, "stops at the beat", source, marker);
             StringAssert.Contains(attach, "\"stoppedReason\": \"breakpoint\"", $"attach: {attach}");
             if (OperatingSystem.IsWindows()) Assert.AreEqual(0, NtSuspendProcess(target.Handle), "The target is frozen.");
             else using (Process freeze = Process.Start("kill", $"-STOP {target.Id}")) freeze.WaitForExit();

@@ -1,7 +1,7 @@
 # Finding 148 — a deadlock from start to finish: DrHook shows where the threads wait and not for what; the debugger can still find out, on .NET 11 only the long way round
 
 **Status:** measured 2026-12-23 on omega (macOS 27.0.1 arm64), omega-ubuntu (Ubuntu 26.04.1 arm64) and omega-windows (Windows 11 arm64), on .NET 10.0.16 and 11.0.1, one run of each, the same
-answers on all three. x64 is not measured. Nothing of it is built yet.
+answers on all three. Built the same day as [ADR-018](../../../docs/adrs/drhook/ADR-018-debugging-a-multi-threaded-target.md)'s `drhook_threads`.
 
 ## Why
 
@@ -31,8 +31,18 @@ which two threads each hold one lock and wait for the other's.
 - **On .NET 11 a monitor waits in `Lock.TryEnterSlow` too,** so one way serves both kinds there.
 - **What a thread has in hand can hold more than one object that another thread has locked.** Then the awaited one is among them, and which it is is not certain by this alone.
 
+## What was built on it
+
+`drhook_attach` without a breakpoint, then `drhook_threads`: the same deadlock is told in half a second on omega, with the threads' names, the line, the variable that holds the awaited lock, and
+who holds it. `HangTest` covers both kinds of lock, and passes on x64 as well (zbook, .NET 10.0.16 and 11.0.1).
+
+- **The holder of a `Lock` is in its field `_owningThreadId`.** On .NET 10 that is the operating system's id, unsigned, 64 bits wide on macOS; on .NET 11 the managed id, signed. The
+  field's type tells which.
+- **On .NET 11 a monitor's holder is read the same way,** from the `Lock` that the runtime keeps for it. Which object it belongs to is not told, so the variable is the one whose object the holder
+  has locked: `certain: false`.
+- **The C# compiler gives a `lock` on a `System.Threading.Lock` no line of its own.** Its code belongs to the statement before it in the PDB, and the stack shows that line. A `lock` on an
+  object has one.
+
 ## Not known
 
-- Who holds a `System.Threading.Lock`: its owner is in a field of the object, which the probe did not read.
-- Whether the frame's `this` can be read on x64, where other optimized code runs.
-- Semaphores, events and tasks have no owner that the runtime keeps.
+- Semaphores, events and tasks have no owner that the runtime keeps. Such a thread is shown without `waitsFor`, and its stack says where it waits.

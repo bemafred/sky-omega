@@ -39,7 +39,7 @@ integration tests, whose count is CI's (see [Tests](#tests)).
 | **Mercury tool libraries** | **1,139** | `Mercury.Sparql.Tool` 579, `Mercury.Turtle.Tool` 560 |
 | **Mercury CLIs** | **1,044** | `mercury` 640, `mercury-sparql` 210, `mercury-turtle` 194 |
 | **DrHook.Engine** | **12,360** | Runtime observation: ICorDebug through per-RID `libdbgshim`, EventPipe, BCL + P/Invoke + source-generated COM |
-| **DrHook.Mcp** | **1,447** | MCP server, 25 tools; the supervisor of the debugger workers |
+| **DrHook.Mcp** | **1,447** | MCP server, 26 tools; the supervisor of the debugger workers |
 | **DrHook.Worker** | **1,919** | `drhook-worker`, the debugger in a process of its own, one per session |
 | **DrHook.Wire** | **113** | NDJSON protocol for the debug-state transport |
 | **DrHook.Viz** | **851** | BCL-only client library for debug-state views |

@@ -84,7 +84,7 @@ for (int n = 1; n <= sessions; n++)
         attached.Add(target.Id.ToString());
         await Task.Delay(400);
         if (end == "snapshot" && (JsonNode.Parse(await tools.Snapshot(target.Id, "runs", 200, CancellationToken.None))!["message"] is { } trouble)) odd.Add($"{n} snapshot: {trouble}");
-        said = await tools.Attach(target.Id, source, beat, "stops");
+        said = await tools.Attach(target.Id, "stops", source, beat);
         if (!said.Contains("\"stoppedReason\": \"breakpoint\"")) odd.Add($"{n} {end} attach: {said.ReplaceLineEndings(" ")}");
         else said = end == "detach" ? await tools.Detach("runs on") : await tools.Stop("runs on");
         await Task.Delay(100);

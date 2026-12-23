@@ -416,8 +416,12 @@ public sealed class EngineSteppingSession : IDisposable
 
     // ─── Session lifecycle ────────────────────────────────────────────────────────────────────
 
-    public Task<string> AttachAsync(int pid, string sourceFile, int line, string hypothesis, CancellationToken ct)
+    /// <summary>drhook_attach. Without <paramref name="sourceFile"/> and <paramref name="line"/> the target is halted at once, where each of its
+    /// threads is (ADR-018): a program that hangs reaches no breakpoint (finding 148).</summary>
+    public Task<string> AttachAsync(int pid, string? sourceFile, int? line, string hypothesis, CancellationToken ct)
     {
+        if (string.IsNullOrWhiteSpace(sourceFile) != line is null)
+            return Task.FromResult(Error("sourceFile and line belong together: give both, to run to a breakpoint, or neither, to halt the program at once."));
         if (IsActive) return Task.FromResult(Error("A stepping session is already active. Use drhook_stop first."));
         ResetOutputBuffers(); // new session — drains reflect only this session
 
@@ -452,15 +456,17 @@ public sealed class EngineSteppingSession : IDisposable
             {
                 CleanupSession();
                 return Task.FromResult(Error(
-                    $"The attached process did not reach a synchronized stop within 10s, so the breakpoint at {sourceFile}:{line} could not be armed safely. The target may be running without yielding a debugger stop."));
+                    $"The attached process did not reach a synchronized stop within 10s, so {(line is null ? "it could not be halted" : $"the breakpoint at {sourceFile}:{line} could not be armed safely")}. The target may be running without yielding a debugger stop."));
             }
             if (setup.EndsSession)
                 return Task.FromResult(RenderSessionEnd("attach", setup,
-                    end => $"{end} during attach setup, before the breakpoint at {sourceFile}:{line} could be armed. Drain drhook_drain_log / drhook_drain_console for any output; start the next session with drhook_launch or drhook_attach.",
+                    end => $"{end} during attach setup{(line is null ? "" : $", before the breakpoint at {sourceFile}:{line} could be armed")}. Drain drhook_drain_log / drhook_drain_console for any output; start the next session with drhook_launch or drhook_attach.",
                     hypothesis));
 
+            if (sourceFile is null || line is not { } at) return Task.FromResult(HaltTheAttached(pid, hypothesis));
+
             // Set the initial breakpoint and run to it.
-            int id = TrackSourceBreakpoint(sourceFile, line);
+            int id = TrackSourceBreakpoint(sourceFile, at);
             if (id == 0) return Task.FromResult(Error($"Could not set breakpoint at {sourceFile}:{line}."));
 
             // The next stop is the attach's: the breakpoint, or one of the target's own before it, such as its Debugger.Break().
@@ -506,6 +512,94 @@ public sealed class EngineSteppingSession : IDisposable
             return Task.FromResult(Error($"Failed to launch stepping session: {ex.Message}"));
         }
     }
+
+    // An attach with no breakpoint. The hold at the attach comes before mscordbi has told of the target's threads and modules, so the target is let go and
+    // halted again at once, and they are known.
+    private string HaltTheAttached(int pid, string hypothesis)
+    {
+        _lastStop = null;
+        _session!.Resume();
+        _session.Pause();
+        StopInfo? halted = _session.WaitForStop(TimeSpan.FromSeconds(30));
+        if (halted is null)
+        {
+            _watching = true;
+            return Error($"Attached to process {pid}, and it did not halt within 30 s. It runs on, watched: drhook_pause asks again, drhook_detach lets it go.{SayIfWaitingOnDebugger()}");
+        }
+        if (halted.EndsSession)
+            return RenderSessionEnd("attach", halted, end => $"{end} while it was being halted. Start the next session with drhook_launch or drhook_attach.", hypothesis);
+        PublishTransportSnapshot(halted);
+        return Render(new JsonObject
+        {
+            ["status"] = "attached",
+            ["lockedRuntime"] = DebugSession.ProcessRuntimeMajor is { } major ? $".NET {major}" : "unspecified",
+            ["pid"] = pid,
+            ["assemblyVersion"] = _targetVersion,
+            ["breakpoint"] = null,
+            ["hypothesis"] = hypothesis,
+            ["stoppedReason"] = MapStopReason(halted),
+            ["currentState"] = BuildCurrentState(),
+            ["metrics"] = MeasureTarget(),
+            ["monitor"] = DescribeMonitor(),
+            ["prompt"] = "Attached, and every thread is halted where it was. drhook_threads shows each one, its stack, and the lock it waits for with its holder; " +
+                         $"drhook_locals reads the variables of the thread and frame you name. drhook_continue lets the program run on. Compare with hypothesis: \"{hypothesis}\"",
+        });
+    }
+
+    /// <summary>drhook_threads (ADR-018): every thread at this stop, its stack, and the lock it waits for with the thread that holds it.</summary>
+    public Task<string> ThreadsAsync(string? hypothesis, CancellationToken ct)
+    {
+        if (_session is null) return Task.FromResult(Error("No active stepping session."));
+        if (_watching) return Task.FromResult(Error("The target is running: its threads are read at a stop. drhook_pause halts it where it is; drhook_snapshot shows the threads of a program that runs."));
+        EmitHypothesis(hypothesis, HypothesisLens.Inspection);
+        try
+        {
+            ThreadsAtStop all = _session.GetThreads();
+            int? own = _session.StoppedThreadId;
+            Dictionary<int, StoppedThread> byId = all.Threads.ToDictionary(t => t.Id);
+            string Named(int id) => byId.TryGetValue(id, out StoppedThread? t) && t.Name is { } name ? $"{id} \"{name}\"" : $"{id}";
+            JsonArray threads = new();
+            foreach (StoppedThread t in all.Threads)
+            {
+                JsonObject thread = new() { ["thread"] = t.Id, ["managedId"] = t.ManagedId, ["name"] = t.Name };
+                if (t.Id == own) thread["stoppedHere"] = true;
+                if (t.Awaits is { } awaited)
+                {
+                    JsonObject waits = new() { ["kind"] = awaited.Kind };
+                    if (awaited.Type is { } type) waits["type"] = type;
+                    if (awaited.Variables.Count > 0)
+                    {
+                        waits["variables"] = new JsonArray(awaited.Variables.Select(v => (JsonNode)JsonValue.Create(v)!).ToArray());
+                        waits["frame"] = awaited.Frame;
+                        waits["certain"] = awaited.Certain;
+                    }
+                    if (awaited.HeldBy is { } holder) waits["heldBy"] = new JsonObject { ["thread"] = holder, ["name"] = byId.TryGetValue(holder, out StoppedThread? h) ? h.Name : null };
+                    else if (awaited.Kind != "pulse") waits["heldBy"] = "not known: it was let go just then, or the runtime did not tell";
+                    thread["waitsFor"] = waits;
+                }
+                thread["stack"] = new JsonArray(t.Frames.Take(MaxFramesShown).Select(f => (JsonNode)JsonValue.Create(f.Display)!).ToArray());
+                if (t.Frames.Count > MaxFramesShown) thread["framesOmitted"] = t.Frames.Count - MaxFramesShown;
+                threads.Add(thread);
+            }
+            JsonObject result = new() { ["threadCount"] = all.Threads.Count, ["threads"] = threads };
+            if (all.WithoutManagedCode > 0) result["withoutManagedCode"] = all.WithoutManagedCode;
+            if (all.Omitted > 0) result["threadsOmitted"] = all.Omitted;
+            string found = $"{all.Threads.Count} threads with managed code.";
+            if (all.Deadlocks.Count > 0)
+            {
+                result["deadlocks"] = new JsonArray(all.Deadlocks.Select(circle => (JsonNode)new JsonArray(circle.Select(id => (JsonNode)JsonValue.Create(id)!).ToArray())).ToArray());
+                found = string.Join(" ", all.Deadlocks.Select(circle => "DEADLOCK: " + string.Join(", ", circle.Select((id, i) => $"thread {Named(id)} waits for a lock that {Named(circle[(i + 1) % circle.Count])} holds")) + "."));
+            }
+            if (hypothesis is not null) result["hypothesis"] = hypothesis;
+            result["prompt"] = $"{found} drhook_locals with a thread and a frame, its index in that stack, reads the variables there." +
+                               (hypothesis is null ? "" : $" Compare with hypothesis: \"{hypothesis}\"");
+            return Task.FromResult(Render(result));
+        }
+        catch (Exception ex) { return Task.FromResult(Error($"The threads could not be read: {ex.Message}")); }
+    }
+
+    /// <summary>The most frames drhook_threads shows of one thread; the rest are counted.</summary>
+    private const int MaxFramesShown = 32;
 
     public Task<string> LaunchAsync(
         string program, string[] args, string? cwd,
@@ -975,7 +1069,7 @@ public sealed class EngineSteppingSession : IDisposable
             // A Pause halts every thread, and no thread stopped the process: its stop has no location, stack or locals,
             // and nothing to step. A stop that came before the Pause is that stop, with its thread.
             result["prompt"] = stop.Reason == StopReason.Pause
-                ? "Execution halted: every thread stopped where it was, and no one thread stopped it, so this stop has no location, stack or locals, and cannot be stepped. drhook_continue resumes; to stop on a thread, set a breakpoint and continue to it; drhook_snapshot shows each thread's stack while the target runs."
+                ? "Execution halted: every thread stopped where it was, and no one thread stopped it, so this stop has no location, stack or locals, and cannot be stepped. drhook_continue resumes; drhook_threads shows each thread, its stack and what it waits for; to stop on a thread, set a breakpoint and continue to it."
                 : $"A {MapStopReason(stop)} stop came before the pause. Inspect it with drhook_locals or step from it.";
             return Task.FromResult(Render(result));
         }
@@ -1367,15 +1461,15 @@ public sealed class EngineSteppingSession : IDisposable
 
     // ─── Variables ────────────────────────────────────────────────────────────────────────────
 
-    public Task<string> InspectVariablesAsync(int depth, string? hypothesis, CancellationToken ct)
+    public Task<string> InspectVariablesAsync(int depth, string? hypothesis, CancellationToken ct, int? thread = null, int frame = 0)
     {
         if (_session is null) return Task.FromResult(Error("No active stepping session."));
-        if (NothingToRead() is { } why) return Task.FromResult(Error(why));
+        if (NothingToRead(thread, frame) is { } why) return Task.FromResult(Error(why));
         EmitHypothesis(hypothesis, HypothesisLens.Inspection);
         try
         {
-            IReadOnlyList<LocalValue> locals = _session.GetLocals(depth);
-            IReadOnlyList<ArgumentValue> args = _session.GetArguments(depth);
+            IReadOnlyList<LocalValue> locals = _session.GetLocals(depth, thread, frame);
+            IReadOnlyList<ArgumentValue> args = _session.GetArguments(depth, thread, frame);
 
             JsonArray vars = new();
             foreach (LocalValue l in locals)
@@ -1395,10 +1489,15 @@ public sealed class EngineSteppingSession : IDisposable
             // Whose variables these are. At a held evaluation's halt they are those of the thread it holds, in the code it called
             // (ADR-020 D4).
             string inspected = $"Step {_stepCount} variables inspected.";
-            if (_session.GetStackFrames() is { Count: > 0 } frames)
+            if (thread is not null || frame != 0)
             {
-                result["frame"] = frames[0];
-                if (_session.HeldEvaluation is { } held) inspected += $" The evaluation of {held.Expression} is held, and these are the variables of {frames[0]}.";
+                result["thread"] = thread ?? _session.StoppedThreadId;
+                result["frameIndex"] = frame;
+            }
+            if (_session.GetStackFrames(thread) is { Count: > 0 } frames)
+            {
+                result["frame"] = frames[frame];
+                if (_session.HeldEvaluation is { } held) inspected += $" The evaluation of {held.Expression} is held, and these are the variables of {frames[frame]}.";
             }
             if (_heldStop is { } untold)
                 inspected += $" The target has stopped ({MapStopReason(untold)}) since the last reply, while it ran with no request waiting, and these are the variables there. The next continue, step or pause tells that stop, and does nothing else.";
@@ -1415,10 +1514,10 @@ public sealed class EngineSteppingSession : IDisposable
     /// shows; "argN" still resolves for frames whose metadata didn't resolve); <paramref name="path"/>
     /// is the child node names to walk into first (field names or "[i]"). Bounded per call — the
     /// navigable substitute for deep inspection.</summary>
-    public Task<string> ExpandAsync(string target, IReadOnlyList<string> path, string? hypothesis, CancellationToken ct)
+    public Task<string> ExpandAsync(string target, IReadOnlyList<string> path, string? hypothesis, CancellationToken ct, int? thread = null, int frame = 0)
     {
         if (_session is null) return Task.FromResult(Error("No active stepping session."));
-        if (NothingToRead() is { } why) return Task.FromResult(Error(why));
+        if (NothingToRead(thread, frame) is { } why) return Task.FromResult(Error(why));
         EmitHypothesis(hypothesis, HypothesisLens.Inspection);
         try
         {
@@ -1426,7 +1525,7 @@ public sealed class EngineSteppingSession : IDisposable
             // as drhook_locals now shows), then by the positional argN fallback (frames with no
             // resolvable metadata), else treat it as a local. Keeps drhook_expand consistent with the
             // displayed names: expanding by the shown name routes to the right argument index.
-            IReadOnlyList<ArgumentValue> args = _session.GetArguments();
+            IReadOnlyList<ArgumentValue> args = _session.GetArguments(0, thread, frame);
             int argIndex = -1;
             for (int i = 0; i < args.Count; i++)
                 if (string.Equals(args[i].Name, target, StringComparison.Ordinal)) { argIndex = i; break; }
@@ -1435,8 +1534,8 @@ public sealed class EngineSteppingSession : IDisposable
                 argIndex = parsed;
 
             IReadOnlyList<FieldValue> children = argIndex >= 0
-                ? _session.ExpandArgument(argIndex, path)
-                : _session.ExpandLocal(target, path);
+                ? _session.ExpandArgument(argIndex, path, thread, frame)
+                : _session.ExpandLocal(target, path, thread, frame);
 
             JsonObject result = new()
             {
@@ -1448,7 +1547,7 @@ public sealed class EngineSteppingSession : IDisposable
             if (hypothesis is not null) result["hypothesis"] = hypothesis;
             if (children.Count == 0)
             {
-                (string said, bool found) = WhyNoChildren(target, path, args, level => argIndex >= 0 ? _session.ExpandArgument(argIndex, level) : _session.ExpandLocal(target, level));
+                (string said, bool found) = WhyNoChildren(target, path, args, _session.GetLocals(0, thread, frame), level => argIndex >= 0 ? _session.ExpandArgument(argIndex, level, thread, frame) : _session.ExpandLocal(target, level, thread, frame));
                 if (!found) return Task.FromResult(Error(said));
                 result["prompt"] = said;
             }
@@ -1461,20 +1560,26 @@ public sealed class EngineSteppingSession : IDisposable
 
     /// <summary>Why there are no variables to read now, or null: the target runs, or it is at a stop that names no thread. A
     /// held evaluation's halt has its thread.</summary>
-    private string? NothingToRead()
+    private string? NothingToRead(int? thread, int frame)
     {
         if (_watching)
             return "The target is running: variables are read at a stop. drhook_continue waits for its next stop; to stop on a thread, set a breakpoint first.";
-        if (_lastStop is { Reason: StopReason.Pause } && _session!.HeldEvaluation is null)
-            return "A Pause stop names no thread, so there are no variables to read: every thread is halted, and none stopped the process. To stop on a thread, set a breakpoint and continue to it; drhook_snapshot shows each thread's stack while the target runs.";
+        if (thread is null && _lastStop is { Reason: StopReason.Pause } && _session!.HeldEvaluation is null)
+            return "A Pause stop names no thread, so say whose variables to read: drhook_threads shows every thread and its stack, and thread and frame choose among them.";
+        if (thread is null && frame == 0) return null;
+        // Asked of a thread or a frame that is not there, the engine gives no variables: that is told as what it is.
+        IReadOnlyList<string> frames;
+        try { frames = _session!.GetStackFrames(thread); }
+        catch (ArgumentException ex) { return $"{ex.Message} drhook_threads shows those there are."; }
+        if (frame < 0 || frame >= frames.Count)
+            return $"There is no frame {frame}: the thread's stack has {frames.Count} frames, from 0, the newest, to {frames.Count - 1}. drhook_threads shows them.";
         return null;
     }
 
     /// <summary>What an expansion with no children found, and whether what it was asked for is there at all: the names are walked one by
     /// one, so that a wrong one is told with those there are.</summary>
-    private (string Said, bool Found) WhyNoChildren(string target, IReadOnlyList<string> path, IReadOnlyList<ArgumentValue> arguments, Func<IReadOnlyList<string>, IReadOnlyList<FieldValue>> expand)
+    private (string Said, bool Found) WhyNoChildren(string target, IReadOnlyList<string> path, IReadOnlyList<ArgumentValue> arguments, IReadOnlyList<LocalValue> locals, Func<IReadOnlyList<string>, IReadOnlyList<FieldValue>> expand)
     {
-        IReadOnlyList<LocalValue> locals = _session!.GetLocals();
         bool isLocal = locals.Any(l => l.Name == target);
         if (!isLocal && !arguments.Any(a => a.Name == target))
             return ($"There is no variable '{target}' at this stop. There are: {string.Join(", ", locals.Select(l => l.Name).Concat(arguments.Select(a => a.Name)))}.", false);

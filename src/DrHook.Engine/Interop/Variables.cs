@@ -35,19 +35,19 @@ internal static unsafe class Variables
         return qi(pUnk, &iid, &result) < 0 ? 0 : result;
     }
 
-    /// <summary>Read up to <paramref name="maxArgs"/> arguments of the stopped thread's active frame.
+    /// <summary>Read up to <paramref name="maxArgs"/> arguments of the stopped thread's frame at <paramref name="frameIndex"/>, by default its active one.
     /// <paramref name="argNames"/> is the ordered source name per argument index (index 0 is
     /// <c>this</c> for an instance method) from <see cref="MethodMetadata.ArgumentNames"/>; an index
     /// past its end or with an empty name falls back to a positional <c>argN</c> so the value is never
     /// nameless. A declared parameter that cannot be read here is given without a value
     /// (<see cref="ArgumentValue.IsAvailable"/>). When <paramref name="depth"/> &gt; 0, object-typed args have their
     /// <see cref="ArgumentValue.Fields"/> populated by walking instance fields (finding 48 / probe 39).</summary>
-    public static List<ArgumentValue> ReadActiveFrameArguments(nint pThread, IReadOnlyList<string> argNames, int maxArgs, int depth = 0)
+    public static List<ArgumentValue> ReadActiveFrameArguments(nint pThread, IReadOnlyList<string> argNames, int maxArgs, int depth = 0, int frameIndex = 0)
     {
         List<ArgumentValue> args = new();
         if (pThread == 0) return args;
 
-        nint frame = Frames.NewestFrame(pThread);
+        nint frame = Frames.FrameAt(pThread, frameIndex);
         if (frame == 0) return args;
         try
         {
@@ -84,18 +84,18 @@ internal static unsafe class Variables
         return args;
     }
 
-    /// <summary>Read the named locals of the stopped thread's active frame. <paramref name="names"/>
+    /// <summary>Read the named locals of the stopped thread's frame at <paramref name="frameIndex"/>, by default its active one. <paramref name="names"/>
     /// (slot → name, from the PDB) drives which slots are read; each is fetched via
     /// <c>ICorDebugILFrame.GetLocalVariable</c>@14 and its value decoded like an argument. A local
     /// not available at the current IL offset surfaces with a null raw value. When
     /// <paramref name="depth"/> &gt; 0, object-typed locals have their <see cref="LocalValue.Fields"/>
     /// populated by walking instance fields (finding 48 / probe 39).</summary>
-    public static List<LocalValue> ReadActiveFrameLocals(nint pThread, IReadOnlyList<LocalName> names, int depth = 0)
+    public static List<LocalValue> ReadActiveFrameLocals(nint pThread, IReadOnlyList<LocalName> names, int depth = 0, int frameIndex = 0)
     {
         List<LocalValue> locals = new();
         if (pThread == 0 || names.Count == 0) return locals;
 
-        nint frame = Frames.NewestFrame(pThread);
+        nint frame = Frames.FrameAt(pThread, frameIndex);
         if (frame == 0) return locals;
         try
         {
@@ -163,10 +163,10 @@ internal static unsafe class Variables
 
     /// <summary>The active frame's local at <paramref name="slot"/> as an OWNED value pointer the
     /// caller releases — for passing as a func-eval argument (e.g. <c>this</c>). 0 if unavailable.</summary>
-    public static nint GetActiveFrameLocalValue(nint pThread, int slot)
+    public static nint GetActiveFrameLocalValue(nint pThread, int slot, int frameIndex = 0)
     {
         if (pThread == 0) return 0;
-        nint frame = Frames.NewestFrame(pThread);
+        nint frame = Frames.FrameAt(pThread, frameIndex);
         if (frame == 0) return 0;
         try
         {
@@ -185,10 +185,10 @@ internal static unsafe class Variables
 
     /// <summary>The active frame's argument at <paramref name="index"/> as an OWNED value pointer the
     /// caller releases (arg 0 is <c>this</c> for an instance method). 0 if unavailable.</summary>
-    public static nint GetActiveFrameArgumentValue(nint pThread, int index)
+    public static nint GetActiveFrameArgumentValue(nint pThread, int index, int frameIndex = 0)
     {
         if (pThread == 0) return 0;
-        nint frame = Frames.NewestFrame(pThread);
+        nint frame = Frames.FrameAt(pThread, frameIndex);
         if (frame == 0) return 0;
         try
         {
@@ -209,13 +209,13 @@ internal static unsafe class Variables
     /// <paramref name="path"/> (child node names — field names or "[i]" array indices) and return the
     /// leaf's immediate children, ONE level. Bounded by path length + one level; never the multi-level
     /// eager walk that faulted in coreclr's unwinder at scale (ADR-007). PRECONDITION: synchronized.</summary>
-    public static IReadOnlyList<FieldValue> ExpandLocalChildren(nint pThread, int slot, IReadOnlyList<string> path)
-        => ExpandFrom(GetActiveFrameLocalValue(pThread, slot), path);
+    public static IReadOnlyList<FieldValue> ExpandLocalChildren(nint pThread, int slot, IReadOnlyList<string> path, int frameIndex = 0)
+        => ExpandFrom(GetActiveFrameLocalValue(pThread, slot, frameIndex), path);
 
     /// <summary>Lazy navigation from argument <paramref name="argIndex"/> (0 = <c>this</c>); see
     /// <see cref="ExpandLocalChildren"/>.</summary>
-    public static IReadOnlyList<FieldValue> ExpandArgumentChildren(nint pThread, int argIndex, IReadOnlyList<string> path)
-        => ExpandFrom(GetActiveFrameArgumentValue(pThread, argIndex), path);
+    public static IReadOnlyList<FieldValue> ExpandArgumentChildren(nint pThread, int argIndex, IReadOnlyList<string> path, int frameIndex = 0)
+        => ExpandFrom(GetActiveFrameArgumentValue(pThread, argIndex, frameIndex), path);
 
     // Walk an OWNED root value down a path of child names — releasing each parent as we descend — then
     // read the leaf's immediate children. One node + one level per step: the lazy substitute for the

@@ -8,7 +8,7 @@ using SkyOmega.DrHook.Engine.Diagnostics;
 
 namespace SkyOmega.DrHook.Mcp;
 
-// The 25 tools. The session's tools run in the session's debugger worker (ADR-016 6.7): each passes its arguments to
+// The 26 tools. The session's tools run in the session's debugger worker (ADR-016 6.7): each passes its arguments to
 // the supervisor, which relays them, and returns the worker's answer, which is the session's own result. The
 // observation tools and the drains run here.
 [McpServerToolType]
@@ -150,7 +150,8 @@ public sealed class DrHookTools
     [McpServerTool(Name = "drhook_attach"), Description(
         "Attach to an ALREADY-RUNNING .NET process by PID (Borrowed session — the target survives when the session ends; " +
         "on Windows the detach can, rarely, close one handle of a target that is opening handles at that moment, see drhook_detach). " +
-        "Sets an initial breakpoint and runs to it. The process halts at the breakpoint — use drhook_step_over to advance. " +
+        "With sourceFile and line it sets a breakpoint and runs to it. Without them it halts the program at once, where each of its threads is: " +
+        "for a program that hangs, which reaches no breakpoint; drhook_threads shows its threads then. The process halts at the breakpoint — use drhook_step_over to advance. " +
         "A target that waits for a debugger, as a test host under VSTEST_HOST_DEBUG=1, can stop first at a Debugger.Break() of " +
         "its own: stoppedReason is then debuggerBreak, and drhook_continue goes on to the breakpoint. " +
         "Prefer drhook_launch when you control process startup. Use drhook_processes to discover PIDs. " +
@@ -158,9 +159,9 @@ public sealed class DrHookTools
         ASessionRunsInAWorker)]
     public async Task<string> Attach(
         [Description("Target process ID to attach to")] int pid,
-        [Description("Source file path for the initial breakpoint")] string sourceFile,
-        [Description("Line number for the initial breakpoint")] int line,
-        [Description("What you expect to observe at this breakpoint")] string hypothesis,
+        [Description("What you expect to observe at this stop")] string hypothesis,
+        [Description("Source file path for a breakpoint to run to. Leave out, with line, to halt the program at once")] string? sourceFile = null,
+        [Description("Line number for that breakpoint")] int? line = null,
         CancellationToken ct = default)
     {
         return await Session("drhook_attach", new JsonObject
@@ -364,6 +365,19 @@ public sealed class DrHookTools
         return await Session("drhook_break_clear", new JsonObject { ["category"] = category }, ct);
     }
 
+    [McpServerTool(Name = "drhook_threads"), Description(
+        "Every thread at the current stop, at a Pause stop too: its id, its name, its stack with lines, and the lock it waits for with the thread that holds " +
+        "it. Threads that wait for each other in a circle are told as a deadlock. This is the tool for a program that hangs: drhook_attach without a " +
+        "breakpoint, then this. waitsFor names the variables that hold the awaited object; certain is false where the runtime told only who holds it, and any " +
+        "of them can be it. A thread without waitsFor was not found to wait for a lock: its stack says where it is. For a program that runs, use drhook_snapshot. " +
+        "To read a thread's variables, give its id and a frame, the index in its stack, to drhook_locals.")]
+    public async Task<string> Threads(
+        [Description("What you expect the threads to be doing (optional but valuable)")] string? hypothesis = null,
+        CancellationToken ct = default)
+    {
+        return await Session("drhook_threads", new JsonObject { ["hypothesis"] = hypothesis }, ct);
+    }
+
     [McpServerTool(Name = "drhook_locals"), Description(
         "Inspect local variables + arguments at the current stop — names, values, types, and the target's process " +
         "metrics (working set, private bytes, thread count, with deltas; and gc, its garbage collections since the " +
@@ -371,14 +385,16 @@ public sealed class DrHookTools
         "Returns ONE level: each object/array node carries a hasChildren flag instead of being " +
         "walked deep (deep recursion faulted in the runtime's unwinder at scale, ADR-007). To look " +
         "inside a node, call drhook_expand with its name — expansion is lazy and navigable. notAvailable marks a variable " +
-        "the runtime cannot read at this point, as in optimized code (a Release build, the framework): not a null. Top frame " +
-        "only (frame selection is ADR-010 Tier 2).")]
+        "the runtime cannot read at this point, as in optimized code (a Release build, the framework): not a null. By default " +
+        "the stop's own thread and its newest frame; thread and frame choose others, as drhook_threads shows them.")]
     public async Task<string> Locals(
         [Description("What you expect the variables to show (optional but valuable)")] string? hypothesis = null,
         [Description("1 = locals/args + one level of children (default); 0 = collapsed (just the variables, each with hasChildren). Deeper levels are reached via drhook_expand, not this parameter.")] int depth = 1,
+        [Description("Whose variables: a thread's id from drhook_threads. Default: the thread that stopped. Required at a Pause stop, which names none.")] int? thread = null,
+        [Description("Which frame of that thread: its index in the stack, 0 the newest.")] int frame = 0,
         CancellationToken ct = default)
     {
-        return await Session("drhook_locals", new JsonObject { ["hypothesis"] = hypothesis, ["depth"] = depth }, ct);
+        return await Session("drhook_locals", new JsonObject { ["hypothesis"] = hypothesis, ["depth"] = depth, ["thread"] = thread, ["frame"] = frame }, ct);
     }
 
     [McpServerTool(Name = "drhook_expand"), Description(
@@ -393,6 +409,8 @@ public sealed class DrHookTools
         [Description("Variable to expand by the name drhook_locals shows: a local name, 'this', or an argument's parameter name (e.g. 'box'); 'argN' still resolves for metadata-less frames.")] string target,
         [Description("REQUIRED: what you expect to find at this node — state it before you look (epistemic discipline).")] string hypothesis,
         [Description("Optional '/'-separated child path to walk before expanding, e.g. '_indexes/[0]/_root'. Empty expands the variable itself.")] string path = "",
+        [Description("Whose variable: a thread's id from drhook_threads. Default: the thread that stopped.")] int? thread = null,
+        [Description("Which frame of that thread: its index in the stack, 0 the newest.")] int frame = 0,
         CancellationToken ct = default)
     {
         string[] segments = path.Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
@@ -401,6 +419,7 @@ public sealed class DrHookTools
             ["target"] = target,
             ["path"] = new JsonArray(segments.Select(p => (JsonNode?)p).ToArray()),
             ["hypothesis"] = string.IsNullOrWhiteSpace(hypothesis) ? null : hypothesis,
+            ["thread"] = thread, ["frame"] = frame,
         }, ct);
     }
 

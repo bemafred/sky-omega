@@ -21,6 +21,6 @@ Intent and rationale: [ADR-004 — DrHook: Runtime Observation Substrate](../ADR
 | [ADR-015](ADR-015-run-until-anomaly.md)                          | Run-Until-Anomaly — Repeat-Until-Failure Driving with Freeze-on-Catch for Intermittent Runtime Bugs | Proposed |
 | [ADR-016](ADR-016-debugger-resilience-and-recovery.md)           | Debugger Resilience and Recovery — DrHook Stays Dependable When Its Target Is Not | Accepted · Step 6 decided 2026-11-20; Step 7 under way |
 | [ADR-017](ADR-017-debugging-a-process-tree.md)                   | Debugging a Process Tree — a Breakpoint in a Worker, from the Supervisor's Session | Accepted |
-| [ADR-018](ADR-018-debugging-a-multi-threaded-target.md)          | Debugging a Multi-Threaded Target — What a Stop Shows of Each Thread, Choosing One, and What a Step Does to the Others | Proposed |
+| [ADR-018](ADR-018-debugging-a-multi-threaded-target.md)          | Debugging a Multi-Threaded Target — What a Stop Shows of Each Thread, Choosing One, and What a Step Does to the Others | Accepted |
 | [ADR-019](ADR-019-a-monitor-beside-every-debug-session.md)       | A Monitor Beside Every Debug Session — a Standing EventPipe Session of GC Events, Summarized in Every Reply | Accepted |
 | [ADR-020](ADR-020-an-evaluation-the-target-does-not-return-from.md) | An Evaluation the Target Does Not Return From — Report Where It Is Held, Abort What Can Be, End the Session Cleanly | Completed |

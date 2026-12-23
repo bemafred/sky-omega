@@ -31,8 +31,10 @@ internal static class SessionTools
                     (int)a["line"]!, (string)a["hypothesis"]!, env, ending).GetAwaiter().GetResult());
             }
             case "drhook_attach":
-                return new(session.AttachAsync((int)a["pid"]!, (string)a["sourceFile"]!, (int)a["line"]!,
+                return new(session.AttachAsync((int)a["pid"]!, (string?)a["sourceFile"], (int?)a["line"],
                     (string)a["hypothesis"]!, ending).GetAwaiter().GetResult());
+            case "drhook_threads":
+                return new(session.ThreadsAsync((string?)a["hypothesis"], ending).GetAwaiter().GetResult());
             case "drhook_step_over":
                 return new(session.StepOverAsync((string?)a["hypothesis"], ending).GetAwaiter().GetResult());
             case "drhook_step_into":
@@ -59,11 +61,11 @@ internal static class SessionTools
             case "drhook_break_clear":
                 return new(session.ClearBreakpointsAsync((string?)a["category"], ending).GetAwaiter().GetResult());
             case "drhook_locals":
-                return new(session.InspectVariablesAsync((int)a["depth"]!, (string?)a["hypothesis"], ending).GetAwaiter().GetResult());
+                return new(session.InspectVariablesAsync((int)a["depth"]!, (string?)a["hypothesis"], ending, (int?)a["thread"], (int?)a["frame"] ?? 0).GetAwaiter().GetResult());
             case "drhook_expand":
             {
                 string[] path = a["path"]!.AsArray().Select(v => (string)v!).ToArray();
-                return new(session.ExpandAsync((string)a["target"]!, path, (string?)a["hypothesis"], ending).GetAwaiter().GetResult());
+                return new(session.ExpandAsync((string)a["target"]!, path, (string?)a["hypothesis"], ending, (int?)a["thread"], (int?)a["frame"] ?? 0).GetAwaiter().GetResult());
             }
             case "drhook_snapshot_image":
             {
