@@ -31,6 +31,7 @@ public sealed class PolicyThreadAndArrayTest
         using var session = new EngineSteppingSession(logs);
         string launch = await session.LaunchAsync(IntegrationTargetPaths.DotnetHost(), new[] { "exec", IntegrationTargetPaths.SnapshotTargetDll() }, cwd: null,
             source, before, hypothesis: "stops before the beats", env: null, CancellationToken.None);
+        StringAssert.Contains(launch, "\"stoppedReason\": \"breakpoint\"", $"launch: {launch}");
         int pid = JsonDocument.Parse(launch).RootElement.GetProperty("pid").GetInt32();
         try
         {
@@ -81,6 +82,7 @@ public sealed class PolicyThreadAndArrayTest
         using var session = new EngineSteppingSession(new CompositeEventSink());
         string launch = await session.LaunchAsync(IntegrationTargetPaths.DotnetHost(), new[] { "exec", IntegrationTargetPaths.SnapshotTargetDll(), "names-and-text" }, cwd: null,
             source, from, hypothesis: "stops with the arrays filled", env: null, CancellationToken.None);
+        StringAssert.Contains(launch, "\"stoppedReason\": \"breakpoint\"", $"launch: {launch}");
         int pid = JsonDocument.Parse(launch).RootElement.GetProperty("pid").GetInt32();
         try
         {

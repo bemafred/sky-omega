@@ -31,6 +31,7 @@ public sealed class AnswersTest
         try
         {
             string launch = await tools.Launch(IntegrationTargetPaths.DotnetHost(), new[] { "exec", IntegrationTargetPaths.SnapshotTargetDll() }, source, beat, "stops at the beat");
+            StringAssert.Contains(launch, "\"stoppedReason\": \"breakpoint\"", $"launch: {launch}");
             pid = JsonDocument.Parse(launch).RootElement.GetProperty("pid").GetInt32();
 
             // At a stop: whose variables, and what an expansion met.

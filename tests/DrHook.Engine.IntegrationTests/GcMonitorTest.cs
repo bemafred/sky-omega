@@ -131,6 +131,7 @@ public sealed class GcMonitorTest
         {
             string launch = await session.LaunchAsync(IntegrationTargetPaths.DotnetHost(), new[] { "exec", targetDll, "collect-beside-new-threads" }, cwd: null,
                 source, marker, hypothesis: "stops before any thread is started", env: null, CancellationToken.None);
+            StringAssert.Contains(launch, "\"stoppedReason\": \"breakpoint\"", $"launch: {launch}");
             using (JsonDocument doc = JsonDocument.Parse(launch))
                 pid = doc.RootElement.GetProperty("pid").GetInt32();
             await session.ClearBreakpointsAsync(category: null, CancellationToken.None);

@@ -125,6 +125,7 @@ public sealed class WorkerTest
         try
         {
             string launch = (await supervisor.CallAsync("drhook_launch", Launch(targetDll, source, "SNAPSHOT_HERE"), CancellationToken.None)).Result!;
+            StringAssert.Contains(launch, "\"stoppedReason\": \"breakpoint\"", $"launch: {launch}");
             using (JsonDocument doc = JsonDocument.Parse(launch)) pid = doc.RootElement.GetProperty("pid").GetInt32();
             long? start = ProcessLifetime.StartOf(pid); // null on Windows
             int worker = supervisor.SessionWorkerPid!.Value;
@@ -162,6 +163,7 @@ public sealed class WorkerTest
         try
         {
             string launch = (await supervisor.CallAsync("drhook_launch", Launch(targetDll, source, "SNAPSHOT_HERE"), CancellationToken.None)).Result!;
+            StringAssert.Contains(launch, "\"stoppedReason\": \"breakpoint\"", $"launch: {launch}");
             using (JsonDocument doc = JsonDocument.Parse(launch)) pid = doc.RootElement.GetProperty("pid").GetInt32();
             long? start = ProcessLifetime.StartOf(pid); // null on Windows
             int worker = supervisor.SessionWorkerPid!.Value;
@@ -211,6 +213,7 @@ public sealed class WorkerTest
             // A target whose handler for its exit request (SIGTERM, on Windows CTRL+BREAK) cancels it.
             args["args"] = new JsonArray("exec", targetDll, "ignore-exit-request", report);
             string launch = (await supervisor.CallAsync("drhook_launch", args, CancellationToken.None)).Result!;
+            StringAssert.Contains(launch, "\"stoppedReason\": \"breakpoint\"", $"launch: {launch}");
             using (JsonDocument doc = JsonDocument.Parse(launch)) pid = doc.RootElement.GetProperty("pid").GetInt32();
             long? start = ProcessLifetime.StartOf(pid);
             int worker = supervisor.SessionWorkerPid!.Value;
@@ -267,6 +270,7 @@ public sealed class WorkerTest
         try
         {
             string launch = (await supervisor.CallAsync("drhook_launch", Launch(targetDll, source, "SNAPSHOT_HERE"), CancellationToken.None)).Result!;
+            StringAssert.Contains(launch, "\"stoppedReason\": \"breakpoint\"", $"launch: {launch}");
             using (JsonDocument doc = JsonDocument.Parse(launch)) pid = doc.RootElement.GetProperty("pid").GetInt32();
             long start = ProcessLifetime.StartOf(pid)!.Value;
             worker = supervisor.SessionWorkerPid!.Value;

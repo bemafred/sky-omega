@@ -29,6 +29,7 @@ public sealed class NamesAndTextTest
         using var session = new EngineSteppingSession(logs);
         string launch = await session.LaunchAsync(IntegrationTargetPaths.DotnetHost(), new[] { "exec", IntegrationTargetPaths.SnapshotTargetDll(), "names-and-text" }, cwd: null,
             source, from, hypothesis: "stops before the first name", env: null, CancellationToken.None);
+        StringAssert.Contains(launch, "\"stoppedReason\": \"breakpoint\"", $"launch: {launch}");
         int pid = JsonDocument.Parse(launch).RootElement.GetProperty("pid").GetInt32();
         try
         {
@@ -57,6 +58,7 @@ public sealed class NamesAndTextTest
         using var session = new EngineSteppingSession(new CompositeEventSink(logs, anomalies));
         string launch = await session.LaunchAsync(IntegrationTargetPaths.DotnetHost(), new[] { "exec", IntegrationTargetPaths.SnapshotTargetDll(), "names-and-text" }, cwd: null,
             source, from, hypothesis: "stops before the first name", env: null, CancellationToken.None);
+        StringAssert.Contains(launch, "\"stoppedReason\": \"breakpoint\"", $"launch: {launch}");
         int pid = JsonDocument.Parse(launch).RootElement.GetProperty("pid").GetInt32();
         try
         {
