@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+    <Import Project="..\DrHook.DbgShim.props" />
+
     <!--
       drhook-worker: the debugger in a process of its own (ADR-016 6.7). drhook-mcp starts one per session and talks
       to it over stdin and stdout (DrHook.Engine's WorkerProtocol). It is the only DrHook process that loads dbgshim,
@@ -24,13 +26,13 @@
       DrHook.Mcp has referenced them since 1.8.2, when DrHook.Engine replaced the netcoredbg-based src/DrHook/ (ADR-006).
     -->
     <ItemGroup>
-        <PackageReference Include="Microsoft.Diagnostics.DbgShim.osx-arm64"      Version="9.0.*" />
-        <PackageReference Include="Microsoft.Diagnostics.DbgShim.osx-x64"        Version="9.0.*" />
-        <PackageReference Include="Microsoft.Diagnostics.DbgShim.linux-x64"      Version="9.0.*" />
-        <PackageReference Include="Microsoft.Diagnostics.DbgShim.linux-arm64"    Version="9.0.*" />
-        <PackageReference Include="Microsoft.Diagnostics.DbgShim.linux-musl-x64" Version="9.0.*" />
-        <PackageReference Include="Microsoft.Diagnostics.DbgShim.win-x64"        Version="9.0.*" />
-        <PackageReference Include="Microsoft.Diagnostics.DbgShim.win-arm64"      Version="9.0.*" />
+        <PackageReference Include="Microsoft.Diagnostics.DbgShim.osx-arm64"      Version="$(DbgShimVersion)" />
+        <PackageReference Include="Microsoft.Diagnostics.DbgShim.osx-x64"        Version="$(DbgShimVersion)" />
+        <PackageReference Include="Microsoft.Diagnostics.DbgShim.linux-x64"      Version="$(DbgShimVersion)" />
+        <PackageReference Include="Microsoft.Diagnostics.DbgShim.linux-arm64"    Version="$(DbgShimVersion)" />
+        <PackageReference Include="Microsoft.Diagnostics.DbgShim.linux-musl-x64" Version="$(DbgShimVersion)" />
+        <PackageReference Include="Microsoft.Diagnostics.DbgShim.win-x64"        Version="$(DbgShimVersion)" />
+        <PackageReference Include="Microsoft.Diagnostics.DbgShim.win-arm64"      Version="$(DbgShimVersion)" />
     </ItemGroup>
 
     <ItemGroup>

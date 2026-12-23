@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+    <Import Project="..\DrHook.DbgShim.props" />
+
     <PropertyGroup>
         <TargetFramework>net10.0</TargetFramework>
         <ImplicitUsings>enable</ImplicitUsings>
@@ -12,7 +14,7 @@
 
     <ItemGroup>
         <!-- Layers 1-2 (Diagnostic IPC + EventPipe) — substrate-admitted managed dependencies per ADR-009. -->
-        <PackageReference Include="Microsoft.Diagnostics.NETCore.Client" Version="0.2.*" />
+        <PackageReference Include="Microsoft.Diagnostics.NETCore.Client" Version="0.2.756701" />
         <!-- EventPipe trace parsing (used by Diagnostics/StackInspector — moved here as part of
              the netcoredbg retirement, finding 52). -->
         <PackageReference Include="Microsoft.Diagnostics.Tracing.TraceEvent" Version="3.1.30" />
@@ -20,7 +22,7 @@
              distribution mechanism is NuGet but Roslyn IS the platform compiler chain, not an
              external semantic dependency). Used by Expressions/CSharpCondition for parsing C#
              expressions in BreakpointPolicy conditions and log-message templates (finding 34). -->
-        <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.11.*" />
+        <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.11.0" />
     </ItemGroup>
 
     <!--
@@ -42,13 +44,13 @@
       coarse all-RIDs fetch (the meta pulls every platform's asset, ~10 MB total).
     -->
     <ItemGroup>
-        <PackageReference Include="Microsoft.Diagnostics.DbgShim.osx-arm64"      Version="9.0.*" Condition="'$(NETCoreSdkPortableRuntimeIdentifier)' == 'osx-arm64'" />
-        <PackageReference Include="Microsoft.Diagnostics.DbgShim.osx-x64"        Version="9.0.*" Condition="'$(NETCoreSdkPortableRuntimeIdentifier)' == 'osx-x64'" />
-        <PackageReference Include="Microsoft.Diagnostics.DbgShim.linux-x64"      Version="9.0.*" Condition="'$(NETCoreSdkPortableRuntimeIdentifier)' == 'linux-x64'" />
-        <PackageReference Include="Microsoft.Diagnostics.DbgShim.linux-arm64"    Version="9.0.*" Condition="'$(NETCoreSdkPortableRuntimeIdentifier)' == 'linux-arm64'" />
-        <PackageReference Include="Microsoft.Diagnostics.DbgShim.linux-musl-x64" Version="9.0.*" Condition="'$(NETCoreSdkPortableRuntimeIdentifier)' == 'linux-musl-x64'" />
-        <PackageReference Include="Microsoft.Diagnostics.DbgShim.win-x64"        Version="9.0.*" Condition="'$(NETCoreSdkPortableRuntimeIdentifier)' == 'win-x64'" />
-        <PackageReference Include="Microsoft.Diagnostics.DbgShim.win-arm64"      Version="9.0.*" Condition="'$(NETCoreSdkPortableRuntimeIdentifier)' == 'win-arm64'" />
+        <PackageReference Include="Microsoft.Diagnostics.DbgShim.osx-arm64"      Version="$(DbgShimVersion)" Condition="'$(NETCoreSdkPortableRuntimeIdentifier)' == 'osx-arm64'" />
+        <PackageReference Include="Microsoft.Diagnostics.DbgShim.osx-x64"        Version="$(DbgShimVersion)" Condition="'$(NETCoreSdkPortableRuntimeIdentifier)' == 'osx-x64'" />
+        <PackageReference Include="Microsoft.Diagnostics.DbgShim.linux-x64"      Version="$(DbgShimVersion)" Condition="'$(NETCoreSdkPortableRuntimeIdentifier)' == 'linux-x64'" />
+        <PackageReference Include="Microsoft.Diagnostics.DbgShim.linux-arm64"    Version="$(DbgShimVersion)" Condition="'$(NETCoreSdkPortableRuntimeIdentifier)' == 'linux-arm64'" />
+        <PackageReference Include="Microsoft.Diagnostics.DbgShim.linux-musl-x64" Version="$(DbgShimVersion)" Condition="'$(NETCoreSdkPortableRuntimeIdentifier)' == 'linux-musl-x64'" />
+        <PackageReference Include="Microsoft.Diagnostics.DbgShim.win-x64"        Version="$(DbgShimVersion)" Condition="'$(NETCoreSdkPortableRuntimeIdentifier)' == 'win-x64'" />
+        <PackageReference Include="Microsoft.Diagnostics.DbgShim.win-arm64"      Version="$(DbgShimVersion)" Condition="'$(NETCoreSdkPortableRuntimeIdentifier)' == 'win-arm64'" />
     </ItemGroup>
 
     <ItemGroup>

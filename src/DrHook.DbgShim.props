@@ -1,0 +1,10 @@
+<Project>
+  <!--
+    The one version of libdbgshim (Microsoft.Diagnostics.DbgShim.<rid>), for DrHook.Engine and DrHook.Worker, on every platform. Exact, as
+    every package's version is (ADR-012): one commit gives one set of packages. A newer one is a commit, after a run of
+    the DrHook suites on macOS, Linux and Windows against targets on each .NET that is supported.
+  -->
+  <PropertyGroup>
+    <DbgShimVersion>9.0.661903</DbgShimVersion>
+  </PropertyGroup>
+</Project>
