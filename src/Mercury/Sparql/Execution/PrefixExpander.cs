@@ -39,37 +39,36 @@ internal static class PrefixExpander
         if (colonIdx < 0)
             return null; // a bare token with no colon is not a prefixed name (caller passes through)
 
-        ReadOnlySpan<char> prefixWithColon = term.Slice(0, colonIdx + 1); // stored prefixes include the trailing ':'
+        ReadOnlySpan<char> iri = NamespaceOf(term, colonIdx, prefixes, source);
         ReadOnlySpan<char> localPart = term.Slice(colonIdx + 1);
-
-        if (prefixes is not null)
+        if (localPart.IndexOf('\\') < 0)
+            return string.Concat("<".AsSpan(), iri, localPart, ">".AsSpan());
+        // [173] PN_LOCAL_ESC: the IRI holds the escaped character, not the '\' (:a\-b is <…a-b>); a
+        // [171] PERCENT stays as written
+        var built = new System.Text.StringBuilder(iri.Length + localPart.Length + 2);
+        built.Append('<').Append(iri);
+        for (int i = 0; i < localPart.Length; i++)
         {
-            foreach (PrefixMapping m in prefixes)
-            {
-                if (prefixWithColon.SequenceEqual(source.Slice(m.PrefixStart, m.PrefixLength)))
-                {
-                    // Stored IRI is bracketed, e.g. "<http://example.org/>"; strip and rebuild with the local part.
-                    ReadOnlySpan<char> iri = source.Slice(m.IriStart, m.IriLength);
-                    if (iri.Length >= 2 && iri[0] == '<' && iri[^1] == '>')
-                        iri = iri.Slice(1, iri.Length - 2);
-                    if (localPart.IndexOf('\\') < 0)
-                        return string.Concat("<".AsSpan(), iri, localPart, ">".AsSpan());
-                    // [173] PN_LOCAL_ESC: the IRI holds the escaped character, not the '\' (:a\-b is <…a-b>); a
-                    // [171] PERCENT stays as written
-                    var built = new System.Text.StringBuilder(iri.Length + localPart.Length + 2);
-                    built.Append('<').Append(iri);
-                    for (int i = 0; i < localPart.Length; i++)
-                    {
-                        if (localPart[i] == '\\' && i + 1 < localPart.Length)
-                            i++;
-                        built.Append(localPart[i]);
-                    }
-                    return built.Append('>').ToString();
-                }
-            }
+            if (localPart[i] == '\\' && i + 1 < localPart.Length)
+                i++;
+            built.Append(localPart[i]);
         }
+        return built.Append('>').ToString();
+    }
 
-        // Undefined prefix — a static error per W3C SPARQL 1.1 §4.1.3, not an empty match.
+    /// <summary>The IRI the prefix of the prefixed name <paramref name="term"/>, its colon at <paramref name="colon"/>,
+    /// is declared as, without its brackets. THROWS for an undefined prefix: a static error per W3C SPARQL 1.1 §4.1.3,
+    /// not an empty match.</summary>
+    public static ReadOnlySpan<char> NamespaceOf(ReadOnlySpan<char> term, int colon, PrefixMapping[]? prefixes, ReadOnlySpan<char> source)
+    {
+        ReadOnlySpan<char> prefixWithColon = term.Slice(0, colon + 1); // stored prefixes include the trailing ':'
+        foreach (PrefixMapping m in prefixes ?? [])
+        {
+            if (!prefixWithColon.SequenceEqual(source.Slice(m.PrefixStart, m.PrefixLength)))
+                continue;
+            ReadOnlySpan<char> iri = source.Slice(m.IriStart, m.IriLength); // bracketed: "<http://example.org/>"
+            return iri.Length >= 2 && iri[0] == '<' && iri[^1] == '>' ? iri.Slice(1, iri.Length - 2) : iri;
+        }
         throw new SparqlParseException($"Undefined prefix '{prefixWithColon.ToString()}' in '{term.ToString()}'");
     }
 

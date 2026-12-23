@@ -395,7 +395,7 @@ internal ref partial struct FilterEvaluator
     }
 
     /// <summary>
-    /// Parse a full URI enclosed in angle brackets: &lt;http://example.org/foo&gt;
+    /// [128] iriOrFunction ::= iri ArgList?, its iri a full IRI in angle brackets: &lt;http://example.org/foo&gt;
     /// </summary>
     private Value ParseFullUri()
     {
@@ -408,7 +408,54 @@ internal ref partial struct FilterEvaluator
         if (!IsAtEnd())
             Advance(); // Skip '>'
 
-        return Value.FromIri(_expression.Slice(start, _position - start));
+        var iri = _expression.Slice(start, _position - start);
+        SkipWhitespace();
+        return Peek() == '(' ? CallByIri(iri) : Value.FromIri(iri);
+    }
+
+    /// <summary>
+    /// A call of the function the IRI or prefixed name <paramref name="name"/> stands for (§17.6), with the cursor at its
+    /// '(': one of the casts of §17.5, or an error, as Mercury has no other function named by an IRI.
+    /// </summary>
+    private Value CallByIri(ReadOnlySpan<char> name)
+    {
+        var type = XsdTypeNamed(name);
+        if (type is not ("integer" or "decimal" or "double" or "float" or "boolean" or "string" or "dateTime"))
+            throw new SparqlFunctionException(name);
+
+        Advance(); // Skip '('
+        var arg = ValueOr();
+        SkipWhitespace();
+        if (Peek() == ')')
+            Advance();
+        return type switch
+        {
+            "integer" => CastToInteger(arg),
+            "decimal" => CastToDecimal(arg),
+            "double" => CastToDouble(arg, isFloat: false),
+            "float" => CastToDouble(arg, isFloat: true),
+            "boolean" => CastToBoolean(arg),
+            "string" => CastToString(arg),
+            _ => CastToDateTime(arg),
+        };
+    }
+
+    /// <summary>
+    /// The XML Schema type <paramref name="name"/> stands for, <c>integer</c> for <c>xsd:integer</c>; empty for a name of
+    /// anything else. A prefix declared as the whole namespace, as it usually is, is read without building the IRI, which
+    /// would be a string for every row.
+    /// </summary>
+    private readonly ReadOnlySpan<char> XsdTypeNamed(ReadOnlySpan<char> name)
+    {
+        if (name[0] != '<')
+        {
+            int colon = name.IndexOf(':');
+            if (PrefixExpander.NamespaceOf(name, colon, _prefixes, _source).SequenceEqual(XsdDatatype.Namespace))
+                return name[(colon + 1)..];
+            name = ExpandPrefixedName(name);
+        }
+        var iri = Value.IriText(name);
+        return iri.StartsWith(XsdDatatype.Namespace) ? iri[XsdDatatype.Namespace.Length..] : default;
     }
 
     /// <summary>
@@ -431,30 +478,18 @@ internal ref partial struct FilterEvaluator
         if (name.Equals("false", StringComparison.OrdinalIgnoreCase))
             return Value.FromBoolean(false);
 
+        // text:match is the name of Mercury's own function, not a prefixed name
         if (Peek() == '(')
-        {
-            _position = start;
-            return ParseFunctionCall();
-        }
+            return !name.Contains(':') || name.Equals("text:match", StringComparison.OrdinalIgnoreCase)
+                ? ParseFunctionCall(name) : CallByIri(name);
 
         var expanded = ExpandPrefixedName(name);
         return Value.FromIri(expanded != null ? expanded.AsSpan() : name);
     }
 
-    private Value ParseFunctionCall()
+    /// <summary>[121] BuiltInCall, or Mercury's text:match, with the cursor at its '('.</summary>
+    private Value ParseFunctionCall(ReadOnlySpan<char> funcName)
     {
-        var start = _position;
-
-        // Allow letters, digits, underscore, and colon (for prefixed functions like text:match)
-        while (!IsAtEnd() && (IsLetterOrDigit(Peek()) || Peek() == '_' || Peek() == ':'))
-            Advance();
-
-        var funcName = _expression.Slice(start, _position - start);
-
-        SkipWhitespace();
-        if (Peek() != '(')
-            return Value.Error;
-
         Advance(); // Skip '('
         SkipWhitespace();
 
@@ -724,23 +759,7 @@ internal ref partial struct FilterEvaluator
                 _ => Value.Error,
             };
 
-        // XSD casts (§17.5)
-        if (funcName.Equals("xsd:integer", StringComparison.OrdinalIgnoreCase))
-            return CastToInteger(arg1);
-        if (funcName.Equals("xsd:decimal", StringComparison.OrdinalIgnoreCase))
-            return CastToDecimal(arg1);
-        if (funcName.Equals("xsd:double", StringComparison.OrdinalIgnoreCase))
-            return CastToDouble(arg1, isFloat: false);
-        if (funcName.Equals("xsd:float", StringComparison.OrdinalIgnoreCase))
-            return CastToDouble(arg1, isFloat: true);
-        if (funcName.Equals("xsd:boolean", StringComparison.OrdinalIgnoreCase))
-            return CastToBoolean(arg1);
-        if (funcName.Equals("xsd:string", StringComparison.OrdinalIgnoreCase))
-            return CastToString(arg1);
-        if (funcName.Equals("xsd:dateTime", StringComparison.OrdinalIgnoreCase))
-            return CastToDateTime(arg1);
-
-        return Value.Error;
+        throw new SparqlFunctionException(funcName);
     }
 
     /// <summary>The text a string function reads: a literal's lexical form, an IRI's text.</summary>

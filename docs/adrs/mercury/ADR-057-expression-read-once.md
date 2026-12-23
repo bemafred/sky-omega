@@ -89,7 +89,10 @@ Prefixed names, in IRIs, datatypes and function names, are expanded when the exp
 the expander patterns use, so escapes are removed the same way. Whether an undeclared prefix in an expression becomes a
 static error, as in a pattern, is Q3. **2026-12-23:** the evaluator, still reading text, now reads a name with the
 parser's reader and expands it with `PrefixExpander`. Its own rule knew neither an escape nor a letter past ASCII, so
-`FILTER(?o = p:Malmö)` found nothing. A function's name is still compared as written.
+`FILTER(?o = p:Malmö)` found nothing. A cast is known by its IRI (§17.6), whatever its prefix is called; it was compared
+with the text `xsd:integer`. A function Mercury does not have ends the query with an error; as an error value it left a
+FILTER with no rows. The error comes when the call would be made: W3C's syntax-function tests must parse. So it is not
+seen when no row reaches the call, and an Update sequence has run the operations before it.
 
 ### D4. Every site evaluates through the one form
 

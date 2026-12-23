@@ -20,10 +20,7 @@ internal ref partial struct QueryResults
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     private bool MoveNextOrdered()
     {
-        // First call - collect and sort all results
-        if (_sortedResults == null)
-            CollectAndSortResults();
-        else if (!_sortedResultsMade)
+        if (!_sortedResultsMade)
             MakeSortedResults();
 
         // Check if we've hit the limit
@@ -51,9 +48,7 @@ internal ref partial struct QueryResults
 
     /// <summary>
     /// Pre-materialized rows (the tree's), made into the solutions ORDER BY sorts: each with its SELECT expressions
-    /// (§18.2.4.4), then sorted, since §18.2.5 orders after them, so ORDER BY can read an expression's variable. The
-    /// rows the collection path makes have their expressions already (CollectAndSortResults); evaluating them again
-    /// would diverge for UUID, RAND and NOW.
+    /// (§18.2.4.4), then sorted, since §18.2.5 orders after them, so ORDER BY can read an expression's variable.
     /// </summary>
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     private void MakeSortedResults()
@@ -78,7 +73,7 @@ internal ref partial struct QueryResults
         }
 
         if (_orderBy.HasOrderBy && rows.Count > 1)
-            rows.Sort(new MaterializedRowComparer(_orderBy, _source.ToString(), _now, _buffer?.Prefixes ?? _materializedPrefixes));
+            new MaterializedRowComparer(_orderBy, _source.ToString(), _now, _buffer?.Prefixes ?? _materializedPrefixes).Sort(rows);
         _bindingTable.Clear();
     }
 
@@ -102,44 +97,8 @@ internal ref partial struct QueryResults
     }
 
     /// <summary>
-    /// Collect all results and sort them according to ORDER BY.
-    /// NoInlining prevents stack frame merging (ADR-003).
-    /// </summary>
-    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-    private void CollectAndSortResults()
-    {
-        _sortedResults = new List<MaterializedRow>();
-
-        // Collect all results using the streaming approach
-        long maxResultRows = _store?.MaxResultRows ?? 0; // unbounded-result guard: ORDER BY materializes all rows here
-        while (MoveNextUnorderedForCollection())
-        {
-            // Materialize the current row
-            var row = new MaterializedRow(_bindingTable);
-            _sortedResults.Add(row);
-            _bindingTable.Clear();
-            ResultLimitExceededException.ThrowIfExceeded(maxResultRows, _sortedResults.Count);
-        }
-
-        // Sort the results
-        if (_sortedResults.Count > 1)
-        {
-            var sourceStr = _source.ToString();
-            _sortedResults.Sort(new MaterializedRowComparer(_orderBy, sourceStr, _now, _buffer?.Prefixes ?? _materializedPrefixes));
-        }
-
-        // Reset for iteration
-        _sortedIndex = -1;
-        _skipped = 0;
-        _returned = 0;
-    }
-
-    /// <summary>
-    /// MoveNext variant for collecting results (no LIMIT/OFFSET applied) — the collect-then-present path for GROUP BY
-    /// and ORDER BY. ADR-047 d2: only the materialized branch remains (the streaming scan branches are gone); it
-    /// iterates the pre-materialized rows. The per-row post-processing below is a no-op for tree-materialized rows
-    /// (their FILTER / EXISTS / MINUS / VALUES / OPTIONAL were applied during materialization, so those flags are
-    /// false), but is preserved unchanged so collection stays correct for any path that does set them.
+    /// The next of the pre-materialized rows in the binding table, for grouping: before LIMIT and OFFSET, and without the
+    /// SELECT expressions, which are evaluated for the groups (§18.2.4.4).
     /// NoInlining prevents stack frame merging (ADR-003).
     /// </summary>
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
@@ -158,8 +117,6 @@ internal ref partial struct QueryResults
             {
                 _bindingTable.BindWithHash(row.GetHash(i), row.GetValue(i));
             }
-
-            EvaluateSelectExpressions();
 
             return true;
         }
@@ -555,6 +512,18 @@ internal sealed class MaterializedRowComparer : IComparer<MaterializedRow>
     {
         if (_values != null)
             _values[row] = values;
+    }
+
+    /// <summary>
+    /// Sorts <paramref name="rows"/> by ORDER BY. The rows' expression values are computed first, since an error thrown
+    /// while <see cref="List{T}.Sort(IComparer{T})"/> compares comes out as its own "Failed to compare two elements".
+    /// </summary>
+    internal void Sort(List<MaterializedRow> rows)
+    {
+        if (_values != null)
+            foreach (var row in rows)
+                ExpressionValues(row);
+        rows.Sort(this);
     }
 
     public int Compare(MaterializedRow? a, MaterializedRow? b)

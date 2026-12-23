@@ -70,8 +70,10 @@ An expression evaluates to an RDF term or an error, by the SPARQL operator mappi
   yearMonthDurations at a time. Comparing two IRIs is an error.
 - **Errors propagate.** `!`, `&&` and `||` follow the §17.2 truth tables, so `!?w` with `?w` unbound is an error. FILTER
   keeps a row only when the effective boolean value is true. An error leaves a BIND variable unbound.
-- **Datatypes in constants** are expanded through the prologue (`"a"^^t:type1`), and so are the names of casts:
-  `xsd:integer(?x)` needs its `PREFIX xsd:`.
+- **Datatypes in constants** are expanded through the prologue (`"a"^^t:type1`).
+- **A cast is named by its IRI** (§17.6): `xsd:integer(?x)` needs its `PREFIX xsd:`, and any other prefix declared as
+  `http://www.w3.org/2001/XMLSchema#`, or the full IRI, does as well. A function Mercury does not have
+  (`xsd:interger(?x)`, `ex:f(?x)`) is an error of the query when a row reaches it.
 
 ### Prefixes
 
