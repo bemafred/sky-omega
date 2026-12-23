@@ -1,0 +1,12 @@
+Microsoft Windows 10.0.26300 Arm64, .NET 10.0.16, 4 cores; 10 runs of 100 modules
+run 1: bound 100, lost 0 (0 bound when set again), refused 0, threw 0, anomalies 0, logged 100 so far; a set took 15.6 ms (median), 159.5 ms at most
+run 2: bound 200, lost 0 (0 bound when set again), refused 0, threw 0, anomalies 0, logged 136 so far; a set took 21.0 ms (median), 285.8 ms at most
+run 3: bound 300, lost 0 (0 bound when set again), refused 0, threw 0, anomalies 0, logged 165 so far; a set took 12.0 ms (median), 240.1 ms at most
+run 4: bound 400, lost 0 (0 bound when set again), refused 0, threw 0, anomalies 0, logged 185 so far; a set took 14.7 ms (median), 256.1 ms at most
+run 5: bound 500, lost 0 (0 bound when set again), refused 0, threw 0, anomalies 0, logged 220 so far; a set took 10.4 ms (median), 243.0 ms at most
+run 6: bound 600, lost 0 (0 bound when set again), refused 0, threw 0, anomalies 0, logged 246 so far; a set took 8.0 ms (median), 193.4 ms at most
+run 7: bound 700, lost 0 (0 bound when set again), refused 0, threw 0, anomalies 0, logged 277 so far; a set took 11.8 ms (median), 233.8 ms at most
+run 8: bound 800, lost 0 (0 bound when set again), refused 0, threw 0, anomalies 0, logged 308 so far; a set took 11.3 ms (median), 249.3 ms at most
+run 9: bound 900, lost 0 (0 bound when set again), refused 0, threw 0, anomalies 0, logged 334 so far; a set took 11.2 ms (median), 216.0 ms at most
+run 10: bound 1000, lost 0 (0 bound when set again), refused 0, threw 0, anomalies 0, logged 366 so far; a set took 10.9 ms (median), 287.1 ms at most
+RESULT(0): 1000 bound, 0 lost, 0 refused, 0 threw, 0 anomalies, 366 logged

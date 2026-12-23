@@ -1,0 +1,6 @@
+Ubuntu 26.04.1 LTS Arm64, .NET 10.0.16, 4 cores; 10 runs of 100 modules
+run 1: bound 98, lost 2 (2 bound when set again), refused 0, threw 0, anomalies 0, logged 1 so far; a set took 12.0 ms (median), 233.1 ms at most
+run 2: bound 198, lost 2 (2 bound when set again), refused 0, threw 0, anomalies 0, logged 3 so far; a set took 6.6 ms (median), 173.3 ms at most
+run 3: bound 297, lost 3 (3 bound when set again), refused 0, threw 0, anomalies 0, logged 8 so far; a set took 12.0 ms (median), 136.6 ms at most
+run 4: bound 396, lost 4 (4 bound when set again), refused 0, threw 0, anomalies 0, logged 10 so far; a set took 12.8 ms (median), 159.1 ms at most
+run 5: bound 494, lost 6 (6 bound when set again), refused 0, threw 0, anomalies 0, logged 15 so far; a set took 9.4 ms (median), 126.4 ms at most

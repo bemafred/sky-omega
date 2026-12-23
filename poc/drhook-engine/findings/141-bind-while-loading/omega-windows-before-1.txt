@@ -1,0 +1,13 @@
+Microsoft Windows 10.0.26300 Arm64, .NET 10.0.16, 4 cores; 10 runs of 100 modules
+Fatal error.
+0xC0000005
+   at SkyOmega.DrHook.Engine.Interop.RuntimeNavigation.Drain(IntPtr, Int32)
+   at SkyOmega.DrHook.Engine.Interop.RuntimeNavigation.FindModule(IntPtr, System.String)
+   at SkyOmega.DrHook.Engine.DebugSession.SetBreakpointAtLine(System.String, Int32, SkyOmega.DrHook.Engine.BreakpointPolicy)
+   at SkyOmega.DrHook.Worker.EngineSteppingSession.TrackSourceBreakpoint(System.String, Int32, SkyOmega.DrHook.Engine.BreakpointPolicy, SkyOmega.DrHook.Engine.BreakpointPolicySpec)
+   at SkyOmega.DrHook.Worker.EngineSteppingSession.SetBreakpointAsync(System.String, Int32, System.String, System.Nullable`1<Int32>, System.String, System.String, System.Threading.CancellationToken)
+   at Program+<<Main>$>d__0.MoveNext()
+   at System.Runtime.CompilerServices.AsyncMethodBuilderCore.Start[[System.__Canon, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]](System.__Canon ByRef)
+   at System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1[[System.Int32, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]].Start[[System.__Canon, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]](System.__Canon ByRef)
+   at Program.<Main>$(System.String[])
+   at Program.<Main>(System.String[])

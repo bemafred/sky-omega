@@ -1,0 +1,1 @@
+Ubuntu 26.04.1 LTS Arm64, .NET 10.0.16, 4 cores; 10 runs of 100 modules

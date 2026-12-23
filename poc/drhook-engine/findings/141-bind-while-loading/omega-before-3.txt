@@ -1,0 +1,12 @@
+macOS 27.0.1 Arm64, .NET 10.0.16, 18 cores; 10 runs of 100 modules
+run 1: bound 99, lost 1 (1 bound when set again), refused 0, threw 0, anomalies 0, logged 11 so far; a set took 12.2 ms (median), 81.9 ms at most
+run 2: bound 194, lost 6 (6 bound when set again), refused 0, threw 0, anomalies 0, logged 22 so far; a set took 12.2 ms (median), 187.8 ms at most
+run 3: bound 290, lost 10 (10 bound when set again), refused 0, threw 0, anomalies 0, logged 31 so far; a set took 16.9 ms (median), 233.3 ms at most
+run 4: bound 390, lost 10 (10 bound when set again), refused 0, threw 0, anomalies 0, logged 39 so far; a set took 18.8 ms (median), 187.8 ms at most
+run 5: bound 489, lost 11 (11 bound when set again), refused 0, threw 0, anomalies 0, logged 56 so far; a set took 10.4 ms (median), 199.9 ms at most
+run 6: bound 586, lost 14 (14 bound when set again), refused 0, threw 0, anomalies 0, logged 67 so far; a set took 13.8 ms (median), 202.9 ms at most
+run 7: bound 680, lost 20 (20 bound when set again), refused 0, threw 0, anomalies 0, logged 77 so far; a set took 9.4 ms (median), 281.7 ms at most
+run 8: bound 777, lost 23 (23 bound when set again), refused 0, threw 0, anomalies 0, logged 84 so far; a set took 10.4 ms (median), 146.6 ms at most
+run 9: bound 876, lost 24 (24 bound when set again), refused 0, threw 0, anomalies 0, logged 93 so far; a set took 11.3 ms (median), 138.2 ms at most
+run 10: bound 976, lost 24 (24 bound when set again), refused 0, threw 0, anomalies 0, logged 107 so far; a set took 14.1 ms (median), 179.8 ms at most
+RESULT(1): 976 bound, 24 lost, 0 refused, 0 threw, 0 anomalies, 107 logged
