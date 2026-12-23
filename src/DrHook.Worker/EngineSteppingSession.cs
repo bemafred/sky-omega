@@ -1073,16 +1073,17 @@ public sealed class EngineSteppingSession : IDisposable
             catch (Exception ex) { return Task.FromResult(Error($"Policy compile failed: {ex.GetType().Name}: {ex.Message}")); }
         }
 
-        (string moduleSubstr, string typeName, string methodName) = SplitFunction(functionName);
-        int id = _session.SetBreakpoint(moduleSubstr, typeName, methodName, policy);
-        if (id == 0) return Task.FromResult(Error($"Could not resolve function '{functionName}' (looked for type '{typeName}', method '{methodName}' in module '{moduleSubstr}')."));
+        int id = _session.SetFunctionBreakpoint(functionName, out string whyNot, policy);
+        if (id == 0) return Task.FromResult(Error($"No breakpoint was set at {functionName}: {whyNot}"));
         if (spec is not null) _policySpecs[id] = spec;
+        string[] methods = _session.ListBreakpoints().OfType<FunctionBreakpointInfo>().First(b => b.Id == id).Methods.ToArray();
 
         JsonObject result = new()
         {
             ["status"] = "added",
             ["type"] = "function",
             ["function"] = functionName,
+            ["methods"] = new JsonArray(methods.Select(m => (JsonNode)m).ToArray()),
             ["id"] = id,
         };
         if (spec is not null)
@@ -1094,7 +1095,7 @@ public sealed class EngineSteppingSession : IDisposable
             if (suspend is not null)    policyJson["suspend"] = ParseSuspend(suspend).ToString();
             result["policy"] = policyJson;
         }
-        result["prompt"] = $"Function breakpoint added at {functionName} entry (id={id}{(policy is not null ? ", policy attached" : "")}).";
+        result["prompt"] = $"Function breakpoint set at the entry of {(methods.Length == 1 ? methods[0] : $"{methods.Length} methods")} (id={id}{(policy is not null ? ", policy attached" : "")}). Use drhook_continue to run to it.";
         return Task.FromResult(Render(result));
     }
 
@@ -1199,7 +1200,7 @@ public sealed class EngineSteppingSession : IDisposable
                 break;
             case FunctionBreakpointInfo function:
                 result["type"] = "function";
-                result["function"] = $"{function.TypeName}.{function.MethodName}";
+                result["function"] = function.Function;
                 _session.RemoveBreakpoint(id);
                 break;
             default:
@@ -1257,8 +1258,8 @@ public sealed class EngineSteppingSession : IDisposable
                     JsonObject funcEntry = new()
                     {
                         ["id"] = func.Id,
-                        ["function"] = $"{func.TypeName}.{func.MethodName}",
-                        ["module"] = func.ModuleSubstring,
+                        ["function"] = func.Function,
+                        ["methods"] = new JsonArray(func.Methods.Select(m => (JsonNode)m).ToArray()),
                         ["hits"] = hits,
                     };
                     if (policyJson is not null) funcEntry["policy"] = policyJson;
@@ -1836,20 +1837,6 @@ public sealed class EngineSteppingSession : IDisposable
         char c => JsonValue.Create(c.ToString()),
         _ => JsonValue.Create(raw.ToString() ?? raw.GetType().Name),
     };
-
-    private static (string Module, string Type, string Method) SplitFunction(string functionName)
-    {
-        // Accept "Namespace.Type.Method", "Type.Method", or a bare "Method" (last-segment fallback).
-        int lastDot = functionName.LastIndexOf('.');
-        if (lastDot < 0) return ("", "", functionName);
-        string method = functionName[(lastDot + 1)..];
-        string typePart = functionName[..lastDot];
-        int prevDot = typePart.LastIndexOf('.');
-        if (prevDot < 0) return ("", typePart, method);
-        string typeName = typePart;          // full "Namespace.Type"
-        string module  = typePart[..prevDot]; // best-effort module guess from the namespace prefix
-        return (module, typeName, method);
-    }
 
     /// <summary>Set a source-line breakpoint, and keep its policy's string form for drhook_break_list: the one
     /// registration point every source breakpoint goes through (the launch and attach initial breakpoint, and

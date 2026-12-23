@@ -7,6 +7,8 @@
 // function and static helper hit it).
 
 using System.Reflection;
+using System.Collections.Generic;
+using System.Linq;
 using SkyOmega.DrHook.Engine;
 using Xunit;
 
@@ -58,5 +60,32 @@ public sealed class MethodMetadataTests
     public void ArgumentNames_MissingModule_ReturnsEmpty()
     {
         Assert.Empty(MethodMetadata.ArgumentNames("/no/such/module.dll", 0x06000001));
+    }
+
+    // ─── Finding methods by the name one would write ───────────────────────────
+
+    private static class Named
+    {
+        public static int Same(int one) => one;
+        public static int Same(string one, string two) => one.Length + two.Length;
+        public static int WithLocal() { return Inner(2); static int Inner(int x) => x; }
+        public interface IHasNoBody { int Same(); }
+        public sealed class Box<T> { public Box(T content) { Content = content; } public T Content { get; } }
+    }
+
+    [Theory]
+    [InlineData("Named.Same", "MethodMetadataTests.Named.Same(one) MethodMetadataTests.Named.Same(one, two)")]
+    [InlineData("SkyOmega.DrHook.Engine.Tests.MethodMetadataTests.Named.Same", "MethodMetadataTests.Named.Same(one) MethodMetadataTests.Named.Same(one, two)")]
+    [InlineData("Named.Inner", "MethodMetadataTests.Named.Inner(x)")]
+    [InlineData("Box.ctor", "MethodMetadataTests.Named.Box..ctor(content)")]
+    [InlineData("Box..ctor", "MethodMetadataTests.Named.Box..ctor(content)")]
+    [InlineData("Box.get_Content", "MethodMetadataTests.Named.Box.get_Content()")]
+    [InlineData("med.Same", "")]        // a type's name is matched whole
+    [InlineData("Named.same", "")]
+    public void FindMethods_TakesTheNameFromItsEnd_WithEveryOverload(string name, string expected)
+    {
+        IReadOnlyList<MethodMetadata.FoundMethod> found = MethodMetadata.FindMethods(typeof(MethodMetadataTests).Assembly.Location, name);
+        Assert.Equal(expected, string.Join(" ", found.Select(m => m.Display.Replace("SkyOmega.DrHook.Engine.Tests.", ""))));
+        Assert.All(found, m => Assert.Equal(0x06, m.Token >> 24));
     }
 }

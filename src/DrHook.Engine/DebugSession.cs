@@ -119,9 +119,20 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
 
     // Active breakpoints: owned (module, function, breakpoint) ICorDebug pointers kept alive so
     // the breakpoint stays bound, alongside a public BreakpointInfo carrying the assigned id and
-    // descriptor for listing/removal. Released on Dispose or via Remove/ClearBreakpoints.
+    // descriptor for listing/removal. Released on Dispose or via Remove/ClearBreakpoints. A function breakpoint stands at
+    // every method its name fits, so an entry has one place or more.
+    private readonly record struct Place(nint Module, nint Function, nint Breakpoint)
+    {
+        public void Release()
+        {
+            RuntimeNavigation.Release(Breakpoint);
+            RuntimeNavigation.Release(Function);
+            RuntimeNavigation.Release(Module);
+        }
+    }
+
     private sealed record BreakpointEntry(
-        BreakpointInfo Info, nint Module, nint Function, nint Breakpoint,
+        BreakpointInfo Info, IReadOnlyList<Place> Places,
         BreakpointPolicy? Policy = null)
     {
         /// <summary>Running hit count, incremented on each stop at this breakpoint (policy or not) by
@@ -1167,7 +1178,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     {
         if (breakpointPtr == 0) return null;
         for (int i = 0; i < _breakpoints.Count; i++)
-            if (_breakpoints[i].Breakpoint == breakpointPtr) return _breakpoints[i];
+            if (_breakpoints[i].Places.Any(p => p.Breakpoint == breakpointPtr)) return _breakpoints[i];
         return null;
     }
 
@@ -2296,11 +2307,79 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
             int id = ++_nextBreakpointId;
             _breakpoints.Add(new BreakpointEntry(
                 new FunctionBreakpointInfo(id, moduleNameSubstring, typeName, methodName),
-                pModule, function, breakpoint, policy));
+                [new Place(pModule, function, breakpoint)], policy));
             pModule = 0; // ownership moved into _breakpoints — don't release below
             return id;
         }
         finally { if (pModule != 0) RuntimeNavigation.Release(pModule); }
+    }
+
+    /// <summary>The most methods one function breakpoint stands at. A name that fits more says too little.</summary>
+    public const int FunctionBreakpointPlaces = 64;
+
+    /// <summary>Set one breakpoint at the entry of every method that <paramref name="functionName"/> names in the loaded modules, all
+    /// overloads: <c>Method</c>, <c>Type.Method</c> or <c>Namespace.Type.Method</c> (<see cref="MethodMetadata.FindMethods(string, string)"/>).
+    /// A bare method name is looked for in the modules with a PDB, which are the user's code; with a type, in every module. Returns
+    /// the breakpoint's id, and <see cref="FunctionBreakpointInfo.Methods"/> says where it stands; or 0, with the reason in
+    /// <paramref name="whyNot"/>. A module that loads later is not looked in: nothing is pending. Valid only while the debuggee is stopped.</summary>
+    public int SetFunctionBreakpoint(string functionName, out string whyNot, BreakpointPolicy? policy = null)
+    {
+        RefuseUnlessStopped(nameof(SetFunctionBreakpoint));
+        ArgumentException.ThrowIfNullOrWhiteSpace(functionName);
+        bool bare = !functionName.TrimStart('.').Contains('.');
+        List<(string Module, MethodMetadata.FoundMethod Method)> found = new();
+        foreach (string moduleName in EnumerateModules().Distinct(StringComparer.Ordinal))
+        {
+            if (bare && SymbolsFor(moduleName) is null) continue;
+            IReadOnlyList<MethodMetadata.FoundMethod> methods;
+            if (File.Exists(moduleName)) methods = MethodMetadata.FindMethods(moduleName, functionName);
+            else
+            {
+                nint inMemory = RuntimeNavigation.FindModule(_pProcess, moduleName);
+                if (inMemory == 0) continue;
+                try { methods = MethodMetadata.FindMethods(ModuleImage.Read(_pProcess, inMemory), functionName); }
+                finally { RuntimeNavigation.Release(inMemory); }
+            }
+            foreach (MethodMetadata.FoundMethod method in methods) found.Add((moduleName, method));
+        }
+        if (found.Count == 0)
+        {
+            whyNot = bare
+                ? $"no loaded module with a PDB has a method called {functionName}. For a method of a library or the framework give its type too, as Type.Method."
+                : $"no loaded module has a method that {functionName} names.";
+            whyNot += " A module is loaded when its code is first used, so stop later if it is not loaded yet.";
+            return 0;
+        }
+        if (found.Count > FunctionBreakpointPlaces)
+        {
+            whyNot = $"{functionName} fits {found.Count} methods, and one breakpoint stands at {FunctionBreakpointPlaces} at most. Name the type too, or the namespace. The first: " +
+                     string.Join(", ", found.Take(5).Select(f => f.Method.Display)) + ".";
+            return 0;
+        }
+
+        List<Place> places = new();
+        List<string> standsAt = new();
+        foreach ((string moduleName, MethodMetadata.FoundMethod method) in found)
+        {
+            nint pModule = RuntimeNavigation.FindModule(_pProcess, moduleName);
+            if (pModule == 0) continue;
+            if (!Breakpoints.TryCreate(pModule, (uint)method.Token, out nint function, out nint breakpoint)) { RuntimeNavigation.Release(pModule); continue; }
+            places.Add(new Place(pModule, function, breakpoint));
+            standsAt.Add(method.Display);
+        }
+        if (places.Count == 0)
+        {
+            whyNot = $"the runtime would not set a breakpoint in {string.Join(", ", found.Select(f => f.Method.Display))}.";
+            return 0;
+        }
+
+        int split = functionName.LastIndexOf('.');
+        int id = ++_nextBreakpointId;
+        _breakpoints.Add(new BreakpointEntry(
+            new FunctionBreakpointInfo(id, "", split > 0 ? functionName[..split] : "", functionName[(split + 1)..]) { Methods = standsAt },
+            places, policy));
+        whyNot = "";
+        return id;
     }
 
     /// <summary>Set an active breakpoint at a source <paramref name="line"/> in a document whose
@@ -2327,7 +2406,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
             int id = ++_nextBreakpointId;
             _breakpoints.Add(new BreakpointEntry(
                 new LineBreakpointInfo(id, moduleNameSubstring, fileHint, line, boundLine),
-                pModule, function, breakpoint, policy));
+                [new Place(pModule, function, breakpoint)], policy));
             pModule = 0; // ownership moved into _breakpoints
             return id;
         }
@@ -2370,7 +2449,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
             int id = ++_nextBreakpointId;
             _breakpoints.Add(new BreakpointEntry(
                 new LineBreakpointInfo(id, moduleName, fileHint, line, boundLine),
-                pModule, function, breakpoint, policy));
+                [new Place(pModule, function, breakpoint)], policy));
             return id; // ownership of pModule moved into _breakpoints
         }
         // A loaded module built from the file has no code at or after the line: refused, not left pending. Until
@@ -2430,7 +2509,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
             {
                 _breakpoints.Add(new BreakpointEntry(
                     new LineBreakpointInfo(id, moduleName, fileHint, line, boundLine),
-                    owned, function, breakpoint, policy));
+                    [new Place(owned, function, breakpoint)], policy));
                 _pending.RemoveAt(i);
             }
         }
@@ -2468,17 +2547,17 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
         {
             if (_breakpoints[i].Info.Id == id)
             {
-                BreakpointEntry e = _breakpoints[i];
-                int hr = Breakpoints.Deactivate(e.Breakpoint);
-                if (hr < 0)
-                    _sink.OnAnomaly(new EngineAnomaly(
-                        DateTimeOffset.UtcNow, AnomalyKind.UnexpectedHResult, "mcp-request", "RemoveBreakpoint (ICorDebugBreakpoint::Activate(FALSE))",
-                        Observed: $"HRESULT 0x{hr:X8}",
-                        Expected: "S_OK: the breakpoint deactivated. It is removed all the same, and a hit of it is resumed",
-                        Context: new Dictionary<string, string> { ["hresult"] = $"0x{hr:X8}", ["breakpointId"] = id.ToString(System.Globalization.CultureInfo.InvariantCulture) }));
-                RuntimeNavigation.Release(e.Breakpoint);
-                RuntimeNavigation.Release(e.Function);
-                RuntimeNavigation.Release(e.Module);
+                foreach (Place place in _breakpoints[i].Places)
+                {
+                    int hr = Breakpoints.Deactivate(place.Breakpoint);
+                    if (hr < 0)
+                        _sink.OnAnomaly(new EngineAnomaly(
+                            DateTimeOffset.UtcNow, AnomalyKind.UnexpectedHResult, "mcp-request", "RemoveBreakpoint (ICorDebugBreakpoint::Activate(FALSE))",
+                            Observed: $"HRESULT 0x{hr:X8}",
+                            Expected: "S_OK: the breakpoint deactivated. It is removed all the same, and a hit of it is resumed",
+                            Context: new Dictionary<string, string> { ["hresult"] = $"0x{hr:X8}", ["breakpointId"] = id.ToString(System.Globalization.CultureInfo.InvariantCulture) }));
+                    place.Release();
+                }
                 _breakpoints.RemoveAt(i);
                 return true;
             }
@@ -3154,11 +3233,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
         // Release our breakpoint refs now that the runtime has dropped the breakpoints. No need to
         // deactivate first — Terminate already invalidated them; ClearBreakpoints is for live removal.
         foreach (BreakpointEntry e in _breakpoints)
-        {
-            RuntimeNavigation.Release(e.Breakpoint);
-            RuntimeNavigation.Release(e.Function);
-            RuntimeNavigation.Release(e.Module);
-        }
+            foreach (Place place in e.Places) place.Release();
         _breakpoints.Clear();
         if (_stepper != 0) { RuntimeNavigation.Release(_stepper); _stepper = 0; } // the target ended during its step
         if (_held is { } ended) { RuntimeNavigation.Release(ended.Eval); RuntimeNavigation.Release(ended.Thread); _held = null; } // the target ended with an eval held

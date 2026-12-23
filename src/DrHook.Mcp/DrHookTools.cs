@@ -275,13 +275,16 @@ public sealed class DrHookTools
 
     [McpServerTool(Name = "drhook_break_function"), Description(
         "Add a function breakpoint by method name, optionally gated by a policy. Stops at method entry. " +
+        "One breakpoint stands at every method the name fits, all overloads; the reply's methods say which. " +
+        "A bare name is looked for in the modules with a PDB, your code; for a library's or the framework's method give its type too. " +
+        "Only loaded modules are looked in, and a module loads when its code is first used. " +
         "Multiple function breakpoints are supported — each call adds to the set. " +
         "Optional policy parameters mirror drhook_break_source: 'condition' (C# expression with " +
         "access to method arguments + locals at entry), 'hitCount' (fire on Nth matching call), " +
         "'logMessage' (template with {expr} interpolation rendered per hit), 'suspend' ('all' to stop, " +
         "'none' for logpoint mode). Use drhook_continue to run to the breakpoint.")]
     public async Task<string> BreakFunction(
-        [Description("Fully qualified or simple method name (e.g. 'Fibonacci' or 'MyNamespace.MyClass.Fibonacci')")] string functionName,
+        [Description("Method name, alone or with its type or namespace (e.g. 'Fibonacci', 'MyClass.Fibonacci' or 'MyNamespace.MyClass.Fibonacci'). A local function goes by its own name, a constructor as 'MyClass.ctor', a property's getter as 'MyClass.get_Total'.")] string functionName,
         [Description("Optional C# condition (e.g. 'n > 0'). Has access to method arguments + locals at entry. Compiled via the substrate's CSharpCondition walker.")] string? condition = null,
         [Description("Optional hit-count gate. The breakpoint only fires on the Nth matching call (HitCountMode.Equals).")] int? hitCount = null,
         [Description("Optional log-message template with {expr} interpolation (e.g. 'entered with n={n}'). Same expression subset as condition; rendered per hit and emitted via IDebugEventSink.OnLog.")] string? logMessage = null,

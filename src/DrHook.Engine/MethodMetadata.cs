@@ -1,4 +1,4 @@
-// Read a method's ARGUMENT names from a module's PE metadata — the assembly-metadata counterpart
+// Read a method's ARGUMENT names from a module's PE metadata, and find methods by name in it — the assembly-metadata counterpart
 // to SymbolReader's PDB local names. Parameter names and instance-vs-static (the HasThis bit) are
 // NOT in the Portable PDB; they live in the main assembly metadata (the Param table + the method
 // signature's calling convention). PURE MANAGED: System.Reflection.Metadata over the module FILE on
@@ -63,5 +63,84 @@ public static class MethodMetadata
         {
             return Array.Empty<string>();
         }
+    }
+
+    /// <summary>A method found by name: its <c>mdMethodDef</c> token, and its type, name and parameters' names as one would write
+    /// them, such as <c>Shop.Program.Parse(text)</c>.</summary>
+    public readonly record struct FoundMethod(int Token, string Display);
+
+    /// <summary>The methods in the module that <paramref name="functionName"/> names, every overload: <c>Method</c>,
+    /// <c>Type.Method</c> or <c>Namespace.Type.Method</c>, matched from the end, and <c>Type.ctor</c> or <c>Type..ctor</c> for a
+    /// constructor. A nested type is written with a dot, a generic one without its arity. A local function is found by its own name. Methods
+    /// with no body, such as an interface's, are left out. Empty when the module cannot be read.</summary>
+    public static IReadOnlyList<FoundMethod> FindMethods(string modulePath, string functionName)
+    {
+        if (string.IsNullOrEmpty(modulePath) || !File.Exists(modulePath)) return Array.Empty<FoundMethod>();
+        try
+        {
+            using PEReader pe = new(File.OpenRead(modulePath));
+            return FindMethods(pe, functionName);
+        }
+        catch (Exception ex) when (ex is BadImageFormatException or IOException or UnauthorizedAccessException)
+        {
+            return Array.Empty<FoundMethod>();
+        }
+    }
+
+    /// <summary>As <see cref="FindMethods(string, string)"/>, for a module with no file of its own: a single-file app's, from its
+    /// image in the target's memory.</summary>
+    public static IReadOnlyList<FoundMethod> FindMethods(byte[]? loadedImage, string functionName)
+    {
+        if (loadedImage is null || loadedImage.Length == 0) return Array.Empty<FoundMethod>();
+        // Flat, as a bundle stores it, or mapped by section: see SymbolReader.TryOpenEmbeddedFromImage.
+        foreach (PEStreamOptions layout in new[] { PEStreamOptions.Default, PEStreamOptions.IsLoadedImage })
+        {
+            try
+            {
+                using PEReader pe = new(new MemoryStream(loadedImage), layout);
+                if (pe.HasMetadata) return FindMethods(pe, functionName);
+            }
+            catch (Exception ex) when (ex is BadImageFormatException or IOException or InvalidOperationException) { /* the other layout */ }
+        }
+        return Array.Empty<FoundMethod>();
+    }
+
+    private static List<FoundMethod> FindMethods(PEReader pe, string functionName)
+    {
+        List<FoundMethod> found = new();
+        if (!pe.HasMetadata) return found;
+        MetadataReader md = pe.GetMetadataReader();
+
+        bool constructor = functionName.EndsWith(".ctor", StringComparison.Ordinal);
+        string method = constructor ? ".ctor" : functionName[(functionName.LastIndexOf('.') + 1)..];
+        string type = (constructor ? functionName[..^".ctor".Length] : functionName[..^method.Length]).TrimEnd('.');
+        string localFunction = $"g__{method}|";   // the compiler's name for one: <Main>$>g__Shout|0_0
+
+        foreach (TypeDefinitionHandle th in md.TypeDefinitions)
+        {
+            string typeName = NameOf(md, th);
+            if (type.Length > 0 && typeName != type && !typeName.EndsWith("." + type, StringComparison.Ordinal)) continue;
+            foreach (MethodDefinitionHandle mh in md.GetTypeDefinition(th).GetMethods())
+            {
+                MethodDefinition candidate = md.GetMethodDefinition(mh);
+                string name = md.GetString(candidate.Name);
+                bool local = name.Contains(localFunction, StringComparison.Ordinal);
+                if ((name != method && !local) || candidate.RelativeVirtualAddress == 0) continue;
+                IEnumerable<string> parameters = candidate.GetParameters().Select(md.GetParameter)
+                    .Where(q => q.SequenceNumber > 0).OrderBy(q => q.SequenceNumber).Select(q => md.GetString(q.Name));
+                found.Add(new FoundMethod(MetadataTokens.GetToken(mh), $"{typeName}.{(local ? method : name)}({string.Join(", ", parameters)})"));
+            }
+        }
+        return found;
+    }
+
+    private static string NameOf(MetadataReader md, TypeDefinitionHandle handle)
+    {
+        TypeDefinition type = md.GetTypeDefinition(handle);
+        string name = md.GetString(type.Name);
+        int arity = name.IndexOf('`');
+        if (arity > 0) name = name[..arity];
+        if (!type.GetDeclaringType().IsNil) return $"{NameOf(md, type.GetDeclaringType())}.{name}";
+        return type.Namespace.IsNil ? name : $"{md.GetString(type.Namespace)}.{name}";
     }
 }
