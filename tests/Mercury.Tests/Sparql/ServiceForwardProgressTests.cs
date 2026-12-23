@@ -44,7 +44,12 @@ namespace SkyOmega.Mercury.Tests.Sparql;
 public sealed class ServiceForwardProgressTests : IDisposable
 {
     /// <summary>How long an operation that does not wait on anything outside its store may take here.</summary>
-    private static readonly TimeSpan Progress = TimeSpan.FromSeconds(10);
+    /// <remarks>A cycle ends only when its SERVICE call gives up, after 100 s
+    /// (<c>HttpSparqlServiceExecutor.CallTimeout</c>), so this is shorter. The queries wait for threads of the pool
+    /// every test shares, and at 10 s tests failed that had no cycle, on CI's macOS x64, whose query took 43 s, and on
+    /// omega, whose whole test took 14 s. A pool so busy that a call does not connect in its 5 s fails them still.
+    /// </remarks>
+    private static readonly TimeSpan Progress = TimeSpan.FromSeconds(60);
 
     /// <summary>Longer than the HTTP client's timeout, which ends every wait these tests can leave.</summary>
     private static readonly TimeSpan Unwound = TimeSpan.FromSeconds(150);
@@ -128,10 +133,11 @@ public sealed class ServiceForwardProgressTests : IDisposable
             }
             catch (TimeoutException)
             {
-                // It timed out here once, on CI's macOS x64 (run 46300747338), before any write began, and the query
-                // took 33 s more to end. The query runs on a pool thread, its SERVICE call blocks that thread, and the
-                // HTTP client and the gate answer on others: so this says when the query began, how the pool stood,
-                // and when the gate was asked and the query ended, if they did. Each time is when this test saw it.
+                // It timed out here once, at 10 s, on CI's macOS x64 (run 46300747338), before any write began, and
+                // the query took 33 s more to end. The query runs on a pool thread, its SERVICE call blocks that
+                // thread, and the HTTP client and the gate answer on others: so this says when the query began, how
+                // the pool stood, and when the gate was asked and the query ended, if they did. Each time is when this
+                // test saw it.
                 var timedOut = clock.Elapsed.TotalMilliseconds;
                 var start = began.Task.IsCompleted ? $"began at {(await began.Task).TotalMilliseconds:F0} ms" : "had not begun";
                 var pool = $"{ThreadPool.ThreadCount} pool threads for {Environment.ProcessorCount} processors, " +
@@ -474,12 +480,13 @@ public sealed class ServiceForwardProgressTests : IDisposable
             }
             catch (TimeoutException)
             {
-                // It timed out here once, on CI's macOS x64 (run 49529282459): the query had ended, and the close ended
-                // more than 10 s after it, though before the test unwound. What the close had left: to wake and enter
-                // the store's lock, which it waits for outside the lock (WritesWaiting); the checkpoint the store owes
-                // for its write, after which SessionMutated is false; and the closes of the store's files and the
-                // pool's. So this says which of these it was in, how the thread pool stood, and when the close ended,
-                // as its own thread saw it. The query's end is when this test saw it, so under load it is late too.
+                // It timed out here once, at 10 s, on CI's macOS x64 (run 49529282459): the query had ended, and the
+                // close ended more than 10 s after it, though before the test unwound. What the close had left: to
+                // wake and enter the store's lock, which it waits for outside the lock (WritesWaiting); the checkpoint
+                // the store owes for its write, after which SessionMutated is false; and the closes of the store's
+                // files and the pool's. So this says which of these it was in, how the thread pool stood, and when the
+                // close ended, as its own thread saw it. The query's end is when this test saw it, so under load it is
+                // late too.
                 var timedOut = clock.Elapsed.TotalMilliseconds;
                 var at = store.WritesWaiting == 1 ? "waiting for the store's lock"
                     : store.SessionMutated ? "holding the store's lock, its checkpoint not ended"
