@@ -60,7 +60,7 @@ public sealed class RuntimeConfigTests : IDisposable
         string dll = Path.Combine(_dir, "target.dll");
         File.WriteAllText(Path.ChangeExtension(dll, ".runtimeconfig.json"),
             """{ "runtimeOptions": { "tfm": "net9.0" } }""");
-        Assert.Equal(9, RuntimeConfig.MajorOfLaunchTarget("dotnet", new[] { "exec", dll }));
+        Assert.Equal(9, RuntimeConfig.MajorOfLaunchTarget("dotnet", new[] { "exec", dll }, RollsWithinItsMajor));
     }
 
     [Fact]
@@ -70,6 +70,34 @@ public sealed class RuntimeConfigTests : IDisposable
         string apphost = Path.Combine(_dir, "sfapp");
         File.WriteAllText(apphost + ".runtimeconfig.json",
             """{ "runtimeOptions": { "tfm": "net10.0" } }""");
-        Assert.Equal(10, RuntimeConfig.MajorOfLaunchTarget(apphost, Array.Empty<string>()));
+        Assert.Equal(10, RuntimeConfig.MajorOfLaunchTarget(apphost, Array.Empty<string>(), RollsWithinItsMajor));
     }
+
+    // The launch's own environment decides over an inherited DOTNET_ROLL_FORWARD, which a test run on the newest .NET sets.
+    private static readonly Dictionary<string, string> RollsWithinItsMajor = new() { ["DOTNET_ROLL_FORWARD"] = "Minor" };
+
+    // A target that may roll forward past its major runs on what is installed, so its runtimeconfig does not say which .NET it
+    // gets (finding 144). The host takes the command line first, then the environment, then the runtimeconfig.
+    [Fact]
+    public void MajorOfLaunchTarget_IsUnknown_ForATargetThatMayRollPastItsMajor()
+    {
+        string rolls = Path.Combine(_dir, "rolls.dll"), stays = Path.Combine(_dir, "stays.dll");
+        File.WriteAllText(Path.ChangeExtension(rolls, ".runtimeconfig.json"), """{ "runtimeOptions": { "tfm": "net10.0", "rollForward": "LatestMajor" } }""");
+        File.WriteAllText(Path.ChangeExtension(stays, ".runtimeconfig.json"), """{ "runtimeOptions": { "tfm": "net10.0", "rollForward": "Minor" } }""");
+        Dictionary<string, string> latest = new() { ["DOTNET_ROLL_FORWARD"] = "latestmajor" };
+
+        Assert.Null(RuntimeConfig.MajorOfLaunchTarget("dotnet", new[] { "exec", "--roll-forward", "Major", stays }, RollsWithinItsMajor));
+        Assert.Null(RuntimeConfig.MajorOfLaunchTarget("dotnet", new[] { "exec", "--fx-version", "11.0.1", stays }, RollsWithinItsMajor));
+        Assert.Null(RuntimeConfig.MajorOfLaunchTarget("dotnet", new[] { "exec", stays }, latest));
+        Assert.Equal(10, RuntimeConfig.MajorOfLaunchTarget("dotnet", new[] { "exec", rolls }, RollsWithinItsMajor));
+        if (Environment.GetEnvironmentVariable("DOTNET_ROLL_FORWARD") is { Length: > 0 }) return;   // it would decide here, over the file
+        Assert.Null(RuntimeConfig.MajorOfLaunchTarget("dotnet", new[] { "exec", rolls }));
+        Assert.Equal(10, RuntimeConfig.MajorOfLaunchTarget("dotnet", new[] { "exec", stays }));
+    }
+
+    [Theory]
+    [InlineData("/usr/share/dotnet/shared/Microsoft.NETCore.App/11.0.1/libcoreclr.so", 11)]
+    [InlineData("/usr/share/dotnet/shared/Microsoft.NETCore.App/12.0.0-preview.1.27065.1/libcoreclr.so", 12)]
+    [InlineData("/opt/app/libcoreclr.so", null)]   // a self-contained app's runtime lies beside the app
+    public void MajorOfRuntimeModule_IsTheVersionOfItsDirectory(string module, int? major) => Assert.Equal(major, RuntimeConfig.MajorOfRuntimeModule(module));
 }

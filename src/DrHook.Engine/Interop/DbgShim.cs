@@ -110,6 +110,12 @@ internal sealed unsafe class DbgShim : IDisposable
         return 0;
     }
 
+    /// <summary>The major of the .NET runtime that <paramref name="pid"/> has loaded, from the path its runtime module is mapped
+    /// from; null when it has loaded none, or one that is not in a shared framework's directory. What a target's runtimeconfig
+    /// asks for is not always what it gets: a target that rolls forward runs on a later major (finding 144).</summary>
+    internal static int? RuntimeMajorLoadedBy(int pid) =>
+        MappedFiles.FindByFileName(pid, RuntimeModuleName) is { } module ? RuntimeConfig.MajorOfRuntimeModule(module) : null;
+
     /// <summary>Upper bound on waiting for the target's runtime module to be mapped (finding 04's 100 ms x 30).</summary>
     private static readonly TimeSpan RuntimeModuleWait = TimeSpan.FromSeconds(3);
 

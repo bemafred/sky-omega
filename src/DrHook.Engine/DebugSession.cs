@@ -518,7 +518,8 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
         string? launchedImageDir = File.Exists(program) ? Path.GetDirectoryName(Path.GetFullPath(program)) : null;
         // Refuse a runtime-major mismatch before dbgshim spawns the target (finding 86) — clear error, no
         // leaked suspended spawn. Detected from the target's runtimeconfig.json (the .dll arg, else the apphost).
-        int? targetRuntimeMajor = RuntimeConfig.MajorOfLaunchTarget(program, args);
+        // Unknown here when the target may roll forward; the runtime it loads decides (FromCordbg).
+        int? targetRuntimeMajor = RuntimeConfig.MajorOfLaunchTarget(program, args, env);
         GuardRuntimeLock(targetRuntimeMajor);
         try
         {
@@ -677,11 +678,15 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// runtime the live server is bound to. Finding 86.</summary>
     public static int? ProcessRuntimeMajor => _processRuntimeMajor;
 
-    /// <summary>The target's .NET runtime MAJOR from its main module's <c>runtimeconfig.json</c>, for
-    /// the attach paths (a <see cref="Process"/> but no program/args). Null if undetectable.</summary>
+    /// <summary>The target's .NET runtime MAJOR for the attach paths (a <see cref="Process"/> but no program/args): the runtime
+    /// it has loaded, else what its main module's <c>runtimeconfig.json</c> asks for. Null if undetectable.</summary>
     private static int? RuntimeMajorOf(Process? process)
     {
-        try { return process?.MainModule?.FileName is { } file ? RuntimeConfig.MajorOfImage(file) : null; }
+        try
+        {
+            if (process is null) return null;
+            return DbgShim.RuntimeMajorLoadedBy(process.Id) ?? (process.MainModule?.FileName is { } file ? RuntimeConfig.MajorOfImage(file) : null);
+        }
         catch { return null; }
     }
 
@@ -760,7 +765,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                 holdAtAttach);
             // First successful attach locks this PROCESS to the target's runtime major — dbgshim has now
             // loaded that version's mscordbi/DAC, and they never unload. Finding 86.
-            _processRuntimeMajor ??= targetRuntimeMajor;
+            _processRuntimeMajor ??= DbgShim.RuntimeMajorLoadedBy(processId) ?? targetRuntimeMajor;
             return session;
         }
         catch
