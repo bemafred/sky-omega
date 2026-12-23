@@ -231,8 +231,8 @@ internal ref partial struct FilterEvaluator
         if (ch == '<')
             return ParseFullUri();
 
-        // Function call or prefixed name (both start with letter); the empty prefix starts with ':'
-        if (IsLetter(ch) || ch == ':')
+        // Function call or prefixed name (both start with a letter); the empty prefix starts with ':'
+        if (ch == ':' || Parsing.SparqlParser.IsPnCharsBase(ch))
             return ParseFunctionOrPrefixedName();
 
         if (VariableName.IsSigil(ch))
@@ -299,7 +299,7 @@ internal ref partial struct FilterEvaluator
     /// <summary>
     /// [129] RDFLiteral ::= String ( LANGTAG | ( '^^' iri ) )?, the string in any of the four quote forms. The term it
     /// evaluates to keeps its lexical form (decoded, ADR-044), its tag and its datatype; a prefixed datatype is
-    /// expanded through the query's prefixes, and an undeclared prefix is an error (ADR-056 D2).
+    /// expanded through the query's prefixes.
     /// </summary>
     private Value ParseStringLiteral()
     {
@@ -345,8 +345,7 @@ internal ref partial struct FilterEvaluator
                 return Value.Literal(lexical, default, _expression.Slice(iriStart, _position - iriStart));
             }
             var nameStart = _position;
-            while (!IsAtEnd() && CodePointOps.IsPrefixedNameLocalChar(_expression, _position))
-                Advance();
+            _position = Parsing.SparqlParser.NameEndAt(_expression, nameStart);
             var datatype = ExpandPrefixedName(_expression.Slice(nameStart, _position - nameStart));
             return datatype == null ? Value.Error : Value.Literal(lexical, default, datatype);
         }
@@ -355,24 +354,11 @@ internal ref partial struct FilterEvaluator
     }
 
     /// <summary>
-    /// The IRI a prefixed name stands for, as <c>&lt;iri&gt;</c>, through the query's prefixes; null when its prefix
-    /// isn't declared.
+    /// The IRI a prefixed name stands for, as <c>&lt;iri&gt;</c>, through the query's prefixes; null for a word with no
+    /// colon, and when the evaluator was given no prefixes. The parser has refused a name whose prefix isn't declared.
     /// </summary>
-    private readonly string? ExpandPrefixedName(ReadOnlySpan<char> name)
-    {
-        var colon = name.IndexOf(':');
-        if (colon < 0 || _prefixes == null || _source.IsEmpty)
-            return null;
-        var prefix = name[..(colon + 1)]; // stored with its colon: "ex:"
-        foreach (var mapping in _prefixes)
-        {
-            if (!_source.Slice(mapping.PrefixStart, mapping.PrefixLength).SequenceEqual(prefix))
-                continue;
-            var namespaceIri = Value.IriText(_source.Slice(mapping.IriStart, mapping.IriLength));
-            return string.Concat("<", namespaceIri, name[(colon + 1)..], ">");
-        }
-        return null;
-    }
+    private readonly string? ExpandPrefixedName(ReadOnlySpan<char> name) =>
+        _prefixes == null || !name.Contains(':') ? null : PrefixExpander.TryExpand(name, _prefixes, _source);
 
     /// <summary>
     /// [130] NumericLiteral, with its sign ([149]–[154]) and a leading '.' ([147]): the term it abbreviates, its
@@ -432,11 +418,8 @@ internal ref partial struct FilterEvaluator
     {
         var start = _position;
 
-        // A prefixed name's local part is PN_LOCAL — letters, digits, '_', ':', '-', and internal '.' — so a
-        // hyphenated name like ck:obs-graph-limit-pushdown is one token, not the arithmetic ck:obs - graph - …
-        // (a function name stops at '(' either way, since '(' is not a local-name char).
-        while (!IsAtEnd() && CodePointOps.IsPrefixedNameLocalChar(_expression, _position))
-            Advance();
+        // A hyphenated name like ck:obs-graph-limit-pushdown is one name, not the arithmetic ck:obs - graph - …
+        _position = Parsing.SparqlParser.NameEndAt(_expression, start);
 
         var name = _expression.Slice(start, _position - start);
 
@@ -455,7 +438,6 @@ internal ref partial struct FilterEvaluator
         }
 
         var expanded = ExpandPrefixedName(name);
-        // An undeclared prefix: the name as written (an IRI that matches nothing)
         return Value.FromIri(expanded != null ? expanded.AsSpan() : name);
     }
 

@@ -332,7 +332,7 @@ internal sealed class TreeJoinExecutor
                 if (slot.GraphTermType == TermType.Variable)
                     return VariableGraphStep(ref pa, ci, graphTerm, input);
                 // Expand a prefixed graph name (GRAPH :g1) to its full IRI so it matches the stored graph.
-                string graphIri = ExpandPname(graphTerm);
+                string graphIri = PrefixExpander.TryExpand(graphTerm, _prefixes, _prefixSource) ?? graphTerm;
                 // A dataset restriction (USING / FROM NAMED) makes a graph outside it inaccessible — GRAPH <g> over
                 // such a graph matches nothing (e.g. USING without USING NAMED makes ALL named graphs inaccessible).
                 if (!GraphAccessible(graphIri))
@@ -706,7 +706,7 @@ internal sealed class TreeJoinExecutor
         string query = text.ToString();
 
         if (endpoint.Type != TermType.Variable)
-            return Join(input, ServiceCall(StripIri(ExpandPname(endpointText)), query, silent));
+            return Join(input, ServiceCall(StripIri(PrefixExpander.TryExpand(endpointText, _prefixes, _prefixSource) ?? endpointText), query, silent));
 
         // SERVICE ?ep — the endpoint is taken from each outer row's binding.
         var output = new List<MaterializedRow>();
@@ -1022,31 +1022,7 @@ internal sealed class TreeJoinExecutor
             var stored = LiteralForm.StoredTerm(text.AsSpan(), _prefixes, _prefixSource.AsSpan(), out var scratch);
             return scratch ?? stored.ToString();
         }
-        return text.Contains(':') ? ExpandPname(text) : text; // a prefixed name; everything else has no ':' to expand
-    }
-
-    /// <summary>
-    /// Expand a prefixed name (<c>:g1</c>, <c>ex:g1</c>) to its full <c>&lt;…&gt;</c> IRI via the prologue prefixes
-    /// (stored WITH the trailing colon and WITH brackets) — used for GRAPH terms and VALUES values. A term already
-    /// in IRI form, or with an unknown prefix, is returned unchanged.
-    /// </summary>
-    private string ExpandPname(string term)
-    {
-        if (term.Length == 0 || term[0] == '<' || _prefixes == null) return term;
-        int colon = term.IndexOf(':');
-        if (colon < 0) return term;
-
-        var prefix = term.AsSpan(0, colon + 1); // includes the ':' — e.g. "ex:" or ":"
-        foreach (var pm in _prefixes)
-        {
-            if (_prefixSource.AsSpan(pm.PrefixStart, pm.PrefixLength).SequenceEqual(prefix))
-            {
-                var iri = _prefixSource.AsSpan(pm.IriStart, pm.IriLength);
-                var inner = iri.Length >= 2 && iri[0] == '<' ? iri[1..^1] : iri;
-                return "<" + inner.ToString() + term.AsSpan(colon + 1).ToString() + ">";
-            }
-        }
-        return term;
+        return PrefixExpander.TryExpand(text, _prefixes, _prefixSource) ?? text;
     }
 
     /// <summary>Whether a concrete graph IRI is visible under the dataset restriction (null = all visible).</summary>
@@ -1145,7 +1121,7 @@ internal sealed class TreeJoinExecutor
     {
         if (index == patterns.Length)
         {
-            group.UpdateAggregates(bindings, _source, _now);
+            group.UpdateAggregates(bindings, _prefixes, _prefixSource, _now);
             return;
         }
 

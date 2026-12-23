@@ -87,13 +87,16 @@ layout is Q1.
 
 Prefixed names, in IRIs, datatypes and function names, are expanded when the expression is read, by `PrefixExpander`,
 the expander patterns use, so escapes are removed the same way. Whether an undeclared prefix in an expression becomes a
-static error, as in a pattern, is Q3.
+static error, as in a pattern, is Q3. **2026-12-23:** the evaluator, still reading text, now reads a name with the
+parser's reader and expands it with `PrefixExpander`. Its own rule knew neither an escape nor a letter past ASCII, so
+`FILTER(?o = p:Malmö)` found nothing. A function's name is still compared as written.
 
 ### D4. Every site evaluates through the one form
 
 FILTER, BIND, SELECT and GROUP BY expressions, aggregate arguments, HAVING and ORDER BY each reference their expression
 by its index in the array, from the tree slot or the clause that holds it. The aggregate path gets the query's
-prologue, so a prefixed name inside an aggregate argument is expanded like any other.
+prologue, so a prefixed name inside an aggregate argument is expanded like any other. **2026-12-23:** aggregates and
+HAVING have the query's prefixes now; without them `SUM(IF(?p = rdfs:label, 1, 0))` gave 0.
 
 ## Consequences
 

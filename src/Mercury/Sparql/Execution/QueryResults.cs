@@ -522,8 +522,10 @@ internal sealed class GroupedRow
         }
     }
 
+    /// <param name="prefixes">The query's prefixes, which an aggregate's argument is read with as any expression is.</param>
+    /// <param name="source">The text the prefixes were declared in.</param>
     /// <param name="now">NOW()'s value: the time of the query execution the group is part of.</param>
-    public void UpdateAggregates(BindingTable bindings, string source, DateTimeOffset? now)
+    public void UpdateAggregates(BindingTable bindings, PrefixMapping[]? prefixes, string source, DateTimeOffset? now)
     {
         for (int i = 0; i < _aggCount; i++)
         {
@@ -542,13 +544,11 @@ internal sealed class GroupedRow
                 {
                     // Evaluate the complex expression (e.g., IF(isNumeric(?p), ?p, COALESCE(...)))
                     var evaluator = new FilterEvaluator(expr.AsSpan(), now);
-                    // UpdateAggregates has no buffer/prefixes in scope — the aggregate-inner-expression path keeps the
-                    // hardcoded xsd/rdf/rdfs prefixes only (a prologue-prefixed constant inside an aggregate is rare).
                     var value = evaluator.EvaluateToValue(
                         bindings.GetBindings(),
                         bindings.Count,
                         bindings.GetStringBuffer(),
-                        null, ReadOnlySpan<char>.Empty);
+                        prefixes, source.AsSpan());
 
                     // An error is skipped by every aggregate, COUNT included (§18.5.1.2 counts bound, non-error
                     // values); a value is read as its term, as a bound variable is

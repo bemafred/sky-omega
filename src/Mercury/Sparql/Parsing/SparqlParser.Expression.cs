@@ -152,14 +152,20 @@ internal ref partial struct SparqlParser
     }
 
     /// <summary>
-    /// The end of the bracketed group at <paramref name="groupStart"/> (its '(' or '{'), just past its closer; for an
-    /// evaluator that reads a group out of a captured expression with the parser's token rule.
+    /// Moves past the next <c>( … )</c>, whitespace and comments before it included, and gives where the text between its
+    /// brackets starts and ends; false when no group follows. For the evaluator of HAVING, whose conditions stand one
+    /// after another.
     /// </summary>
-    internal int BracketedGroupEndAt(int groupStart)
+    internal bool MoveNextBracketedGroup(out int start, out int end)
     {
-        _position = groupStart;
+        SkipWhitespace();
+        start = _position + 1;
+        end = start;
+        if (Peek() != '(')
+            return false;
         SkipBracketedGroup();
-        return _position;
+        end = _position - 1;
+        return true;
     }
 
     /// <summary>

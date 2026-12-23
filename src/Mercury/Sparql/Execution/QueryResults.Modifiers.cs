@@ -291,7 +291,7 @@ internal ref partial struct QueryResults
             }
 
             // Update aggregates for this group
-            group.UpdateAggregates(_bindingTable, sourceStr, _now);
+            group.UpdateAggregates(_bindingTable, _buffer?.Prefixes ?? _materializedPrefixes, sourceStr, _now);
             // Note: Do NOT call _bindingTable.Clear() here!
             // The scan manages its own binding state via TruncateTo() for backtracking.
             // Calling Clear() resets _stringOffset to 0, corrupting string data that
@@ -324,7 +324,7 @@ internal ref partial struct QueryResults
                 // HavingClause ::= 'HAVING' HavingCondition+, ANDed: each condition's aggregates are the group's
                 // (§18.2.4.1), and an error, an aggregate's included, removes the group as FILTER does
                 var condition = WithAggregateValues(_having.ExpressionStart, _having.ExpressionLength, group);
-                if (condition == null || !EvaluateMultipleHavingConditions(condition, _bindingTable, _now))
+                if (condition == null || !HavingConditionsHold(condition))
                     continue;
             }
 
@@ -389,49 +389,20 @@ internal ref partial struct QueryResults
     }
 
     /// <summary>
-    /// Evaluate multiple HAVING conditions (ANDed together).
-    /// Handles format: (cond1) (cond2) ... where all conditions must be true.
-    /// Also handles single condition: (cond1) or just: cond1
+    /// Whether every HAVING condition of <paramref name="conditions"/>, <c>(cond1) (cond2) …</c>, holds for the group in
+    /// the binding table.
     /// </summary>
-    private static bool EvaluateMultipleHavingConditions(string expr, BindingTable bindingTable, DateTimeOffset? now)
+    private bool HavingConditionsHold(string conditions)
     {
-        var span = expr.AsSpan().Trim();
-        if (span.Length == 0)
-            return true;
-
-        // Check if the expression starts with '(' - multiple conditions format
-        if (span[0] == '(')
+        var parser = new SparqlParser(conditions);
+        while (parser.MoveNextBracketedGroup(out int start, out int end))
         {
-            int pos = 0;
-            while (pos < span.Length)
-            {
-                // Skip whitespace
-                while (pos < span.Length && char.IsWhiteSpace(span[pos]))
-                    pos++;
-
-                if (pos >= span.Length)
-                    break;
-
-                if (span[pos] != '(')
-                    break; // No more conditions
-
-                // The condition's brackets end where the parser's expression token rule says
-                int condStart = pos + 1;
-                pos = new SparqlParser(span).BracketedGroupEndAt(pos);
-                var condition = span.Slice(condStart, pos - 1 - condStart);
-
-                // Evaluate this condition
-                var evaluator = new FilterEvaluator(condition, now);
-                if (!evaluator.Evaluate(bindingTable.GetBindings(), bindingTable.Count, bindingTable.GetStringBuffer()))
-                    return false; // This condition failed - AND fails
-            }
-
-            return true; // All conditions passed
+            var evaluator = new FilterEvaluator(conditions.AsSpan(start, end - start), _now);
+            if (!evaluator.Evaluate(_bindingTable.GetBindings(), _bindingTable.Count, _bindingTable.GetStringBuffer(),
+                    _buffer?.Prefixes ?? _materializedPrefixes, _source))
+                return false;
         }
-
-        // Single condition without outer parens - evaluate directly
-        var singleEvaluator = new FilterEvaluator(span, now);
-        return singleEvaluator.Evaluate(bindingTable.GetBindings(), bindingTable.Count, bindingTable.GetStringBuffer());
+        return true;
     }
 
     /// <summary>

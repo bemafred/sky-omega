@@ -128,12 +128,71 @@ public class UndefinedPrefixTests : IDisposable
     [InlineData("PREFIX : <urn:> SELECT ?s WHERE { ?s :p ?o VALUES ?o { :o } }")]
     [InlineData("PREFIX p: <urn:> SELECT ?s WHERE { ?s (p:p|^p:q)+ p:o }")]
     [InlineData("PREFIX p: <urn:> SELECT ?s WHERE { ?s p:p p:o. }")]
+    [InlineData("PREFIX å.ä: <urn:> SELECT ?s WHERE { ?s ?p ?o FILTER(?o = å.ä:o && å.ä:o = ?o) }")]
     public void AColonThatIsNoUndefinedPrefix_IsNotAnError(string query)
     {
         var result = SparqlEngine.Query(_store, query, TestContext.Current.CancellationToken);
 
         Assert.True(result.Success, result.ErrorMessage);
         Assert.Equal("<urn:s>", Assert.Single(result.Rows!)["s"]);
+    }
+
+    [Theory]
+    [InlineData("SELECT (SUM(IF(?p = p:p, 1, 0)) AS ?n) WHERE { ?s ?p ?o }")]
+    [InlineData("SELECT (COUNT(IF(?p = p:p, ?s, 1/0)) AS ?n) WHERE { ?s ?p ?o }")]
+    [InlineData("SELECT (SUM(IF(?o = \"5\"^^p:t, 1, 0)) AS ?n) WHERE { ?s ?p ?o }")]
+    [InlineData("SELECT (SUM(IF(?p = p:p, 1, 0)) AS ?n) WHERE { ?s ?p ?o } GROUP BY ?s")]
+    [InlineData("SELECT (SUM(IF(?p = p:p, 1, 0)) AS ?n) WHERE { { ?s ?p ?o } }")]
+    [InlineData("SELECT ?n WHERE { { SELECT (SUM(IF(?p = p:p, 1, 0)) AS ?n) WHERE { ?s ?p ?o } } }")]
+    [InlineData("SELECT ((SUM(IF(?p = p:p, 2, 0)) - 1) AS ?n) WHERE { ?s ?p ?o }")]
+    [InlineData("SELECT (COUNT(?o) AS ?n) WHERE { ?s ?p ?o } GROUP BY ?p HAVING(?p = p:p)")]
+    [InlineData("SELECT (COUNT(?o) AS ?n) WHERE { ?s ?p ?o } GROUP BY ?p HAVING(COUNT(?o) = 1) (SAMPLE(?p) = p:p)")]
+    [InlineData("SELECT (COUNT(?o) AS ?n) WHERE { ?s ?p ?o } GROUP BY ?p HAVING(COUNT(?o) > 0) # and\n (SAMPLE(?p) = p:p)")]
+    [InlineData("SELECT ?n WHERE { { SELECT (COUNT(?o) AS ?n) WHERE { ?s ?p ?o } GROUP BY ?p HAVING(?p = p:p) } }")]
+    [InlineData("SELECT (COUNT(?o) AS ?n) WHERE { ?s ?p ?o } GROUP BY ?p ORDER BY SUM(IF(?p = p:p, 1, 0)) OFFSET 1")]
+    public void DeclaredPrefix_InAnAggregateOrHaving_StandsForItsIri(string query)
+    {
+        _store.AddCurrent("<urn:s>", "<urn:q>", "\"5\"^^<urn:t>");
+        _store.AddCurrent("<urn:s>", "<urn:q>", "\"6\"^^<urn:t>");
+
+        var byName = SparqlEngine.Query(_store, "PREFIX p: <urn:> " + query, TestContext.Current.CancellationToken);
+        var byIri = SparqlEngine.Query(_store, query.Replace("p:p", "<urn:p>").Replace("p:t", "<urn:t>"), TestContext.Current.CancellationToken);
+
+        Assert.True(byName.Success, byName.ErrorMessage);
+        Assert.Equal("\"1\"^^<http://www.w3.org/2001/XMLSchema#integer>", Assert.Single(byIri.Rows!)["n"]);
+        Assert.Equal("\"1\"^^<http://www.w3.org/2001/XMLSchema#integer>", Assert.Single(byName.Rows!)["n"]);
+    }
+
+    [Theory]
+    [InlineData("p:a\\-b", "<urn:a-b>")]
+    [InlineData("p:a\\,b", "<urn:a,b>")]
+    [InlineData("p:a%20b", "<urn:a%20b>")]
+    [InlineData("p:Malmö", "<urn:Malmö>")]
+    [InlineData("p:ö.1-x", "<urn:ö.1-x>")]
+    [InlineData("p:", "<urn:>")]
+    public void AName_StandsForTheSameIriWhereverItStands(string name, string iri)
+    {
+        _store.AddCurrent("<urn:t>", "<urn:is>", iri);
+        _store.AddCurrent("<urn:t>", "<urn:in>", "<urn:x>", iri);
+        _store.AddCurrent("<urn:t>", "<urn:of>", $"\"1\"^^{iri}");
+
+        foreach (string query in new[]
+        {
+            $"SELECT ?s WHERE {{ ?s <urn:is> {name} }}",
+            $"SELECT ?s WHERE {{ ?s <urn:is> ?o FILTER(?o = {name}) }}",
+            $"SELECT ?s WHERE {{ ?s <urn:is> ?o FILTER(?o IN (<urn:y>,{name})) }}",
+            $"SELECT ?s WHERE {{ ?s <urn:is> ?o VALUES ?o {{ {name} }} }}",
+            $"SELECT ?s WHERE {{ GRAPH {name} {{ ?s <urn:in> ?o }} }}",
+            $"SELECT ?s WHERE {{ ?s <urn:of> \"1\"^^{name} }}",
+            $"SELECT ?s WHERE {{ ?s <urn:of> ?o FILTER(?o = \"1\"^^{name}) }}",
+            $"SELECT ?s WHERE {{ ?s <urn:of> ?o FILTER(DATATYPE(?o)={name}) }}",
+        })
+        {
+            var result = SparqlEngine.Query(_store, "PREFIX p: <urn:> " + query, TestContext.Current.CancellationToken);
+
+            Assert.True(result.Success, $"{result.ErrorMessage}: {query}");
+            Assert.True(result.Rows!.Count == 1, $"{result.Rows.Count} rows: {query}");
+        }
     }
 
     [Fact]

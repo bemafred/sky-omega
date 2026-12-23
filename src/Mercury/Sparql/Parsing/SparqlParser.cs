@@ -1689,10 +1689,25 @@ internal ref partial struct SparqlParser
     }
 
     /// <summary>
+    /// The end of the prefixed name at <paramref name="start"/>, or of the bare word there (a function's name, true or
+    /// false), just past its last character: for the expression evaluator, which reads a name as the parser does.
+    /// </summary>
+    internal static int NameEndAt(ReadOnlySpan<char> text, int start)
+    {
+        var parser = new SparqlParser(text) { _position = start };
+        if (parser.TryReadPnameNs())
+            parser.ReadPnLocal();
+        else
+            while (IsLetterOrDigit(parser.Peek()) || parser.Peek() == '_')
+                parser.Advance();
+        return parser._position;
+    }
+
+    /// <summary>
     /// [164] PN_CHARS_BASE: an ASCII letter, or a character in the grammar's Unicode ranges. A code point past #xFFFF is a
     /// surrogate pair; its high surrogates up to #xDB7F (planes 1 to 14) and every low surrogate are read as name characters.
     /// </summary>
-    private static bool IsPnCharsBase(char c) =>
+    internal static bool IsPnCharsBase(char c) =>
         (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
         (c >= 'À' && c <= 'Ö') || (c >= 'Ø' && c <= 'ö') || (c >= 'ø' && c <= '˿') ||
         (c >= 'Ͱ' && c <= 'ͽ') || (c >= 'Ϳ' && c <= '῿') || (c >= '‌' && c <= '‍') ||
