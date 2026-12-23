@@ -422,7 +422,6 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     private static void AwaitTargetDebugger(int processId)
     {
         if (OperatingSystem.IsWindows()) return;
-        const int CORDBG_E_TIMEOUT = unchecked((int)0x80131C08);
         var waited = Stopwatch.StartNew();
         while (!TargetThreads.HasThreadNamed(processId, TargetThreads.DebuggerHelperThreadName))
         {
@@ -518,12 +517,54 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// lifecycle); callers no longer manage kill-first themselves.</summary>
     /// <exception cref="DebugEngineException">The launch failed or the runtime didn't initialize.</exception>
     /// <param name="naturalExitTimeout">See <see cref="AttachAndOwn"/>'s parameter doc.</param>
-    /// <param name="whileRuntimeHeld">Called on the calling thread with the target's process id, once, while dbgshim's startup
+    /// <param name="whileRuntimeHeld">Called on the calling thread with the target's process id, once for each launch (a second is made when the first is
+    /// not answered), while dbgshim's startup
     /// callback holds the target's runtime: its diagnostics server answers, no debugger is attached, and no managed code has
     /// run. The one time to open an EventPipe session that sees the target's first collection (ADR-019, probe 131): a
     /// runtime that a debugger holds does not answer. It must return within seconds. If it throws, the launch fails and the
     /// target is ended.</param>
     public static DebugSession Launch(string program, IReadOnlyList<string> args, string? workingDirectory, IDebugEventSink sink, TimeSpan? naturalExitTimeout = null, string? entryModule = null, IReadOnlyDictionary<string, string>? env = null, Action<int>? whileRuntimeHeld = null)
+    {
+        // Two ways a launch is not answered, both before any of the program's code has run: the runtime does not run managed code until mscordbi has told of the
+        // process and is continued. So starting the program again repeats nothing. Once only: what the second launch does is the caller's to see.
+        //   the attach gives up: mscordbi opens its connection to the runtime within 10 s or fails with CORDBG_E_TIMEOUT;
+        //   the attach succeeds, and the runtime's first message is lost (finding 125: about 1 in 1,200 launches in a process that debugs one session after another).
+        int unanswered = 0;
+        DebugSession? session = null;
+        try { session = LaunchOnce(program, args, workingDirectory, sink, naturalExitTimeout, entryModule, env, pid => { unanswered = pid; whileRuntimeHeld?.Invoke(pid); }); }
+        catch (DebugEngineException ex) when (ex.HResult == CORDBG_E_TIMEOUT && unanswered != 0) { /* its target was ended with it */ }
+        if (session is not null)
+        {
+            if (session._pump.WaitForProcessCreated(LaunchAnswerBound) || session.TargetHasExited) return session;
+            // The debugger is as good as lost for that target, so nothing more is asked of it, and the target is ended through the operating system.
+            session._pump.LoseUnheard();
+            session.Dispose();
+        }
+        sink.OnAnomaly(new EngineAnomaly(
+            DateTimeOffset.UtcNow, AnomalyKind.LaunchRepeated, "mcp-request", "Launch",
+            Observed: $"the runtime of process {unanswered} did not answer the debugger {(session is null ? "when it attached" : $"within {LaunchAnswerBound.TotalSeconds:0} s of its start")}; it was ended before any of the program's code ran, and the program launched once more",
+            Expected: "the runtime answers, and mscordbi tells of the launched process at once",
+            Context: new Dictionary<string, string>
+            {
+                ["pid"] = unanswered.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ["step"] = session is null ? "attach" : "first message",
+            }));
+        DebugSession again = LaunchOnce(program, args, workingDirectory, sink, naturalExitTimeout, entryModule, env, whileRuntimeHeld);
+        again.UnansweredLaunch = unanswered;
+        return again;
+    }
+
+    private const int CORDBG_E_TIMEOUT = unchecked((int)0x80131C08); // the attach's connection to the runtime did not open in time
+
+    /// <summary>How long a launched target's runtime has to answer the debugger before it is launched once more. It answers in well under a second;
+    /// one that is only slow loses nothing by it, since none of the program's code has run.</summary>
+    public static readonly TimeSpan LaunchAnswerBound = TimeSpan.FromSeconds(10);
+
+    /// <summary>The process id of the first launch when that one was never answered, and this session is the second (<see cref="AnomalyKind.LaunchRepeated"/>); null for a
+    /// launch that went as it should.</summary>
+    public int? UnansweredLaunch { get; private set; }
+
+    private static DebugSession LaunchOnce(string program, IReadOnlyList<string> args, string? workingDirectory, IDebugEventSink sink, TimeSpan? naturalExitTimeout, string? entryModule, IReadOnlyDictionary<string, string>? env, Action<int>? whileRuntimeHeld)
     {
         ArgumentNullException.ThrowIfNull(program);
         ArgumentNullException.ThrowIfNull(args);

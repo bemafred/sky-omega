@@ -53,6 +53,12 @@ run, and to launch it again.
 drhook-mcp starts a fresh worker for each session, so each of these launches was its debugger's first; that this is the reason is a reading. The new reply has
 therefore not been seen through drhook-mcp on the real fault, only in the engine's own session.
 
+## Launched once more
+
+The same day `DebugSession.Launch` was given a second try: a launch whose attach times out, or whose first message does not come within 10 s, is ended and made again, once. None of the
+program's code has run in it. `LaunchRepeatedTest` freezes the target while dbgshim holds its runtime, which makes the attach time out on macOS and Linux
+(`CORDBG_E_TIMEOUT` after 10 s).
+
 ## Not closed
 
 - A target that stalls for longer than 15 s but would have answered is lost too. Finding 129's stall took up to 37 s on .NET 10 and would have been

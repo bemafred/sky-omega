@@ -153,6 +153,11 @@ public enum AnomalyKind
     /// Actionable: the debugger process cannot debug again safely; drhook-mcp discards its worker.</summary>
     DetachNotAnswered,
 
+    /// <summary>A launched target's runtime started and did not answer the debugger, neither its attach nor within <see cref="DebugSession.LaunchAnswerBound"/> after it, a rare fault of the runtime's
+    /// at the start of a debugged process (finding 125). None of the program's code had run. The process was ended, and the program launched once more;
+    /// <see cref="DebugSession.UnansweredLaunch"/> names the first process. Context: <c>pid</c>, <c>step</c> (attach, or first message). Actionable: nothing, if the second launch went well.</summary>
+    LaunchRepeated,
+
     /// <summary>drhook-mcp suspects a debugger worker (ADR-016 6.8): it did not answer a health request within its
     /// bound, its debugger work ran past its bound, or it was not ready, or did not end, in time. Raised by drhook-mcp,
     /// not the worker. Context: <c>workerPid</c>, <c>tool</c>, <c>reason</c>. Actionable: the worker is discarded at

@@ -954,6 +954,13 @@ measurement, that measurement comes first.
   (`DebugSession.DetachAnswerBound`), then calls the debugger lost (`DetachNotAnswered`): an owned target is ended through the
   operating system, a borrowed one is left as it is, and on Windows ends with the discarded worker. The 15 s end before
   the 30 s of debugger work below.
+- **A launch that is not answered is made once more** (added 2026-12-23; Martin: "Automatic second launch seems prudent."). The runtime starts, and either the
+  attach times out or the first message never comes (10 s, `DebugSession.LaunchAnswerBound`; finding 125's hung launch). None of the program's code has run then, so
+  starting it again repeats nothing. The first target is ended through the operating system. It is told: the `LaunchRepeated` anomaly, and `launchedAgain` in
+  `drhook_launch`'s reply. Once only.
+- **A fresh worker for each session stays** (6.7). Martin, 2026-12-23: "Reusing the debugger for new sessions can possibly put some strain on the whole stack, regarding foolproof
+  cleanup and lifecycle management." With one, 0 of 7,604 launches were not answered, against 3 of 3,878 in processes that debug one session after another
+  (finding 146).
 - **Not while the target is held at a stop.** mscordbi delivers a held target's exit only after the stop's `Continue`,
   so a wait then proves nothing about the debugger.
 - **Counted in the time the wait ran** (2026-11-28). A check that comes more than 100 ms after its slice of the wait

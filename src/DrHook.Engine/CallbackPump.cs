@@ -196,6 +196,14 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
         }
     }
 
+    /// <summary>Record the debugger as lost for a launched target whose runtime never answered it. The session was not handed out, and the launch that is made
+    /// again tells of it (<see cref="AnomalyKind.LaunchRepeated"/>), so nothing is told here.</summary>
+    public void LoseUnheard()
+    {
+        if (Interlocked.CompareExchange(ref _lostStop, new StopInfo(StopReason.DebuggerLost, DetachNotAnswered: true), null) is null)
+            WakeOnLoss(new CallbackEvent(CallbackKind.Informational, "LaunchNotAnswered", 0, 0, 0));
+    }
+
     /// <summary>Record the debugger as lost because the target did not answer the requests of a detach. Called by the session's
     /// teardown, whose request is still waiting inside mscordbi: from here on neither it nor this pump makes a native call.</summary>
     public void LoseByUnansweredDetach(int processId, TimeSpan waited)

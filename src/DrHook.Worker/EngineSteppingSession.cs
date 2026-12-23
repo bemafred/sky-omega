@@ -697,6 +697,9 @@ public sealed class EngineSteppingSession : IDisposable
                     ? $"Launched and stopped at breakpoint. Compare state with hypothesis: \"{hypothesis}\""
                     : $"Launched, and stopped ({MapStopReason(stop)}) before the breakpoint at {sourceFile}:{line}, which is set: drhook_continue runs on towards it. Compare state with hypothesis: \"{hypothesis}\""
             };
+            if (_session.UnansweredLaunch is { } first)
+                result["launchedAgain"] = $"The first launch, process {first}, never got under way: its .NET runtime did not answer the debugger, a rare fault of the runtime " +
+                                          "(finding 125). None of the program's code had run in it. It was ended, and this is the second launch.";
             return Task.FromResult(Render(result));
         }
         catch (LaunchFailedException failed)
@@ -1866,6 +1869,7 @@ public sealed class EngineSteppingSession : IDisposable
     // is told in the reply and as an anomaly; the debug session goes on without a monitor.
     private void OpenMonitor(int pid)
     {
+        _monitor?.Dispose(); // a launch that was not answered is made again (LaunchRepeated): the first target's monitor ends with it
         _monitor = GcMonitor.TryOpen(pid, MonitorOpenBound, out _monitorWhyNot);
         if (_monitor is not null) return;
         _sink.OnAnomaly(new EngineAnomaly(
