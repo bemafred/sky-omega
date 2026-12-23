@@ -20,8 +20,11 @@
 // What: the test's own sequence against the same target (the MTP integration target's RunThrowCatchLoop, spawned as the
 // test spawns it: a bash background job in its own process group, with MTP's --debug hold), then a delay between the
 // last Resume and Dispose that steps through 0..1000 µs in steps of 50 µs (a spin), one attempt after another in this one process (the test host
-// had run other sessions before it hung). Linux and macOS only: the hang was on Linux x64, and the target is spawned
-// through bash.
+// had run other sessions before it hung). On Windows the target is started directly, as the test does there.
+//
+// Since 2026-12-23 a detach that is not answered is given up after 15 s (finding 146), so a hang shows as a lost debugger. On that day the test met one on the Windows x64
+// runner (CI run 51395345885). The probe then prints the stacks, on Windows writes a dump of itself and of the target, and waits 5 minutes: whether the target ends late or
+// never, and whether the abandoned detach is still inside its call.
 //
 // Hypothesis: if the hang is that race, some delay lands the Stop on the callback and Dispose does not return.
 // Falsified, for a machine, by every attempt's Dispose returning within 30 s. Evidence from inside this process only
@@ -71,7 +74,7 @@ var watchdog = new Thread(() =>
         long ranMs = clock.ElapsedMilliseconds - Volatile.Read(ref stepAt);
         if (ranMs < StepBoundMs) continue;
         Console.WriteLine($"HUNG: attempt {attempt}, delay {delay} µs: '{s}' has not returned in {ranMs} ms");
-        Console.WriteLine($"  target {pid}: {(kill(pid, 0) == 0 ? "alive" : "gone")}");
+        Console.WriteLine($"  target {pid}: {(Alive(pid) ? "alive" : "gone")}");
         Console.WriteLine("  callbacks and anomalies since the last Resume:");
         foreach ((long ms, string what) in log) if (ms >= resumedAt) Console.WriteLine($"    +{ms - resumedAt} ms  {what}");
         Console.WriteLine("  this process's managed stacks, sampled for 1 s:");
@@ -96,10 +99,13 @@ for (attempt = 1; attempt <= attempts; attempt++)
     delay = (attempt - 1) % DelaySteps * DelayStepUs;
     log.Clear();
     Step("spawn");
-    ProcessStartInfo start = new("/bin/bash") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
-    start.ArgumentList.Add("-c");
-    start.ArgumentList.Add("set -m; \"$0\" \"$@\" & echo \"DRHOOK_PGID $!\"; wait $!");
-    start.ArgumentList.Add(targetExe);
+    ProcessStartInfo start = new(OperatingSystem.IsWindows() ? targetExe : "/bin/bash") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+    if (!OperatingSystem.IsWindows())
+    {
+        start.ArgumentList.Add("-c");
+        start.ArgumentList.Add("set -m; \"$0\" \"$@\" & echo \"DRHOOK_PGID $!\"; wait $!");
+        start.ArgumentList.Add(targetExe);
+    }
     start.ArgumentList.Add("--debug");
     start.ArgumentList.Add("--filter");
     start.ArgumentList.Add("FullyQualifiedName~RunThrowCatchLoop");
@@ -186,6 +192,21 @@ for (attempt = 1; attempt <= attempts; attempt++)
             session.Dispose();
         }
         long disposed = clock.ElapsedMilliseconds;
+        if (session.IsDebuggerLost)
+        {
+            Volatile.Write(ref stepAt, long.MaxValue / 2); // the watchdog has nothing more to watch
+            Console.WriteLine($"LOST: attempt {attempt}, delay {delay} µs: Dispose returned after {disposed - disposeStart} ms with its debugger lost; target {pid} is {(Alive(pid) ? "alive" : "gone")}");
+            foreach ((long ms, string what) in log) if (ms >= resumedAt) Console.WriteLine($"    +{ms - resumedAt} ms  {what}");
+            if (OperatingSystem.IsWindows()) foreach ((int of, string name) in new[] { (pid, "target"), (Environment.ProcessId, "debugger") }) Console.WriteLine($"  dump of the {name}: {Dump(of, $"p123-{name}-{of}.dmp")}");
+            await Stacks("just after");
+            long lostAt = clock.ElapsedMilliseconds;
+            while (Alive(pid) && clock.ElapsedMilliseconds - lostAt < 300_000) Thread.Sleep(200);
+            Console.WriteLine($"  the target {(Alive(pid) ? "had not ended 5 minutes later" : $"ended {(clock.ElapsedMilliseconds - lostAt) / 1000.0:F1} s after the loss")}");
+            await Stacks("at the end of the wait");
+            Console.WriteLine($"RESULT(1): attempt {attempt} lost its debugger in Dispose (above); {asTheTest} attempts before it did not");
+            try { bootstrap.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
+            return 3;
+        }
         Step("the target's end");
         bool exited = bootstrap.WaitForExit(5000);
         long ended = clock.ElapsedMilliseconds;
@@ -193,7 +214,8 @@ for (attempt = 1; attempt <= attempts; attempt++)
         {
             targetsLeft++;
             int g = Volatile.Read(ref group);
-            if (g > 0) kill(-g, 9);
+            if (OperatingSystem.IsWindows()) bootstrap.Kill(entireProcessTree: true);
+            else if (g > 0) kill(-g, 9);
         }
         string duringDispose = string.Join(", ", log.Where(e => e.Ms >= disposeStart && e.Ms <= disposed).GroupBy(e => e.What)
             .Select(x => x.Count() == 1 ? x.Key : $"{x.Key} x{x.Count()}"));
@@ -226,8 +248,39 @@ Console.WriteLine(confirmed
     : "RESULT(1): an attempt was not as the test, or a target did not end (above)");
 return confirmed ? 0 : 1;
 
+static bool Alive(int pid)
+{
+    if (!OperatingSystem.IsWindows()) return kill(pid, 0) == 0;
+    try { using Process p = Process.GetProcessById(pid); return !p.HasExited; } catch (ArgumentException) { return false; }
+}
+
+// Where this process's threads are that have anything to do with the debugger.
+static async Task Stacks(string when)
+{
+    try
+    {
+        ObservationSnapshot snapshot = await new StackInspector().CaptureAsync(Environment.ProcessId, 500, "probe 123: where the abandoned detach is", CancellationToken.None);
+        Console.WriteLine($"  this process's stacks {when}: {snapshot.ToJson()}");
+    }
+    catch (Exception e) { Console.WriteLine($"  the capture {when} failed: {e.GetType().Name}: {e.Message}"); }
+}
+
+static string Dump(int pid, string file)
+{
+    try
+    {
+        using Process p = Process.GetProcessById(pid);
+        using FileStream to = File.Create(file);
+        return MiniDumpWriteDump(p.Handle, (uint)pid, to.SafeFileHandle.DangerousGetHandle(), 2 /* with full memory */, 0, 0, 0) ? Path.GetFullPath(file) : $"error {Marshal.GetLastPInvokeError()}";
+    }
+    catch (Exception e) { return $"{e.GetType().Name}: {e.Message}"; }
+}
+
 [DllImport("libc", SetLastError = true)]
 static extern int kill(int pid, int sig);
+
+[DllImport("dbghelp.dll", SetLastError = true)]
+static extern bool MiniDumpWriteDump(nint process, uint pid, nint file, int type, nint exception, nint user, nint callback);
 
 // The session's callbacks and anomalies, each with this process's clock in ms.
 sealed class TimedSink(ConcurrentQueue<(long Ms, string What)> log, Stopwatch clock) : IDebugEventSink
