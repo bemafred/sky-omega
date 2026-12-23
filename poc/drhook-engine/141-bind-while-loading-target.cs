@@ -10,7 +10,8 @@ using System.IO.MemoryMappedFiles;
 using System.Runtime.Loader;
 
 int count = int.Parse(args[1], CultureInfo.InvariantCulture);
-using MemoryMappedFile shared = MemoryMappedFile.CreateFromFile(args[2], FileMode.Open);
+using MemoryMappedFile shared = MemoryMappedFile.CreateFromFile(   // opened for sharing: Windows refuses it otherwise
+    new FileStream(args[2], FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite), null, 0, MemoryMappedFileAccess.ReadWrite, HandleInheritability.None, leaveOpen: false);
 using MemoryMappedViewAccessor said = shared.CreateViewAccessor();
 Console.WriteLine("ready");   // RUNS_FROM_HERE
 for (int i = 1; i <= count; i++)

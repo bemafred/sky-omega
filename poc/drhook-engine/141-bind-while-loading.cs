@@ -76,7 +76,8 @@ for (int run = 1; run <= runs; run++)
 {
     string file = Path.Combine(directory, $"shared-{run}");
     File.WriteAllBytes(file, new byte[4096]);
-    using MemoryMappedFile shared = MemoryMappedFile.CreateFromFile(file, FileMode.Open);
+    using MemoryMappedFile shared = MemoryMappedFile.CreateFromFile(
+        new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite), null, 0, MemoryMappedFileAccess.ReadWrite, HandleInheritability.None, leaveOpen: false);
     using MemoryMappedViewAccessor said = shared.CreateViewAccessor();
     var anomalies = new BoundedAnomalySink(256);
     var logs = new BoundedLogSink(4096);
