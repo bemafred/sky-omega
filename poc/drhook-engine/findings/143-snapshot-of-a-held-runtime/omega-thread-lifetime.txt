@@ -1,0 +1,10 @@
+.NET 11.0.1, late cut, tiering worker as it is, 4000 ms; collections in this process during the holds: 0; 15 of 24: LOST, DebuggerLost, 0x80131C36, the target is alive | 9 of 24: goes on
+.NET 11.0.1, early cut, tiering worker as it is, 4000 ms; collections in this process during the holds: 0; 9 of 24: LOST, DebuggerLost, 0x80131C36, the target is alive | 15 of 24: goes on
+.NET 11.0.1, late request, tiering worker as it is, 4000 ms; collections in this process during the holds: 0; 18 of 24: LOST, DebuggerLost, 0x80131C36, the target is alive | 6 of 24: goes on
+.NET 11.0.1, another process, tiering worker as it is, 4000 ms; collections in this process during the holds: 0; 12 of 24: LOST, DebuggerLost, 0x80131C36, the target is alive | 12 of 24: goes on
+.NET 11.0.1, collected, cut, tiering worker as it is, 4000 ms; collections in this process during the holds: 72; 24 of 24: goes on
+.NET 11.0.1, collected, not cut, tiering worker as it is, 4000 ms; collections in this process during the holds: 72; 24 of 24: goes on
+.NET 11.0.1, short hold, tiering worker as it is, 4000 ms; collections in this process during the holds: 0; 24 of 24: goes on
+.NET 11.0.1, early cut, no tiering worker; collections in this process during the holds: 0; 24 of 24: goes on
+.NET 11.0.1, early cut, tiering worker ends after 60000 ms; collections in this process during the holds: 0; 24 of 24: goes on
+.NET 11.0.1, short hold, tiering worker ends after 1000 ms; collections in this process during the holds: 0; 20 of 24: LOST, DebuggerLost, 0x80131C36, the target is alive | 4 of 24: goes on

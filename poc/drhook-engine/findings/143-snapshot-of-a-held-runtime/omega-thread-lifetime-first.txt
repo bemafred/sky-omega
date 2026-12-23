@@ -1,0 +1,13 @@
+The first runs, with the probe before it was put here. Its case names: 'cut at 1 s, held 12.5 s' is 'early cut', 'cut at 1 s, held 3 s' is 'short hold'. Error -2146231242 is 0x80131C36.
+asked at 11 s, cut at 12 s                 collections here   0 | 9 of 16: LOST: DebuggerLost, error DebuggerErrorInfo { ErrorHResult = -2146231242, ErrorCode = 0 }, exit not delivered False, target alive | 7 of 16: goes on
+cut at 1 s, collections forced             collections here  48 | 16 of 16: goes on
+cut at 1 s, held 12.5 s                    collections here   0 | 9 of 16: LOST: DebuggerLost, error DebuggerErrorInfo { ErrorHResult = -2146231242, ErrorCode = 0 }, exit not delivered False, target alive | 7 of 16: goes on
+cut at 12 s, asked by another process      collections here   0 | 9 of 16: LOST: DebuggerLost, error DebuggerErrorInfo { ErrorHResult = -2146231242, ErrorCode = 0 }, exit not delivered False, target alive | 7 of 16: goes on
+cut at 12 s, no collection here            collections here  16 | 11 of 16: LOST: DebuggerLost, error DebuggerErrorInfo { ErrorHResult = -2146231242, ErrorCode = 0 }, exit not delivered False, target alive | 5 of 16: goes on
+cut at 12 s                                collections here   0 | 12 of 16: LOST: DebuggerLost, error DebuggerErrorInfo { ErrorHResult = -2146231242, ErrorCode = 0 }, exit not delivered False, target alive | 4 of 16: goes on
+not cut, collections forced, held 12.5 s   collections here  48 | 16 of 16: goes on
+[1-as-it-is-held-12] cut at 1 s, held 12.5 s                    collections here   0 | 15 of 24: LOST: DebuggerLost, error DebuggerErrorInfo { ErrorHResult = -2146231242, ErrorCode = 0 }, exit not delivered False, target alive | 9 of 24: goes on
+[2-tiering-off-held-12] cut at 1 s, held 12.5 s                    collections here   0 | 24 of 24: goes on
+[3-worker-stays-60s-held-12] cut at 1 s, held 12.5 s                    collections here   0 | 24 of 24: goes on
+[4-as-it-is-held-3] cut at 1 s, held 3 s                       collections here   0 | 24 of 24: goes on
+[5-worker-ends-after-1s-held-3] cut at 1 s, held 3 s                       collections here   0 | 18 of 24: LOST: DebuggerLost, error DebuggerErrorInfo { ErrorHResult = -2146231242, ErrorCode = 0 }, exit not delivered False, target alive | 6 of 24: goes on

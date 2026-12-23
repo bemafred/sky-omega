@@ -63,10 +63,10 @@ public sealed class StackInspector
     /// <summary>The most frames named per sampled stack, from the innermost outwards; deeper frames are counted.</summary>
     public const int MaxFramesPerStack = 64;
 
-    // The runtimes that have not answered a request yet, by process, with what goes on once they do. On .NET 11 a connection closed after
-    // a debugger had held the runtime for 6 s or more cost that debugger its session, 15 of 24 times on macOS and 6 of 120 on
-    // Linux x64. The same requests left open did no harm (finding 143). So a request is answered or left open, never cut. The
-    // runtime answers when it is let go, and its end closes the connection.
+    // The runtimes that have not answered a request yet, by process, with what goes on once they do. On .NET 11 a closed connection cost the
+    // debugger that held the runtime its session, 15 of 24 times on macOS and 6 of 120 on Linux x64, when the hold lasted long enough
+    // for the runtime's tiering worker to end itself, 4 s. The same requests left open did no harm (finding 143). So a
+    // request is answered or left open, never cut. The runtime answers when it is let go, and its end closes the connection.
     private static readonly ConcurrentDictionary<int, Task> s_unanswered = new();
 
     private static void Leave(int pid, Task untilAnswered)
