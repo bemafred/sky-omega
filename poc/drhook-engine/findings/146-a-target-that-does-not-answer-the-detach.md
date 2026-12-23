@@ -59,6 +59,13 @@ The same day `DebugSession.Launch` was given a second try: a launch whose attach
 program's code has run in it. `LaunchRepeatedTest` freezes the target while dbgshim holds its runtime, which makes the attach time out on macOS and Linux
 (`CORDBG_E_TIMEOUT` after 10 s).
 
+**On the real fault:** three processes on omega-ubuntu, .NET 11.0.1, each debugging one session after another for 30 minutes. 9,716 launches, 6 of them not answered (1 in about 1,600), and all 6 at
+their breakpoint after 10.4 s, by the second launch in the same process. None failed. The longest of the others took 0.4 s, so 10 s is far from a healthy launch
+([record](146-a-target-that-does-not-answer-the-detach/omega-ubuntu-net11-launched-again.txt)).
+
+On Windows the same test crashed the debugger's process at first. mscordbi keeps the callback object of a lost session and calls it when the target ends, and the callback read a process handle
+that `Dispose` had closed. What a kept session uses is now kept with it.
+
 ## Not closed
 
 - A target that stalls for longer than 15 s but would have answered is lost too. Finding 129's stall took up to 37 s on .NET 10 and would have been

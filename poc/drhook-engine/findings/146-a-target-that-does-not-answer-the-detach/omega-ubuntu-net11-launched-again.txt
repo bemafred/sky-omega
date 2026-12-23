@@ -1,0 +1,15 @@
+launch 116, 10.4 s: at its breakpoint; The first launch, process 638041, never got under way: its .NET runtime did not answer the debugger, a rare fault of the runtime (finding 125). None of the program's code had run in it. It was ended, and this is the second launch.
+  LaunchRepeated: the runtime of process 638041 did not answer the debugger within 10 s of its start; it was ended before any of the program's code ran, and the program launched once more
+launch 2331, 10.4 s: at its breakpoint; The first launch, process 781016, never got under way: its .NET runtime did not answer the debugger, a rare fault of the runtime (finding 125). None of the program's code had run in it. It was ended, and this is the second launch.
+  LaunchRepeated: the runtime of process 781016 did not answer the debugger within 10 s of its start; it was ended before any of the program's code ran, and the program launched once more
+launch 2782, 10.4 s: at its breakpoint; The first launch, process 810948, never got under way: its .NET runtime did not answer the debugger, a rare fault of the runtime (finding 125). None of the program's code had run in it. It was ended, and this is the second launch.
+  LaunchRepeated: the runtime of process 810948 did not answer the debugger within 10 s of its start; it was ended before any of the program's code ran, and the program launched once more
+.NET 11.0.1: 3221 launches, 3 made again, 0 failed; the longest of the others 0.4 s
+.NET 11.0.1: 3275 launches, 0 made again, 0 failed; the longest of the others 0.4 s
+launch 417, 10.4 s: at its breakpoint; The first launch, process 657171, never got under way: its .NET runtime did not answer the debugger, a rare fault of the runtime (finding 125). None of the program's code had run in it. It was ended, and this is the second launch.
+  LaunchRepeated: the runtime of process 657171 did not answer the debugger within 10 s of its start; it was ended before any of the program's code ran, and the program launched once more
+launch 1116, 10.4 s: at its breakpoint; The first launch, process 703275, never got under way: its .NET runtime did not answer the debugger, a rare fault of the runtime (finding 125). None of the program's code had run in it. It was ended, and this is the second launch.
+  LaunchRepeated: the runtime of process 703275 did not answer the debugger within 10 s of its start; it was ended before any of the program's code ran, and the program launched once more
+launch 1166, 10.4 s: at its breakpoint; The first launch, process 707340, never got under way: its .NET runtime did not answer the debugger, a rare fault of the runtime (finding 125). None of the program's code had run in it. It was ended, and this is the second launch.
+  LaunchRepeated: the runtime of process 707340 did not answer the debugger within 10 s of its start; it was ended before any of the program's code ran, and the program launched once more
+.NET 11.0.1: 3220 launches, 3 made again, 0 failed; the longest of the others 0.4 s
