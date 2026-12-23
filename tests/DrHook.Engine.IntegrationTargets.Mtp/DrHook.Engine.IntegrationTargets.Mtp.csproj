@@ -17,6 +17,9 @@
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
+    <!-- A debug target runs on .NET 10, whatever the solution's own setting: DrHook must debug it there too. Setting
+         DOTNET_ROLL_FORWARD=LatestMajor for the test run moves it to the newest .NET (ADR-011). -->
+    <RollForward>Minor</RollForward>
     <IsPackable>false</IsPackable>
     <Nullable>enable</Nullable>
   </PropertyGroup>

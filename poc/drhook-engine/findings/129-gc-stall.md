@@ -7,6 +7,11 @@ and 131). What DrHook does about it is Martin's decision. Filed upstream on 2026
 [dotnet/runtime#139676](https://github.com/dotnet/runtime/issues/139676): related to #66759 (2022, the same thread-start
 patch, count and loop, under VS Code) and #58471.
 
+**On .NET 11.0.1 it did not come** (omega, 2026-12-23): 0 of 35 runs under DrHook in probe 129's seven cases with a debugger stalled, the
+longest beat 60 ms. The same hour on 10.0.16, the case with a tight spinner and new threads and no stops stalled in 5 of 5 runs, the
+longest beat 26.4 s. The branch that backs off is still in the runtime's source (`ThreadSuspend::SuspendEE`, release/11.0), so what
+changed is not known. Records: [`129-gc-stall/`](129-gc-stall/), `omega-2026-12-23-net10.txt` and `-net11.txt`.
+
 ## The question
 
 Probe 128's target sometimes made no progress after a breakpoint stop and a continue, for 5 s to more than 60 s, and

@@ -1,0 +1,52 @@
+platform: macOS 27.0.1 Arm64, .NET 10.0.16, 18 cores
+target: ~/Library/Application Support/dotnet/runfile/129-gc-stall-target-5f3278b2798acf2464fd456c6a568fd26b2420f27f20bde6fbef2f415769f12f/bin/debug/129-gc-stall-target.dll; breakpoint at 129-gc-stall-target.cs:42; 5 runs of 30 beats a case
+tight, new threads, stops, run 1 (target on .NET 11.0.1): ended after 30 stops; 30 of 30 beats reported, the longest 59.8 ms, 0 over 1 s; the longest wait for a stop 290 ms; 2826 ms
+tight, new threads, stops, run 2 (target on .NET 11.0.1): ended after 30 stops; 30 of 30 beats reported, the longest 23.9 ms, 0 over 1 s; the longest wait for a stop 121 ms; 2782 ms
+tight, new threads, stops, run 3 (target on .NET 11.0.1): ended after 30 stops; 30 of 30 beats reported, the longest 1.4 ms, 0 over 1 s; the longest wait for a stop 249 ms; 2807 ms
+tight, new threads, stops, run 4 (target on .NET 11.0.1): ended after 30 stops; 30 of 30 beats reported, the longest 1.4 ms, 0 over 1 s; the longest wait for a stop 300 ms; 2815 ms
+tight, new threads, stops, run 5 (target on .NET 11.0.1): ended after 30 stops; 30 of 30 beats reported, the longest 31.5 ms, 0 over 1 s; the longest wait for a stop 264 ms; 2802 ms
+tight, new threads, no stops, run 1 (target on .NET 11.0.1): ended; 30 of 30 beats reported, the longest 59.8 ms, 0 over 1 s; 2043 ms
+tight, new threads, no stops, run 2 (target on .NET 11.0.1): ended; 30 of 30 beats reported, the longest 54.1 ms, 0 over 1 s; 2040 ms
+tight, new threads, no stops, run 3 (target on .NET 11.0.1): ended; 30 of 30 beats reported, the longest 2.0 ms, 0 over 1 s; 2048 ms
+tight, new threads, no stops, run 4 (target on .NET 11.0.1): ended; 30 of 30 beats reported, the longest 25.4 ms, 0 over 1 s; 2041 ms
+tight, new threads, no stops, run 5 (target on .NET 11.0.1): ended; 30 of 30 beats reported, the longest 31.9 ms, 0 over 1 s; 2031 ms
+tight, no new threads, stops, run 1 (target on .NET 11.0.1): ended after 30 stops; 30 of 30 beats reported, the longest 31.1 ms, 0 over 1 s; the longest wait for a stop 98 ms; 2042 ms
+tight, no new threads, stops, run 2 (target on .NET 11.0.1): ended after 30 stops; 30 of 30 beats reported, the longest 1.4 ms, 0 over 1 s; the longest wait for a stop 225 ms; 2292 ms
+tight, no new threads, stops, run 3 (target on .NET 11.0.1): ended after 30 stops; 30 of 30 beats reported, the longest 25.8 ms, 0 over 1 s; the longest wait for a stop 155 ms; 2026 ms
+tight, no new threads, stops, run 4 (target on .NET 11.0.1): ended after 30 stops; 30 of 30 beats reported, the longest 32.0 ms, 0 over 1 s; the longest wait for a stop 257 ms; 2277 ms
+tight, no new threads, stops, run 5 (target on .NET 11.0.1): ended after 30 stops; 30 of 30 beats reported, the longest 27.1 ms, 0 over 1 s; the longest wait for a stop 69 ms; 2037 ms
+tight, no new threads, no stops, run 1 (target on .NET 11.0.1): ended; 30 of 30 beats reported, the longest 1.4 ms, 0 over 1 s; 1783 ms
+tight, no new threads, no stops, run 2 (target on .NET 11.0.1): ended; 30 of 30 beats reported, the longest 31.6 ms, 0 over 1 s; 1792 ms
+tight, no new threads, no stops, run 3 (target on .NET 11.0.1): ended; 30 of 30 beats reported, the longest 1.0 ms, 0 over 1 s; 1786 ms
+tight, no new threads, no stops, run 4 (target on .NET 11.0.1): ended; 30 of 30 beats reported, the longest 21.4 ms, 0 over 1 s; 1767 ms
+tight, no new threads, no stops, run 5 (target on .NET 11.0.1): ended; 30 of 30 beats reported, the longest 1.4 ms, 0 over 1 s; 1775 ms
+no spinner, new threads, stops, run 1 (target on .NET 11.0.1): ended after 30 stops; 30 of 30 beats reported, the longest 2.3 ms, 0 over 1 s; the longest wait for a stop 142 ms; 2789 ms
+no spinner, new threads, stops, run 2 (target on .NET 11.0.1): ended after 30 stops; 30 of 30 beats reported, the longest 2.4 ms, 0 over 1 s; the longest wait for a stop 189 ms; 2794 ms
+no spinner, new threads, stops, run 3 (target on .NET 11.0.1): ended after 30 stops; 30 of 30 beats reported, the longest 2.4 ms, 0 over 1 s; the longest wait for a stop 120 ms; 2805 ms
+no spinner, new threads, stops, run 4 (target on .NET 11.0.1): ended after 30 stops; 30 of 30 beats reported, the longest 2.5 ms, 0 over 1 s; the longest wait for a stop 216 ms; 2802 ms
+no spinner, new threads, stops, run 5 (target on .NET 11.0.1): ended after 30 stops; 30 of 30 beats reported, the longest 2.4 ms, 0 over 1 s; the longest wait for a stop 300 ms; 3045 ms
+no spinner, new threads, no stops, run 1 (target on .NET 11.0.1): ended; 30 of 30 beats reported, the longest 2.4 ms, 0 over 1 s; 2020 ms
+no spinner, new threads, no stops, run 2 (target on .NET 11.0.1): ended; 30 of 30 beats reported, the longest 2.1 ms, 0 over 1 s; 2031 ms
+no spinner, new threads, no stops, run 3 (target on .NET 11.0.1): ended; 30 of 30 beats reported, the longest 2.2 ms, 0 over 1 s; 2042 ms
+no spinner, new threads, no stops, run 4 (target on .NET 11.0.1): ended; 30 of 30 beats reported, the longest 2.4 ms, 0 over 1 s; 2031 ms
+no spinner, new threads, no stops, run 5 (target on .NET 11.0.1): ended; 30 of 30 beats reported, the longest 2.2 ms, 0 over 1 s; 2034 ms
+calling spinner, new threads, stops, run 1 (target on .NET 11.0.1): ended after 30 stops; 30 of 30 beats reported, the longest 50.1 ms, 0 over 1 s; the longest wait for a stop 181 ms; 2816 ms
+calling spinner, new threads, stops, run 2 (target on .NET 11.0.1): ended after 30 stops; 30 of 30 beats reported, the longest 30.7 ms, 0 over 1 s; the longest wait for a stop 286 ms; 3045 ms
+calling spinner, new threads, stops, run 3 (target on .NET 11.0.1): ended after 30 stops; 30 of 30 beats reported, the longest 59.4 ms, 0 over 1 s; the longest wait for a stop 266 ms; 3053 ms
+calling spinner, new threads, stops, run 4 (target on .NET 11.0.1): ended after 30 stops; 30 of 30 beats reported, the longest 1.4 ms, 0 over 1 s; the longest wait for a stop 148 ms; 2809 ms
+calling spinner, new threads, stops, run 5 (target on .NET 11.0.1): ended after 30 stops; 30 of 30 beats reported, the longest 59.2 ms, 0 over 1 s; the longest wait for a stop 308 ms; 3068 ms
+tight, new threads, no debugger, run 1 (target on .NET 11.0.1): ended, exit 0; 30 of 30 beats reported, the longest 1.0 ms, 0 over 1 s; 927 ms
+tight, new threads, no debugger, run 2 (target on .NET 11.0.1): ended, exit 0; 30 of 30 beats reported, the longest 0.8 ms, 0 over 1 s; 927 ms
+tight, new threads, no debugger, run 3 (target on .NET 11.0.1): ended, exit 0; 30 of 30 beats reported, the longest 0.7 ms, 0 over 1 s; 902 ms
+tight, new threads, no debugger, run 4 (target on .NET 11.0.1): ended, exit 0; 30 of 30 beats reported, the longest 0.8 ms, 0 over 1 s; 901 ms
+tight, new threads, no debugger, run 5 (target on .NET 11.0.1): ended, exit 0; 30 of 30 beats reported, the longest 0.8 ms, 0 over 1 s; 913 ms
+
+tight, new threads, stops: 0 of 5 runs stalled (a beat over 1 s, or beats missing); the longest beat 59.8 ms
+tight, new threads, no stops: 0 of 5 runs stalled (a beat over 1 s, or beats missing); the longest beat 59.8 ms
+tight, no new threads, stops: 0 of 5 runs stalled (a beat over 1 s, or beats missing); the longest beat 32.0 ms
+tight, no new threads, no stops: 0 of 5 runs stalled (a beat over 1 s, or beats missing); the longest beat 31.6 ms
+no spinner, new threads, stops: 0 of 5 runs stalled (a beat over 1 s, or beats missing); the longest beat 2.5 ms
+no spinner, new threads, no stops: 0 of 5 runs stalled (a beat over 1 s, or beats missing); the longest beat 2.4 ms
+calling spinner, new threads, stops: 0 of 5 runs stalled (a beat over 1 s, or beats missing); the longest beat 59.4 ms
+tight, new threads, no debugger: 0 of 5 runs stalled (a beat over 1 s, or beats missing); the longest beat 1.0 ms
+RESULT(0): every run completed

@@ -141,6 +141,9 @@ public sealed class GcMonitorTest
             {
                 JsonElement gc = doc.RootElement.GetProperty("metrics").GetProperty("gc");
                 Assert.AreEqual(20, gc.GetProperty("gen0").GetInt32(), $"ended: {ended}");
+                // The wait is .NET 10's (finding 129). On .NET 11.0.1 probe 129 met none in 35 runs under a debugger.
+                if (!gc.TryGetProperty("waitedOnDebugger", out _) && !launch.Contains("\"lockedRuntime\": \".NET 10\"", StringComparison.Ordinal))
+                    Assert.Inconclusive("The target's runtime let no collection wait on the debugger, so there is none to tell apart.");
                 JsonElement waited = gc.GetProperty("waitedOnDebugger");
                 int collections = waited.GetProperty("collections").GetInt32();
                 Assert.IsTrue(collections is > 0 and <= 20, $"The suspensions that the runtime began again: {ended}");

@@ -51,7 +51,11 @@ public sealed class DeletedExecutableListingTest
             // Both listings must keep the process (no throw, not dropped) on every platform.
             var listed = ProcessInspector.ListDotnetProcesses();
             DotnetProcess entry = listed.SingleOrDefault(p => p.Pid == target.Id)
-                ?? throw new AssertFailedException($"Target {target.Id} missing from ListDotnetProcesses.");
+                // Once on omega, of about 170 runs, it was missing, and why is not known. A process is left out where its socket was not
+                // seen, or its start did not match the socket's name, or its name or path could not be read.
+                ?? throw new AssertFailedException($"Target {target.Id} missing from ListDotnetProcesses, which gave {listed.Count}. It has exited: {target.HasExited}. " +
+                    $"Asked again, its port is published: {ProcessInspector.IsDotnetProcess(target.Id)}, and it is listed: {ProcessInspector.ListDotnetProcesses().Any(p => p.Pid == target.Id)}. " +
+                    $"Its sockets: {string.Join(", ", Directory.EnumerateFiles(Path.GetTempPath(), $"dotnet-diagnostic-{target.Id}-*").Select(Path.GetFileName))}.");
 
             string json = new ProcessAttacher().ListDotNetProcessesAsync(CancellationToken.None).GetAwaiter().GetResult().ToJson();
             JsonNode? row = JsonNode.Parse(json)!["processes"]!.AsArray()

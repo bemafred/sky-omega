@@ -4,7 +4,7 @@
 // target, told with where it is stuck, while the session stays truthful and ends cleanly. The flawed target
 // (DrHook.Engine.IntegrationTargets.Flawed) has a getter for each case probe 138 measured on macOS, Linux and Windows:
 //   a spin, which the runtime's abort ends (D3): the thread is back at its stop, and the session evaluates again;
-//   a sleep, which no abort ends (D4): the evaluation is held, the target halted, a detach refused (D5), and the end of a
+//   a sleep in a finally block, which no abort ends (D4): the evaluation is held, the target halted, a detach refused (D5), and the end of a
 //     launched target's session kills it;
 //   a late return, which ends a held evaluation when the target runs, told at that stop;
 //   another thread's breakpoint during an evaluation, passed over and told (D7);

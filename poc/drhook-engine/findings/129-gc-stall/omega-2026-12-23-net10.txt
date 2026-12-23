@@ -1,0 +1,10 @@
+platform: macOS 27.0.1 Arm64, .NET 10.0.16, 18 cores
+target: ~/Library/Application Support/dotnet/runfile/129-gc-stall-target-5f3278b2798acf2464fd456c6a568fd26b2420f27f20bde6fbef2f415769f12f/bin/debug/129-gc-stall-target.dll; breakpoint at 129-gc-stall-target.cs:42; 5 runs of 30 beats a case
+tight, new threads, no stops, run 1 (target on .NET 10.0.16): ended; 30 of 30 beats reported, the longest 11700.2 ms, 7 over 1 s; 42525 ms
+tight, new threads, no stops, run 2 (target on .NET 10.0.16): ended; 30 of 30 beats reported, the longest 26426.3 ms, 6 over 1 s; 57120 ms
+tight, new threads, no stops, run 3 (target on .NET 10.0.16): ended; 30 of 30 beats reported, the longest 2153.2 ms, 3 over 1 s; 8735 ms
+tight, new threads, no stops, run 4 (target on .NET 10.0.16): ended; 30 of 30 beats reported, the longest 6207.5 ms, 4 over 1 s; 14766 ms
+tight, new threads, no stops, run 5 (target on .NET 10.0.16): ended; 30 of 30 beats reported, the longest 7305.3 ms, 4 over 1 s; 20291 ms
+
+tight, new threads, no stops: 5 of 5 runs stalled (a beat over 1 s, or beats missing); the longest beat 26426.3 ms
+RESULT(0): every run completed
