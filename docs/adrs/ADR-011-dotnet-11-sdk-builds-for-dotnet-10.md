@@ -92,6 +92,8 @@ CI tried Windows, macOS x64 and Linux arm64 first, and passes on all of them (`f
   of 103 failed. With both on 11 the suite crashed: when a target is killed at a breakpoint, `mscordbi` refuses the
   detach, and DrHook freed its callback object anyway (finding 142). With that fixed, 5 of 103 failed: three expect
   what .NET 10 does, one checks a timeout's wording, and one missed a process in a listing once, cause not known.
+- The garbage collection stall under a debugger ([finding 129](../../poc/drhook-engine/findings/129-gc-stall.md)) on
+  omega, by sky-omega: on 10.0.16 in 5 of 5 runs, up to 26 s. On 11.0.1 in none of 35, the longest beat 60 ms.
 - One `drhook-mcp` package on macOS arm64, Linux arm64 and Windows arm64 (sky-omega), and on Linux x64 (zbook): it ran
   on 11.0.1 and debugged targets on both. On Linux x64 with .NET 10 alone it ran on 10.0.16.
 

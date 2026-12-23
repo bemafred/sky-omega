@@ -26,12 +26,12 @@ namespace SkyOmega.Mercury.Tests.Infrastructure;
 public class CrossProcessStoreGateTests
 {
     [Fact]
-    public void Singleton_AcquireAndRelease_Works()
+    public void AcquireAndRelease_Works()
     {
-        var gate = CrossProcessStoreGate.Instance;
+        // A gate of its own: the slots are the machine's, but the count is this test's alone. The singleton's count
+        // includes the slots of the stores that other tests rent and return meanwhile.
+        using var gate = new CrossProcessStoreGate(CrossProcessStoreGate.Instance.MaxGlobalStores);
 
-        // Note: Other tests/processes may be using the singleton concurrently,
-        // so we only verify relative changes, not absolute counts.
         // Use longer timeout to handle contention from other NCrunch processes.
         var countBefore = gate.AcquiredCount;
 
@@ -76,9 +76,9 @@ public class CrossProcessStoreGateTests
     }
 
     [Fact]
-    public void Singleton_AcquireMultiple_Works()
+    public void AcquireMultiple_Works()
     {
-        var gate = CrossProcessStoreGate.Instance;
+        using var gate = new CrossProcessStoreGate(CrossProcessStoreGate.Instance.MaxGlobalStores); // its own count
         var initialCount = gate.AcquiredCount;
 
         // Try to acquire up to 3 slots with timeout (other processes may hold slots)
@@ -170,9 +170,9 @@ public class CrossProcessStoreGateTests
     }
 
     [Fact]
-    public async Task Singleton_ConcurrentAccess_ThreadSafe()
+    public async Task ConcurrentAccess_ThreadSafe()
     {
-        var gate = CrossProcessStoreGate.Instance;
+        using var gate = new CrossProcessStoreGate(CrossProcessStoreGate.Instance.MaxGlobalStores); // its own count
         var initialCount = gate.AcquiredCount;
 
         var tasks = new List<Task>();
