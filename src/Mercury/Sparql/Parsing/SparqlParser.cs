@@ -342,6 +342,8 @@ internal ref partial struct SparqlParser
 
             operations.Add(operation);
             ThrowIfBlankNodeLabelShared(operation, labelsOfEarlierOperations);
+            if (operation.Type == QueryType.Load)
+                bodyStart = operation.SourceUriStart + operation.SourceUriLength; // its source is in brackets, whatever it holds
             ThrowIfPrefixUndefined(in sharedPrologue, bodyStart);
 
             SkipWhitespace();
@@ -657,11 +659,34 @@ internal ref partial struct SparqlParser
             {
                 parser.SkipStringLiteral();
             }
-            else if (ch != '<' || !parser.TrySkipIriRef())
+            else if (ch != '<' || !(parser.TrySkipIriRef() || parser.TrySkipIriAsWritten()))
             {
                 parser.Advance(); // an operator, a bracket or a full stop, which a name may follow at once
             }
         }
+    }
+
+    /// <summary>
+    /// An IRI with a character that [139] IRIREF does not allow, at the cursor: the parser takes any text up to the '&gt;'
+    /// as an IRI, such as the Windows path of <c>LOAD &lt;file://C:\data.ttl&gt;</c>, and a store may hold one. It is told from
+    /// the less-than operator by its scheme straight after the '&lt;' and its '&gt;' on the same line, with no quote or other
+    /// '&lt;' between them. A comparison written that way (<c>?a&lt;ex:b || ?c&gt;1</c>) is taken for one too: its names are
+    /// checked when they are expanded. False, with the cursor unmoved, when it is not one.
+    /// </summary>
+    private bool TrySkipIriAsWritten()
+    {
+        int start = _position++;
+        if (TryReadPnameNs())
+        {
+            int stop = _source[_position..].IndexOfAny("<>\"'\r\n");
+            if (stop >= 0 && _source[_position + stop] == '>')
+            {
+                _position += stop + 1;
+                return true;
+            }
+        }
+        _position = start;
+        return false;
     }
 
     private void ParseBaseDecl(ref Prologue prologue)

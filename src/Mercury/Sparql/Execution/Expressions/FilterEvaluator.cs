@@ -355,10 +355,10 @@ internal ref partial struct FilterEvaluator
 
     /// <summary>
     /// The IRI a prefixed name stands for, as <c>&lt;iri&gt;</c>, through the query's prefixes; null for a word with no
-    /// colon, and when the evaluator was given no prefixes. The parser has refused a name whose prefix isn't declared.
+    /// colon. An undeclared prefix throws.
     /// </summary>
     private readonly string? ExpandPrefixedName(ReadOnlySpan<char> name) =>
-        _prefixes == null || !name.Contains(':') ? null : PrefixExpander.TryExpand(name, _prefixes, _source);
+        name.Contains(':') ? PrefixExpander.TryExpand(name, _prefixes, _source) : null;
 
     /// <summary>
     /// [130] NumericLiteral, with its sign ([149]–[154]) and a leading '.' ([147]): the term it abbreviates, its

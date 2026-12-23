@@ -98,8 +98,7 @@ public class Adr049FunctionReconciliationProbeTests
             ("ABS(5)", "\"5\"" + Xsd + "integer>"),
             ("STRLEN(\"héllo\")", "\"5\"" + Xsd + "integer>"),
             ("DATATYPE(\"PT0S\"^^<http://www.w3.org/2001/XMLSchema#dayTimeDuration>)", "<http://www.w3.org/2001/XMLSchema#dayTimeDuration>"),
-            // No prologue here, so xsd: is undeclared, and an undeclared datatype prefix is an error (ADR-056 D2)
-            ("DATATYPE(\"2024-01-01\"^^xsd:date)", "UNBOUND"),
+            ("DATATYPE(\"2024-01-01\"^^<http://www.w3.org/2001/XMLSchema#date>)", "<http://www.w3.org/2001/XMLSchema#date>"),
         };
 
         var regressions = new List<string>();

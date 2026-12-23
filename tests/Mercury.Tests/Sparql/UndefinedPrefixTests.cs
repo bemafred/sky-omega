@@ -86,6 +86,7 @@ public class UndefinedPrefixTests : IDisposable
     [InlineData("SELECT ?s WHERE { ?s ?p ?o FILTER(1-zzz:undef = 2) }")]
     [InlineData("SELECT ?s WHERE { ?s ?p ?o FILTER(?o-zzz:undef = 2) }")]
     [InlineData("SELECT ?s WHERE { ?s ?p ?o FILTER(?p=zzz:undef||?o<zzz:undef) }")]
+    [InlineData("SELECT ?s WHERE { ?s ?p ?o FILTER(?o<zzz:undef || 2>1) }")]
     // the empty prefix, and a prefix with a dot
     [InlineData("SELECT ?s WHERE { ?s <urn:none> ?o FILTER(?p = :undef) }")]
     [InlineData("PREFIX z: <urn:> SELECT ?s WHERE { ?s <urn:none> ?o FILTER(?p = z.z:undef) }")]
@@ -105,6 +106,7 @@ public class UndefinedPrefixTests : IDisposable
     [InlineData("DELETE { ?s <urn:p> ?o } WHERE { ?s <urn:p> ?o VALUES ?o { zzz:undef } }")]
     [InlineData("DELETE WHERE { GRAPH zzz:undef { ?s ?p ?o } }")]
     [InlineData("CREATE GRAPH zzz:undef")]
+    [InlineData("LOAD <file:///none.ttl> INTO GRAPH zzz:undef")]
     [InlineData("INSERT DATA { zzz:a <urn:b> <urn:c> } ; PREFIX zzz: <urn:z#> INSERT DATA { zzz:a <urn:b> <urn:c> }")]
     public void UndefinedPrefix_InAnUpdate_IsAnErrorAndNothingRuns(string update)
     {
@@ -135,6 +137,52 @@ public class UndefinedPrefixTests : IDisposable
 
         Assert.True(result.Success, result.ErrorMessage);
         Assert.Equal("<urn:s>", Assert.Single(result.Rows!)["s"]);
+    }
+
+    [Theory]
+    [InlineData("<file://C:\\Users\\me\\a.ttl>")]
+    [InlineData("<file://C:\\Program Files\\a.ttl>")]
+    [InlineData("<http://ex/{id}|^`>")]
+    public void AnIriWithACharacterNoIriHas_IsStillReadAsWritten(string iri)
+    {
+        // Not an IRIREF ([139]), but Mercury has always taken it, so a store may hold it: it is no prefixed name
+        var insert = SparqlEngine.Update(_store, $"INSERT DATA {{ {iri} <urn:is> {iri} }}", TestContext.Current.CancellationToken);
+        Assert.True(insert.Success, insert.ErrorMessage);
+
+        foreach (string query in new[]
+        {
+            $"SELECT ?s WHERE {{ ?s <urn:is> {iri} }}",
+            $"SELECT ?s WHERE {{ ?s <urn:is> ?o FILTER(?o = {iri} && 1<2) }}",
+            $"SELECT ?s WHERE {{ ?s <urn:is> ?o VALUES ?o {{ {iri} }} }}",
+        })
+        {
+            var result = SparqlEngine.Query(_store, query, TestContext.Current.CancellationToken);
+
+            Assert.True(result.Success, $"{result.ErrorMessage}: {query}");
+            Assert.Equal(iri, Assert.Single(result.Rows!)["s"]);
+        }
+    }
+
+    [Theory]
+    [InlineData("LOAD <file://C:\\no such folder\\O'Brien.ttl> INTO GRAPH <urn:g>")]
+    [InlineData("LOAD SILENT <file://C:\\no such folder\\O'Brien.ttl> ; LOAD <file://C:\\none.ttl>")]
+    public void LoadOfAWindowsPath_IsNoUndefinedPrefix(string update)
+    {
+        var result = SparqlEngine.Update(_store, update, TestContext.Current.CancellationToken);
+
+        Assert.False(result.Success);
+        Assert.DoesNotContain("prefix", result.ErrorMessage);
+    }
+
+    [Theory]
+    [InlineData("SELECT ?s WHERE { ?s ?p ?o FILTER(?o<p:p || 'a>b' = \"a>b\") }")]
+    [InlineData("SELECT ?s WHERE { ?s ?p ?o FILTER(?p=p:p && 2>1 && 1<2) }")]
+    public void LessThanAndGreaterThan_AreNoIri(string query)
+    {
+        var result = SparqlEngine.Query(_store, "PREFIX p: <urn:> " + query, TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success, result.ErrorMessage);
+        Assert.Single(result.Rows!);
     }
 
     [Theory]
