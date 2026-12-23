@@ -75,6 +75,11 @@ public sealed class Supervisor : IDisposable
     /// session is open or before the worker reported one. For the worker's own tests.</summary>
     internal string? SessionLastState => _inSession?.LastState;
 
+    /// <summary>Whether the session's debugger holds <paramref name="pid"/> at a stop, as the worker last reported it: its
+    /// runtime answers nothing then. Null when it does not; otherwise that state.</summary>
+    public string? HeldAtAStop(int pid) =>
+        _inSession is { Target: { } target } worker && target.Pid == pid && worker.LastState is { } state && state.StartsWith("stopped", StringComparison.Ordinal) ? state : null;
+
     /// <summary>Run a session tool in its worker: the session's, or a fresh one when no session is open. A
     /// <c>drhook_kill</c> with no session open goes to the worker that holds the target it names.</summary>
     public async Task<WorkerAnswer> CallAsync(string tool, JsonObject args, CancellationToken ct)

@@ -9,6 +9,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -43,10 +44,14 @@ public sealed class SnapshotAnswerTest
             using (JsonDocument doc = JsonDocument.Parse(held))
             {
                 Assert.AreEqual("notAnswering", doc.RootElement.GetProperty("status").GetString(), $"snapshot: {held}");
-                StringAssert.Contains(doc.RootElement.GetProperty("message").GetString(), "did not open a session within 10 s", $"snapshot: {held}");
+                // .NET 10 does not open the session while it is held; .NET 11 opens it and does not end it.
+                StringAssert.Matches(doc.RootElement.GetProperty("message").GetString(), new Regex($"The runtime of process {session.ProcessId} did not (open a|stop the) session within 10 s"), $"snapshot: {held}");
             }
             Assert.IsTrue(clock.Elapsed < TimeSpan.FromSeconds(30), $"The snapshot ends near its bound of 10 s; it took {clock.Elapsed}.");
 
+            // On .NET 11 the request itself can hang the runtime's diagnostics for good, and lose this session at the continue
+            // (finding 143), so there is no snapshot to ask for afterwards. drhook_snapshot does not ask its own held target.
+            if (DebugSession.ProcessRuntimeMajor is not 10) return;
             session.ClearBreakpoints();
             session.Resume();
             string running = await tools.Snapshot(session.ProcessId, "threads: the target runs", 500, CancellationToken.None);
@@ -54,6 +59,42 @@ public sealed class SnapshotAnswerTest
                 Assert.IsFalse(doc.RootElement.TryGetProperty("message", out _), $"The target runs, and its runtime answers. snapshot: {running}");
         }
         finally { session.Dispose(); }
+    }
+
+    // Finding 143. The session's own target is not asked while it is at a stop. On .NET 11 the request hung the runtime's
+    // diagnostics in 4 of 5 runs and lost the session at the next continue in 3 of 4; on .NET 10 it cost 10 s.
+    [TestMethod]
+    public async Task ASnapshotOfTheSessionsOwnTargetAtAStop_IsRefusedAtOnce_AndTheSessionGoesOn()
+    {
+        string source = IntegrationTargetPaths.SnapshotTargetSource();
+        int marker = Array.FindIndex(File.ReadAllLines(source), l => l.Contains("SNAPSHOT_HERE", StringComparison.Ordinal)) + 1;
+        string journal = Path.Combine(Path.GetTempPath(), $"drhook-snapshot-held-{Guid.NewGuid():N}.ndjson");
+        using var supervisor = new Supervisor(Path.Combine(AppContext.BaseDirectory, "worker"), journal);
+        var tools = new DrHookTools(supervisor);
+        try
+        {
+            string launch = await tools.Launch(IntegrationTargetPaths.DotnetHost(), new[] { "exec", IntegrationTargetPaths.SnapshotTargetDll() }, source, marker, "stops at the beat");
+            StringAssert.Contains(launch, "\"stoppedReason\": \"breakpoint\"", $"launch: {launch}");
+            int pid = JsonDocument.Parse(launch).RootElement.GetProperty("pid").GetInt32();
+
+            var clock = Stopwatch.StartNew();
+            string held = await tools.Snapshot(pid, "refused: this session holds it", 500, CancellationToken.None);
+            Assert.AreEqual("heldAtAStop", JsonDocument.Parse(held).RootElement.GetProperty("status").GetString(), $"snapshot: {held}");
+            Assert.IsTrue(clock.Elapsed < TimeSpan.FromSeconds(5), $"Its runtime is not asked, so there is nothing to wait for; it took {clock.Elapsed}.");
+
+            await tools.BreakClear();
+            StringAssert.Contains(await tools.Continue("runs on", waitForBreakpoint: false), "\"status\": \"running\"", "The session goes on.");
+            string running = await tools.Snapshot(pid, "threads: the target runs", 500, CancellationToken.None);
+            Assert.IsFalse(JsonDocument.Parse(running).RootElement.TryGetProperty("message", out _), $"The target runs, and its runtime answers. snapshot: {running}");
+            StringAssert.Contains(await tools.Pause("halts"), "\"stoppedReason\": \"pause\"", "The debugger still has its target.");
+        }
+        finally
+        {
+            await tools.Stop("the session ends");
+            foreach (string file in new[] { journal, journal + ".1", journal + ".lock" })
+                try { File.Delete(file); } catch (IOException) { /* best effort */ }
+        }
+        Assert.AreEqual(0, JsonDocument.Parse(supervisor.DrainAnomaliesAsJson()).RootElement.GetProperty("count").GetInt32(), "Nothing went wrong.");
     }
 
     [TestMethod]
