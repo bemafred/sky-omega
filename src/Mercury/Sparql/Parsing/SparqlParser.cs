@@ -322,6 +322,7 @@ internal ref partial struct SparqlParser
                 break;
 
             // Determine and parse the update type
+            int bodyStart = _position;
             var updateType = DetermineUpdateType();
             var operation = updateType switch
             {
@@ -341,6 +342,7 @@ internal ref partial struct SparqlParser
 
             operations.Add(operation);
             ThrowIfBlankNodeLabelShared(operation, labelsOfEarlierOperations);
+            ThrowIfPrefixUndefined(in sharedPrologue, bodyStart);
 
             SkipWhitespace();
 
@@ -456,6 +458,7 @@ internal ref partial struct SparqlParser
         var prologue = ParsePrologue();
         
         SkipWhitespace();
+        int bodyStart = _position;
         var queryType = DetermineQueryType();
         
         var query = queryType switch
@@ -480,6 +483,7 @@ internal ref partial struct SparqlParser
         AddModifierAggregates(ref query.SelectClause, query.SolutionModifier);
         if (query.Type == QueryType.Select)
             ValidateSelectScope(query.SelectClause, query.SolutionModifier.GroupBy, query.Values, query.WhereClause.GroupStart);
+        ThrowIfPrefixUndefined(in prologue, bodyStart);
 
         return query;
     }
@@ -590,6 +594,74 @@ internal ref partial struct SparqlParser
         if (resolved == null)
             return text;
         return resolved.Append(text, copied, text.Length - copied).ToString();
+    }
+
+    /// <summary>
+    /// SPARQL 1.1 §4.1.3: a prefixed name stands for an IRI through the prefix declared in the prologue before it, so an
+    /// undefined prefix is an error of the text, wherever the name stands, and nothing is run. Reads the text from
+    /// <paramref name="start"/> to the cursor, a query or an Update operation that has just been parsed, token by token:
+    /// one rule for patterns, paths, expressions, data blocks, templates, graphs and the dataset. A colon inside a
+    /// literal, an IRI, a comment or a blank-node label is not a prefix's. <c>text:match</c> is the name of Mercury's own
+    /// function and needs no declaration.
+    /// </summary>
+    private readonly void ThrowIfPrefixUndefined(in Prologue prologue, int start)
+    {
+        var parser = new SparqlParser(_source) { _position = start };
+        while (true)
+        {
+            parser.SkipWhitespace();
+            if (parser._position >= _position)
+                return;
+
+            int token = parser._position;
+            char ch = parser.Peek();
+            if (ch == ':' || IsPnCharsBase(ch))
+            {
+                if (!parser.TryReadPnameNs())
+                {
+                    while (IsPnChars(parser.Peek())) // a keyword, a function's name, true or false
+                        parser.Advance();
+                    continue;
+                }
+                var prefix = _source[token..parser._position];
+                parser.ReadPnLocal();
+                var name = _source[token..parser._position];
+                bool defined = false;
+                for (int i = 0; i < prologue.PrefixCount && !defined; i++)
+                {
+                    var (prefixStart, prefixLength, _, _) = prologue.GetPrefix(i);
+                    defined = prefix.SequenceEqual(_source.Slice(prefixStart, prefixLength));
+                }
+                if (!defined && name.Equals("text:match", StringComparison.OrdinalIgnoreCase))
+                {
+                    parser.SkipWhitespace();
+                    defined = parser.Peek() == '(';
+                }
+                if (!defined)
+                    throw new SparqlParseException($"Undefined prefix '{prefix}' in '{name}' at position {token}");
+            }
+            else if (VariableName.IsSigil(ch))
+            {
+                parser.Advance();
+                while (IsPnChars(parser.Peek()) && parser.Peek() != '-') // ?x-ex:a is ?x minus ex:a
+                    parser.Advance();
+            }
+            else if (ch == '_')
+            {
+                parser.Advance();
+                if (parser.Peek() == ':')
+                    parser.Advance();
+                parser.ReadPnLocal(); // [142] a blank node's label
+            }
+            else if (ch is '"' or '\'')
+            {
+                parser.SkipStringLiteral();
+            }
+            else if (ch != '<' || !parser.TrySkipIriRef())
+            {
+                parser.Advance(); // an operator, a bracket or a full stop, which a name may follow at once
+            }
+        }
     }
 
     private void ParseBaseDecl(ref Prologue prologue)

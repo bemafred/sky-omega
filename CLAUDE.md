@@ -133,7 +133,7 @@ Your cognition memory lives in the **Mercury MCP** (`mcp__mercury__*`) — your 
 
 Recall is recognition, not search. **The `lucy` skill is the recall method** — invoke it when a topic, decision, component (Mercury/DrHook/Lucy/James/Minerva), bug, ADR, or finding recurs: at session start and whenever one surfaces mid-session. A SessionStart/UserPromptSubmit hook fires this as attention (proto-James; the skill is proto-Lucy). For a narrow lookup, `mercury_query` directly.
 
-**The one rule:** always query the `GRAPH ?g { … }` union — a bare query hits the empty default graph and recalls nothing. **Declare every PREFIX** — an undeclared prefix returns empty *silently*. Use `text:match(?v,"term")` (trigram) for substring recall.
+**The one rule:** always query the `GRAPH ?g { … }` union — a bare query hits the empty default graph and recalls nothing. **Declare every PREFIX** — an undeclared prefix is an error (before 1.12.0 it could return empty *silently*). Use `text:match(?v,"term")` (trigram) for substring recall.
 
 **Record reflexively:** write observations to Mercury (`mercury_update`) as they happen.
 

@@ -114,6 +114,13 @@ A prefixed datatype in an expression (`"a"^^t:type1`) is expanded through the qu
 name is. An undeclared prefix is an error, so the comparison it's in is an error too. Today only `xsd:` is expanded,
 and it is expanded even when undeclared.
 
+**Revised 2026-12-23** by Martin's decision: an undeclared prefix is an error of the whole query, as in a pattern
+(§4.1.3), and the parser finds it before anything runs. As an error value it made a FILTER keep no row, so a mistyped
+prefix read as "nothing found". In 1.11.0, 23 of 30 queries with one, each naming it in another place, answered with no
+error: in expressions, `VALUES`, `GRAPH`, a negated path, a CONSTRUCT template, and any part no row reached. An Update
+sequence ran its first operation before the error in its second. `text:match` is Mercury's own function and needs no
+declaration.
+
 ### D3. Comparison has three outcomes
 
 `=`, `!=`, `<`, `>`, `<=`, `>=`, `IN` and `NOT IN` give true, false or an error, by the rules in *Context*:

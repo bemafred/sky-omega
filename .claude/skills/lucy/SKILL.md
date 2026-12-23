@@ -28,7 +28,7 @@ PREFIX dct: <http://purl.org/dc/terms/>
 PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
 ```
 
-**Declare every prefix you use.** `mercury_query` returns *no results* — silently, no error — for an undeclared prefix. A surprise-empty recall is more often a missing `PREFIX` than absent memory (`ck:obs-temporal-extensions-usable`).
+**Declare every prefix you use.** An undeclared prefix is an error, wherever the name stands; `text:match` needs none. Before Mercury 1.12.0 a query could return *no results* instead, with no error, so on an older server a surprise-empty recall may be a missing `PREFIX` and not absent memory (`ck:obs-temporal-extensions-usable`).
 
 ## Recall procedure
 

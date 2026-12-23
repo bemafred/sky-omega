@@ -294,7 +294,7 @@ SELECT ?g ?p ?o WHERE {
 }
 ```
 
-Memory lives in named graphs: a query without `GRAPH` reads the default graph, which a memory store leaves empty. Declare every prefix you use; an undeclared prefix matches nothing, silently.
+Memory lives in named graphs: a query without `GRAPH` reads the default graph, which a memory store leaves empty. Declare every prefix you use; an undeclared prefix is an error (`text:match` needs none).
 
 ### Asking about time
 ```sparql

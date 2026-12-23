@@ -37,7 +37,7 @@ public class CultureInvarianceTests : IClassFixture<QuadStorePoolFixture>
                 "\"3.14\"^^<http://www.w3.org/2001/XMLSchema#string>".AsSpan());
 
             // Query with CAST to double
-            var query = "SELECT (xsd:double(?v) AS ?d) WHERE { <http://example.org/x> <http://example.org/value> ?v }";
+            var query = "PREFIX xsd: <http://www.w3.org/2001/XMLSchema#> SELECT (xsd:double(?v) AS ?d) WHERE { <http://example.org/x> <http://example.org/value> ?v }";
             var parser = new SparqlParser(query.AsSpan());
             var parsedQuery = parser.ParseQuery();
 
@@ -81,7 +81,7 @@ public class CultureInvarianceTests : IClassFixture<QuadStorePoolFixture>
                 "<http://example.org/value>".AsSpan(),
                 "\"2.5\"^^<http://www.w3.org/2001/XMLSchema#string>".AsSpan());
 
-            var query = "SELECT (xsd:decimal(?v) AS ?d) WHERE { <http://example.org/x> <http://example.org/value> ?v }";
+            var query = "PREFIX xsd: <http://www.w3.org/2001/XMLSchema#> SELECT (xsd:decimal(?v) AS ?d) WHERE { <http://example.org/x> <http://example.org/value> ?v }";
             var parser = new SparqlParser(query.AsSpan());
             var parsedQuery = parser.ParseQuery();
 

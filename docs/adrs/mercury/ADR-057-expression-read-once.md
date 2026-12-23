@@ -112,7 +112,9 @@ prologue, so a prefixed name inside an aggregate argument is expanded like any o
 - **Q2. EXISTS inside an expression.** `FILTER(?a && EXISTS { … })` embeds a group, parsed today into its own pattern
   tree (`EmbeddedExistsIn`). The expression node would hold that tree's index.
 - **Q3. An undeclared prefix in an expression.** ADR-056 D2 made it an error value, so a FILTER keeps no row. With D3
-  it could be a static error, as in a pattern (§4.1.3). That would change ADR-056 D2.
+  it could be a static error, as in a pattern (§4.1.3). That would change ADR-056 D2. **Answered 2026-12-23:** it is a
+  static error, by Martin's decision, and does not wait for D3: the parser checks every name of the text
+  (ADR-056 D2, revised).
 - **Q4. Constants with no prologue.** The aggregate path and EXPLAIN read expressions without a query's prologue today.
   D4 gives the aggregate path one; EXPLAIN may need it too.
 

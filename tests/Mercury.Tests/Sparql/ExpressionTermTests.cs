@@ -236,14 +236,14 @@ public class ExpressionTermTests : PooledStoreTestBase
     [Fact]
     public void UndeclaredDatatypePrefix_IsAnError()
     {
-        // xsd: is not declared, so the constant has no datatype IRI: an error, and FILTER keeps no row (ADR-056 D2)
+        // xsd: is not declared, so the text is not a query, and it is not answered with "no" (ADR-056 D2)
         Store.AddCurrent("<http://ex/s>", "<http://ex/p>", $"\"1\"^^<{Xsd}integer>");
 
         var result = SparqlEngine.Query(Store, "ASK { ?s <http://ex/p> ?o FILTER(?o = \"1\"^^xsd:integer) }",
             TestContext.Current.CancellationToken);
 
-        Assert.True(result.Success, result.ErrorMessage);
-        Assert.False(result.AskResult);
+        Assert.False(result.Success);
+        Assert.StartsWith("Undefined prefix 'xsd:'", result.ErrorMessage);
     }
 
     [Theory]
