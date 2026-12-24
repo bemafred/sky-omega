@@ -14,16 +14,30 @@
 // a breakpoint in the loop, runs to it and removes it, over and over. When a stop does not come in 3 s, the probe pauses the
 // target, tells how many rounds it has run since, and lets it run for 3 s more with a new breakpoint: does one armed now work?
 //
+// `step-waits` and `break-waits` do the same in a loop that sleeps 1 ms in each round, as probe 149's target sleeps 50 ms.
+//
 // Hypothesis: the loss is per arming, and not per session: some thousand armings in one session lose one. Refuted if a
 // hundred thousand armings lose none where probe 149 loses 1 in 7,000.
 //
-// Arguments: <step|break> <seconds> <sessions>
+// Measured on omega-windows, 2026-12-24: 107,760 steps and 77,693 breakpoints without the wait, 0 lost.
+//
+// Arguments: <step|break|step-waits|break-waits> <seconds> <sessions>
 
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using SkyOmega.DrHook.Engine;
 
+if (args[0] == "target-waits")
+{
+    for (long round = 1; round < long.MaxValue; round++)
+    {
+        long twice = round * 2; // WAIT_BREAK_HERE
+        Thread.Sleep(1);
+        GC.KeepAlive(twice);
+    }
+    return 0;
+}
 if (args[0] == "target")
 {
     long sum = 0;
@@ -37,17 +51,18 @@ if (args[0] == "target")
     return 0;
 }
 
-string mode = args[0], source = SourcePath();
+bool waits = args[0].EndsWith("-waits", StringComparison.Ordinal);
+string mode = args[0].Split('-')[0], source = SourcePath(), marker = waits ? "; // WAIT_BREAK_HERE" : "; // BREAK_HERE";
 int seconds = int.Parse(args[1], CultureInfo.InvariantCulture), sessions = int.Parse(args[2], CultureInfo.InvariantCulture);
-int line = Array.FindIndex(File.ReadAllLines(source), l => l.Contains("; // BREAK_HERE", StringComparison.Ordinal)) + 1;
-Console.WriteLine($"platform: {RuntimeInformation.OSDescription} {RuntimeInformation.OSArchitecture}, the debugger on .NET {Environment.Version}, {Environment.ProcessorCount} cores; {mode}, {sessions} sessions of {seconds} s, line {line}");
+int line = Array.FindIndex(File.ReadAllLines(source), l => l.Contains(marker, StringComparison.Ordinal) && !l.Contains("marker", StringComparison.Ordinal)) + 1;
+Console.WriteLine($"platform: {RuntimeInformation.OSDescription} {RuntimeInformation.OSArchitecture}, the debugger on .NET {Environment.Version}, {Environment.ProcessorCount} cores; {args[0]}, {sessions} sessions of {seconds} s, line {line}");
 string dotnet = Path.Combine(Environment.GetEnvironmentVariable("DOTNET_ROOT") ?? Path.GetFullPath(Path.Combine(RuntimeEnvironment.GetRuntimeDirectory(), "..", "..", "..")), OperatingSystem.IsWindows() ? "dotnet.exe" : "dotnet");
 
 long armed = 0; int lost = 0;
 for (int s = 1; s <= sessions; s++)
 {
     var anomalies = new BoundedAnomalySink(BoundedAnomalySink.SessionCapacity);
-    DebugSession session = DebugSession.Launch(dotnet, [Path.Combine(AppContext.BaseDirectory, "Probe153.dll"), "target"], workingDirectory: null, sink: anomalies, entryModule: "Probe153");
+    DebugSession session = DebugSession.Launch(dotnet, [Path.Combine(AppContext.BaseDirectory, "Probe153.dll"), waits ? "target-waits" : "target"], workingDirectory: null, sink: anomalies, entryModule: "Probe153");
     try
     {
         if (session.WaitForStop(TimeSpan.FromSeconds(30))?.Reason != StopReason.EntryModuleLoaded) { Console.WriteLine($"session {s}: NO START"); return 2; }
@@ -90,7 +105,7 @@ for (int s = 1; s <= sessions; s++)
     }
     finally { session.Abandon(); session.Dispose(); }
 }
-Console.WriteLine($"RESULT {mode}: {armed} armed, {lost} lost, in {sessions} sessions");
+Console.WriteLine($"RESULT {args[0]}: {armed} armed, {lost} lost, in {sessions} sessions");
 return lost == 0 ? 0 : 1;
 
 static long Round(DebugSession session) => session.GetLocals().Where(l => l.Name == "round").Select(l => Convert.ToInt64(l.RawValue, CultureInfo.InvariantCulture)).FirstOrDefault(-1);
