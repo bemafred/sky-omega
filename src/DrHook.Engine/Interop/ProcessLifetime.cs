@@ -86,8 +86,10 @@ internal static unsafe class ProcessLifetime
         }
         if (OperatingSystem.IsLinux())
         {
-            string stat;
-            try { stat = File.ReadAllText($"/proc/{pid.ToString(CultureInfo.InvariantCulture)}/stat"); }
+            string stat, path = $"/proc/{pid.ToString(CultureInfo.InvariantCulture)}/stat";
+            // Asked first, since a listing asks for every socket a killed process left: 7,000 exceptions took 0.2 s on zbook.
+            if (!File.Exists(path)) return new Record(false, false, 0);
+            try { stat = File.ReadAllText(path); }
             catch (FileNotFoundException) { return new Record(false, false, 0); }
             catch (DirectoryNotFoundException) { return new Record(false, false, 0); }
             // A process reaped between the open and the read: the read fails with ESRCH, which .NET reports as an
