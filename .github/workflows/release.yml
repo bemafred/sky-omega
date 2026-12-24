@@ -1,6 +1,6 @@
 # Publishes a version of the tools on GitHub (ADR-012): the eight tool packages, SHA256SUMS, and notes. A tag starts it:
 #   v1.13.0 on main makes the release 1.13.0, with the notes in docs/releases;
-#   v1.13.0-dev.1 on develop makes a prerelease, while the version there is 1.13.0-dev.
+#   v1.13.0-preview.1 on develop makes a prerelease, while the version there is 1.13.0-preview.
 # The packages are built once, tried on every platform, and published only when they work on all of them. What is
 # published does not change: a mistake gets a new version.
 name: Release
@@ -48,7 +48,7 @@ jobs:
           commit=$(git rev-parse HEAD)
           version=${GITHUB_REF_NAME#v}
           here=$(dotnet msbuild Directory.Build.props -getProperty:Version)
-          if [[ "$here" == *-dev ]]; then
+          if [[ "$here" == *-preview ]]; then
             branch=develop prerelease=true
             [[ "$version" =~ ^"$here"\.[1-9][0-9]*$ ]] ||
               refuse "The version here is $here. Its prereleases are tagged v$here.1, .2 and on, not $GITHUB_REF_NAME."
@@ -180,7 +180,7 @@ jobs:
           (cd packages && sha256sum --check --strict SHA256SUMS)
           at="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
           if [ "$PRERELEASE" = true ]; then
-            echo "What will be ${VERSION%-dev.*}, as it is on develop at [this commit]($at/commits/$GITHUB_REF_NAME)."
+            echo "What will be ${VERSION%-preview.*}, as it is on develop at [this commit]($at/commits/$GITHUB_REF_NAME)."
           else
             sed -E "s|\]\(([^):#][^):]*)\)|]($at/blob/$GITHUB_REF_NAME/docs/releases/\1)|g" "docs/releases/$VERSION.md"
           fi > "$RUNNER_TEMP/notes.md"
