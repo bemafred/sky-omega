@@ -45,9 +45,9 @@ public sealed class ServiceForwardProgressTests : IDisposable
 {
     /// <summary>How long an operation that does not wait on anything outside its store may take here.</summary>
     /// <remarks>A cycle ends only when its SERVICE call gives up, after 100 s
-    /// (<c>HttpSparqlServiceExecutor.CallTimeout</c>), so this is shorter. The queries wait for threads of the pool
-    /// every test shares, and at 10 s tests failed that had no cycle, on CI's macOS x64, whose query took 43 s, and on
-    /// omega, whose whole test took 14 s. A pool so busy that a call does not connect in its 5 s fails them still.
+    /// (<c>HttpSparqlServiceExecutor.CallTimeout</c>), so this is shorter. At 10 s tests failed that had no cycle, on
+    /// CI's macOS x64, whose query took 43 s, and on omega, whose whole test took 14 s. Both ran before the project gave
+    /// the thread pool its threads from the start.
     /// </remarks>
     private static readonly TimeSpan Progress = TimeSpan.FromSeconds(60);
 
@@ -82,7 +82,7 @@ public sealed class ServiceForwardProgressTests : IDisposable
         Task<QueryResult>? read = null;
         try
         {
-            await gate.Asked.WaitAsync(Progress, ct);
+            await AskedBy(query, gate, ct);
 
             // The write arrived after the read in progress: it comes after it.
             write = Task.Run(() => SparqlEngine.Update(store, "INSERT DATA { <urn:s> <urn:p> \"written\" }"), ct);
@@ -116,44 +116,12 @@ public sealed class ServiceForwardProgressTests : IDisposable
         store.AddCurrent("<urn:s>", "<urn:p>", "\"held\"");
         var endpoint = Serve(store);
         using var gate = new GatedSparqlEndpoint();
-        var clock = Stopwatch.StartNew();
-        var began = new TaskCompletionSource<TimeSpan>();
-        var query = Task.Run(() =>
-        {
-            began.SetResult(clock.Elapsed);
-            return SparqlEngine.Query(store,
-                $"SELECT * WHERE {{ SERVICE <{gate.Url}> {{ ?gate ?gp ?go }} SERVICE <{endpoint}> {{ ?s ?p ?o }} }}");
-        }, ct);
+        var query = Task.Run(() => SparqlEngine.Query(store,
+            $"SELECT * WHERE {{ SERVICE <{gate.Url}> {{ ?gate ?gp ?go }} SERVICE <{endpoint}> {{ ?s ?p ?o }} }}"), ct);
         Task<UpdateResult>? write = null;
         try
         {
-            try
-            {
-                await gate.Asked.WaitAsync(Progress, ct);
-            }
-            catch (TimeoutException)
-            {
-                // It timed out here once, at 10 s, on CI's macOS x64 (run 46300747338), before any write began, and
-                // the query took 33 s more to end. The query runs on a pool thread, its SERVICE call blocks that
-                // thread, and the HTTP client and the gate answer on others: so this says when the query began, how
-                // the pool stood, and when the gate was asked and the query ended, if they did. Each time is when this
-                // test saw it.
-                var timedOut = clock.Elapsed.TotalMilliseconds;
-                var start = began.Task.IsCompleted ? $"began at {(await began.Task).TotalMilliseconds:F0} ms" : "had not begun";
-                var pool = $"{ThreadPool.ThreadCount} pool threads for {Environment.ProcessorCount} processors, " +
-                           $"{ThreadPool.PendingWorkItemCount} work items queued";
-                await Task.WhenAny(gate.Asked, query, Task.Delay(Unwound, ct));
-                var asked = gate.Asked.IsCompleted ? $"asked by {clock.Elapsed.TotalMilliseconds:F0} ms" : "not asked";
-                gate.Open();
-                await Task.WhenAny(query, Task.Delay(Unwound, ct));
-                var end = clock.Elapsed.TotalMilliseconds;
-                var ended = !query.IsCompleted ? "had not ended"
-                    : !query.IsCompletedSuccessfully ? $"ended by {end:F0} ms, {query.Status}"
-                    : await query is { Success: false } failed ? $"ended by {end:F0} ms, failing: {failed.ErrorMessage}"
-                    : $"ended by {end:F0} ms, with its rows";
-                Assert.Fail($"The gate was not asked in {Progress.TotalSeconds} s. The query {start}; at {timedOut:F0} ms, " +
-                            $"{pool}; the gate was {asked}, and the query {ended}.");
-            }
+            await AskedBy(query, gate, ct);
             write = Task.Run(() => SparqlEngine.Update(store, "INSERT DATA { <urn:s> <urn:p> \"written\" }"), ct);
             await Task.WhenAny(write, Task.Delay(TimeSpan.FromSeconds(1), ct)); // queued behind the query, or done
             gate.Open();
@@ -189,7 +157,7 @@ public sealed class ServiceForwardProgressTests : IDisposable
         Task<UpdateResult>? writeA = null, writeB = null;
         try
         {
-            await Task.WhenAll(gateA.Asked, gateB.Asked).WaitAsync(Progress, ct);
+            await Task.WhenAll(AskedBy(queryA, gateA, ct), AskedBy(queryB, gateB, ct));
             writeA = Task.Run(() => SparqlEngine.Update(a, "INSERT DATA { <urn:s> <urn:w> \"a\" }"), ct);
             writeB = Task.Run(() => SparqlEngine.Update(b, "INSERT DATA { <urn:s> <urn:w> \"b\" }"), ct);
             await Task.WhenAny(Task.WhenAll(writeA, writeB), Task.Delay(TimeSpan.FromSeconds(1), ct));
@@ -219,7 +187,7 @@ public sealed class ServiceForwardProgressTests : IDisposable
             $"SELECT * WHERE {{ SERVICE <{gate.Url}> {{ ?gate ?p ?o }} }}", cancel.Token), ct);
         try
         {
-            await gate.Asked.WaitAsync(Progress, ct);
+            await AskedBy(query, gate, ct);
 
             await cancel.CancelAsync();
 
@@ -245,7 +213,7 @@ public sealed class ServiceForwardProgressTests : IDisposable
         Task<UpdateResult>? write = null;
         try
         {
-            await gate.Asked.WaitAsync(Progress, ct);
+            await AskedBy(query, gate, ct);
             write = Task.Run(() => SparqlEngine.Update(store, "INSERT DATA { <urn:s> <urn:p> \"written\" }"), ct);
             await Task.WhenAny(write, Task.Delay(TimeSpan.FromSeconds(1), ct));
 
@@ -277,7 +245,7 @@ public sealed class ServiceForwardProgressTests : IDisposable
         Task? write = null;
         try
         {
-            await gate.Asked.WaitAsync(Progress, ct);
+            await AskedBy(query, gate, ct);
             // Both facts change in one exclusive section: one state has both at "1", the next both at "2".
             write = Task.Run(() =>
             {
@@ -316,7 +284,7 @@ public sealed class ServiceForwardProgressTests : IDisposable
         Task? clear = null;
         try
         {
-            await gate.Asked.WaitAsync(Progress, ct);
+            await AskedBy(query, gate, ct);
             // The clear waits for the query in progress (D2).
             clear = Task.Run(store.Clear, ct);
             await Task.WhenAny(clear, Task.Delay(TimeSpan.FromSeconds(1), ct));
@@ -349,7 +317,7 @@ public sealed class ServiceForwardProgressTests : IDisposable
         Task? clear = null;
         try
         {
-            await gate.Asked.WaitAsync(Progress, ct);
+            await AskedBy(query, gate, ct);
             // The clear waits for the query in progress; the query's second SERVICE comes back to this store, whose
             // endpoint's read must not wait behind the clear that waits for the query.
             clear = Task.Run(store.Clear, ct);
@@ -378,7 +346,7 @@ public sealed class ServiceForwardProgressTests : IDisposable
         Task<QueryResult>? read = null;
         try
         {
-            await gate.Asked.WaitAsync(Progress, ct);
+            await AskedBy(waiting, gate, ct);
             clear = Task.Run(store.Clear, ct);
             await Task.WhenAny(clear, Task.Delay(TimeSpan.FromSeconds(1), ct));
 
@@ -411,7 +379,7 @@ public sealed class ServiceForwardProgressTests : IDisposable
         Task? close = null;
         try
         {
-            await gate.Asked.WaitAsync(Progress, ct);
+            await AskedBy(query, gate, ct);
 
             // The close is a write: it waits for the query, outside the lock.
             close = Task.Run(store.Dispose, ct);
@@ -458,7 +426,7 @@ public sealed class ServiceForwardProgressTests : IDisposable
         Task<TimeSpan>? close = null;
         try
         {
-            await gate.Asked.WaitAsync(Progress, ct);
+            await AskedBy(query, gate, ct);
 
             // The pool's close waits for the query, through its store's close. It gives the time it ended at.
             var owed = store.SessionMutated;
@@ -573,7 +541,7 @@ public sealed class ServiceForwardProgressTests : IDisposable
         Task<QueryResult>? read = null;
         try
         {
-            await gate.Asked.WaitAsync(Progress, ct);
+            await AskedBy(query, gate, ct);
             // A batch begins and ends on one thread.
             exclusive = Task.Factory.StartNew(() =>
             {
@@ -634,7 +602,7 @@ public sealed class ServiceForwardProgressTests : IDisposable
         Task? write = null, clear = null;
         try
         {
-            await gate.Asked.WaitAsync(Progress, ct);
+            await AskedBy(query, gate, ct);
             await cancel.CancelAsync();
 
             var result = await query.WaitAsync(Progress, ct);
@@ -664,7 +632,7 @@ public sealed class ServiceForwardProgressTests : IDisposable
             $"SELECT * WHERE {{ SERVICE SILENT <{gate.Url}> {{ ?gate ?p ?o }} }}", cancel.Token), ct);
         try
         {
-            await gate.Asked.WaitAsync(Progress, ct);
+            await AskedBy(query, gate, ct);
             await cancel.CancelAsync();
 
             var result = await query.WaitAsync(Progress, ct);
@@ -692,6 +660,17 @@ public sealed class ServiceForwardProgressTests : IDisposable
             server => server.Start(), out var port);
         _closeLast.Add(server);
         return $"http://localhost:{port}/sparql";
+    }
+
+    /// <summary>
+    /// Waits until <paramref name="query"/> asks <paramref name="gate"/>. A query that ends without asking it never
+    /// will: the test fails then, with what the query said.
+    /// </summary>
+    private static async Task AskedBy(Task<QueryResult> query, GatedSparqlEndpoint gate, CancellationToken ct)
+    {
+        await Task.WhenAny(gate.Asked, query).WaitAsync(Progress, ct);
+        if (!gate.Asked.IsCompleted)
+            Assert.Fail($"The query ended before it asked its gate: {(await query).ErrorMessage}");
     }
 
     /// <summary>Waits for what a test started to end, however it ended, so that no thread is in a store that is

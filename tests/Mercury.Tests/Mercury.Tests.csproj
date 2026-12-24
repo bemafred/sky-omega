@@ -9,6 +9,11 @@
     <OutputType>Exe</OutputType>
     <RootNamespace>SkyOmega.Mercury.Tests</RootNamespace>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Many tests block a thread of the pool they all share, and by itself the pool starts as many threads as there are
+         processors and then adds one now and then. On four processors work waited up to 5.0 s for a thread, which is as
+         long as a SERVICE call may take to connect, so a query failed whose endpoint was listening (CI 51494786721).
+         With these it waited 0.2 s at most. The run used 71 at most. -->
+    <ThreadPoolMinThreads>100</ThreadPoolMinThreads>
     <!-- Absolute paths to W3C test submodules, embedded at build time via AssemblyMetadata -->
     <W3CRdfTestsRoot>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '..', 'w3c-rdf-tests'))</W3CRdfTestsRoot>
     <W3CJsonLdTestsRoot>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '..', 'w3c-json-ld-api'))</W3CJsonLdTestsRoot>
