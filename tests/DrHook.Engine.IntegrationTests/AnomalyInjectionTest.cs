@@ -92,7 +92,7 @@ public sealed class AnomalyInjectionTest
                 "TargetIsHostChild fired — the MTP target is a direct child of the test host (finding 87).");
 
             // Layer 1 discipline assertion.
-            bool exitedNaturally = bootstrap.WaitForExit(5000);
+            bool exitedNaturally = TargetSpawn.EndsWithin5s(bootstrap);
             Assert.IsTrue(exitedNaturally,
                 "MTP target did not exit naturally within 5s after Dispose.");
         }

@@ -63,7 +63,7 @@ public sealed class ConcurrentPauseStopTest
             }
             Console.WriteLine($"{DateTime.UtcNow.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture)}  disposed");
 
-            bool exitedNaturally = bootstrap.WaitForExit(5000);
+            bool exitedNaturally = TargetSpawn.EndsWithin5s(bootstrap);
             Console.WriteLine($"{DateTime.UtcNow.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture)}  target exited: {exitedNaturally}");
             Assert.IsTrue(exitedNaturally,
                 "MTP target did not exit naturally within 5s after Dispose.");

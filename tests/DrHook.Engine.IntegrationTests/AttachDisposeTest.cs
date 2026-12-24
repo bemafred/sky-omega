@@ -63,7 +63,7 @@ public sealed class AttachDisposeTest
             // Increment 3 discipline assertion: bootstrap (the OS Process) MUST have
             // exited within a reasonable post-Dispose window. The [TestMethod]'s remaining
             // work and MTP's test-reporting teardown total well under 5 seconds.
-            bool exitedNaturally = bootstrap.WaitForExit(5000);
+            bool exitedNaturally = TargetSpawn.EndsWithin5s(bootstrap);
             Assert.IsTrue(exitedNaturally,
                 "MTP target did not exit naturally within 5s after Dispose — Layer 1 discipline violation " +
                 "(substrate may have left target stuck, OR target is mis-implemented).");

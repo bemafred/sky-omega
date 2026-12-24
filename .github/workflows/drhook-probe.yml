@@ -61,13 +61,17 @@
 #   131-133-monitor     Findings 131 to 133, ADR-019's monitor on every platform: seven ways to have a session of GC events
 #                       open at a launch, 5 runs of 30 beats each; an attach with the session first and without, 3 runs each;
 #                       and when a collection's events are there after a stop, 40 stops.
+#   149-a-step-that-does-not-arrive   LineSteppingTest's step over, lost once on the Windows arm64 test runner (CI run
+#                       51412036472): 500 sessions of 14 steps, with the debugger on .NET 11 and on .NET 10.
+#   150-an-end-after-the-detach   Windows only: AnomalyInjectionTest's target had not ended 5 s after the detach on the x64
+#                       test runner (CI run 51480805635). Late, or held (finding 118)? 750 sessions, three at a time.
 #   pause-flood-loop    Not a probe, Linux only: DrHook's integration test
 #                       AttachAndOwn_MtpTarget_PauseDuringStoppingFlood_PauseStopSurfaces, which hung in its session's
 #                       Dispose on the Linux x64 test runner (CI runs 45120151564 and 46346200592, 2 of about 29) and not
 #                       on elite in 130 runs, run alone 200 times, each in a test host of its own. Outcomes only (ADR-016
 #                       Step 0): each run's exit code and time, a failed run's output with the test's own timeline, and
 #                       the processes left after it.
-# Each runner uploads the probe's facts as JSON (probes 100, 106, 113, 117, 121, 122, 123, 124, 125, 126 and 129, and the
+# Each runner uploads the probe's facts as JSON (probes 100, 106, 113, 117, 121, 122, 123, 124, 125, 126, 129, 149 and 150, and the
 # loop: their output as text; 121 and 122 also drhook-mcp's stderr). A Windows-only probe's step is skipped on macOS
 # and Linux, and probes 123's, 124's and 125's on Windows. Its own concurrency group, so a push never cancels it and it
 # never cancels a test run.
@@ -100,6 +104,8 @@ on:
           - 129-gc-stall
           - 130-eventpipe-session
           - 131-133-monitor
+          - 149-a-step-that-does-not-arrive
+          - 150-an-end-after-the-detach
           - pause-flood-loop
 
 permissions:
@@ -113,7 +119,7 @@ jobs:
   probe:
     name: ${{ inputs.probe }} on ${{ matrix.platform }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: ${{ (inputs.probe == '100-crash-boundary' || inputs.probe == '106-worker-process') && 120 || (inputs.probe == '120-freeze' || inputs.probe == '123-dispose-in-the-flood' || inputs.probe == '124-exception-flood-pace' || inputs.probe == '125-teardown-order-loop' || inputs.probe == '129-gc-stall' || inputs.probe == '130-eventpipe-session' || inputs.probe == '131-133-monitor' || inputs.probe == 'pause-flood-loop') && 75 || 30 }}
+    timeout-minutes: ${{ (inputs.probe == '100-crash-boundary' || inputs.probe == '106-worker-process') && 120 || (inputs.probe == '120-freeze' || inputs.probe == '123-dispose-in-the-flood' || inputs.probe == '124-exception-flood-pace' || inputs.probe == '125-teardown-order-loop' || inputs.probe == '129-gc-stall' || inputs.probe == '130-eventpipe-session' || inputs.probe == '131-133-monitor' || inputs.probe == '149-a-step-that-does-not-arrive' || inputs.probe == '150-an-end-after-the-detach' || inputs.probe == 'pause-flood-loop') && 75 || 30 }}
     strategy:
       fail-fast: false
       matrix:
@@ -312,6 +318,40 @@ jobs:
           dotnet run --no-cache 132-monitor-at-attach-smoke.cs 3 8 2>&1 | tee -a "probe-$PROBE-$FILE.txt"
           dotnet run --no-cache 133-monitor-latency-smoke.cs 40 2>&1 | tee -a "probe-$PROBE-$FILE.txt"
 
+      - name: Probe 149, a step that does not arrive
+        if: inputs.probe == '149-a-step-that-does-not-arrive'
+        shell: bash
+        run: |
+          set -o pipefail
+          out="poc/drhook-engine/probe-$PROBE-$FILE.txt"
+          target=tests/DrHook.Engine.IntegrationTargets.Snapshot
+          dotnet build $target -v quiet -nologo
+          status=0
+          for roll in "" Minor; do
+            if [ -n "$roll" ]; then export DOTNET_ROLL_FORWARD=$roll; fi
+            dotnet run poc/drhook-engine/149-a-step-that-does-not-arrive.cs -- "$(command -v dotnet)" $target/bin/Debug/net10.0/DrHookSnapshotTarget.dll $target/Program.cs 500 14 2>&1 | tee -a "$out" || status=$?
+          done
+          exit $status
+
+      - name: Probe 150, a target's end after the detach
+        if: inputs.probe == '150-an-end-after-the-detach' && runner.os == 'Windows'
+        shell: bash
+        run: |
+          out="poc/drhook-engine/probe-$PROBE-$FILE.txt"
+          target=tests/DrHook.Engine.IntegrationTargets.Mtp
+          source=$(grep -l TEST_RUNNING_HERE $target/*.cs | head -1)
+          dotnet build $target -v quiet -nologo
+          dotnet build poc/drhook-engine/150-an-end-after-the-detach.cs -v quiet -nologo
+          pids=()
+          for part in break-1 break-2 work-1; do
+            dotnet run --no-build poc/drhook-engine/150-an-end-after-the-detach.cs -- $target/bin/Debug/net10.0/DrHook.Engine.IntegrationTargets.Mtp.exe "$source" ${part%-*} 250 dumps > $part.txt 2>&1 &
+            pids+=($!)
+          done
+          status=0
+          for pid in "${pids[@]}"; do wait $pid || status=$?; done
+          cat break-1.txt break-2.txt work-1.txt | tee "$out"
+          exit $status
+
       # Each run's test host has the suite's 120 s limit per test (testconfig.json); the outer 300 s bound is for a host
       # that does not end after it. A target left after a failed run is recorded, then ended, so the next run starts
       # alone.
@@ -352,4 +392,5 @@ jobs:
             poc/drhook-engine/probe-${{ inputs.probe }}-${{ matrix.file }}.json
             poc/drhook-engine/probe-${{ inputs.probe }}-${{ matrix.file }}.txt
             poc/drhook-engine/probe-${{ inputs.probe }}-${{ matrix.file }}.stderr.log
+            dumps/
           if-no-files-found: warn

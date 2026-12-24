@@ -72,7 +72,15 @@ for (int s = 1; s <= sessions; s++)
                 if (stop == StopReason.Breakpoint) session.ClearBreakpoints();
             }
             else stop = session.WaitForStop(TimeSpan.FromSeconds(30))?.Reason;
-            if (stop != (where == "work" ? StopReason.Breakpoint : StopReason.Break)) { notRun++; Console.WriteLine($"session {s}: NOT RUN, the stop was {stop?.ToString() ?? "none"}"); continue; }
+            if (stop != (where == "work" ? StopReason.Breakpoint : StopReason.Break)) 
+            {
+                notRun++;
+                Console.WriteLine($"session {s}: NOT RUN, the stop was {stop?.ToString() ?? "none"}; {(target.WaitForExit(5000) ? $"it ended with 0x{target.ExitCode:X8}" : "it lives")}");
+                Console.WriteLine($"    breakpoints: {string.Join(", ", session.ListBreakpoints())}");
+                lock (printed) foreach (string p in printed) Console.WriteLine($"    | {p}");
+                foreach (EngineAnomaly a in anomalies.Drain().Anomalies) Console.WriteLine($"    anomaly {a.Kind} at {a.Operation}: {a.Observed}");
+                continue;
+            }
             _ = session.GetLocals(depth: 999);
             session.Resume();
         }

@@ -120,8 +120,9 @@ public sealed class LineSteppingTest
         Assert.AreEqual("}", lines[sleep].Trim(), "The loop body's closing brace follows the Sleep.");
         Assert.AreEqual("{", lines[loop].Trim(), "The loop body's opening brace follows the for.");
 
+        var anomalies = new BoundedAnomalySink(256);
         DebugSession session = DebugSession.Launch(IntegrationTargetPaths.DotnetHost(), new[] { targetDll },
-            workingDirectory: null, sink: new BoundedAnomalySink(256), entryModule: "DrHookSnapshotTarget");
+            workingDirectory: null, sink: anomalies, entryModule: "DrHookSnapshotTarget");
         try
         {
             Assert.AreEqual(StopReason.EntryModuleLoaded, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The first stop is the entry-module hold.");
@@ -144,7 +145,8 @@ public sealed class LineSteppingTest
             {
                 session.StepOver();
                 StopInfo? step = session.WaitForStop(TimeSpan.FromSeconds(10));
-                Assert.AreEqual(StopReason.Step, step?.Reason, $"A step over toward {where} completed.");
+                Assert.AreEqual(StopReason.Step, step?.Reason, $"A step over toward {where} completed. Anomalies: " +
+                    string.Join("; ", anomalies.Drain().Anomalies.Select(a => $"{a.Kind} at {a.Operation}: {a.Observed}")));
                 Assert.AreEqual(where, session.GetStackFrames()[0], "The step over stops at each statement, and passes over hidden code.");
             }
         }
