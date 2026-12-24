@@ -1,0 +1,56 @@
+# Finding 154 — a step is lost where the machine loses the processor's single-step flag
+
+**Status:** cause found 2026-12-24, below DrHook and .NET. DrHook does not yet tell of a lost step, nor make up for it: OPEN.
+Seen on GitHub's Windows arm64 runner (Windows 10.0.26200, 4 cores, target on .NET 10.0.16) and on no other machine.
+
+## What was seen
+
+A step over is asked for, DrHook reports no error, and the stop does not come. First in CI run 51412036472 on 2026-12-23
+(`LineSteppingTest.AStepOver_PassesOverTheLoopsHiddenCode`), then with probe 149, with the debugger on .NET 11 and on
+.NET 10. The target ran on to its natural end.
+
+Probe 153 steps, and sets breakpoints, some hundred times a second, in a loop that sleeps 1 ms and in one that does not:
+
+| Machine | Steps lost | Breakpoints lost |
+|---|---|---|
+| Windows arm64 runner, run 51544467530 | 5 of 177,469 with the sleep; 1 without, where that part ended | 0 of 315,175 |
+| Windows arm64 runner, run 51551356213 | 10 of 157,237 with the sleep, 9 of 281,430 without | 0 of 209,882 |
+| the other five runners, both runs | 0 of 4,884,020 steps and breakpoints together | |
+| omega-windows (Windows 10.0.26300 arm64, a VM on omega) | 0 of 561,127 | 0 of 80,579 |
+
+What the target does after a lost step, in the second run:
+
+- **With the sleep, 10 of 10:** a pause is answered, with the loop's thread in `Thread.Sleep`, and a new breakpoint is hit.
+- **Without it, 9 of 9:** a pause has no answer in 10 s. The session cannot stop its target.
+
+## The cause
+
+.NET steps by single instructions. On Linux and macOS arm64 it emulates one with a breakpoint (`FEATURE_EMULATE_SINGLESTEP`,
+`src/coreclr/clrdefinitions.cmake`, inside `CLR_CMAKE_TARGET_UNIX`); on Windows arm64 it sets the processor's own flag, bit 21
+of the status register (`SetSSFlag`, `src/coreclr/debug/inc/arm64/primitives.h`). Read at v10.0.16.
+
+Probe 154 is a C program with neither DrHook nor .NET. It sets that flag in an exception's context and looks whether
+`STATUS_SINGLE_STEP` comes:
+
+| Machine | Rounds | Without the exception |
+|---|---|---|
+| Windows arm64 runner, run 51551328915 | 198,437,773 | **152** |
+| Windows x64 runner, the same run | 64,224,851 | 0 |
+| omega-windows, the runner's own program | 63,748,193 | 0 (about 49 at the runner's rate) |
+| omega-windows, built there with LLVM MinGW | 14,110,647 | 0 |
+
+With the flag left out on purpose in one round of 1,000, the probe told of 801 of 801.
+
+## Not shown
+
+- Which of the runner's Windows build, its hypervisor or its processor loses the flag.
+- That the target which answers no pause does so because of the lost flag. It fits: while a thread passes over a patched
+  instruction "other threads" cannot suspend it (`DebuggerPatchSkip`, `controller.cpp`), and that ends with the single step.
+- That the breakpoint run past in probe 150 (once on the runner, and a session that looks the same on omega-windows, which
+  loses no flag) has this cause. Probe 153 lost no breakpoint in 525,057 on the runner.
+
+## For DrHook
+
+A step that does not come is not told apart from one that takes long: `drhook_step_over` waits, and the target runs. The flag
+is not DrHook's to keep; that its user learns of it is. How, is for a design: a breakpoint beside the step, on this platform,
+is one way, and breakpoints were not lost.

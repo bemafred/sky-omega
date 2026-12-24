@@ -21,7 +21,7 @@
 //
 // Measured on omega-windows, 2026-12-24: 107,760 steps and 77,693 breakpoints without the wait, 0 lost.
 // On the runners the same day (run 51544467530): Windows arm64 lost 6 steps, 5 of them of 177,469 in the loop that waits, and
-// 0 of 315,175 breakpoints. The other five platforms lost none of 2,716,972.
+// 0 of 315,175 breakpoints. The other five platforms lost none of 2,716,972. The cause is finding 154.
 //
 // Arguments: <step|break|step-waits|break-waits> <seconds> <sessions>
 
@@ -102,7 +102,7 @@ for (int s = 1; s <= sessions; s++)
                 Console.WriteLine($"    look {look}: {paused?.Reason.ToString() ?? "no answer to the pause in 10 s"}");
                 if (paused?.Reason != StopReason.Pause) break;
                 foreach (StoppedThread t in session.GetThreads().Threads)
-                    Console.WriteLine($"      thread {t.Id}{(t.Id == loopThread ? $", the loop's, round {string.Join("", session.GetLocals(thread: t.Id, frame: t.Frames.Count - 1).Where(l => l.Name == "round").Select(l => $"{l.RawValue} "))}" : "")}: {string.Join(" < ", t.Frames.Take(4).Select(f => f.Display))}");
+                    Console.WriteLine($"      thread {t.Id}{(t.Id == loopThread ? $", the loop's, round {string.Join("", session.GetLocals(thread: t.Id, frame: t.Frames.ToList().FindIndex(f => f.Display.Contains("<Main>$", StringComparison.Ordinal))).Where(l => l.Name == "round").Select(l => $"{l.RawValue} "))}" : "")}: {string.Join(" < ", t.Frames.Take(4).Select(f => f.Display))}");
                 if (look == 2) { session.ClearBreakpoints(); session.SetBreakpointAtLine(source, line); }
                 session.Resume();
                 Console.WriteLine($"    {(look == 2 ? "a breakpoint armed now" : "let go for 1 s")}: {session.WaitForStop(TimeSpan.FromSeconds(look == 2 ? 3 : 1))?.Reason.ToString() ?? "nothing"}");
