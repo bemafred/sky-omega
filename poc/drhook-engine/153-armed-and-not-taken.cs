@@ -16,6 +16,9 @@
 //
 // `step-waits` and `break-waits` do the same in a loop that sleeps 1 ms in each round, as probe 149's target sleeps 50 ms.
 //
+// `step-backed` and `step-backed-waits` set breakpoints at the loop's other lines beside each step: does one catch the target
+// when the step is lost? Then the stop is a Breakpoint and not a Step.
+//
 // Hypothesis: the loss is per arming, and not per session: some thousand armings in one session lose one. Refuted if a
 // hundred thousand armings lose none where probe 149 loses 1 in 7,000.
 //
@@ -23,7 +26,7 @@
 // On the runners the same day (run 51544467530): Windows arm64 lost 6 steps, 5 of them of 177,469 in the loop that waits, and
 // 0 of 315,175 breakpoints. The other five platforms lost none of 2,716,972. The cause is finding 154.
 //
-// Arguments: <step|break|step-waits|break-waits> <seconds> <sessions>
+// Arguments: <step|break|step-waits|break-waits|step-backed|step-backed-waits> <seconds> <sessions>
 
 using System.Diagnostics;
 using System.Globalization;
@@ -53,6 +56,8 @@ if (args[0] == "target")
     return 0;
 }
 
+bool backed = args[0].StartsWith("step-backed", StringComparison.Ordinal);
+var backedStops = new SortedDictionary<string, int>();
 bool waits = args[0].EndsWith("-waits", StringComparison.Ordinal);
 string mode = args[0].Split('-')[0], source = SourcePath(), marker = waits ? "; // WAIT_BREAK_HERE" : "; // BREAK_HERE";
 int seconds = int.Parse(args[1], CultureInfo.InvariantCulture), sessions = int.Parse(args[2], CultureInfo.InvariantCulture);
@@ -80,10 +85,20 @@ for (int s = 1; s <= sessions; s++)
         {
             long before = Round(session);
             string from = session.GetStackFrameLocations()[0].Display;
+            if (backed)
+                foreach (int other in new[] { line - 2, line, line + 1, line + 2 })
+                    if (other != session.GetStackFrameLocations()[0].Line) session.SetBreakpointAtLine(source, other);
             if (mode == "step") session.StepOver();
             else { breakpoint = session.SetBreakpointAtLine(source, line); session.Resume(); }
             armed++; here++;
             StopInfo? stop = session.WaitForStop(TimeSpan.FromSeconds(3));
+            if (backed && stop?.Reason is StopReason.Step or StopReason.Breakpoint)
+            {
+                string seen = $"{stop.Reason} {(session.GetStackFrameLocations()[0].Display == from ? "where it was" : "at another place")}";
+                backedStops[seen] = backedStops.GetValueOrDefault(seen) + 1;
+                session.ClearBreakpoints();
+                continue;
+            }
             if (stop?.Reason == (mode == "step" ? StopReason.Step : StopReason.Breakpoint))
             {
                 if (mode == "break") session.RemoveBreakpoint(breakpoint);
@@ -112,6 +127,7 @@ for (int s = 1; s <= sessions; s++)
     }
     finally { session.Abandon(); session.Dispose(); }
 }
+if (backed) Console.WriteLine($"the stops of {args[0]}: {string.Join(", ", backedStops.Select(b => $"{b.Value} {b.Key}"))}");
 Console.WriteLine($"RESULT {args[0]}: {armed} armed, {lost} lost, in {sessions} sessions");
 return lost == 0 ? 0 : 1;
 
