@@ -351,6 +351,9 @@ dt.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture)
 
 ## Git Conventions
 
+Work goes to `develop`, straight to the branch. `main` holds releases only: at a release it is moved forward to develop's
+release commit, on Martin's word, and tagged there ([ADR-012](docs/adrs/ADR-012-releases-on-github.md)). CI runs on both.
+
 Include a `Host:` trailer in commit messages to track which machine the commit came from:
 
 ```

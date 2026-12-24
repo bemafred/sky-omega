@@ -6,16 +6,17 @@
 # in docs/adrs.
 name: Build and test
 
+# On develop, where the work is done, and on main, which a release moves forward (ADR-012).
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
   pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# A push to main never cancels another run: two hosts (and two agents) push to main, and a later push
+# A push never cancels another run: two hosts (and two agents) push to one branch, and a later push
 # used to cancel the earlier one's Windows jobs about 40 minutes in. Each push gets its own group (its
 # commit). A pull request still cancels its own older run when a new commit is pushed to it.
 concurrency:

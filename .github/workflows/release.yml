@@ -1,0 +1,190 @@
+# Publishes a version of the tools on GitHub (ADR-012): the eight tool packages, SHA256SUMS, and notes. A tag starts it:
+#   v1.13.0 on main makes the release 1.13.0, with the notes in docs/releases;
+#   v1.13.0-dev.1 on develop makes a prerelease, while the version there is 1.13.0-dev.
+# The packages are built once, tried on every platform, and published only when they work on all of them. What is
+# published does not change: a mistake gets a new version.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  pack:
+    name: Pack
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      version: ${{ steps.tag.outputs.version }}
+      prerelease: ${{ steps.tag.outputs.prerelease }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      # One SDK, named here and in a directory of its own, so that no other on the runner takes its place.
+      - name: Install SDK 11.0.101
+        run: |
+          curl -sSL --fail --retry 3 https://dot.net/v1/dotnet-install.sh -o "$RUNNER_TEMP/dotnet-install.sh"
+          bash "$RUNNER_TEMP/dotnet-install.sh" --version 11.0.101 --install-dir "$RUNNER_TEMP/dotnet"
+          echo "DOTNET_ROOT=$RUNNER_TEMP/dotnet" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/dotnet" >> "$GITHUB_PATH"
+
+      - name: Refuse a tag that makes neither a release nor a prerelease
+        id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          refuse() { echo "::error::$1"; exit 1; }
+          commit=$(git rev-parse HEAD)
+          version=${GITHUB_REF_NAME#v}
+          here=$(dotnet msbuild Directory.Build.props -getProperty:Version)
+          if [[ "$here" == *-dev ]]; then
+            branch=develop prerelease=true
+            [[ "$version" =~ ^"$here"\.[1-9][0-9]*$ ]] ||
+              refuse "The version here is $here. Its prereleases are tagged v$here.1, .2 and on, not $GITHUB_REF_NAME."
+          else
+            branch=main prerelease=false
+            [ "$version" = "$here" ] ||
+              refuse "The version here is $here, and the tag is $GITHUB_REF_NAME."
+            [ -f "docs/releases/$version.md" ] ||
+              refuse "$version has no notes: docs/releases/$version.md is not there."
+          fi
+          place=$(gh api "repos/$GITHUB_REPOSITORY/compare/$branch...$commit" --jq .status)
+          [ "$place" = identical ] || [ "$place" = behind ] ||
+            refuse "$commit is not on $branch."
+          runs="repos/$GITHUB_REPOSITORY/actions/workflows/test.yml/runs"
+          green=$(gh api "$runs?head_sha=$commit&branch=$branch&event=push&status=success" --jq .total_count)
+          [ "$green" -gt 0 ] ||
+            refuse "Build and test is not green on $commit on $branch."
+          printf '%s\n' "version=$version" "prerelease=$prerelease" | tee -a "$GITHUB_OUTPUT"
+
+      # Built as tools/install-tools.sh builds them, with the tag's version: a prerelease's number is only there.
+      - name: Pack the tools
+        env:
+          VERSION: ${{ steps.tag.outputs.version }}
+        run: |
+          dotnet build SkyOmega.sln -c Release -m:1 -p:Version="$VERSION"
+          for project in $(grep -l '<PackAsTool>true' src/*/*.csproj); do
+            dotnet pack "$project" -c Release --no-build -o packages -p:Version="$VERSION"
+          done
+          cd packages
+          sha256sum *.nupkg | tee SHA256SUMS
+
+      - name: Keep the packages for the jobs below
+        uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: packages
+          if-no-files-found: error
+
+  try:
+    name: Try on ${{ matrix.platform }}
+    needs: pack
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macOS arm64
+            runner: macos-latest
+          - platform: macOS x64
+            runner: macos-26-intel
+          - platform: Linux x64
+            runner: ubuntu-24.04
+          - platform: Linux arm64
+            runner: ubuntu-24.04-arm
+          - platform: Windows x64
+            runner: windows-latest
+          - platform: Windows arm64
+            runner: windows-11-arm
+          # As on a machine whose CPU is too old for .NET 11 (ADR-011).
+          - platform: Linux x64, .NET 10.0 alone
+            runner: ubuntu-24.04
+            dotnet: '10.0'
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      # Microsoft's build of .NET, as in test.yml.
+      - name: Install SDK 11 and .NET 10
+        if: matrix.dotnet == ''
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+
+      - name: Install .NET ${{ matrix.dotnet }} alone
+        if: matrix.dotnet != ''
+        run: |
+          curl -sSL --fail --retry 3 https://dot.net/v1/dotnet-install.sh -o "$RUNNER_TEMP/dotnet-install.sh"
+          bash "$RUNNER_TEMP/dotnet-install.sh" --channel "${{ matrix.dotnet }}" --install-dir "$RUNNER_TEMP/dotnet"
+          echo "DOTNET_ROOT=$RUNNER_TEMP/dotnet" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/dotnet" >> "$GITHUB_PATH"
+
+      - name: Get the packages
+        uses: actions/download-artifact@v4
+        with:
+          name: packages
+          path: packages
+
+      - name: Install the tools from the packages
+        env:
+          VERSION: ${{ needs.pack.outputs.version }}
+        run: |
+          for package in packages/*.nupkg; do
+            dotnet tool install "$(basename "$package" ".$VERSION.nupkg")" --version "$VERSION" --source "$PWD/packages" --tool-path "$RUNNER_TEMP/tools"
+          done
+
+      - name: Try them
+        env:
+          VERSION: ${{ needs.pack.outputs.version }}
+        run: dotnet run tools/try-tools.cs "$RUNNER_TEMP/tools" "$VERSION+$(git rev-parse HEAD)"
+
+  publish:
+    name: Publish
+    needs: [pack, try]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Get the packages
+        uses: actions/download-artifact@v4
+        with:
+          name: packages
+          path: packages
+
+      # The links in a release's notes are relative to docs/releases, and its page is not there: each is made a link to
+      # the file at this tag.
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.pack.outputs.version }}
+          PRERELEASE: ${{ needs.pack.outputs.prerelease }}
+        run: |
+          (cd packages && sha256sum --check --strict SHA256SUMS)
+          at="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          if [ "$PRERELEASE" = true ]; then
+            echo "What will be ${VERSION%-dev.*}, as it is on develop at [this commit]($at/commits/$GITHUB_REF_NAME)."
+          else
+            sed -E "s|\]\(([^):#][^):]*)\)|]($at/blob/$GITHUB_REF_NAME/docs/releases/\1)|g" "docs/releases/$VERSION.md"
+          fi > "$RUNNER_TEMP/notes.md"
+          gh release create "$GITHUB_REF_NAME" packages/* --verify-tag --prerelease="$PRERELEASE" \
+            --title "Sky Omega $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+          [ "$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$GITHUB_REF_NAME" --jq .immutable)" = true ] ||
+            { echo "::error::Published, but it can be changed: immutable releases are not turned on for this repository."; exit 1; }

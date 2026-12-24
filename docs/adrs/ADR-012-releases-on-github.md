@@ -2,6 +2,9 @@
 
 **Status:** Accepted — 2026-12-23
 
+**Revised 2026-12-24,** proposed and accepted by Martin the same day: the work goes to `develop`, main holds releases
+only, and a prerelease can be made from `develop` (decisions 2, 3, 4 and 6).
+
 ## Context
 
 Sky Omega is installed by building it: clone, `tools/install-tools.sh`. That needs the repository's SDK on every machine
@@ -27,21 +30,25 @@ What stands in the way today:
 1. **A release is a GitHub release of one version:** the eight tool packages, `SHA256SUMS`, and the notes in
    `docs/releases`. The packages are for .NET 10 and run on .NET 11 where it is installed. One set serves every
    platform.
-2. **A tag starts it.** `v1.12.0` is pushed on the release commit, on Martin's word, as a push to main is. The workflow
-   refuses a tag that is not the version in `Directory.Build.props`, a commit that is not on main or whose CI is not
-   green, and a version without notes.
+2. **A tag starts it,** pushed on Martin's word. On main, `v1.13.0` makes the release. On `develop`, `v1.13.0-dev.1`
+   makes a prerelease: the packages of what 1.13.0 will be, marked on GitHub as a prerelease, with no notes of its own.
+   The workflow refuses a tag that does not fit the version in `Directory.Build.props`, a commit that is not on the
+   tag's branch or whose CI there is not green, and a release without notes.
 3. **Built once, tried everywhere, then published.** One job packs, with an SDK version it names. The six platforms, and
    Linux x64 with .NET 10 alone, install those same packages. There each tool gives its version, `mercury-mcp` writes
-   and reads a store, and `drhook-mcp` debugs a target. Only when all pass is the release published. Started by hand,
-   the workflow does all this and publishes nothing.
+   and reads a store, and `drhook-mcp` debugs a target. Only when all pass is the release or prerelease published.
 4. **A published release does not change.** GitHub's
    [immutable releases](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases) are
    turned on for the repository: the files and the tag are locked, and GitHub signs a record of the tag, the commit and
-   the files. A mistake gets a new version.
+   the files. That holds for a prerelease too. A mistake gets a new version.
 5. **Every package version is exact**, in the projects that are packed. A newer one is a commit.
-6. **Between releases main has a version of its own:** `1.12.0-dev` after 1.11.0. The release commit takes the suffix
-   away. An install from main can then not be taken for the release. A second install from main still needs a higher
-   number, as today: `1.12.0-dev.2`.
+6. **The work goes to `develop`, and main holds releases only.** CI runs on both. The release commit is made on
+   `develop`, and main is moved forward to it: the same commit, not a merge, so what is tagged is what was tested. main
+   stays the repository's default branch, so a clone is the last release. A fix that cannot wait for `develop` is made
+   and released on main, and merged into `develop`.
+   `develop` has a version of its own, the next one: the first commit after 1.13.0 says `1.14.0-dev`. An install from
+   there can then not be taken for a release, and every step is upwards: 1.13.0, 1.14.0-dev, 1.14.0-dev.1, 1.14.0. A
+   second install built from `develop` still needs a higher number, as today; a prerelease has one.
 7. **`install-tools` takes a version.** With one, it fetches that release, checks it against `SHA256SUMS` and installs
    it. Without one, it builds, as today. Either way it refuses while a tool runs, and installs exactly the version it
    has from its own directory alone (`--source`, not `--add-source`).
@@ -53,15 +60,19 @@ What stands in the way today:
   even to install a public package.
 - **nuget.org:** the shortest install for others, and it would hold our names. But a version there cannot be taken back,
   and nobody has asked for it. It can be added to the same workflow later.
+- **A prerelease started by hand on GitHub,** which could number it by itself: GitHub does not let a workflow
+  [make a tag](https://docs.github.com/en/rest/releases/releases#create-a-release) on a commit whose workflow files
+  differ from main's, and `develop`'s will now and then. A tag that one of us pushes has no such limit.
 - **Programs that need no .NET installed:** eight tools for seven platforms, each with a runtime of its own to keep
   patched. Every machine we know of has .NET.
 
 ## Steps
 
 1. `install-tools` with `--source` and the exact version. It depends on nothing else here, so it can come at once.
-   Then exact package versions, and `README.md` in the packages.
-2. The workflow, started by hand until it passes.
-3. `install-tools` with a version, tried on elite, which then needs no build.
+   Then exact package versions, and `README.md` in the packages. *Done 2026-12-23 (`5e07dd89`, `7f045990`).*
+2. `develop`, and the workflow: `.github/workflows/release.yml`, which tries the packages with `tools/try-tools.cs`. The
+   first prerelease, `v1.13.0-dev.1`, shows that it works. Before it, immutable releases are turned on.
+3. `install-tools` with a version, tried on elite with a prerelease: elite then needs no build.
 4. The first release, on Martin's word.
 
 The rest comes after ADR-011's revision, so the first release runs on .NET 11. C# 15 comes after elite has installed

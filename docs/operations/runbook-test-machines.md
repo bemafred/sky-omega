@@ -57,7 +57,7 @@ git pull --ff-only
 Carry the commits themselves, as a bundle. On the machine that has them:
 
 ```bash
-git bundle create /tmp/work.bundle origin/main..HEAD
+git bundle create /tmp/work.bundle origin/develop..HEAD
 git rev-parse HEAD                      # the hash the check will run on
 scp /tmp/work.bundle <machine>:<its scratch directory>/
 ```
@@ -65,7 +65,7 @@ scp /tmp/work.bundle <machine>:<its scratch directory>/
 On the test machine:
 
 ```bash
-git fetch origin                        # the bundle starts from origin/main, so the machine must have it
+git fetch origin                        # the bundle starts from origin/develop, so the machine must have it
 git fetch <scratch directory>/work.bundle HEAD
 git checkout --detach FETCH_HEAD
 git rev-parse HEAD                      # must be the hash from above
@@ -73,7 +73,7 @@ git rev-parse HEAD                      # must be the hash from above
 git checkout main
 ```
 
-The bundle is made from `origin/main`, so the machine needs `origin/main` as it is on the machine that made it. If
+The bundle is made from `origin/develop`, so the machine needs `origin/develop` as it is on the machine that made it. If
 the two differ, the fetch of the bundle fails and says which commit is missing, which is the right outcome.
 
 ## Prefer a separate clone for a check
