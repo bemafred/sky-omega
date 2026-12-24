@@ -67,13 +67,15 @@
 #                       test runner (CI run 51480805635). Late, or held (finding 118)? 750 sessions, three at a time.
 #   153-armed-and-not-taken   Steps and breakpoints that the target runs past, some hundred armed a second, in a loop with
 #                       and without a wait: the four kinds side by side, 60 sessions of 7 s each.
+#   154-single-step-flag   Windows only: does the processor's single-step flag always give its exception? A C program, with
+#                       neither DrHook nor .NET, 7 minutes with sleeps and 2 without. The built program is uploaded too.
 #   pause-flood-loop    Not a probe, Linux only: DrHook's integration test
 #                       AttachAndOwn_MtpTarget_PauseDuringStoppingFlood_PauseStopSurfaces, which hung in its session's
 #                       Dispose on the Linux x64 test runner (CI runs 45120151564 and 46346200592, 2 of about 29) and not
 #                       on elite in 130 runs, run alone 200 times, each in a test host of its own. Outcomes only (ADR-016
 #                       Step 0): each run's exit code and time, a failed run's output with the test's own timeline, and
 #                       the processes left after it.
-# Each runner uploads the probe's facts as JSON (probes 100, 106, 113, 117, 121, 122, 123, 124, 125, 126, 129, 149, 150 and 153, and the
+# Each runner uploads the probe's facts as JSON (probes 100, 106, 113, 117, 121, 122, 123, 124, 125, 126, 129, 149, 150, 153 and 154, and the
 # loop: their output as text; 121 and 122 also drhook-mcp's stderr). A Windows-only probe's step is skipped on macOS
 # and Linux, and probes 123's, 124's and 125's on Windows. Its own concurrency group, so a push never cancels it and it
 # never cancels a test run.
@@ -109,6 +111,7 @@ on:
           - 149-a-step-that-does-not-arrive
           - 150-an-end-after-the-detach
           - 153-armed-and-not-taken
+          - 154-single-step-flag
           - pause-flood-loop
 
 permissions:
@@ -369,6 +372,27 @@ jobs:
           status=0
           for pid in "${pids[@]}"; do wait $pid || status=$?; done
           cat step.txt break.txt step-waits.txt break-waits.txt | tee "probe-$PROBE-$FILE.txt"
+          exit $status
+
+      - name: Probe 154, build the program
+        if: inputs.probe == '154-single-step-flag' && runner.os == 'Windows'
+        shell: cmd
+        working-directory: poc/drhook-engine/154-single-step-flag
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath`) do set VS=%%i
+          if /i "%RUNNER_ARCH%"=="ARM64" (call "%VS%\VC\Auxiliary\Build\vcvarsall.bat" arm64) else (call "%VS%\VC\Auxiliary\Build\vcvarsall.bat" x64)
+          if not exist "%GITHUB_WORKSPACE%\dumps" mkdir "%GITHUB_WORKSPACE%\dumps"
+          cl /nologo /W4 /O2 /MT single-step-flag.c /Fe:"%GITHUB_WORKSPACE%\dumps\single-step-flag-%FILE%.exe"
+
+      - name: Probe 154, is the single-step flag kept
+        if: inputs.probe == '154-single-step-flag' && runner.os == 'Windows'
+        shell: bash
+        run: |
+          status=0
+          { dumps/single-step-flag-$FILE.exe 420 64 sleeps || status=$?
+            dumps/single-step-flag-$FILE.exe 60 4 || status=$?
+            dumps/single-step-flag-$FILE.exe 60 16 || status=$?; } > "poc/drhook-engine/probe-$PROBE-$FILE.txt"
+          grep RESULT "poc/drhook-engine/probe-$PROBE-$FILE.txt"; grep LOST "poc/drhook-engine/probe-$PROBE-$FILE.txt" | head -20 || true
           exit $status
 
       # Each run's test host has the suite's 120 s limit per test (testconfig.json); the outer 300 s bound is for a host
