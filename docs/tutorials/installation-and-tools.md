@@ -43,13 +43,15 @@ The install script builds the solution, packs NuGet packages, and installs
 
 ### What the script does
 
-1. Refuses, and changes nothing, while a Sky Omega tool runs: an installed tool, or a program
+1. Refuses, and changes nothing, without the .NET SDK, version 10 or later, and says where to get it.
+   A runtime alone is not enough.
+2. Refuses, and changes nothing, while a Sky Omega tool runs: an installed tool, or a program
    from this repository's `bin/`. It names each process and says how to stop it. An install would
    replace a running tool's files under it, and the running tool keeps its old version until it
    restarts, failing when it next loads a file that is gone.
-2. Runs `dotnet pack SkyOmega.sln -c Release -o ./nupkg` to build and package
+3. Runs `dotnet pack SkyOmega.sln -c Release -o ./nupkg` to build and package
    all tool projects
-3. For each tool package, runs `dotnet tool update -g`, which also installs a
+4. For each tool package, runs `dotnet tool update -g`, which also installs a
    tool that is not there yet, with the version just packed and the local
    `nupkg/` directory as the only package source
 

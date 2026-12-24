@@ -50,8 +50,9 @@ What stands in the way today:
    there can then not be taken for a release, and every step is upwards: 1.13.0, 1.14.0-dev, 1.14.0-dev.1, 1.14.0. A
    second install built from `develop` still needs a higher number, as today; a prerelease has one.
 7. **`install-tools` takes a version.** With one, it fetches that release, checks it against `SHA256SUMS` and installs
-   it. Without one, it builds, as today. Either way it refuses while a tool runs, and installs exactly the version it
-   has from its own directory alone (`--source`, not `--add-source`).
+   it. Without one, it builds, as today. Either way it needs the .NET SDK, which `dotnet tool` is part of, and says so
+   when there is none; it refuses while a tool runs, and installs exactly the version it has from its own directory
+   alone (`--source`, not `--add-source`).
 
 ## Not chosen
 

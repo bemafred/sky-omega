@@ -8,6 +8,24 @@ SCRIPT_DIR="$(cd "$(dirname "$0")/.." && pwd -P)"
 NUPKG_DIR="$SCRIPT_DIR/nupkg"
 TOOLS_STORE="$HOME/.dotnet/tools/.store/skyomega."
 
+# The build, and `dotnet tool` itself, come with the .NET SDK: a runtime alone has neither. global.json says which SDKs
+# do, so dotnet is asked there.
+if ! (cd "$SCRIPT_DIR" && dotnet --version) > /dev/null 2>&1; then
+    echo "Sky Omega's tools are built and installed with the .NET SDK, version 10 or later. It was not found:"
+    if command -v dotnet > /dev/null; then
+        sdks=$(dotnet --list-sdks)
+        echo "$(command -v dotnet) has ${sdks:-no SDK, only a runtime}"
+    else
+        echo "there is no dotnet on the PATH."
+    fi
+    cat <<'EOF'
+Get it from https://dotnet.microsoft.com/download. On Linux take Microsoft's own build, with dotnet-install.sh, and not
+the distribution's package: docs/operations/runbook-linux-dotnet-runtime.md says how, and why.
+Nothing was cleaned, built or installed.
+EOF
+    exit 1
+fi
+
 # The install replaces the files of the tools it installs, and the clean below deletes this repository's build output
 # (bin/). A process running from either keeps its old version until it restarts, and fails when it next loads a file
 # that is gone. So the install refuses while one runs, and names each: by the files each process has open, read from

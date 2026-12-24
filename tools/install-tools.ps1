@@ -17,6 +17,25 @@ $Commands = [ordered]@{
     "drhook-viz-console" = "Tail of the live debug session as text"
 }
 
+# The build, and `dotnet tool` itself, come with the .NET SDK: a runtime alone has neither. global.json says which SDKs
+# do, so dotnet is asked there. Through cmd, because Windows PowerShell stops at what a program writes to standard error.
+cmd /c "cd /d ""$ScriptDir"" && dotnet --version >nul 2>nul"
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "Sky Omega's tools are built and installed with the .NET SDK, version 10 or later. It was not found:"
+    $dotnet = Get-Command dotnet -ErrorAction SilentlyContinue
+    if ($dotnet) {
+        $sdks = (dotnet --list-sdks) -join "`n"
+        Write-Host "$($dotnet.Source) has $(if ($sdks) { $sdks } else { 'no SDK, only a runtime' })"
+    } else {
+        Write-Host "there is no dotnet on the PATH."
+    }
+    Write-Host @"
+Get it from https://dotnet.microsoft.com/download.
+Nothing was cleaned, built or installed.
+"@
+    exit 1
+}
+
 # The install replaces the files of the tools it installs, and the clean below deletes this repository's build output
 # (bin\). A process running from either keeps its old version until it restarts, and fails when it next loads a file
 # that is gone. So the install refuses while one runs, and names each: a tool's command in the global tools directory,
