@@ -152,6 +152,8 @@ public sealed class ExceptionStopDefaultTest
         }
         finally
         {
+            // Killed at its stop. Let go, it would go on to its crash, and macOS puts up a window and writes a report for each.
+            session.Abandon();
             session.Dispose();
         }
     }
