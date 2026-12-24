@@ -8,7 +8,7 @@
 // (PublishSingleFile=true, NOT NativeAOT). The app's assembly loads from the bundle, so ICorDebug
 // reports its module path as a bare NAME with no on-disk PE — SymbolReader.TryOpen fails. The fix:
 // DebugSession falls back to the sidecar <imageDir>/<module>.pdb next to the apphost (where
-// DebugType=portable drops it), via SymbolReader.TryOpenPdb. Local names resolve from that PDB.
+// DebugType=portable drops it), via SymbolReader.TryOpenFromImage. Local names resolve from that PDB.
 // Argument NAMES come from the assembly Param table (inside the bundle, not the PDB) — read from the
 // LOADED module's metadata via ICorDebug IMetaDataImport (MetadataResolver.ArgumentNames).
 //

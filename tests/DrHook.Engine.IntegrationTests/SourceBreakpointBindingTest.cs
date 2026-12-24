@@ -92,6 +92,40 @@ public sealed class SourceBreakpointBindingTest
     }
 
     [TestMethod]
+    public async Task ALaunchWithOnlyAnotherBuildsPdb_SaysWhyTheBreakpointNeverBound()
+    {
+        string targetDll = IntegrationTargetPaths.SnapshotTargetDll();
+        Assert.IsTrue(File.Exists(targetDll), $"Snapshot target DLL not found at {targetDll} — build dependency missing?");
+        string source = IntegrationTargetPaths.SnapshotTargetSource();
+        int marker = Array.FindIndex(File.ReadAllLines(source), l => l.Contains("EXIT_HERE", StringComparison.Ordinal)) + 1;
+        Assert.IsTrue(marker > 0, $"'EXIT_HERE' marker not found in {source}.");
+
+        // The target as a copy whose .pdb is another module's, and which names a path where no file is (finding 151).
+        string directory = Directory.CreateTempSubdirectory("drhook-another-build-").FullName;
+        try
+        {
+            foreach (string file in Directory.GetFiles(Path.GetDirectoryName(targetDll)!)) File.Copy(file, Path.Combine(directory, Path.GetFileName(file)));
+            string copy = Path.Combine(directory, Path.GetFileName(targetDll));
+            byte[] bytes = File.ReadAllBytes(copy);
+            int at = bytes.AsSpan().LastIndexOf("DrHookSnapshotTarget.pdb\0"u8);
+            Assert.IsTrue(at > 0, "The target names no .pdb.");
+            "gone"u8.CopyTo(bytes.AsSpan(at));
+            File.WriteAllBytes(copy, bytes);
+            string beside = Path.ChangeExtension(copy, ".pdb");
+            File.Copy(Path.ChangeExtension(typeof(DebugSession).Assembly.Location, ".pdb"), beside, overwrite: true);
+
+            using var session = new EngineSteppingSession(new CompositeEventSink());
+            string launch = await session.LaunchAsync(IntegrationTargetPaths.DotnetHost(), new[] { "exec", copy, "exit-with", "0" }, cwd: null,
+                source, marker, hypothesis: "the breakpoint does not bind, and the reply says whose .pdb it is", env: null, CancellationToken.None);
+
+            using JsonDocument doc = JsonDocument.Parse(launch);
+            Assert.AreEqual("processExited", doc.RootElement.GetProperty("stoppedReason").GetString(), $"launch: {launch}");
+            StringAssert.Contains(doc.RootElement.GetProperty("prompt").GetString(), $"{Path.GetFileName(beside)} belongs to another build of it", $"launch: {launch}");
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    [TestMethod]
     public async Task ABreakpointOnALineWhereNoStatementStarts_IsAtTheNextLineWhereOneDoes_AndAHitStopsThere()
     {
         string targetDll = IntegrationTargetPaths.SnapshotTargetDll();

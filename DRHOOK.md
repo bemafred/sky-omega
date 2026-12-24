@@ -236,7 +236,7 @@ Both target kinds must be **Debug-compiled** — a Release build optimizes away 
 
 ### Manage the file-based-app cache when iterating
 
-File-based apps cache their compiled output. A stale cache silently serves an old build, so the running code and its **PDB line-map stop matching your source** — and `drhook_break_source` then binds to the wrong line or not at all (hit in ADR-014: a rebuilt multi-shape target left a stale PDB and the line breakpoint never bound). Defenses:
+File-based apps cache their compiled output, and a cached build can be older than your source. DrHook takes a `.pdb` only when it belongs to the module's own build: `dotnet run x.cs` after an edit leaves the last build's `.pdb` beside the new program, and the right one is found where the compiler wrote it ([finding 151](poc/drhook-engine/findings/151-symbols-of-another-build.md)). When only another build's is found, the reply about the breakpoint says so. A source edited since the last build is not told: build again. Defenses:
 
 ```bash
 # iterate with --no-cache so the build matches your source:
@@ -251,7 +251,7 @@ new ProcessStartInfo("dotnet", $"run --no-cache --file \"{targetPath}\"")
 
 ### Breakpoints and module resolution
 
-- **Prefer function breakpoints for iterative work.** `drhook_break_function` / `DebugSession.SetBreakpoint(module, type, method)` resolve via **metadata tokens** — immune to stale PDB line-maps and unambiguous on multi-method files. `drhook_break_source` / `SetBreakpointAtLine` depend on the PDB line table, which a stale cache breaks. When a line breakpoint won't bind, switch to a function breakpoint and rebuild `--no-cache`.
+- **Prefer function breakpoints for iterative work.** `drhook_break_function` / `DebugSession.SetBreakpoint(module, type, method)` resolve via **metadata tokens** — immune to stale PDB line-maps and unambiguous on multi-method files. `drhook_break_source` / `SetBreakpointAtLine` depend on the PDB line table, which an old build of the source breaks. When a line breakpoint won't bind, switch to a function breakpoint and rebuild `--no-cache`.
 - **Type names are namespace-qualified** (`SkyOmega.Mercury.Sparql.Types.BindingTable`, not `BindingTable`), and **private methods resolve fine** — metadata ignores accessibility, so you can break in `EnsureStringCapacity`.
 - **The module hint is a substring, resolved most-specific-first** — `"Mercury"` resolves to `SkyOmega.Mercury.dll`, not `.Abstractions`/`.Runtime` (ADR-014 taught `FindModule` to prefer an exact assembly-name / trailing-namespace-segment match over the old first-substring-wins). A unique substring still resolves to its one match.
 
@@ -421,6 +421,7 @@ The substrate is backed by a probe corpus in `poc/drhook-engine/` — `NN-name-s
 - **143**: what it costs a target at a stop that a trace session is asked of its runtime, and that the asker gives up. On .NET 11 a closed connection lost the debugger its session when the hold lasted 6 s or more: 15 of 24 times on omega, 6 of 120 on zbook, not once in 96 on omega-windows. Left open it lost none, and neither did `drhook_snapshot` as it is now. The second part, `143-a-thread-that-ends-while-held.cs`, shows what the time is for: the runtime's tiering worker ends itself after 4 s idle, also in a held target. Without that thread, or with one that stays, nothing was lost ([finding 143](poc/drhook-engine/findings/143-snapshot-of-a-held-runtime.md)).
 - **147**: what a long run of sessions leaves behind. 1,000 sessions on each of omega, omega-ubuntu and omega-windows, ending in five ways: all as expected, and drhook-mcp's threads and handles level off by 400. On Linux and macOS every program that DrHook ended had left its runtime's files in the temporary directory; they are deleted now ([finding 147](poc/drhook-engine/findings/147-many-sessions.md)).
 - **148**: which lock a thread waits for, and who holds it, in a program that hangs. .NET 10 tells what a thread waits for; .NET 11 answers with nothing and no error. Who holds an object's lock is told on both, and the awaited object is among the thread's own variables ([finding 148](poc/drhook-engine/findings/148-who-holds-the-lock.md)).
+- **151**: a `.pdb` of another build beside the program, as `dotnet run x.cs` leaves it after an edit. It is passed over, and the right one is read at the path the module names ([finding 151](poc/drhook-engine/findings/151-symbols-of-another-build.md)).
 
 Probes call `DrHook.Engine.DebugSession` directly (not the MCP tool layer), so the ADR-010 Tier 1 rename does not affect them.
 

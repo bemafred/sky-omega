@@ -1,6 +1,6 @@
 // Read a loaded module's PE image from the TARGET's memory via ICorDebug — for a single-file bundled
 // assembly whose PE is not on disk but is mapped in the target. The returned bytes are the LOADED
-// (section-mapped) image; SymbolReader.TryOpenEmbeddedFromImage opens it with PEStreamOptions
+// (section-mapped) image; SymbolReader.TryOpenFromImage opens it with PEStreamOptions
 // .IsLoadedImage and extracts the embedded Portable PDB (DebugType=embedded single-file).
 //
 // Raw V-table calls (slot numbers from cor.h order; cross-checked against the known slots in

@@ -92,7 +92,7 @@ public static class MethodMetadata
     public static IReadOnlyList<FoundMethod> FindMethods(byte[]? loadedImage, string functionName)
     {
         if (loadedImage is null || loadedImage.Length == 0) return Array.Empty<FoundMethod>();
-        // Flat, as a bundle stores it, or mapped by section: see SymbolReader.TryOpenEmbeddedFromImage.
+        // Flat, as a bundle stores it, or mapped by section: see SymbolReader.TryOpenFromImage.
         foreach (PEStreamOptions layout in new[] { PEStreamOptions.Default, PEStreamOptions.IsLoadedImage })
         {
             try

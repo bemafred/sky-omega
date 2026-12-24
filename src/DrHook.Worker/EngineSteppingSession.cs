@@ -477,7 +477,7 @@ public sealed class EngineSteppingSession : IDisposable
             {
                 _watching = true;
                 string unbound = _session.ListBreakpoints().Any(b => b.Id == id && b is PendingLineBreakpointInfo)
-                    ? $" The breakpoint has not bound: no module loaded so far has code at or after line {line} of {sourceFile} in its PDB; check the path."
+                    ? $" The breakpoint has not bound: no module loaded so far has code at or after line {line} of {sourceFile} in its PDB; check the path.{SayIfSymbolsAreOfAnotherBuild()}"
                     : "";
                 return Task.FromResult(Error($"Timed out waiting for the breakpoint to hit.{unbound} The target runs on, watched: drhook_continue waits for its next stop, drhook_pause halts it.{SayIfWaitingOnDebugger()}"));
             }
@@ -666,7 +666,7 @@ public sealed class EngineSteppingSession : IDisposable
             if (stop is null)
             {
                 string unbound = _session.ListBreakpoints().Any(b => b.Id == id && b is PendingLineBreakpointInfo)
-                    ? $" The breakpoint never bound: no module the target loaded has code at or after line {line} of {sourceFile} in its PDB; check the path."
+                    ? $" The breakpoint never bound: no module the target loaded has code at or after line {line} of {sourceFile} in its PDB; check the path.{SayIfSymbolsAreOfAnotherBuild()}"
                     : "";
                 string waiting = SayIfWaitingOnDebugger();
                 CleanupSession();
@@ -1164,7 +1164,7 @@ public sealed class EngineSteppingSession : IDisposable
         {
             PendingLineBreakpointInfo =>
                 $"No loaded module's PDB names {sourceFile}, so the breakpoint is pending (id={id}{attached}): it binds when a module " +
-                "built from that file loads. A wrong path never binds; drhook_break_list lists the breakpoint under pending until it binds.",
+                "built from that file loads. A wrong path never binds; drhook_break_list lists the breakpoint under pending until it binds." + SayIfSymbolsAreOfAnotherBuild(),
             LineBreakpointInfo { BoundLine: var bound } when bound != line =>
                 $"No statement starts at line {line}, so the breakpoint is at line {bound} of {sourceFile}, where the next one does " +
                 $"(id={id}{attached}). Use drhook_continue to run to it.",
@@ -1655,6 +1655,7 @@ public sealed class EngineSteppingSession : IDisposable
         // A breakpoint still pending at the end never bound. Until 2026-12-15 a launch at a misspelled path ran the target to its
         // end and said only that it ended (DrHook audit, item 9).
         PendingLineBreakpointInfo[] neverBound = _session?.ListBreakpoints().OfType<PendingLineBreakpointInfo>().ToArray() ?? [];
+        string ofAnotherBuild = SayIfSymbolsAreOfAnotherBuild();
         // The session's last picture: exited, with how (the record was waited for just above), or debugger lost.
         // Published before the teardown, which stops the transport; the transport sends it before it closes the views.
         PublishTransportSnapshot(stop);
@@ -1713,11 +1714,18 @@ public sealed class EngineSteppingSession : IDisposable
                 .Select(b => (JsonNode)new JsonObject { ["id"] = b.Id, ["file"] = b.FilePath, ["line"] = b.Line }).ToArray());
             ended["prompt"] += $" {(neverBound.Length == 1 ? "This breakpoint" : "These breakpoints")} never bound: " +
                 string.Join(", ", neverBound.Select(b => $"{b.FilePath}:{b.Line} (id={b.Id})")) +
-                ". No module the target loaded in this session has code at or after that line of that file in its PDB; check the path.";
+                ". No module the target loaded in this session has code at or after that line of that file in its PDB; check the path." +
+                ofAnotherBuild;
         }
         if (hypothesis is not null) ended["hypothesis"] = hypothesis;
         return Render(ended);
     }
+
+    /// <summary>Why a breakpoint on a right path does not bind: the module's .pdb is another build's, and not used (finding 151).</summary>
+    private string SayIfSymbolsAreOfAnotherBuild() => _session?.SymbolsOfAnotherBuild is { Count: > 0 } others
+        ? " " + string.Join(" ", others.OrderBy(o => o.Key, StringComparer.Ordinal).Take(5)
+            .Select(o => $"{Path.GetFileName(o.Key)} has no lines: {o.Value} belongs to another build of it. Build it again."))
+        : "";
 
     private static JsonObject TargetExitToJson(TargetExit exit)
     {

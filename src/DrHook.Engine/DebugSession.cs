@@ -174,6 +174,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
 
     // Per-module Portable PDB readers, opened on demand for source mapping; disposed on Dispose.
     private readonly Dictionary<string, SymbolReader?> _symbols = new(StringComparer.Ordinal);
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _symbolsOfAnotherBuild = new(StringComparer.Ordinal);
 
     // ADR-011 D2 / finding 75 / probe 64: for an Owned launch the debuggee's stdout/stderr are redirected
     // to these DrHook-owned pipe read ends; background threads drain them so a verbose debuggee can't
@@ -1370,31 +1371,29 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
         return ranges.Count == 0 ? null : ranges.Select(r => new IlRange((uint)r.Start, (uint)r.End)).ToArray();
     }
 
-    /// <summary>Cached <see cref="SymbolReader"/> for a module (opened once; null if no PDB).</summary>
+    /// <summary>The modules whose only .pdb found is another build's, by module path, with that file's path. Such a file is
+    /// not used: a line breakpoint in the module does not bind, and its frames have no lines (finding 151).</summary>
+    public IReadOnlyDictionary<string, string> SymbolsOfAnotherBuild => _symbolsOfAnotherBuild;
+
+    /// <summary>Cached <see cref="SymbolReader"/> for a module (opened once; null if no PDB of its build).</summary>
     private SymbolReader? SymbolsFor(string modulePath)
     {
         if (!_symbols.TryGetValue(modulePath, out SymbolReader? reader))
         {
-            reader = SymbolReader.TryOpen(modulePath);
-            // Single-file/bundled module: the assembly loads from the bundle, so its reported path is a
-            // bare name with no on-disk PE. Two single-file shapes to recover from:
+            reader = SymbolReader.TryOpen(modulePath, out string? ofAnotherBuild);
+            // A single-file app's module loads from the bundle: its path is a bare name, with no PE on disk. The PE is read from
+            // the target's memory, with the PDB in it (DebugType=embedded) or as <name>.pdb next to the apphost (portable).
             if (reader is null && !File.Exists(modulePath))
             {
-                //  (1) DebugType=portable — a sidecar <imageDir>/<name>.pdb next to the apphost.
-                if (_imageBaseDir is not null)
-                    reader = SymbolReader.TryOpenPdb(Path.Combine(_imageBaseDir, Path.GetFileNameWithoutExtension(modulePath) + ".pdb"));
-                //  (2) DebugType=embedded — the PDB is embedded in the bundled assembly; read the loaded
-                //      PE image from target memory and extract it (no sidecar, no on-disk PE).
-                if (reader is null)
+                nint pModule = RuntimeNavigation.FindModule(_pProcess, modulePath);
+                if (pModule != 0)
                 {
-                    nint pModule = RuntimeNavigation.FindModule(_pProcess, modulePath);
-                    if (pModule != 0)
-                    {
-                        try { reader = SymbolReader.TryOpenEmbeddedFromImage(ModuleImage.Read(_pProcess, pModule)); }
-                        finally { RuntimeNavigation.Release(pModule); }
-                    }
+                    string? sidecar = _imageBaseDir is null ? null : Path.Combine(_imageBaseDir, Path.GetFileNameWithoutExtension(modulePath) + ".pdb");
+                    try { reader = SymbolReader.TryOpenFromImage(ModuleImage.Read(_pProcess, pModule), sidecar, out ofAnotherBuild); }
+                    finally { RuntimeNavigation.Release(pModule); }
                 }
             }
+            if (ofAnotherBuild is not null) _symbolsOfAnotherBuild[modulePath] = ofAnotherBuild;
             _symbols[modulePath] = reader;
         }
         return reader;

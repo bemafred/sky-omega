@@ -49,6 +49,64 @@ public sealed class SymbolReaderTests
         Assert.NotNull(sym);
     }
 
+    // `dotnet run x.cs` after an edit renews x.dll and leaves the build before's x.pdb beside it. The right file is where the
+    // compiler wrote it, at the path the dll names (finding 151).
+    [Fact]
+    public void TryOpen_PassesOverAnotherBuildsPdb_AndTakesTheOneTheModuleNames()
+    {
+        string built = typeof(SymbolReaderTests).Assembly.Location;
+        string directory = Directory.CreateTempSubdirectory("drhook-symbols-").FullName;
+        try
+        {
+            string module = Path.Combine(directory, "module.dll");
+            File.Copy(built, module);
+            File.Copy(Path.ChangeExtension(typeof(SymbolReader).Assembly.Location, ".pdb"), Path.ChangeExtension(module, ".pdb"));
+
+            using SymbolReader? symbols = SymbolReader.TryOpen(module, out string? ofAnotherBuild);
+
+            Assert.NotNull(symbols);
+            Assert.Null(ofAnotherBuild);
+            Assert.Contains(symbols!.GetLocalNames(FixtureToken), l => l.Name == "doubled");
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    [Fact]
+    public void TryOpen_WithOnlyAnotherBuildsPdb_OpensNone_AndNamesTheFile()
+    {
+        string built = typeof(SymbolReaderTests).Assembly.Location;
+        string directory = Directory.CreateTempSubdirectory("drhook-symbols-").FullName;
+        try
+        {
+            // The path the module names is made one where no file is: its last letters are written over.
+            byte[] bytes = File.ReadAllBytes(built);
+            byte[] name = System.Text.Encoding.UTF8.GetBytes(Path.GetFileNameWithoutExtension(built) + ".pdb\0");
+            int at = bytes.AsSpan().LastIndexOf(name);
+            Assert.True(at > 0, "The module names no .pdb.");
+            "gone"u8.CopyTo(bytes.AsSpan(at));
+            string module = Path.Combine(directory, "module.dll");
+            File.WriteAllBytes(module, bytes);
+            string beside = Path.ChangeExtension(module, ".pdb");
+            File.Copy(Path.ChangeExtension(typeof(SymbolReader).Assembly.Location, ".pdb"), beside);
+
+            Assert.Null(SymbolReader.TryOpen(module, out string? ofAnotherBuild));
+            Assert.Equal(beside, ofAnotherBuild);
+
+            // The same module, as a single-file app's is read: from its image, with the file beside the apphost.
+            Assert.Null(SymbolReader.TryOpenFromImage(bytes, beside, out ofAnotherBuild));
+            Assert.Equal(beside, ofAnotherBuild);
+
+            // Its own .pdb beside it is taken, whatever the path it names.
+            File.Copy(Path.ChangeExtension(built, ".pdb"), beside, overwrite: true);
+            using SymbolReader? symbols = SymbolReader.TryOpen(module, out ofAnotherBuild);
+            Assert.NotNull(symbols);
+            Assert.Null(ofAnotherBuild);
+            using SymbolReader? fromImage = SymbolReader.TryOpenFromImage(bytes, beside, out _);
+            Assert.NotNull(fromImage);
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
     [Fact]
     public void GetLocalNames_ReadsNamedLocals()
     {

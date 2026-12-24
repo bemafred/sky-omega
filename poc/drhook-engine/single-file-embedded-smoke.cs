@@ -8,7 +8,7 @@
 // managed single-file app published with DebugType=embedded — where the Portable PDB is EMBEDDED in
 // the bundled assembly (NO sidecar .pdb, NO on-disk PE). DrHook reads the loaded module's PE image
 // from target memory (ModuleImage.Read: ICorDebugModule base+size, ICorDebugProcess.ReadMemory) and
-// extracts the embedded PDB (SymbolReader.TryOpenEmbeddedFromImage, PEStreamOptions.IsLoadedImage).
+// extracts the embedded PDB (SymbolReader.TryOpenFromImage, PEStreamOptions.IsLoadedImage).
 // Argument names come from the loaded module's metadata (IMetaDataImport), as for the portable case.
 //
 // Construction: publish single-file-target with -p:DebugType=embedded (assert no sidecar .pdb),
@@ -106,6 +106,9 @@ static class SingleFileEmbedded
 
     static bool Publish(string rid)
     {
+        // single-file-smoke's portable build in the same obj is taken as up to date, and then nothing is embedded.
+        string obj = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(Proj))!, "obj");
+        if (Directory.Exists(obj)) Directory.Delete(obj, recursive: true);
         var psi = new ProcessStartInfo("dotnet",
             $"publish \"{Path.GetFullPath(Proj)}\" -c Debug -r {rid} --self-contained false " +
             $"-p:PublishSingleFile=true -p:PublishAot=false -p:DebugType=embedded -o \"{Path.GetFullPath(PubDir)}\"")

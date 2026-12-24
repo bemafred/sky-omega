@@ -35,51 +35,21 @@ public sealed class SymbolReader : IDisposable
         _pe = pe;
     }
 
-    /// <summary>Open the Portable PDB for <paramref name="modulePath"/> — embedded in the PE, else
-    /// a sidecar <c>&lt;module&gt;.pdb</c> next to it. Returns null if no Portable PDB is found.</summary>
-    public static SymbolReader? TryOpen(string modulePath)
+    /// <summary>Open the Portable PDB of the build <paramref name="modulePath"/> is: embedded in the PE, else the sidecar
+    /// <c>&lt;module&gt;.pdb</c> next to it, else the file at the path the PE names. Null when none is found.
+    ///
+    /// <para>A file is taken only when its id is the one the PE names. <c>dotnet run x.cs</c> after an edit renews the module
+    /// and leaves the build before's .pdb beside it; the right one is where the compiler wrote it, at the path the PE names.
+    /// Until 2026-12-24 the file beside the module was taken as it was, so a breakpoint stood where the line had been, and
+    /// the target ran past it (finding 151). When the only file found is another build's, its path is in
+    /// <paramref name="ofAnotherBuild"/>.</para></summary>
+    public static SymbolReader? TryOpen(string modulePath, out string? ofAnotherBuild)
     {
+        ofAnotherBuild = null;
         if (string.IsNullOrEmpty(modulePath) || !File.Exists(modulePath)) return null;
-
-        PEReader? pe = null;
         try
         {
-            pe = new PEReader(File.OpenRead(modulePath));
-            foreach (DebugDirectoryEntry entry in pe.ReadDebugDirectory())
-            {
-                if (entry.Type != DebugDirectoryEntryType.EmbeddedPortablePdb) continue;
-                MetadataReaderProvider embedded = pe.ReadEmbeddedPortablePdbDebugDirectoryData(entry);
-                return new SymbolReader(embedded, embedded.GetMetadataReader(), pe); // keep pe open
-            }
-            pe.Dispose();
-            pe = null;
-
-            string sidecar = Path.ChangeExtension(modulePath, ".pdb");
-            if (File.Exists(sidecar))
-            {
-                MetadataReaderProvider provider = MetadataReaderProvider.FromPortablePdbStream(File.OpenRead(sidecar));
-                return new SymbolReader(provider, provider.GetMetadataReader(), null);
-            }
-            return null;
-        }
-        catch (Exception ex) when (ex is BadImageFormatException or IOException or UnauthorizedAccessException)
-        {
-            pe?.Dispose();
-            return null;
-        }
-    }
-
-    /// <summary>Open a sidecar Portable PDB by its OWN path (no PE). For a bundled single-file module
-    /// whose assembly has no standalone PE on disk — it loads from the bundle, so its reported module
-    /// path is a bare name — but whose <c>.pdb</c> sits next to the apphost (the PublishSingleFile
-    /// <c>DebugType=portable</c> shape). Returns null if absent or not a Portable PDB.</summary>
-    public static SymbolReader? TryOpenPdb(string pdbPath)
-    {
-        if (string.IsNullOrEmpty(pdbPath) || !File.Exists(pdbPath)) return null;
-        try
-        {
-            MetadataReaderProvider provider = MetadataReaderProvider.FromPortablePdbStream(File.OpenRead(pdbPath));
-            return new SymbolReader(provider, provider.GetMetadataReader(), null);
+            return OpenFrom(new PEReader(File.OpenRead(modulePath)), Path.ChangeExtension(modulePath, ".pdb"), out ofAnotherBuild);
         }
         catch (Exception ex) when (ex is BadImageFormatException or IOException or UnauthorizedAccessException)
         {
@@ -87,37 +57,80 @@ public sealed class SymbolReader : IDisposable
         }
     }
 
-    /// <summary>Open the EMBEDDED Portable PDB from a module's LOADED PE image (read from the target's
-    /// memory by <see cref="Interop.ModuleImage"/>) — for a <c>DebugType=embedded</c> single-file app
-    /// whose assembly has no on-disk PE and no sidecar <c>.pdb</c>. The bytes are the loaded, section-
-    /// mapped image, so the PE is opened with <see cref="PEStreamOptions.IsLoadedImage"/>. Returns null
-    /// if the image has no embedded Portable PDB or can't be parsed.</summary>
-    public static SymbolReader? TryOpenEmbeddedFromImage(byte[]? loadedImage)
+    /// <inheritdoc cref="TryOpen(string, out string?)"/>
+    public static SymbolReader? TryOpen(string modulePath) => TryOpen(modulePath, out _);
+
+    /// <summary>As <see cref="TryOpen(string, out string?)"/>, for a bundled single-file module: its assembly has no PE on
+    /// disk, so the PE is <paramref name="loadedImage"/>, read from the target's memory by <see cref="Interop.ModuleImage"/>.
+    /// <paramref name="sidecar"/> is the .pdb next to the apphost (the <c>DebugType=portable</c> shape), if there can be one.
+    /// Null when the image cannot be read as a PE either.</summary>
+    public static SymbolReader? TryOpenFromImage(byte[]? loadedImage, string? sidecar, out string? ofAnotherBuild)
     {
+        ofAnotherBuild = null;
         if (loadedImage is null || loadedImage.Length == 0) return null;
         // A single-file bundled assembly is held in FILE layout (flat, as stored in the bundle), so
         // parse that first; fall back to the section-mapped IsLoadedImage layout for a normally-mapped
         // image. PrefetchEntireImage copies the bytes so the backing MemoryStream needn't outlive this.
         foreach (PEStreamOptions options in new[] { PEStreamOptions.PrefetchEntireImage, PEStreamOptions.IsLoadedImage | PEStreamOptions.PrefetchEntireImage })
         {
-            PEReader? pe = null;
             try
             {
-                pe = new PEReader(new MemoryStream(loadedImage), options);
-                foreach (DebugDirectoryEntry entry in pe.ReadDebugDirectory())
-                {
-                    if (entry.Type != DebugDirectoryEntryType.EmbeddedPortablePdb) continue;
-                    MetadataReaderProvider embedded = pe.ReadEmbeddedPortablePdbDebugDirectoryData(entry);
-                    return new SymbolReader(embedded, embedded.GetMetadataReader(), pe); // keep pe alive
-                }
-                pe.Dispose();
+                if (OpenFrom(new PEReader(new MemoryStream(loadedImage), options), sidecar, out ofAnotherBuild) is { } symbols) return symbols;
+                if (ofAnotherBuild is not null) return null; // this layout was read, and the file is not this build's
             }
-            catch (Exception ex) when (ex is BadImageFormatException or IOException or InvalidOperationException)
-            {
-                pe?.Dispose();
-            }
+            catch (Exception ex) when (ex is BadImageFormatException or IOException or InvalidOperationException or UnauthorizedAccessException) { }
         }
         return null;
+    }
+
+    /// <summary>The PDB <paramref name="pe"/> names: embedded in it, or a file with the id it names. Keeps
+    /// <paramref name="pe"/> open for an embedded one, and disposes it otherwise.</summary>
+    private static SymbolReader? OpenFrom(PEReader pe, string? sidecar, out string? ofAnotherBuild)
+    {
+        ofAnotherBuild = null;
+        bool kept = false;
+        try
+        {
+            BlobContentId? named = null;
+            string? writtenAt = null;
+            foreach (DebugDirectoryEntry entry in pe.ReadDebugDirectory())
+            {
+                if (entry.Type == DebugDirectoryEntryType.EmbeddedPortablePdb)
+                {
+                    MetadataReaderProvider embedded = pe.ReadEmbeddedPortablePdbDebugDirectoryData(entry);
+                    var symbols = new SymbolReader(embedded, embedded.GetMetadataReader(), pe);
+                    kept = true;
+                    return symbols;
+                }
+                if (entry.Type != DebugDirectoryEntryType.CodeView || !entry.IsPortableCodeView) continue;
+                CodeViewDebugDirectoryData codeView = pe.ReadCodeViewDebugDirectoryData(entry);
+                named = new BlobContentId(codeView.Guid, entry.Stamp);
+                // Only a plain local path: a build machine's share is not asked for.
+                if (Path.IsPathFullyQualified(codeView.Path) && !codeView.Path.StartsWith(@"\\", StringComparison.Ordinal)) writtenAt = codeView.Path;
+            }
+
+            foreach (string? file in (string?[])[sidecar, writtenAt])
+            {
+                if (file is null || !File.Exists(file)) continue;
+                MetadataReaderProvider? provider = null;
+                try
+                {
+                    provider = MetadataReaderProvider.FromPortablePdbStream(File.OpenRead(file));
+                    MetadataReader pdb = provider.GetMetadataReader();
+                    if (named is { } id && pdb.DebugMetadataHeader is { } header && new BlobContentId(header.Id) == id)
+                    {
+                        ofAnotherBuild = null;
+                        return new SymbolReader(provider, pdb, null);
+                    }
+                    ofAnotherBuild ??= file;
+                }
+                // Not a Portable PDB, or not to be read: the next file may be.
+                catch (Exception ex) when (ex is BadImageFormatException or IOException or UnauthorizedAccessException) { }
+                provider?.Dispose();
+            }
+            return null;
+        }
+        finally { if (!kept) pe.Dispose(); }
     }
 
     /// <summary>Map an <c>mdMethodDef</c> token + IL offset to its source file and line (the line
