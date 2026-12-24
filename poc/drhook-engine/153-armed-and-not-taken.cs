@@ -12,7 +12,7 @@
 //
 // What: the target is this program itself, in a loop with no wait in it. `step` steps over from line to line. `break` sets
 // a breakpoint in the loop, runs to it and removes it, over and over. When a stop does not come in 3 s, the probe pauses the
-// target, tells how many rounds it has run since, and lets it run for 3 s more with a new breakpoint: does one armed now work?
+// target twice, tells where its threads are and in which round, and arms a new breakpoint: does one armed now work?
 //
 // `step-waits` and `break-waits` do the same in a loop that sleeps 1 ms in each round, as probe 149's target sleeps 50 ms.
 //
@@ -20,6 +20,8 @@
 // hundred thousand armings lose none where probe 149 loses 1 in 7,000.
 //
 // Measured on omega-windows, 2026-12-24: 107,760 steps and 77,693 breakpoints without the wait, 0 lost.
+// On the runners the same day (run 51544467530): Windows arm64 lost 6 steps, 5 of them of 177,469 in the loop that waits, and
+// 0 of 315,175 breakpoints. The other five platforms lost none of 2,716,972.
 //
 // Arguments: <step|break|step-waits|break-waits> <seconds> <sessions>
 
@@ -70,12 +72,14 @@ for (int s = 1; s <= sessions; s++)
         session.Resume();
         if (session.WaitForStop(TimeSpan.FromSeconds(30))?.Reason != StopReason.Breakpoint) { Console.WriteLine($"session {s}: NO FIRST BREAKPOINT"); lost++; continue; }
         session.RemoveBreakpoint(breakpoint);
+        int loopThread = session.GetThreads().Threads.First(t => t.Frames.Any(f => f.Line == line)).Id;
 
         var clock = Stopwatch.StartNew();
         long here = 0;
         while (clock.Elapsed.TotalSeconds < seconds)
         {
             long before = Round(session);
+            string from = session.GetStackFrameLocations()[0].Display;
             if (mode == "step") session.StepOver();
             else { breakpoint = session.SetBreakpointAtLine(source, line); session.Resume(); }
             armed++; here++;
@@ -87,19 +91,22 @@ for (int s = 1; s <= sessions; s++)
             }
 
             lost++;
-            Console.WriteLine($"session {s}, arming {here} at round {before}: LOST, {stop?.Reason.ToString() ?? "nothing in 3 s"}");
+            Console.WriteLine($"session {s}, arming {here} at round {before} from {from}: LOST, {stop?.Reason.ToString() ?? "nothing in 3 s"}");
             foreach (EngineAnomaly a in anomalies.Drain().Anomalies) Console.WriteLine($"    anomaly {a.Kind} at {a.Operation}: {a.Observed}");
             if (stop is not null) break;
-            session.Pause();
-            Console.WriteLine($"    paused: {session.WaitForStop(TimeSpan.FromSeconds(10))?.Reason.ToString() ?? "no answer"}, at round {Round(session)}, {string.Join(" < ", session.GetStackFrames().Take(3))}; breakpoints {string.Join("; ", session.ListBreakpoints())}");
-            session.Resume();
-            Console.WriteLine($"    3 s more, with nothing armed anew: {session.WaitForStop(TimeSpan.FromSeconds(3))?.Reason.ToString() ?? "nothing"}");
-            session.Pause();
-            session.WaitForStop(TimeSpan.FromSeconds(10));
-            session.ClearBreakpoints();
-            session.SetBreakpointAtLine(source, line);
-            session.Resume();
-            Console.WriteLine($"    a breakpoint armed now: {session.WaitForStop(TimeSpan.FromSeconds(3))?.Reason.ToString() ?? "nothing"}");
+            // Where the loop's thread is, twice with 1 s between: a thread that ran past the stop is in another round, a held one is not.
+            for (int look = 1; look <= 2; look++)
+            {
+                session.Pause();
+                StopInfo? paused = session.WaitForStop(TimeSpan.FromSeconds(10));
+                Console.WriteLine($"    look {look}: {paused?.Reason.ToString() ?? "no answer to the pause in 10 s"}");
+                if (paused?.Reason != StopReason.Pause) break;
+                foreach (StoppedThread t in session.GetThreads().Threads)
+                    Console.WriteLine($"      thread {t.Id}{(t.Id == loopThread ? $", the loop's, round {string.Join("", session.GetLocals(thread: t.Id, frame: t.Frames.Count - 1).Where(l => l.Name == "round").Select(l => $"{l.RawValue} "))}" : "")}: {string.Join(" < ", t.Frames.Take(4).Select(f => f.Display))}");
+                if (look == 2) { session.ClearBreakpoints(); session.SetBreakpointAtLine(source, line); }
+                session.Resume();
+                Console.WriteLine($"    {(look == 2 ? "a breakpoint armed now" : "let go for 1 s")}: {session.WaitForStop(TimeSpan.FromSeconds(look == 2 ? 3 : 1))?.Reason.ToString() ?? "nothing"}");
+            }
             break;
         }
     }
@@ -108,5 +115,6 @@ for (int s = 1; s <= sessions; s++)
 Console.WriteLine($"RESULT {args[0]}: {armed} armed, {lost} lost, in {sessions} sessions");
 return lost == 0 ? 0 : 1;
 
-static long Round(DebugSession session) => session.GetLocals().Where(l => l.Name == "round").Select(l => Convert.ToInt64(l.RawValue, CultureInfo.InvariantCulture)).FirstOrDefault(-1);
+// Both loops of the target have a `round`; the one of the loop that does not run is 0.
+static long Round(DebugSession session) => session.GetLocals().Where(l => l.Name == "round").Select(l => Convert.ToInt64(l.RawValue, CultureInfo.InvariantCulture)).DefaultIfEmpty(-1).Max();
 static string SourcePath([System.Runtime.CompilerServices.CallerFilePath] string path = "") => path;
