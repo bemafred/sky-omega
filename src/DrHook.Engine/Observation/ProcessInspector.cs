@@ -7,13 +7,11 @@
 // enumeration via EventPipe (Layer 2 / TraceEvent) is a follow-up; this covers process
 // discovery + Tier-1 metrics + native module list (Process.Modules).
 //
-// DBG-PI-1 (finding 59 follow-up): DiagnosticsClient.GetPublishedProcesses hangs on macOS
-// against a target that was attached + detached recently (mscordbi/runtime state takes time
-// to settle after Detach; GetPublishedProcesses queries the runtime via diagnostic IPC and
-// can block indefinitely during this settle window). Substrate fix: bound the call with a
-// timeout and treat timeout as "discovery failed — no processes visible right now." Callers
-// asking "is this PID alive?" should use System.Diagnostics.Process.HasExited; ProcessInspector
-// answers a narrower question (.NET process advertising a diagnostic port).
+// DBG-PI-1 (finding 59 follow-up): the listing hung once on macOS, beside a target just detached from. So it has a bound.
+// A listing that has not come within it throws: what runs is then not known, which is not the same as nothing running. Until
+// 2026-12-24 it was an empty list, and a host whose thread pool was short of threads got one with 14 processes there
+// (found by sky-zbook). Whether a PID is alive is System.Diagnostics.Process.HasExited's to say; ProcessInspector answers a
+// narrower question (.NET process advertising a diagnostic port).
 
 using System.Diagnostics;
 using System.Globalization;
@@ -48,31 +46,27 @@ public sealed record ProcessSnapshot(
 /// metrics are BCL <see cref="Process"/>.</summary>
 public static class ProcessInspector
 {
-    /// <summary>Default bound on the discovery — protects
-    /// callers from indefinite hangs on macOS when querying immediately after a debugger
-    /// Detach (DBG-PI-1 / finding 59). Two seconds is empirically long enough for the
-    /// runtime's diagnostic-port advertisement to settle after Detach; longer hangs almost
-    /// always indicate the call won't return.</summary>
+    /// <summary>How long a listing may take (DBG-PI-1, finding 59). Reading the published names took 200 ms among 15,309
+    /// files on zbook.</summary>
     public const int DefaultDiscoveryTimeoutMs = 2000;
 
     /// <summary>OS process ids of .NET processes advertising a diagnostic port
     /// (the runtime's own publication mechanism; on Unix only while the process under the PID is the one
-    /// that published the socket).
-    /// Bounded by <see cref="DefaultDiscoveryTimeoutMs"/>; returns empty if the underlying
-    /// call hangs past the budget (a recently-detached macOS target is the typical case).</summary>
+    /// that published the socket).</summary>
+    /// <exception cref="TimeoutException">Not listed within <see cref="DefaultDiscoveryTimeoutMs"/>: which run is not known.</exception>
     public static IReadOnlyList<int> ListDotnetProcessIds()
-        => GetPublishedProcessesBounded().ToList();
+        => GetPublishedProcessesBounded();
 
     /// <summary>True if <paramref name="pid"/> is a .NET process with a diagnostic port.
-    /// Bounded by <see cref="DefaultDiscoveryTimeoutMs"/>; returns false on timeout (discovery
-    /// inconclusive — callers needing process liveness should use <see cref="Process.HasExited"/>).</summary>
+    /// Whether a process is alive is <see cref="Process.HasExited"/>'s to say.</summary>
+    /// <exception cref="TimeoutException">Not listed within <see cref="DefaultDiscoveryTimeoutMs"/>: it is not known.</exception>
     public static bool IsDotnetProcess(int pid)
         => GetPublishedProcessesBounded().Contains(pid);
 
     /// <summary>List discovered .NET processes with basic identity. Processes that exit
     /// between discovery and inspection are skipped; a process whose executable was deleted
-    /// is kept, with <see cref="DotnetProcess.ExecutableDeleted"/> set. Bounded by
-    /// <see cref="DefaultDiscoveryTimeoutMs"/>; returns empty on timeout.</summary>
+    /// is kept, with <see cref="DotnetProcess.ExecutableDeleted"/> set.</summary>
+    /// <exception cref="TimeoutException">Not listed within <see cref="DefaultDiscoveryTimeoutMs"/>: which run is not known.</exception>
     public static IReadOnlyList<DotnetProcess> ListDotnetProcesses()
     {
         List<DotnetProcess> result = new();
@@ -100,24 +94,14 @@ public static class ProcessInspector
             proc.Modules.Count);
     }
 
-    // DBG-PI-1: bound the discovery so a recently-detached macOS target
-    // can't hang the caller indefinitely. Task.Run + WaitAsync(timeout) returns either the
-    // result or throws TimeoutException; we treat timeout as "no processes visible." The
-    // backing Task may still be running after timeout (orphan); on the rare occasion it
-    // completes much later, the result is discarded. Acceptable for occasional discovery.
-    private static IEnumerable<int> GetPublishedProcessesBounded()
+    // DBG-PI-1: a listing that hangs does not hold its caller. It runs on a thread of its own: on the pool it waited for one,
+    // and the bound could run out before it had begun.
+    private static List<int> GetPublishedProcessesBounded()
     {
-        try
-        {
-            return Task.Run(PublishingProcesses)
-                .WaitAsync(TimeSpan.FromMilliseconds(DefaultDiscoveryTimeoutMs))
-                .GetAwaiter()
-                .GetResult();
-        }
-        catch (TimeoutException)
-        {
-            return Array.Empty<int>();
-        }
+        Task<List<int>> listing = Task.Factory.StartNew(PublishingProcesses, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        if (Task.WaitAny([listing], DefaultDiscoveryTimeoutMs) < 0)
+            throw new TimeoutException($"The .NET processes were not listed within {DefaultDiscoveryTimeoutMs / 1000} s, so which run is not known. Ask again.");
+        return listing.GetAwaiter().GetResult();
     }
 
     // The PIDs of the processes that publish a diagnostic port. Windows publishes the named pipe

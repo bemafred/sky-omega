@@ -50,8 +50,9 @@ public sealed class DrHookTools
     public async Task<string> Processes(CancellationToken ct)
     {
         var attacher = new ProcessAttacher();
-        var processes = await attacher.ListDotNetProcessesAsync(ct);
-        return processes.ToJson();
+        try { return (await attacher.ListDotNetProcessesAsync(ct)).ToJson(); }
+        // Not an empty list: that would say that nothing runs.
+        catch (TimeoutException e) { return new JsonObject { ["status"] = "error", ["message"] = e.Message }.ToJsonString(); }
     }
 
     [McpServerTool(Name = "drhook_snapshot"), Description(
