@@ -3,7 +3,8 @@
 **Status:** Accepted — 2026-12-23
 
 **Revised 2026-12-24,** proposed and accepted by Martin the same day: the work goes to `develop`, main holds releases
-only, and a prerelease can be made from `develop` (decisions 2, 3, 4 and 6).
+only, and a prerelease can be made from `develop` (decisions 2, 3, 4 and 6). Later that day Martin made `develop` the
+default branch (decision 6).
 
 ## Context
 
@@ -44,9 +45,9 @@ What stands in the way today:
    the files. That holds for a prerelease too. A mistake gets a new version.
 5. **Every package version is exact**, in the projects that are packed. A newer one is a commit.
 6. **The work goes to `develop`, and main holds releases only.** CI runs on both. The release commit is made on
-   `develop`, and main is moved forward to it: the same commit, not a merge, so what is tagged is what was tested. main
-   stays the repository's default branch, so a clone is the last release. A fix that cannot wait for `develop` is made
-   and released on main, and merged into `develop`.
+   `develop`, and main is moved forward to it: the same commit, not a merge, so what is tagged is what was tested.
+   `develop` is the repository's default branch: who builds from the code is a developer, and who only uses the tools
+   installs a release. A fix that cannot wait for `develop` is made and released on main, and merged into `develop`.
    `develop` has a version of its own, the next one: the first commit after 1.13.0 says `1.14.0-preview`. An install
    from there can then not be taken for a release, and every step is upwards: 1.13.0, 1.14.0-preview, 1.14.0-preview.1,
    1.14.0. A second install built from `develop` still needs a higher number, as today; a prerelease has one.
@@ -62,9 +63,10 @@ What stands in the way today:
   even to install a public package.
 - **nuget.org:** the shortest install for others, and it would hold our names. But a version there cannot be taken back,
   and nobody has asked for it. It can be added to the same workflow later.
-- **A prerelease started by hand on GitHub,** which could number it by itself: GitHub does not let a workflow
+- **A prerelease started by hand on GitHub,** which could number it by itself. GitHub does not let a workflow
   [make a tag](https://docs.github.com/en/rest/releases/releases#create-a-release) on a commit whose workflow files
-  differ from main's, and `develop`'s will now and then. A tag that one of us pushes has no such limit.
+  differ from the default branch's, which ruled it out while that was main. Now it could be done, but a release starts
+  with a tag as well, and one way for both is less to keep right.
 - **Programs that need no .NET installed:** eight tools for seven platforms, each with a runtime of its own to keep
   patched. Every machine we know of has .NET.
 
