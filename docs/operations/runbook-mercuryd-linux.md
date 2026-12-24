@@ -88,11 +88,12 @@ sudo systemctl disable --now mercuryd && sudo rm /etc/systemd/system/mercuryd.se
 ```
 
 An upgrade stops it first: `install-tools.sh` refuses while a Sky Omega tool runs, mercuryd too, and names each one
-with how to stop it.
+with how to stop it. With a version it installs that release and builds nothing
+([how](../tutorials/installation-and-tools.md#installing-a-release)); without one it builds the checkout.
 
 ```bash
 sudo systemctl stop mercuryd
-./tools/install-tools.sh                      # as the user that runs it, in the checkout, at the new release
+./tools/install-tools.sh 1.13.0               # as the user that runs it
 sudo systemctl start mercuryd
 ```
 

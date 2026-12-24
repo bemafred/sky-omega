@@ -28,17 +28,18 @@ What stands in the way today:
 
 ## Decision
 
-1. **A release is a GitHub release of one version:** the eight tool packages, `SHA256SUMS`, and the notes in
-   `docs/releases`. The packages are for .NET 10 and run on .NET 11 where it is installed. One set serves every
-   platform.
+1. **A release is a GitHub release of one version:** the eight tool packages, the two install scripts, `SHA256SUMS`,
+   and the notes in `docs/releases`. The packages are for .NET 10 and run on .NET 11 where it is installed. One set
+   serves every platform.
 2. **A tag starts it,** pushed on Martin's word. On main, `v1.13.0` makes the release. On `develop`,
    `v1.13.0-preview.1` makes a prerelease: the packages of what 1.13.0 will be, marked on GitHub as a prerelease, with
    no notes of its own.
    The workflow refuses a tag that does not fit the version in `Directory.Build.props`, a commit that is not on the
    tag's branch or whose CI there is not green, and a release without notes.
 3. **Built once, tried everywhere, then published.** One job packs, with an SDK version it names. The six platforms, and
-   Linux x64 with .NET 10 alone, install those same packages. There each tool gives its version, `mercury-mcp` writes
-   and reads a store, and `drhook-mcp` debugs a target. Only when all pass is the release or prerelease published.
+   Linux x64 with .NET 10 alone, install those same packages with the install script beside them. There each tool gives
+   its version, `mercury-mcp` writes and reads a store, and `drhook-mcp` debugs a target. Only when all pass is the
+   release or prerelease published.
 4. **A published release does not change.** GitHub's
    [immutable releases](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases) are
    turned on for the repository: the files and the tag are locked, and GitHub signs a record of the tag, the commit and
@@ -52,9 +53,10 @@ What stands in the way today:
    from there can then not be taken for a release, and every step is upwards: 1.13.0, 1.14.0-preview, 1.14.0-preview.1,
    1.14.0. A second install built from `develop` still needs a higher number, as today; a prerelease has one.
 7. **`install-tools` takes a version.** With one, it fetches that release, checks it against `SHA256SUMS` and installs
-   it. Without one, it builds, as today. Either way it needs the .NET SDK, which `dotnet tool` is part of, and says so
-   when there is none; it refuses while a tool runs, and installs exactly the version it has from its own directory
-   alone (`--source`, not `--add-source`).
+   it. It needs no code for that, so a client takes the script alone, from the release. Without one, it builds, as
+   today. Either way it needs the .NET SDK, which `dotnet tool` is part of, and says so when there is none; it refuses
+   while a tool runs, and installs exactly the version it has from its own directory alone (`--source`, not
+   `--add-source`).
 
 ## Not chosen
 
@@ -76,6 +78,7 @@ What stands in the way today:
    Then exact package versions, and `README.md` in the packages. *Done 2026-12-23 (`5e07dd89`, `7f045990`).*
 2. `develop`, and the workflow: `.github/workflows/release.yml`, which tries the packages with `tools/try-tools.cs`. The
    first prerelease, `v1.13.0-preview.1`, shows that it works. Immutable releases are turned on since 2026-12-24.
+   *Done 2026-12-24: published by run 51536415162, four minutes after its tag.*
 3. `install-tools` with a version, tried on elite with a prerelease: elite then needs no build.
 4. The first release, on Martin's word.
 

@@ -85,6 +85,9 @@ Sky Omega tools are packaged as .NET global tools for use from any directory.
 # Install all tools from local source
 ./tools/install-tools.sh
 
+# Or a release or prerelease from GitHub, without a build (ADR-012); a copy of the script alone will do
+./tools/install-tools.sh 1.13.0
+
 # Or install individually from local nupkg
 dotnet pack SkyOmega.sln -c Release -o ./nupkg
 dotnet tool install -g SkyOmega.Mercury.Mcp --prerelease --source ./nupkg

@@ -89,6 +89,9 @@ mercury -m                    # Start an in-memory session — REPL + SPARQL HTT
 mercury <store> --bulk-load data.ttl.bz2  # Bulk-load Turtle (or .nt, .nq, .trig, .rdf, .jsonld; .bz2 / plain)
 ```
 
+> **Only want the tools?** A release installs without the code:
+> [Installing a Release](docs/tutorials/installation-and-tools.md#installing-a-release).
+
 > **On Linux?** Install .NET from Microsoft (`dotnet-install.sh`), not from the
 > distribution's packages. Ubuntu's build crashes intermittently with
 > `Internal CLR error. (0x80131506)`. See the

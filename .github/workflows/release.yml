@@ -1,4 +1,5 @@
-# Publishes a version of the tools on GitHub (ADR-012): the eight tool packages, SHA256SUMS, and notes. A tag starts it:
+# Publishes a version of the tools on GitHub (ADR-012): the eight tool packages, the install scripts, SHA256SUMS, and
+# notes. A tag starts it:
 #   v1.13.0 on main makes the release 1.13.0, with the notes in docs/releases;
 #   v1.13.0-preview.1 on develop makes a prerelease, while the version there is 1.13.0-preview.
 # The packages are built once, tried on every platform, and published only when they work on all of them. What is
@@ -77,8 +78,9 @@ jobs:
           for project in $(grep -l '<PackAsTool>true' src/*/*.csproj); do
             dotnet pack "$project" -c Release --no-build -o packages -p:Version="$VERSION"
           done
+          cp tools/install-tools.sh tools/install-tools.ps1 packages
           cd packages
-          sha256sum *.nupkg | tee SHA256SUMS
+          sha256sum *.nupkg install-tools.* | tee SHA256SUMS
 
       - name: Keep the packages for the jobs below
         uses: actions/upload-artifact@v4
@@ -139,18 +141,22 @@ jobs:
           name: packages
           path: packages
 
+      # With the script that is published beside them, in a home of their own: the runner's may have other tools.
       - name: Install the tools from the packages
         env:
           VERSION: ${{ needs.pack.outputs.version }}
+          DOTNET_CLI_HOME: ${{ runner.temp }}/home
         run: |
-          for package in packages/*.nupkg; do
-            dotnet tool install "$(basename "$package" ".$VERSION.nupkg")" --version "$VERSION" --source "$PWD/packages" --tool-path "$RUNNER_TEMP/tools"
-          done
+          if [ "$RUNNER_OS" = Windows ]; then
+            powershell -ExecutionPolicy Bypass -File packages/install-tools.ps1 "$VERSION" "file:///$(cygpath -m "$PWD/packages")"
+          else
+            bash packages/install-tools.sh "$VERSION" "file://$PWD/packages"
+          fi
 
       - name: Try them
         env:
           VERSION: ${{ needs.pack.outputs.version }}
-        run: dotnet run tools/try-tools.cs "$RUNNER_TEMP/tools" "$VERSION+$(git rev-parse HEAD)"
+        run: dotnet run tools/try-tools.cs "$RUNNER_TEMP/home/.dotnet/tools" "$VERSION+$(git rev-parse HEAD)"
 
   publish:
     name: Publish

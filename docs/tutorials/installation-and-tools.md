@@ -26,6 +26,31 @@ All five are installed as .NET global tools via `dotnet tool install -g`.
 
 ---
 
+## Installing a Release
+
+This needs the [.NET SDK](https://dotnet.microsoft.com/download), version 10 or later, and nothing else: no code, no
+build. Take the install script from the release, and give it the version. The versions are on
+[the releases page](https://github.com/bemafred/sky-omega/releases); a prerelease, as `1.13.0-preview.2`, installs the
+same way.
+
+```bash
+# macOS / Linux
+curl -sSfLO https://github.com/bemafred/sky-omega/releases/download/v1.13.0/install-tools.sh
+bash install-tools.sh 1.13.0
+```
+
+```powershell
+# Windows
+curl.exe -sSfLO https://github.com/bemafred/sky-omega/releases/download/v1.13.0/install-tools.ps1
+powershell -ExecutionPolicy Bypass -File install-tools.ps1 1.13.0
+```
+
+The script downloads that version's packages, checks each against the release's `SHA256SUMS`, and installs or updates
+all the tools. It refuses without the SDK and while a tool runs, as below, and does not go back to a lower version:
+uninstall first for that. Update with the new version's number, in the same way.
+
+---
+
 ## Installing from Source
 
 ### Using the install script
