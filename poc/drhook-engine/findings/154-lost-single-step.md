@@ -58,6 +58,26 @@ unlikely cause; the virtual machine and the processor are left. Features and set
 A program can ask which machine it is on, from .NET too: Windows keeps the processor's name and the machine's maker in the
 registry, under `HARDWARE\DESCRIPTION\System`. That tells where it runs, not whether that machine loses the flag.
 
+## A breakpoint beside the step catches the target
+
+Run 51725896528, four kinds of session at the same time on the same Windows arm64 runner. The backed ones set a breakpoint at
+the loop's other lines before each step over:
+
+| | Steps | Target ran away | Lost, and caught by a breakpoint |
+|---|---|---|---|
+| plain, tight loop | 219,135 | 10 | |
+| plain, loop that sleeps | 99,282 | 14 | |
+| backed, tight loop | 93,562 | **0** | 5 |
+| backed, loop that sleeps | 50,602 | **0** | 7 |
+
+How a caught one is known: a breakpoint that stops the target first leaves its step to come at the next stop. Where no step is
+lost it always does (1,900 of 1,900 on omega); in these 12 it never came. The sessions went on stepping afterwards. A backed
+arming is not always a new step, so the rates of the two halves are not to be compared. An earlier run (51724086239) had no
+plain steps beside it and could not tell a caught loss; it shows nothing either way.
+
+The probe knows which line comes next. DrHook does not: a step can end at a branch, in a caller, in a called method or in a
+handler. Those are not tried.
+
 ## Not shown
 
 - Whether the runner's hypervisor or its processor loses the flag. Its Windows is unlikely to, see above.
