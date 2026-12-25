@@ -96,9 +96,9 @@ public sealed class PauseDisposeTest
 
             // Increment 3 discipline assertion. The target ends on SIGTERM (Linux, macOS) or finishes its work by itself
             // (Windows, where an attached target has no exit request: ADR-016 6.4); either way, it must be gone shortly after Dispose.
-            bool exitedNaturally = TargetSpawn.EndsWithin5s(bootstrap);
+            bool exitedNaturally = TargetSpawn.EndsByItself(bootstrap);
             Assert.IsTrue(exitedNaturally,
-                "MTP target did not exit within 5s after Dispose — Layer 1 discipline violation OR substrate's two-stage escalation didn't terminate target.");
+                "MTP target did not end by itself within a minute of the Dispose — Layer 1 discipline violation OR substrate's two-stage escalation didn't terminate target.");
         }
         finally
         {

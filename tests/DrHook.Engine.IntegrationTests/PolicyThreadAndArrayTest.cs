@@ -58,9 +58,11 @@ public sealed class PolicyThreadAndArrayTest
                 session.WatchWhileRunning(TimeSpan.FromMilliseconds(100));
                 logged = [.. logged, .. logs.Drain().Records.Select(r => int.Parse(r.Message["n=".Length..], System.Globalization.CultureInfo.InvariantCulture))];
             }
-            CollectionAssert.AreEqual(new[] { 8, 11, 14 }, logged.Take(3).ToArray(), "The hits after n = 5 are counted from 1: the third is n = 8.");
-
+            // What was logged and where the target is tell a target that is slow from one that ran past its breakpoint: on a Windows arm64
+            // runner fewer than three came in 30 s, and the test could not say which (CI run 51730003997).
             string paused = await session.PauseAsync("halts", CancellationToken.None);
+            Assert.AreEqual("8, 11, 14", string.Join(", ", logged.Take(3)), $"The hits after n = 5 are counted from 1: the third is n = 8. Waited {waited.Elapsed.TotalSeconds:F1} s; "
+                + $"the breakpoints: {session.ListBreakpoints()}; the pause: {paused}; the threads: {await session.ThreadsAsync(null, CancellationToken.None)}");
             Assert.AreEqual(JsonValueKind.Null, JsonDocument.Parse(paused).RootElement.GetProperty("currentState").GetProperty("thread").ValueKind, $"A Pause names no thread: {paused}");
 
             StringAssert.Contains(await session.SetBreakpointAsync(source, beat, null, 3, null, null, CancellationToken.None, hitMode: "each"), "Unknown hitMode 'each'", "An unknown mode is refused.");

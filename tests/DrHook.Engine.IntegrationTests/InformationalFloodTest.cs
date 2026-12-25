@@ -128,9 +128,9 @@ public sealed class InformationalFloodTest
                 $"Expected 0 LateCallback; got {lateCallbacks.Length}: {string.Join("; ", lateCallbacks.Select(a => a.Observed))}. A callback came after the pump had closed.");
 
             // Increment 3 discipline assertion.
-            bool exitedNaturally = TargetSpawn.EndsWithin5s(bootstrap);
+            bool exitedNaturally = TargetSpawn.EndsByItself(bootstrap);
             Assert.IsTrue(exitedNaturally,
-                "MTP target did not exit naturally within 5s after Dispose — Layer 1 discipline violation.");
+                "MTP target did not end by itself within a minute of the Dispose — Layer 1 discipline violation.");
         }
         finally
         {

@@ -201,20 +201,21 @@ internal static class TargetSpawn
         return new VstestRun(shell, processGroup);
     }
 
-    /// <summary>Whether the MTP target ends by itself within 5 s of the session's end, which the caller asserts. When it has
-    /// not, a minute more tells a target that is late from one that never ends (on Windows a detach can leave it held,
-    /// finding 118), and which it was is written out. CI run 51480805635 failed here on Windows x64 and could not say.</summary>
-    public static bool EndsWithin5s(Process target)
+    /// <summary>Whether the MTP target ends by itself after the session's end, which the caller asserts. It is given a minute: how fast
+    /// it ends is the machine's, not DrHook's, and one that a detach left held (finding 118) does not end in a minute either. One
+    /// that needed more than 5 s is written out. Until 2026-12-25 it was given 5 s, and on a Windows x64 runner a target failed that ended
+    /// by itself after 9.6 s, with code 0 (CI run 51739719170).</summary>
+    public static bool EndsByItself(Process target)
     {
         var clock = Stopwatch.StartNew();
         if (target.WaitForExit(5000)) return true;
         double cpu = 0;
         try { cpu = target.TotalProcessorTime.TotalSeconds; } catch (InvalidOperationException) { /* it has just ended */ }
-        bool ended = target.WaitForExit(60_000);
+        bool ended = target.WaitForExit(55_000);
         Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"The target had not ended 5 s after the session's end, {cpu:F1} s of CPU used. ") + (ended
             ? string.Create(CultureInfo.InvariantCulture, $"LATE: it ended by itself after {clock.Elapsed.TotalSeconds:F1} s, with code {target.ExitCode}.")
             : string.Create(CultureInfo.InvariantCulture, $"HELD: it had not ended after {clock.Elapsed.TotalSeconds:F1} s, {target.TotalProcessorTime.TotalSeconds:F1} s of CPU used.")));
-        return false;
+        return ended;
     }
 
     /// <summary>Extract the target PID from stdout. Both MTP and VSTest print "Process Id: NNNN". Each line of stdout goes
