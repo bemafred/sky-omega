@@ -79,9 +79,15 @@ public sealed class GcMonitor : IDisposable
         using var limit = new CancellationTokenSource(bound);
         try
         {
-            EventPipeSession session = RequestTurn.Ask(processId, () => new DiagnosticsClient(processId).StartEventPipeSessionAsync(
+            var client = new DiagnosticsClient(processId);
+            EventPipeSession session = RequestTurn.Ask(processId, () => client.StartEventPipeSessionAsync(
                 [new EventPipeProvider(RuntimeProvider, EventLevel.Informational, GcKeyword)],
                 requestRundown: false, circularBufferMB: bufferMB, limit.Token), limit.Token).GetAwaiter().GetResult();
+            // .NET 11 answers before the session is in force, and a collection in between comes without its start, with nothing told lost.
+            // One thread of the runtime serves every request, so once it answers another the session is in force (finding 158).
+            // Of the requests the library offers, this one changes nothing in the target; what it answers is not used.
+            try { RequestTurn.Ask(processId, () => Task.Run(client.GetProcessEnvironment), limit.Token).WaitAsync(limit.Token).GetAwaiter().GetResult(); }
+            catch (Exception) { session.Dispose(); throw; }
             return new GcMonitor(processId, session);
         }
         catch (OperationCanceledException) { whyNot = $"its runtime did not answer within {bound.TotalSeconds:0.#} s"; }

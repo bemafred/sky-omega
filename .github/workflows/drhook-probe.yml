@@ -77,13 +77,14 @@
 #   157-two-clients-at-once   Windows only: can two diagnostics requests at once silence a .NET process for good (finding 157)?
 #   158-requests-in-turn   Windows only: do DrHook's own requests, from two processes at once, leave a target reachable (finding 157)? Beside
 #                       the same without turns, 3 minutes.
+#   159-collections-without-a-start   Which collections right after a session's open lack their start event (finding 158)? 4 minutes.
 #   pause-flood-loop    Not a probe, Linux only: DrHook's integration test
 #                       AttachAndOwn_MtpTarget_PauseDuringStoppingFlood_PauseStopSurfaces, which hung in its session's
 #                       Dispose on the Linux x64 test runner (CI runs 45120151564 and 46346200592, 2 of about 29) and not
 #                       on elite in 130 runs, run alone 200 times, each in a test host of its own. Outcomes only (ADR-016
 #                       Step 0): each run's exit code and time, a failed run's output with the test's own timeline, and
 #                       the processes left after it.
-# Each runner uploads the probe's facts as JSON (probes 100, 106, 113, 117, 121, 122, 123, 124, 125, 126, 129, 149, 150, 153, 154, 156, 157 and 158, and the
+# Each runner uploads the probe's facts as JSON (probes 100, 106, 113, 117, 121, 122, 123, 124, 125, 126, 129, 149, 150, 153, 154, 156, 157, 158 and 159, and the
 # loop: their output as text; 121 and 122 also drhook-mcp's stderr). A Windows-only probe's step is skipped on macOS
 # and Linux, and probes 123's, 124's and 125's on Windows. Its own concurrency group, so a push never cancels it and it
 # never cancels a test run.
@@ -125,6 +126,7 @@ on:
           - 156-events-that-do-not-arrive
           - 157-two-clients-at-once
           - 158-requests-in-turn
+          - 159-collections-without-a-start
           - pause-flood-loop
 
 permissions:
@@ -442,6 +444,15 @@ jobs:
         run: |
           status=0
           dotnet run --no-cache 158-requests-in-turn.cs -- 180 2>&1 | tee "probe-$PROBE-$FILE.txt" || status=$?
+          exit $status
+
+      - name: Probe 159, collections without a start
+        if: inputs.probe == '159-collections-without-a-start'
+        shell: bash
+        working-directory: poc/drhook-engine
+        run: |
+          status=0
+          dotnet run --no-cache 159-collections-without-a-start.cs -- 240 2>&1 | tee "probe-$PROBE-$FILE.txt" || status=$?
           exit $status
 
       - name: Probe 154, build the program

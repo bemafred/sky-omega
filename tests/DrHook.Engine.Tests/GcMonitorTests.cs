@@ -3,6 +3,7 @@
 //
 // They run alone: a tight loop of collections stops every other test's threads thousands of times a second.
 
+using System.Diagnostics;
 using System.Diagnostics.Tracing;
 using Microsoft.Diagnostics.NETCore.Client;
 using Microsoft.Diagnostics.Tracing;
@@ -39,14 +40,23 @@ public sealed class GcMonitorTests
         using GcMonitor? monitor = GcMonitor.TryOpen(Environment.ProcessId, TimeSpan.FromSeconds(30), bufferMB: 1, out string? whyNot);
         Assert.True(monitor is not null, whyNot);
 
-        int before = GC.CollectionCount(0);
-        for (int n = 0; n < 2_000; n++) GC.Collect(0);
-        int ran = GC.CollectionCount(0) - before;
+        // How many collections overfill the buffer depends on how fast this machine sends them on: 2,000 were not always enough.
+        int before = GC.CollectionCount(0), counted = 0;
+        long lost = 0;
+        var ran = Stopwatch.StartNew();
+        while (lost == 0 && ran.Elapsed < TimeSpan.FromSeconds(60))
+        {
+            for (int n = 0; n < 2_000; n++) GC.Collect(0);
+            GcSummary sofar = monitor.Summarize(null);
+            (counted, lost) = (counted + sofar.Gen0, lost + sofar.EventsLost);
+        }
+        int collected = GC.CollectionCount(0) - before;
         monitor.Dispose();
 
         GcSummary summary = monitor.SummarizeAtTheEnd(TimeSpan.Zero);
-        Assert.True(summary.Gen0 < ran, $"All {ran} collections were counted, so nothing was lost to tell of");
-        Assert.True(summary.EventsLost > 0, $"{summary.Gen0} of {ran} collections were counted, and no event is said to be lost");
+        (counted, lost) = (counted + summary.Gen0, lost + summary.EventsLost);
+        Assert.True(lost > 0, $"{counted} of {collected} collections were counted in {ran.Elapsed.TotalSeconds:F0} s, and no event is said to be lost");
+        Assert.True(counted < collected, $"All {collected} collections were counted, and {lost} events are said to be lost");
         Assert.Equal(0, monitor.Summarize(null).EventsLost);
     }
 
@@ -63,11 +73,13 @@ public sealed class GcMonitorTests
         using (EventPipeSession roomy = client.StartEventPipeSession(collections, requestRundown: false, circularBufferMB: 256))
         using (EventPipeSession overfilled = client.StartEventPipeSession(collections, requestRundown: false, circularBufferMB: 1))
         {
-            Task copiedSmall = overfilled.EventStream.CopyToAsync(small, TestContext.Current.CancellationToken);
+            client.GetProcessEnvironment(); // once this is answered both sessions are in force (finding 158)
             Task copiedLarge = roomy.EventStream.CopyToAsync(large, TestContext.Current.CancellationToken);
             int before = GC.CollectionCount(0);
             for (int n = 0; n < 2_000; n++) GC.Collect(0);
             ran = GC.CollectionCount(0) - before;
+            // Read only now, so that the small buffer could not be emptied meanwhile, however fast this machine is.
+            Task copiedSmall = overfilled.EventStream.CopyToAsync(small, TestContext.Current.CancellationToken);
             overfilled.Stop();
             roomy.Stop();
             await Task.WhenAll(copiedSmall, copiedLarge);

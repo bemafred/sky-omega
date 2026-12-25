@@ -24,6 +24,7 @@ public sealed class NettraceReaderTests
             new EventPipeProvider("Microsoft-Windows-DotNETRuntime", EventLevel.Informational, 0x1), requestRundown: false, circularBufferMB: 4))
         {
             Task copied = session.EventStream.CopyToAsync(trace, TestContext.Current.CancellationToken);
+            new DiagnosticsClient(Environment.ProcessId).GetProcessEnvironment(); // once this is answered the session is in force (finding 158)
             for (int n = 0; n < 5; n++) GC.Collect(n % 3);
             session.Stop();
             await copied;

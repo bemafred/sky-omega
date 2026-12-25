@@ -41,11 +41,7 @@ So a debug session's reply could tell of 1,270 collections where there were 18,7
   target on .NET 10 had at most 8,020 in a run, on the VMs 3,585, and lost nothing, even with 1 MB. A full buffer fits, and so does a trace without its end; neither is
   proven. If it comes
   again the reply will say which.
-- **macOS x64's failure has no known cause.** That a session's close overwrote the settings of one opened after it is ruled out by the
-  runtime's source: one thread serves both (`ds-server.c`). Beside sessions like the snapshot's, opened and closed at random moments,
-  0 of 514 sessions on omega lacked a start; alone, 0 of 646. The test now says which events came and how many were lost.
-- **Sessions without starts do occur, and why is not known.** On GitHub's runners (run 51805198741) Linux x64 had 2 of 1,930 sessions with no start
-  and 6 with some of the 5; macOS arm64 had 2 with some, macOS x64 and Linux arm64 one each. In the Linux x64 sessions the
-  collections' other events were there (ends, suspensions, restarts), and no event was reported lost. It happened alone as well as beside
-  snapshots, so it does not take two sessions at once. A reply would then count too few collections and not say so. On both
-  Windows runners the probe ended early on finding 157's silence.
+- **Sessions without starts, macOS x64's failure among them, are another matter: finding 158.** .NET 11 answers an open before the session is in
+  force. GitHub's runners had them too (run 51805198741): on Linux x64 2 of 1,930 sessions with no start and 6 with some of the 5, on macOS arm64 2
+  with some, on macOS x64 and Linux arm64 one each. On both Windows runners the probe ended early on finding 157's silence. That a session's
+  close overwrote the settings of one opened after it, the first hypothesis, is ruled out by the source: one thread serves both.
