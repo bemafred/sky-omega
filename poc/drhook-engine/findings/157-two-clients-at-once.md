@@ -12,6 +12,9 @@ omega-windows (Windows 26300 arm64, 4 cores). Two threads ask a sleeping .NET pr
 | .NET 10.0.16 | 267,278 and 205,288 answers | silent after 384 and after 7 |
 | .NET 11.0.1 | 267,852 and 205,078 answers | silent after 1,346 and after 15 |
 
+GitHub's Windows runners (run 51805218270, 25 s in turn): x64 407,489 and 409,394 answers in turn, silent at once after 39 (.NET 10.0.16) and
+4 (11.0.1); arm64 430,833 and 425,566 in turn, silent after 11 and 4.
+
 Each time it fell silent, one client was connected and unanswered, and the other could not connect; nor could a third. In the second
 pair of runs both clients then left, and a new one could still not connect in 10 s. The target itself ran on, and ended normally.
 
