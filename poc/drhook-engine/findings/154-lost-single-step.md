@@ -94,18 +94,20 @@ The design for DrHook is [ADR-021](../../../docs/adrs/drhook/ADR-021-a-step-the-
 
 ## With the guards built
 
-DrHook has guarded its own steps on Windows arm64 since `941f3aa5` (ADR-021). Probe 153 at `17805641`, run 51740363969, four kinds at the
-same time on each machine, and the same two kinds of steps on omega-windows for as long:
+DrHook has guarded its own steps on Windows arm64 since `941f3aa5` (ADR-021). Probe 153 at `17805641`, runs 51740363969 and
+51745136897, four kinds at the same time on each machine, and the same two kinds of steps on omega-windows for as long as one run:
 
 | | GitHub's Windows arm64 runner | omega-windows |
 |---|---|---|
-| steps, tight loop | 21,434: 0 ran away, 5 ended by a guard | 28,258: 0 and 0 |
-| steps, loop that sleeps | 19,768: 0 ran away, 8 ended by a guard | 26,082: 0 and 0 |
+| steps, tight loop | 41,223: 0 ran away, 10 ended by a guard | 28,258: 0 and 0 |
+| steps, loop that sleeps | 38,125: 0 ran away, 14 ended by a guard | 26,082: 0 and 0 |
 
-So 13 of 41,202 on the machine that loses the flag, and 0 of 54,340 on the one that does not: the 13 are lost steps that a guard caught. That
-is 1 in 3,200, where unguarded steps were lost 1 in 13,000 to 35,000. Why it is more often is not known; passing over a guard uses the flag
+So 24 of 79,348 on the machine that loses the flag, and 0 of 54,340 on the one that does not: the 24 are lost steps that a guard caught. That
+is 1 in 3,300, where unguarded steps were lost 1 in 13,000 to 35,000. Why it is more often is not known; passing over a guard uses the flag
 too, which would fit. The runs are of two loops: no lost step into a call, or out of a method, has been caught on such a machine.
-On Windows x64, both Linux platforms and macOS arm64, where no guard is set, 0 of 1,291,851 steps were lost in the same run.
+On the other five platforms, where no guard is set, 0 of 2,700,016 steps were lost in the two runs. In the first the macOS x64 job was cut
+off at its 30 minutes, with its output lost; the second took ten there, as before. CI's macOS x64 job that started within seconds of the
+first never got past its checkout, so the runner is the likely cause; it is not shown.
 
 ## Not shown
 

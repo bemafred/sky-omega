@@ -2,7 +2,7 @@
 
 **Status:** Accepted — 2026-12-25. Martin approved the design, and then its change after probe 155 (decisions 3, 4 and 5, the rules
 beside the user's breakpoints, and the reply's wording). Built the same day, and run on a machine that loses steps: none of
-41,202 ran away, and a guard ended 13; on omega-windows, which loses none, a guard ended 0 of 54,340 (finding 154).
+79,348 ran away, and a guard ended 24; on omega-windows, which loses none, a guard ended 0 of 54,340 (finding 154).
 
 ## The question
 
