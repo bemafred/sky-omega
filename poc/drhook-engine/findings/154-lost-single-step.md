@@ -78,6 +78,20 @@ plain steps beside it and could not tell a caught loss; it shows nothing either 
 The probe knows which line comes next. DrHook does not: a step can end at a branch, in a caller, in a called method or in a
 handler. Those are not tried.
 
+## A breakpoint that stays set
+
+`break` removes its breakpoint before the target runs on. A user's stays, and .NET then passes over the patched instruction with
+the same flag. Run 51730009736, four kinds at the same time on each machine:
+
+| | Windows arm64 runner | Windows x64 runner |
+|---|---|---|
+| plain steps, tight loop | 11 of 244,238 lost | 0 of 131,003 |
+| plain steps, loop that sleeps | 9 of 160,651 lost | 0 of 99,403 |
+| breakpoint that stays, tight loop | 0 of 301,936 | 0 of 134,832 |
+| breakpoint that stays, loop that sleeps | 0 of 26,577 | 0 of 37,801 |
+
+The design for DrHook is [ADR-021](../../../docs/adrs/drhook/ADR-021-a-step-the-machine-loses.md).
+
 ## Not shown
 
 - Whether the runner's hypervisor or its processor loses the flag. Its Windows is unlikely to, see above.

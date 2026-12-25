@@ -53,7 +53,7 @@ was at the time, and that is most often the method the step began in.
 - A step into whose flag is lost inside the called method: a guard catches the thread back in the caller, after the call.
 - A thread that leaves by an exception to a handler further up than the nearest caller.
 - A method with no PDB, where a step is one instruction and there are no statements to guard.
-- A continue from a breakpoint that stays set (use 3). If the flag is lost there, no step is in play and no guard is set.
+- A continue from a breakpoint that stays set (use 3): no target ran away there, see item 1 below.
 
 ## Other ways considered
 
@@ -65,9 +65,10 @@ was at the time, and that is most often the method the step began in.
 
 ## To be shown before this is Accepted
 
-1. **Is the flag lost when passing over a breakpoint that stays set?** Probe 153 always removed its breakpoint first and so never
-   tried it. New kinds `break-kept` and `break-kept-waits` do, on the runner. If the target runs away there, continue needs an
-   answer as well, and this design is not enough.
+1. **Does the target run away from a breakpoint that stays set?** Shown 2026-12-25, run 51730009736: no. On one runner at the same
+   time, 20 of 404,889 steps were lost, and a breakpoint that stayed set was hit again all 328,513 times. So a continue needs no
+   guard in a loop that comes back to its breakpoint. Whether the flag was ever lost there the probe cannot tell: a target
+   that ran on unharmed looks the same. A pause after such a continue was not tried.
 2. **Do the guards catch a lost step in each case?** Probe 155, with the step cancelled on purpose: a branch, a loop's end, a
    return to the caller, a call stepped into, recursion, a handler, and another thread in the same method.
 3. **What does a guarded step cost** in a method of a few hundred statements, and with other threads running through it?
