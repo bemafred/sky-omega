@@ -28,7 +28,8 @@
 //
 // Finding 156 has the results.
 //
-// Arguments: [flood runs, 0 for neither flood nor full] (default 10) [seconds of the third part] (default 50). Run from poc/drhook-engine.
+// Arguments: [flood runs, 0 for neither flood nor full] (default 10) [seconds of the third part] (default 50) [seconds to stay when the
+// runtime is stuck, for a look from outside] (default 0). Run from poc/drhook-engine.
 
 using System.Diagnostics;
 using System.Diagnostics.Tracing;
@@ -41,6 +42,7 @@ using SkyOmega.DrHook.Engine;
 const string RuntimeProvider = "Microsoft-Windows-DotNETRuntime";
 int runs = args.Length > 0 ? int.Parse(args[0], CultureInfo.InvariantCulture) : 10;
 int seconds = args.Length > 1 ? int.Parse(args[1], CultureInfo.InvariantCulture) : 50;
+int stay = args.Length > 2 ? int.Parse(args[2], CultureInfo.InvariantCulture) : 0;
 string source = Path.GetFullPath("133-monitor-latency-target.cs");
 if (!File.Exists(source)) { Console.WriteLine($"no target at {source}: run from poc/drhook-engine"); return 2; }
 string dotnetHost = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(
@@ -145,6 +147,8 @@ if (runs > 0)
 double slowest = 0;
 int late = 0;
 var answers = new Lock();
+var waiting = new List<string>();
+const int bound = 30;
 foreach (bool beside in seconds > 0 ? new[] { true, false } : [])
 {
     int none = 0, some = 0, lost = 0, rounds = 0, snapshots = 0;
@@ -195,16 +199,18 @@ foreach (bool beside in seconds > 0 ? new[] { true, false } : [])
 }
 return 0;
 
-// Ask the runtime, and note how long it took to answer. One that has not in 60 s is taken to be stuck, and the probe ends there.
+// Ask the runtime, and note how long it took to answer. One that has not in 30 s is taken to be stuck, and the probe ends there.
 T Asked<T>(string what, Func<CancellationToken, Task<T>> ask)
 {
-    using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+    using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(bound));
+    lock (answers) waiting.Add(what);
     var asked = Stopwatch.StartNew();
     try { return ask(limit.Token).GetAwaiter().GetResult(); }
     catch (OperationCanceledException)
     {
-        Console.WriteLine($"RESULT(4): no answer in 60 s to: {what}");
+        lock (answers) Console.WriteLine($"RESULT(4): process {Environment.ProcessId} had no answer in {bound} s to: {what}; waiting now: {string.Join(", ", waiting)}");
         Console.Out.Flush();
+        Thread.Sleep(TimeSpan.FromSeconds(stay));
         Environment.Exit(4);
         throw;
     }
@@ -213,6 +219,7 @@ T Asked<T>(string what, Func<CancellationToken, Task<T>> ask)
         double took = asked.Elapsed.TotalMilliseconds;
         lock (answers)
         {
+            waiting.Remove(what);
             slowest = Math.Max(slowest, took);
             if (took > 3000) { late++; Console.WriteLine($"  {what}: answered after {took:F0} ms"); }
         }
