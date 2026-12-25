@@ -30,6 +30,20 @@ That the event is the reason is read from the source; the pattern it predicts is
 
 - `drhook_snapshot` asks from drhook-mcp, and the monitor's opening and closing from the worker. If two overlap on one target, or one
   overlaps with another tool's (dotnet-counters, Visual Studio), a Windows target can stop answering for the rest of its life. The
-  debugger does not use this channel and goes on. Not guarded against yet.
+  debugger does not use this channel and goes on.
+- DrHook's own requests now take turns on Windows, across its processes (`RequestTurn`: a named mutex per target, held until the runtime
+  has answered, also when the caller has given up). In turn is enough: the runtime makes the next pipe ready before it reads a
+  request. Another tool's request does not take turns, so DrHook together with one can still meet the fault.
 - `Capture_CountsTheGarbageCollections…` on Windows x64 in CI had no answer in 10 s, with other tests asking the same process. This fits,
   and is not proven. The unit tests that ask their own process now take turns.
+
+## The turns, measured
+
+Probe `158-requests-in-turn.cs` on omega-windows, 50 s: two processes at once open and close sessions of GC events on a sleeping target.
+
+| | Target on .NET 10.0.16 | Target on .NET 11.0.1 |
+|---|---|---|
+| the diagnostics library alone | silent after 206 sessions, some 12 s | silent after 204 |
+| `GcMonitor`, and `StackInspector` now and then | 390 sessions, all answered | 388, all answered |
+
+The two silent targets answered nobody afterwards either.
