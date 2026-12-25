@@ -20,6 +20,8 @@
 // Hypotheses: a lost step over ends where a plain one does, in every case the target has; HasQueuedCallbacks says that the
 // step's own stop is queued whenever the guard came first and the step was not lost. Each difference is printed.
 //
+// `overlap` instead sets a breakpoint of the user's and a guard at one statement (Overlap, below).
+//
 // The assembly takes the name of the engine's integration tests to reach the engine's internals; DrHook is not changed.
 
 using System.Diagnostics;
@@ -30,6 +32,8 @@ using SkyOmega.DrHook.Engine;
 using SkyOmega.DrHook.Engine.Interop;
 
 if (args is ["target"]) { Target.Run(); return 0; }
+if (args is ["target-rounds"]) { Target.Rounds(); return 0; }
+if (args is ["overlap"]) { Overlap(step: true); Overlap(step: false); return 0; }
 
 int failures = 0;
 // A walk of steps over from the first statement of each method, and one of steps into from the first of them all.
@@ -123,6 +127,50 @@ static List<Stop> Walk(string kind, string first, bool into)
     return stops;
 }
 
+// A user's breakpoint U and a guard G at one statement, in a loop: which stops come, does U stay when G is taken away, and G
+// when U is? In rounds 1 to 20 G is set at the statement before and taken away at the stop; in 21 to 30 U is alone; in 31 to 40 U is
+// gone and G is set again. `step` steps to the statement, otherwise the target runs to it.
+static void Overlap(bool step)
+{
+    using DebugSession session = DebugSession.Launch(Dotnet(), [Path.Combine(AppContext.BaseDirectory, "DrHook.Engine.IntegrationTests.dll"), "target-rounds"], workingDirectory: null, sink: new Silent(), entryModule: "DrHook.Engine.IntegrationTests");
+    try
+    {
+        session.WaitForStop(TimeSpan.FromSeconds(30));
+        int before = LineOf("// BEFORE"), at = LineOf("// AT");
+        int toStart = session.SetBreakpointAtLine(SourcePath(), before);
+        session.Resume();
+        session.WaitForStop(TimeSpan.FromSeconds(30));
+        session.RemoveBreakpoint(toStart);
+        int user = session.SetBreakpointAtLine(SourcePath(), at);
+        nint userPointer = Engine.PointerOf(session, user);
+        var seen = new SortedDictionary<string, int>();
+        for (int round = 1; round <= 40; round++)
+        {
+            if (round == 31) session.RemoveBreakpoint(user);
+            int guard = round is <= 20 or > 30 ? session.SetBreakpointAtLine(SourcePath(), at) : 0;
+            nint guardPointer = guard == 0 ? 0 : Engine.PointerOf(session, guard);
+            if (step) session.StepOver(); else session.Resume();
+            var stops = new List<string>();
+            while (true)
+            {
+                StopInfo? stop = session.WaitForStop(TimeSpan.FromSeconds(5));
+                stops.Add(stop?.Reason != StopReason.Breakpoint ? $"{stop?.Reason.ToString() ?? "NOTHING"}" : Engine.HitPointer(session) == userPointer ? "U" : Engine.HitPointer(session) == guardPointer ? "G" : "?");
+                if (stop is null || !Engine.HasQueued(session)) break;
+                session.Resume();
+            }
+            string line = session.GetStackFrameLocations()[0].Line == at ? "" : $" at line {session.GetStackFrameLocations()[0].Line}";
+            string part = round <= 20 ? "U and G" : round <= 30 ? "U alone, after G" : "G, after U";
+            string what = $"{part}: {string.Join(" then ", stops)}{line}";
+            seen[what] = seen.GetValueOrDefault(what) + 1;
+            if (guard != 0) session.RemoveBreakpoint(guard);
+            for (int i = 0; i < 6 && session.GetStackFrameLocations()[0].Line != before; i++) { session.StepOver(); session.WaitForStop(TimeSpan.FromSeconds(5)); }
+        }
+        foreach (var (what, times) in seen) Console.WriteLine($"overlap, {(step ? "step" : "run")}: {what}, {times} times");
+    }
+    finally { session.Abandon(); session.Dispose(); }
+}
+
+static string Dotnet() => Path.Combine(Environment.GetEnvironmentVariable("DOTNET_ROOT") is { Length: > 0 } root ? root : Path.GetFullPath(Path.Combine(System.Runtime.InteropServices.RuntimeEnvironment.GetRuntimeDirectory(), "..", "..", "..")), OperatingSystem.IsWindows() ? "dotnet.exe" : "dotnet");
 static int LineOf(string marker) => Array.FindIndex(File.ReadAllLines(SourcePath()), l => l.TrimEnd().EndsWith(marker, StringComparison.Ordinal)) + 1;
 static string SourcePath([System.Runtime.CompilerServices.CallerFilePath] string path = "") => path;
 
@@ -136,6 +184,16 @@ internal static unsafe class Engine
     private static object Field(object of, string name) => of.GetType().GetField(name, Any)!.GetValue(of)!;
 
     public static nint StopThread(DebugSession session) => ((CallbackPump)Field(session, "_pump")).StopThread;
+
+    public static nint HitPointer(DebugSession session) => ((CallbackPump)Field(session, "_pump")).LastBreakpointPointer;
+
+    public static nint PointerOf(DebugSession session, int id)
+    {
+        foreach (object entry in (System.Collections.IEnumerable)Field(session, "_breakpoints"))
+            if (((BreakpointInfo)entry.GetType().GetProperty("Info", Any)!.GetValue(entry)!).Id == id)
+                foreach (object place in (System.Collections.IEnumerable)entry.GetType().GetProperty("Places", Any)!.GetValue(entry)!) return (nint)place.GetType().GetProperty("Breakpoint", Any)!.GetValue(place)!;
+        throw new InvalidOperationException($"no breakpoint {id}");
+    }
 
     // ICorDebugController::HasQueuedCallbacks, slot 6, for the stop's thread.
     public static bool HasQueued(DebugSession session)
@@ -213,6 +271,18 @@ internal static class Target
         int sum = Cases(3);
         s_done = true;
         s_kept = sum; // LAST
+    }
+
+    public static void Rounds()
+    {
+        long sum = 0;
+        for (int round = 0; round < 1000; round++)
+        {
+            sum += round; // BEFORE
+            sum ^= 3; // AT
+            sum -= 1;
+        }
+        Console.WriteLine(sum);
     }
 
     private static int Cases(int n)
