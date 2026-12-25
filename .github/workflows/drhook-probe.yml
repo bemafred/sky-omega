@@ -72,13 +72,15 @@
 #   153-break-kept      Windows only: the same with a breakpoint that stays set while the target runs on from it, beside plain steps.
 #   154-single-step-flag   Windows only: does the processor's single-step flag always give its exception? A C program, with
 #                       neither DrHook nor .NET, 7 minutes with sleeps and 2 without. The built program is uploaded too.
+#   156-events-that-do-not-arrive   Does a session of GC events lose any, and does its trace say so (finding 156)? A stalling target
+#                       with buffers of 1, 4 and 64 MB, a tight loop of collections, and sessions beside a snapshot's.
 #   pause-flood-loop    Not a probe, Linux only: DrHook's integration test
 #                       AttachAndOwn_MtpTarget_PauseDuringStoppingFlood_PauseStopSurfaces, which hung in its session's
 #                       Dispose on the Linux x64 test runner (CI runs 45120151564 and 46346200592, 2 of about 29) and not
 #                       on elite in 130 runs, run alone 200 times, each in a test host of its own. Outcomes only (ADR-016
 #                       Step 0): each run's exit code and time, a failed run's output with the test's own timeline, and
 #                       the processes left after it.
-# Each runner uploads the probe's facts as JSON (probes 100, 106, 113, 117, 121, 122, 123, 124, 125, 126, 129, 149, 150, 153 and 154, and the
+# Each runner uploads the probe's facts as JSON (probes 100, 106, 113, 117, 121, 122, 123, 124, 125, 126, 129, 149, 150, 153, 154 and 156, and the
 # loop: their output as text; 121 and 122 also drhook-mcp's stderr). A Windows-only probe's step is skipped on macOS
 # and Linux, and probes 123's, 124's and 125's on Windows. Its own concurrency group, so a push never cancels it and it
 # never cancels a test run.
@@ -117,6 +119,7 @@ on:
           - 153-step-backed
           - 153-break-kept
           - 154-single-step-flag
+          - 156-events-that-do-not-arrive
           - pause-flood-loop
 
 permissions:
@@ -407,6 +410,15 @@ jobs:
           status=0
           for pid in "${pids[@]}"; do wait $pid || status=$?; done
           cat step.txt step-waits.txt $other.txt $other-waits.txt | tee "probe-$PROBE-$FILE.txt"
+          exit $status
+
+      - name: Probe 156, events that do not arrive
+        if: inputs.probe == '156-events-that-do-not-arrive'
+        shell: bash
+        working-directory: poc/drhook-engine
+        run: |
+          status=0
+          dotnet run --no-cache 156-events-that-do-not-arrive.cs -- 30 240 2>&1 | tee "probe-$PROBE-$FILE.txt" || status=$?
           exit $status
 
       - name: Probe 154, build the program
