@@ -15,6 +15,7 @@ using Xunit;
 
 namespace SkyOmega.DrHook.Engine.Tests;
 
+[Collection(nameof(NettraceReaderTests))] // on Windows two requests at once can silence this process's diagnostics (finding 157)
 public sealed partial class StackInspectorTests
 {
     [Fact]

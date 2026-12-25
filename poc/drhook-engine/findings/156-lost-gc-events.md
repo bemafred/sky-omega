@@ -17,6 +17,9 @@ Part "full", omega, .NET 11.0.1: a process collected generation 0 in a tight loo
 | 4 MB, the monitor's until now | 1,270 | 332,545 |
 | 64 MB | 18,771 (three as the sessions opened) | 0 |
 
+On the VMs, both .NET 11.0.1: omega-windows kept 16,360 of 28,096 with 4 MB and all with 64 MB; omega-ubuntu 6,458 of 44,150 with 4 MB
+and 33,661 with 64 MB, 199,467 events lost. So 64 MB can overflow too.
+
 So a debug session's reply could tell of 1,270 collections where there were 18,768, with nothing to show that it was wrong.
 
 ## What was changed
@@ -35,7 +38,7 @@ So a debug session's reply could tell of 1,270 collections where there were 18,7
 ## What is not shown
 
 - **Windows x64's 13 of 20 was not reproduced.** The reply had 20,127 restarted suspensions within 32 ms of pauses. On omega the same
-  target on .NET 10 had at most 8,020 in a run, and lost nothing even with 1 MB. A full buffer fits, and so does a trace without its end; neither is
+  target on .NET 10 had at most 8,020 in a run, on the VMs 3,585, and lost nothing, even with 1 MB. A full buffer fits, and so does a trace without its end; neither is
   proven. If it comes
   again the reply will say which.
 - **macOS x64's failure has no known cause.** That a session's close overwrote the settings of one opened after it is ruled out by the

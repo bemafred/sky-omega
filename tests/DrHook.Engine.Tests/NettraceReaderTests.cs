@@ -13,6 +13,7 @@ using Xunit;
 
 namespace SkyOmega.DrHook.Engine.Tests;
 
+[Collection(nameof(NettraceReaderTests))]
 public sealed class NettraceReaderTests
 {
     [Fact]
