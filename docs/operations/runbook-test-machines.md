@@ -3,8 +3,8 @@
 **Status:** In force since 2026-11-15 (Martin's decision)
 **Audience:** Anyone, person or agent, who runs code on zbook, elite, omega-ubuntu or omega-windows from another machine
 
-The machines are listed in the [README](../../README.md#platforms). None of them does work of its own: whatever
-state a checkout there is in, one of us left it.
+The machines are listed in the [statistics](../../STATISTICS.md#test-runs-by-platform). None of them does work of its
+own: whatever state a checkout there is in, one of us left it.
 
 ## The rule
 

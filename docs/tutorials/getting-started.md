@@ -14,7 +14,7 @@ Mercury installed, a working SPARQL REPL, and data loaded from a file.
 ## Clone and Build
 
 ```bash
-git clone --recurse-submodules https://github.com/your-org/sky-omega.git
+git clone --recurse-submodules https://github.com/bemafred/sky-omega.git
 cd sky-omega
 
 dotnet build SkyOmega.sln
