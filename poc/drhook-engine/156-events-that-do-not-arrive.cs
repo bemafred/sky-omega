@@ -21,7 +21,8 @@
 // - "beside a snapshot": this process, no debugger. One thread opens and closes sessions as drhook_snapshot does, one after
 //   the other, open for 0 to 60 ms: the sample profiler, the runtime's exceptions, collections and contention, and a
 //   rundown at the close. Beside it another opens a GC session, collects 5 times, and reads, again and again. The control
-//   has no snapshots. It counts the sessions that have fewer than five starts, and prints which events those had.
+//   has no snapshots. It also times the runtime's answers: on omega-windows a close waited 3 s for one, and the first version
+//   ended there. It counts the sessions that have fewer than five starts, and prints which events those had.
 //   A first version supposed that a close's settings could overwrite a later open's, since both apply them after the
 //   lock is released. They cannot: the runtime's one server thread serves both (ds-server.c, server_thread).
 //
@@ -141,6 +142,9 @@ if (runs > 0)
     }
 }
 
+double slowest = 0;
+int late = 0;
+var answers = new Lock();
 foreach (bool beside in seconds > 0 ? new[] { true, false } : [])
 {
     int none = 0, some = 0, lost = 0, rounds = 0, snapshots = 0;
@@ -152,13 +156,13 @@ foreach (bool beside in seconds > 0 ? new[] { true, false } : [])
     {
         while (!Volatile.Read(ref over))
         {
-            using EventPipeSession other = self.StartEventPipeSession(
+            using EventPipeSession other = Asked("open", limit => self.StartEventPipeSessionAsync(
                 [new EventPipeProvider("Microsoft-DotNETCore-SampleProfiler", EventLevel.Informational, 0),
-                 new EventPipeProvider(RuntimeProvider, EventLevel.Informational, 0xC001)], requestRundown: true, circularBufferMB: 256);
+                 new EventPipeProvider(RuntimeProvider, EventLevel.Informational, 0xC001)], requestRundown: true, circularBufferMB: 256, limit));
             var drained = new Thread(() => { try { other.EventStream.CopyTo(Stream.Null); } catch (IOException) { } }) { IsBackground = true };
             drained.Start();
             Thread.Sleep(random.Next(60));
-            other.Stop();
+            Asked("close a snapshot", async limit => { await other.StopAsync(limit); return 0; });
             drained.Join();
             snapshots++;
         }
@@ -168,12 +172,12 @@ foreach (bool beside in seconds > 0 ? new[] { true, false } : [])
     for (; ran.Elapsed.TotalSeconds < seconds / 2.0; rounds++)
     {
         using var trace = new MemoryStream();
-        using (EventPipeSession own = self.StartEventPipeSession([new EventPipeProvider(RuntimeProvider, EventLevel.Informational, 0x1)], requestRundown: false, circularBufferMB: 4))
+        using (EventPipeSession own = Asked("open", limit => self.StartEventPipeSessionAsync([new EventPipeProvider(RuntimeProvider, EventLevel.Informational, 0x1)], requestRundown: false, circularBufferMB: 4, limit)))
         {
             var copy = new Thread(() => own.EventStream.CopyTo(trace)) { IsBackground = true };
             copy.Start();
             for (int n = 0; n < 5; n++) GC.Collect(n % 3);
-            own.Stop();
+            Asked("close", async limit => { await own.StopAsync(limit); return 0; });
             copy.Join();
         }
         Trace t = Read(trace.ToArray());
@@ -186,9 +190,34 @@ foreach (bool beside in seconds > 0 ? new[] { true, false } : [])
     Volatile.Write(ref over, true);
     if (beside) snapshotting.Join();
     foreach ((string kind, int count) in kinds.OrderByDescending(k => k.Value).Take(6)) Console.WriteLine($"  {count} x {kind}");
-    Console.WriteLine($"RESULT {(beside ? $"beside {snapshots} snapshots" : "alone (control)")}: of {rounds} sessions with 5 collections, {none} had no start, {some} had some, {lost} lost events");
+    Console.WriteLine($"RESULT {(beside ? $"beside {snapshots} snapshots" : "alone (control)")}: of {rounds} sessions with 5 collections, {none} had no start, {some} had some, {lost} lost events; the slowest answer took {slowest:F0} ms, {late} took over 3 s");
+    slowest = 0; late = 0;
 }
 return 0;
+
+// Ask the runtime, and note how long it took to answer. One that has not in 60 s is taken to be stuck, and the probe ends there.
+T Asked<T>(string what, Func<CancellationToken, Task<T>> ask)
+{
+    using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+    var asked = Stopwatch.StartNew();
+    try { return ask(limit.Token).GetAwaiter().GetResult(); }
+    catch (OperationCanceledException)
+    {
+        Console.WriteLine($"RESULT(4): no answer in 60 s to: {what}");
+        Console.Out.Flush();
+        Environment.Exit(4);
+        throw;
+    }
+    finally
+    {
+        double took = asked.Elapsed.TotalMilliseconds;
+        lock (answers)
+        {
+            slowest = Math.Max(slowest, took);
+            if (took > 3000) { late++; Console.WriteLine($"  {what}: answered after {took:F0} ms"); }
+        }
+    }
+}
 
 static Trace Read(byte[] bytes)
 {
