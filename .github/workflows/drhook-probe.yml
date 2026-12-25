@@ -361,15 +361,18 @@ jobs:
           cat break-1.txt break-2.txt work-1.txt | tee "$out"
           exit $status
 
+      # Each value by its name: Get-ItemProperty reads all of a key's, and one of the x64 runner's makes it fail.
       - name: Which machine this is
         if: runner.os == 'Windows'
+        continue-on-error: true
         shell: pwsh
         run: |
-          $k = 'HKLM:\HARDWARE\DESCRIPTION\System'
-          $cpu = Get-ItemProperty "$k\CentralProcessor\0"; $bios = Get-ItemProperty "$k\BIOS"; $os = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
-          "processor: $($cpu.ProcessorNameString), $($cpu.Identifier), MIDR 0x$('{0:X}' -f $cpu.'CP 4000')"
-          "machine: $($bios.SystemManufacturer), $($bios.SystemProductName), firmware $($bios.BIOSVersion)"
-          "Windows: $($os.CurrentBuild).$($os.UBR) $($os.EditionID)"
+          $cpu = 'HKEY_LOCAL_MACHINE\HARDWARE\DESCRIPTION\System\CentralProcessor\0'; $bios = 'HKEY_LOCAL_MACHINE\HARDWARE\DESCRIPTION\System\BIOS'
+          $os = 'HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
+          function Value($key, $name) { [Microsoft.Win32.Registry]::GetValue($key, $name, '?') }
+          "processor: $(Value $cpu ProcessorNameString), $(Value $cpu Identifier)"
+          "machine: $(Value $bios SystemManufacturer), $(Value $bios SystemProductName), firmware $(Value $bios BIOSVersion)"
+          "Windows: $(Value $os CurrentBuild).$(Value $os UBR) $(Value $os EditionID)"
 
       - name: Probe 153, armed and not taken
         if: inputs.probe == '153-armed-and-not-taken'

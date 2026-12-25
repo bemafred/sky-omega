@@ -35,7 +35,8 @@ Probe 154 is a C program with neither DrHook nor .NET. It sets that flag in an e
 | Machine | Rounds | Without the exception |
 |---|---|---|
 | Windows arm64 runner, run 51551328915 | 198,437,773 | **152** |
-| Windows x64 runner, the same run | 64,224,851 | 0 |
+| the same, run 51724803801 the day after | 177,845,659 | **105** |
+| Windows x64 runner, run 51551328915 | 64,224,851 | 0 |
 | omega-windows, the runner's own program | 63,748,193 | 0 (about 49 at the runner's rate) |
 | omega-windows, built there with LLVM MinGW | 14,110,647 | 0 |
 
@@ -45,9 +46,9 @@ With the flag left out on purpose in one round of 1,000, the probe told of 801 o
 
 | | GitHub's runner | omega-windows |
 |---|---|---|
-| Windows | 11 Enterprise 25H2, build 26200.10251 (the image's readme) | Pro 26H2, build 26300.10251 |
-| Virtual machine | Azure, image `windows-11-vs2026-arm64` 20261213.244 | Parallels Desktop 1.26.4 on macOS 27.0.1 |
-| Processor | not known: the log does not say | Apple M5 Max; the guest is told "Apple Silicon" |
+| Windows | 11 Enterprise 25H2, build 26200.10251 (read on it) | Pro 26H2, build 26300.10251 |
+| Virtual machine | Hyper-V on Azure (firmware Hyper-V UEFI Release v4.1), image `windows-11-vs2026-arm64` 20261213.244 | Parallels Desktop 1.26.4 on macOS 27.0.1 |
+| Processor | Microsoft Cobalt 100 (`MIDR` 0x410FD490) | Apple M5 Max; the guest is told "Apple Silicon" |
 
 The two builds are one Windows. 24H2 (26100), 25H2 (26200) and 26H2 (26300) have the same system files, and a small package turns
 on the newer one's features and changes the number (Microsoft, KB5121794); 10251 is the same update of 2026-12-10 on both
