@@ -92,6 +92,34 @@ public sealed class UnfinishedStepTest
         finally { session.Dispose(); }
     }
 
+    // A condition that calls code in the target runs the target, and the step's own stop, queued behind the breakpoint's, comes
+    // while it does. When the condition is then false, the step has still ended here.
+    [TestMethod]
+    public void AStepThatEndsOnABreakpointWhoseConditionCallsCodeAndIsFalse_StillEndsThere()
+    {
+        string source = IntegrationTargetPaths.SnapshotTargetSource();
+        string[] lines = File.ReadAllLines(source);
+        int snapshot = Array.FindIndex(lines, l => l.Contains("// SNAPSHOT_HERE", StringComparison.Ordinal)) + 1;
+        int keepAlive = Array.FindIndex(lines, l => l.Contains("GC.KeepAlive(tags);", StringComparison.Ordinal)) + 1;
+        DebugSession session = DebugSession.Launch(IntegrationTargetPaths.DotnetHost(), new[] { IntegrationTargetPaths.SnapshotTargetDll() },
+            workingDirectory: null, sink: new BoundedAnomalySink(256), entryModule: "DrHookSnapshotTarget");
+        try
+        {
+            Assert.AreEqual(StopReason.EntryModuleLoaded, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The first stop is the entry-module hold.");
+            session.SetBreakpointAtLine(source, snapshot);
+            session.Resume();
+            Assert.AreEqual(StopReason.Breakpoint, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The breakpoint at SNAPSHOT_HERE is hit.");
+            session.SetBreakpointAtLine(source, keepAlive, session.Compile(new BreakpointPolicySpec(Condition: "label.Length == 7", Suspend: SuspendPolicy.All)));
+
+            session.StepOver();
+
+            StopInfo? stop = session.WaitForStop(TimeSpan.FromSeconds(20));
+            Assert.AreEqual(StopReason.Step, stop?.Reason, $"The condition is false, and the step ends. {stop?.Detail} {string.Join("; ", session.TakePassedOverStops())}");
+            Assert.AreEqual($"Worker.Compute @ Program.cs:{keepAlive}", session.GetStackFrames()[0], "It ends at the next line.");
+        }
+        finally { session.Dispose(); }
+    }
+
     // Through the session drhook-mcp's worker runs: the step's reply said "Step 1 complete" when a breakpoint had stopped it.
     [TestMethod]
     public async Task AStepThatABreakpointInterrupts_IsNotSaidToBeComplete_AndTheSessionEnds()

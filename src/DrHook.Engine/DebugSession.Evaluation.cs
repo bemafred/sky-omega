@@ -105,7 +105,7 @@ public sealed partial class DebugSession
             if (stop is null) return Unreturned(eval, thread, threadId, expression, limit);
             if (EndOfEval(stop, threadId) is { } ended) return ended;
             if (stop.EndsSession) return TargetEnded(expression);
-            PassOver(stop);
+            PassOver(stop, threadId);
         }
     }
 
@@ -144,7 +144,7 @@ public sealed partial class DebugSession
             if (stop.EndsSession) return TargetEnded(expression);
             // The abort raises its exception on the eval's thread; its stops are the abort's own, not the target's.
             if (stop.Reason == StopReason.Exception && RuntimeNavigation.ThreadId(_pump.StopThread) == threadId) { _pump.Resume(); continue; }
-            PassOver(stop);
+            PassOver(stop, threadId);
         }
 
         StopInfo? again = Halt(threadId);
@@ -182,13 +182,13 @@ public sealed partial class DebugSession
                 if (stop is not null) _pump.AnswerPauses();
                 return stop;
             }
-            PassOver(stop);
+            PassOver(stop, evalThreadId);
         }
     }
 
     /// <summary>Continue a stop that came while an eval ran, and tell it (ADR-020 D7). A held eval that ends meanwhile is
     /// told as ended.</summary>
-    private void PassOver(StopInfo stop)
+    private void PassOver(StopInfo stop, int evalThreadId)
     {
         nint thread = _pump.StopThread;
         int threadId = RuntimeNavigation.ThreadId(thread);
@@ -216,6 +216,11 @@ public sealed partial class DebugSession
             };
             string at = thread == 0 ? "" : FrameLocationsOf(thread).FirstOrDefault() is { } top ? $" at {top.Display}" : "";
             string what = $"{kind} on thread {threadId}{at}";
+            if (stop.Reason == StopReason.Step) // of the step under way: the end of one given up is no stop (IsCurrentStep)
+            {
+                _stepEndPassedOver = (stop, thread, what);
+                if (threadId == evalThreadId) { _pump.Resume(); return; } // it ended where the evaluation began: the stop there is its stop
+            }
             lock (_passedOver)
             {
                 int known = _passedOver.FindIndex(p => p.What == what);

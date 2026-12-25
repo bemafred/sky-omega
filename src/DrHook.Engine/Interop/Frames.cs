@@ -94,6 +94,43 @@ internal static unsafe class Frames
         return 0;
     }
 
+    /// <summary>How many managed frames the thread has. Every one is counted, where <see cref="WalkManagedFrames"/> stops at 256: two
+    /// places in a deep recursion are told apart by it.</summary>
+    public static int Depth(nint pThread)
+    {
+        int depth = 0;
+        nint chain = pThread == 0 ? 0 : OutPtr(pThread, ThreadGetActiveChain);
+        while (chain != 0)
+        {
+            nint frame = OutPtr(chain, ChainGetActiveFrame);
+            while (frame != 0)
+            {
+                depth++;
+                nint caller = OutPtr(frame, FrameGetCaller);
+                RuntimeNavigation.Release(frame);
+                frame = caller;
+            }
+            nint older = OutPtr(chain, ChainGetCaller);
+            RuntimeNavigation.Release(chain);
+            chain = older;
+        }
+        return depth;
+    }
+
+    /// <summary>The module of the frame that <see cref="WalkManagedFrames"/> gives at <paramref name="index"/>, OWNED by the caller; 0 if
+    /// there is none.</summary>
+    public static nint ModuleAt(nint pThread, int index)
+    {
+        nint frame = FrameAt(pThread, index);
+        if (frame == 0) return 0;
+        nint function = OutPtr(frame, FrameGetFunction);
+        RuntimeNavigation.Release(frame);
+        if (function == 0) return 0;
+        nint module = OutPtr(function, FunctionGetModule);
+        RuntimeNavigation.Release(function);
+        return module;
+    }
+
     private static FrameInfo Describe(nint pFrame)
     {
         if (InternalFrameType(pFrame) == StubFrameFuncEval) return new FrameInfo(EvaluationFrame, "", 0, -1);

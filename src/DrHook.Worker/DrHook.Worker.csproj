@@ -44,4 +44,9 @@
         <ProjectReference Include="..\DrHook.Viz\DrHook.Viz.csproj" />
     </ItemGroup>
 
+    <ItemGroup>
+        <!-- GuardedStepTest loses a step on purpose, to read the reply about it (ADR-021). -->
+        <InternalsVisibleTo Include="DrHook.Engine.IntegrationTests" />
+    </ItemGroup>
+
 </Project>

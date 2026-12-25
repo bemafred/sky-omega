@@ -146,6 +146,22 @@ if (args is ["names-and-text"])
     static int Shout(string whom) => whom.Length;
 }
 
+// `steps`: the GuardedStepTest mode. One method after another to step through, each named for what a step meets there.
+// `steps-beside-a-thread`: the same while a second thread runs the first of them all the time.
+if (args is ["steps" or "steps-beside-a-thread"])
+{
+    if (args[0] == "steps-beside-a-thread")
+        new Thread(() => { while (true) Steps.Branches(3, 1); }) { IsBackground = true, Name = "beside" }.Start();
+    for (int n = 1; n <= 100_000; n++)
+    {
+        int walked = Steps.Branches(3, 2);   // CALLS_BRANCHES_HERE
+        int counted = Steps.Countdown(400);   // CALLS_COUNTDOWN_HERE
+        Thread.Sleep(20);   // SLEEPS_BETWEEN_STEPS_HERE
+        GC.KeepAlive((walked, counted));
+    }
+    return;
+}
+
 // `say-running`: the DeletedExecutableListingTest mode. It says that its own code runs, and goes on to the loop below.
 if (args is ["say-running"])
 {
@@ -248,6 +264,30 @@ struct Pair
     public int A;
     public int B;
     public Pair(int a, int b) { A = a; B = b; }
+}
+
+internal static class Steps
+{
+    public static int Branches(int times, int whose)
+    {
+        int sum = whose;   // BRANCHES_1
+        for (int i = 0; i < times; i++)
+        {
+            if (i == 1)   // BRANCHES_IF
+                sum += 10;   // BRANCHES_THEN
+            else
+                sum += 1;   // BRANCHES_ELSE
+        }
+        string text = sum.ToString();   // BRANCHES_TEXT
+        return text.Length;   // BRANCHES_RETURN
+    }
+
+    public static int Countdown(int n)
+    {
+        if (n == 0) return 0;   // COUNTDOWN_IF
+        int rest = Countdown(n - 1);   // COUNTDOWN_CALL
+        return rest + 1;   // COUNTDOWN_RETURN
+    }
 }
 
 namespace Names

@@ -160,6 +160,23 @@ public sealed class SymbolReader : IDisposable
         }
     }
 
+    /// <summary>The IL offset of every statement with a line in the method <paramref name="methodToken"/>, in increasing order.
+    /// Empty when it has no sequence points.</summary>
+    public IReadOnlyList<int> Statements(int methodToken)
+    {
+        if ((methodToken >> 24) != 0x06) return []; // not an mdMethodDef
+        try
+        {
+            MethodDebugInformation info = _pdb.GetMethodDebugInformation(
+                MetadataTokens.MethodDefinitionHandle(methodToken & 0x00FFFFFF).ToDebugInformationHandle());
+            return info.SequencePointsBlob.IsNil ? [] : info.GetSequencePoints().Where(sp => !sp.IsHidden).Select(sp => sp.Offset).Distinct().ToList();
+        }
+        catch (BadImageFormatException)
+        {
+            return [];
+        }
+    }
+
     /// <summary>The IL ranges <c>[start, end)</c> a step over or into runs through, in the method
     /// <paramref name="methodToken"/> from <paramref name="ilOffset"/>: the statement that holds the offset, and every
     /// hidden sequence point's code (compiler code with no line of its own, such as a loop's branch back). Each range

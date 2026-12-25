@@ -36,6 +36,9 @@ namespace SkyOmega.DrHook.Worker;
 public sealed class EngineSteppingSession : IDisposable
 {
     private DebugSession? _session;
+
+    /// <summary>For the tests: the session under this one.</summary>
+    internal DebugSession? Debugged => _session;
     // Owned targets drhook_stop left running (ADR-016 6.2): their ended sessions, so drhook_kill can still end them
     // through DebugSession.KillLeftRunningTarget, which checks each target's identity. Pruned as they end.
     private readonly List<DebugSession> _leftRunning = new();
@@ -1120,7 +1123,9 @@ public sealed class EngineSteppingSession : IDisposable
             result["metrics"] = MeasureTarget();
             DescribeEvaluations(result, stop);
             // Another stop can come before the step's end, such as a breakpoint inside the call it steps over (finding 137).
-            string ended = stop.Reason == StopReason.Step
+            string ended = stop.StepEndedByGuard
+                ? $"Step {_stepCount} ({operationName}) ended."
+                : stop.Reason == StopReason.Step
                 ? $"Step {_stepCount} complete ({operationName})."
                 : $"Step {_stepCount} ({operationName}) did not complete: a {MapStopReason(stop)} stop came first. The next continue or step gives up the unfinished one.";
             if (stop.Detail is { } detail)

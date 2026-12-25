@@ -73,10 +73,14 @@ internal static unsafe class Stepping
     /// which does nothing to one that has), and release it. Returns the HRESULT.</summary>
     public static int Cancel(nint stepper)
     {
-        int hr = ((delegate* unmanaged[Cdecl]<nint, int>)Slot(stepper, StepperDeactivate))(stepper);
+        int hr = Deactivate(stepper);
         RuntimeNavigation.Release(stepper);
         return hr;
     }
+
+    /// <summary><c>ICorDebugStepper::Deactivate</c>: the step does not complete. The reference stays the caller's.</summary>
+    public static int Deactivate(nint stepper) =>
+        ((delegate* unmanaged[Cdecl]<nint, int>)Slot(stepper, StepperDeactivate))(stepper);
 
     private static nint CreateStepper(nint pThread, out int hr)
     {

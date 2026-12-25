@@ -193,6 +193,9 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     private nint _stepper;
     private bool _stepsEnded;
 
+    // What stands beside a step in case the machine loses it (ADR-021). Used under _stepGate.
+    private IStepGuard _stepGuard;
+
     // The modules the runtime refused to mark as the user's code because they are optimized (MarkUserCode). Only the pump's
     // worker reads and writes it.
     private readonly HashSet<string> _optimizedModules = new(StringComparer.Ordinal);
@@ -217,6 +220,8 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
         _targetStart = targetProcess is null ? null : Interop.ProcessLifetime.StartOf(processId);
         _naturalExitTimeout = naturalExitTimeout;
         _imageBaseDir = imageBaseDir;
+        _stepGuard = OperatingSystem.IsWindows() && System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture == System.Runtime.InteropServices.Architecture.Arm64
+            ? StatementGuardOfThis() : new NoStepGuard();
         // The files an owned target's runtime left go once its end is read, before anyone who waits for that end goes on (finding 147).
         _targetExit = ownsTarget && _targetStart is long start
             ? targetExit.ContinueWith(ended =>
@@ -815,10 +820,15 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
             pump.Start(
                 (kind, thread) =>
                 {
-                    if (kind != ResumeKind.Continue) session.ArmStep(thread, kind);
+                    if (kind == ResumeKind.RunOn) session.GuardStepAgain();
+                    else if (kind != ResumeKind.Continue) session.ArmStep(thread, kind);
                     return controller.Continue(0);
                 },
-                () => controller.Stop(0),
+                () =>
+                {
+                    controller.Stop(0);
+                    session.TakeStepGuardAway();
+                },
                 moduleHold,
                 pModule =>
                 {
@@ -827,7 +837,8 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                 },
                 targetProcess is null ? null : () => session.TargetHasExited,
                 holdAtAttach,
-                session.IsCurrentStep);
+                session.IsCurrentStep,
+                session.JudgeStop);
             // First successful attach locks this PROCESS to the target's runtime major — dbgshim has now
             // loaded that version's mscordbi/DAC, and they never unload. Finding 86.
             _processRuntimeMajor ??= DbgShim.RuntimeMajorLoadedBy(processId) ?? targetRuntimeMajor;
@@ -873,6 +884,41 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// <summary>The next stop for the caller, after the stops this session resumes by itself: a hit of a removed
     /// breakpoint, a breakpoint or exception whose policy declines it, and a handled exception when no filter is armed.
     /// Those are resumed only here, on the caller's thread, where a policy's evaluation can run the target.</summary>
+    // The end of the step under way that came while a policy's evaluation ran, and its thread. The evaluation runs the target, and the
+    // step's own stop is queued behind the breakpoint's when both are at one place.
+    private (StopInfo Stop, nint Thread, string What)? _stepEndPassedOver;
+
+    /// <summary>A breakpoint or exception filter has declined its stop. The step that ended meanwhile, or at the same place, is then the
+    /// stop; null when none did, and the target runs on. Until 2026-12-25 a step that ended at a breakpoint whose condition called code
+    /// and was false never ended: the evaluation took the step's stop, and the target ran on.</summary>
+    private StopInfo? StepEndedHere()
+    {
+        if (End is not null) return null; // the target ended meanwhile: the next wait tells it
+        if (_stepEndPassedOver is { } passed)
+        {
+            _pump.StopAt(passed.Thread);
+            lock (_passedOver) _passedOver.RemoveAll(p => p.What == passed.What); // it is told as the stop
+            return passed.Stop.StepEndedByGuard ? ToldOfGuard(passed.Stop) : passed.Stop;
+        }
+        StopInfo? guarded;
+        lock (_stepGate) guarded = _stepGuard.AfterDecline(_pump.StopThread);
+        return guarded is null ? null : ToldOfGuard(guarded);
+    }
+
+    private StopInfo ToldOfGuard(StopInfo stop)
+    {
+        _sink.OnAnomaly(new EngineAnomaly(
+            DateTimeOffset.UtcNow, AnomalyKind.StepEndedByGuard, "mcp-request", "WaitForStop",
+            Observed: "a guard stopped the target beside a step, and the step's own stop did not come",
+            Expected: "the step's own stop (ICorDebugManagedCallback::StepComplete)",
+            Context: new Dictionary<string, string>
+            {
+                ["threadId"] = RuntimeNavigation.ThreadId(_pump.StopThread).ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ["at"] = FrameLocationsOf(_pump.StopThread).FirstOrDefault()?.Display ?? "",
+            }));
+        return stop;
+    }
+
     private StopInfo? NextSurfacedStop(TimeSpan timeout, CancellationToken cancel)
     {
         DateTimeOffset deadline = DateTimeOffset.UtcNow + timeout;
@@ -882,13 +928,15 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
             if (remaining <= TimeSpan.Zero) return null;
             StopInfo? stop = _pump.WaitForStop(remaining, cancel);
             if (stop is null) return null;
+            _stepEndPassedOver = null;
+            if (stop.StepEndedByGuard) return ToldOfGuard(stop);
 
             // ADR-020 D4: a held eval ends when its code returns, which a resume may let it do. Its end is a stop at the
             // place the eval began, told as such; the exceptions before it are the abort's own, raised as the code returns.
             if (_held is { } held && RuntimeNavigation.ThreadId(_pump.StopThread) == held.Info.ThreadId)
             {
                 if (stop.Reason is StopReason.EvalComplete or StopReason.EvalException) return stop with { Detail = EndHeld(stop) };
-                if (stop.Reason == StopReason.Exception) { _pump.Resume(); continue; }
+                if (stop.Reason == StopReason.Exception) { _pump.RunOn(); continue; }
             }
 
             // Breakpoint stops: evaluate the entry's policy on the caller thread (where the pump is
@@ -902,7 +950,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                 // it is removed. Another thread hit it before the removal, and ICorDebug delivered that hit at the
                 // Continue after it (probe 126: with 8 threads, 268 such hits in 46 of 50 removals, none on the thread
                 // of the stop it was removed at). The removal is kept: the hit is resumed, as one a policy declines.
-                if (entry is null) { _pump.Resume(); continue; }
+                if (entry is null) { _pump.RunOn(); continue; }
                 // Count EVERY hit here, policy or not (dogfood finding 2026-10-03: a policy-less breakpoint read
                 // hits=0 on the dashboard while stopped at it — the count was only kept inside policy evaluation).
                 entry.HitCount++;
@@ -911,7 +959,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                 PolicyVerdict verdict = EvaluatePolicy(entry.Policy, () => ++entry.Matches);
                 switch (verdict.Outcome)
                 {
-                    case PolicyOutcome.Resume: _pump.Resume(); continue;
+                    case PolicyOutcome.Resume: if (StepEndedHere() is { } ended) return ended; _pump.RunOn(); continue;
                     case PolicyOutcome.ConditionFault: return End is { } end ? end with { Detail = verdict.Fault } : new StopInfo(StopReason.ConditionError, Detail: verdict.Fault);
                     default: return stop;
                 }
@@ -926,7 +974,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                 if (_exceptionFilters.Count == 0)
                 {
                     if (stop.ExceptionKind == ExceptionStopKind.Unhandled) return stop;
-                    _pump.Resume();
+                    _pump.RunOn();
                     continue;
                 }
                 ExceptionFilterInfo? match = FindMatchingExceptionFilter(stop.ExceptionKind);
@@ -936,7 +984,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                     // breakpoint asks for more stops, never for fewer. Until 2026-12-15 arming any filter resumed an
                     // unhandled exception that matched none, and the process died with no stop (DrHook audit, item 6).
                     if (stop.ExceptionKind == ExceptionStopKind.Unhandled) return stop;
-                    _pump.Resume();
+                    _pump.RunOn();
                     continue;
                 }
 
@@ -947,7 +995,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                     PolicyVerdict verdict = EvaluatePolicy(state.Policy, () => ++state.Matches);
                     switch (verdict.Outcome)
                     {
-                        case PolicyOutcome.Resume: _pump.Resume(); continue;
+                        case PolicyOutcome.Resume: if (StepEndedHere() is { } ended) return ended; _pump.RunOn(); continue;
                         case PolicyOutcome.ConditionFault: return End is { } end ? end with { Detail = verdict.Fault } : new StopInfo(StopReason.ConditionError, Detail: verdict.Fault);
                         default: return stop;
                     }
@@ -1172,7 +1220,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
         StopInfo? stop = WaitForStop(bound);
         if (stop is null || stop.EndsSession) return stop;
         try { act(); }
-        finally { if (stop.Reason == StopReason.Pause) _pump.Resume(); }
+        finally { if (stop.Reason == StopReason.Pause) _pump.RunOn(); }
         return stop;
     }
 
@@ -1331,6 +1379,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                         ["hresult"] = $"0x{armed:X8}",
                         ["ranges"] = statement is null ? "none" : string.Join(", ", statement.Select(r => $"IL {r.Start}..{r.End}")),
                     }));
+            else _stepGuard.Set(new ArmedStep(pThread, kind, _stepper));
         }
     }
 
@@ -1343,6 +1392,42 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
         lock (_stepGate) return stepper == _stepper;
     }
 
+    private StatementGuard StatementGuardOfThis() => new(
+        SymbolsFor,
+        thread => _controller.HasQueuedCallbacks(thread, out int queued) >= 0 && queued != 0,
+        (operation, hr) =>
+        {
+            if (!TargetHasExited)
+                _sink.OnAnomaly(new EngineAnomaly(
+                    DateTimeOffset.UtcNow, AnomalyKind.UnexpectedHResult, "pump-worker", operation,
+                    Observed: $"HRESULT 0x{hr:X8}",
+                    Expected: "S_OK",
+                    Context: new Dictionary<string, string> { ["hresult"] = $"0x{hr:X8}" }));
+        },
+        () => IsDebuggerLost);
+
+    /// <summary>For the tests, which lose a step on purpose on every platform: guard this session's steps as Windows arm64's are,
+    /// with what <paramref name="around"/> puts around the guard. Before the first step.</summary>
+    internal void GuardSteps(Func<IStepGuard, IStepGuard> around)
+    {
+        lock (_stepGate) _stepGuard = around(StatementGuardOfThis());
+    }
+
+    private void GuardStepAgain()
+    {
+        lock (_stepGate) if (!_stepsEnded) _stepGuard.SetAgain();
+    }
+
+    private void TakeStepGuardAway()
+    {
+        lock (_stepGate) _stepGuard.TakeAway();
+    }
+
+    private StopInfo? JudgeStop(CallbackEvent e, StopInfo stop)
+    {
+        lock (_stepGate) return _stepGuard.Judge(e, stop);
+    }
+
     /// <summary>Cancel the last step if it has not completed: a breakpoint inside the call it steps over came first, or the
     /// target still runs. Until 2026-12-21 it stayed armed. A detach was then refused
     /// (<c>CORDBG_E_DETACH_FAILED_OUTSTANDING_STEPPERS</c>), which left an attached target halted for good and crashed the
@@ -1351,6 +1436,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     {
         lock (_stepGate)
         {
+            _stepGuard.GiveUp();
             if (_stepper == 0 || IsDebuggerLost) return;
             int hr = Stepping.Cancel(_stepper);
             _stepper = 0;
@@ -2873,7 +2959,11 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                 RefuseIfDebuggerLost(nameof(Detach));
                 _pump.ContinueUntilDetached();
                 DeactivateAndForgetAll();
-                lock (_stepGate) _stepsEnded = true;
+                lock (_stepGate)
+                {
+                    _stepsEnded = true;
+                    _stepGuard.TakeAway();
+                }
                 CancelUnfinishedStep();
                 Detach();
             }
@@ -3353,6 +3443,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
             foreach (Place place in e.Places) place.Release();
         _breakpoints.Clear();
         if (_stepper != 0) { RuntimeNavigation.Release(_stepper); _stepper = 0; } // the target ended during its step
+        lock (_stepGate) _stepGuard.Forget();
         if (_held is { } ended) { RuntimeNavigation.Release(ended.Eval); RuntimeNavigation.Release(ended.Thread); _held = null; } // the target ended with an eval held
 
         if (_pProcess != 0) { Marshal.Release(_pProcess); _pProcess = 0; }
