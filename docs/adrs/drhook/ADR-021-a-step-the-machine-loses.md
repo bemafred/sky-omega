@@ -1,6 +1,7 @@
 # ADR-021: A Step the Machine Loses — Catch the Target with Breakpoints Beside the Step, and Say So
 
-**Status:** Proposed — 2026-12-25
+**Status:** Proposed — 2026-12-25. Martin approved the design the same day, before probe 155; it changes decisions 3, 4 and 5,
+and that change waits for his word.
 
 ## The question
 
@@ -35,12 +36,14 @@ was at the time, and that is most often the method the step began in.
    and at every statement of the nearest caller that is the user's code. It does not need to know which comes next.
 2. **A guard is not the user's breakpoint.** It is in no list and no reply, and it is taken away at the next stop, whatever
    stop that is, before the target runs again: passing over a guard would use the flag once more.
-3. **Which hits count.** Only the stepped thread's. For a step over, only in the frame the step began in or its callers: a
-   deeper call of the same method runs on.
-4. **Telling a lost step from a slow one.** A guard and the step often end at the same place, and both stops then queue. If the
-   step's own is queued (`ICorDebugController::HasQueuedCallbacks`), it is an ordinary step. If not, the step was lost.
-5. **DrHook says so.** The stop is a step's, with a field that says that the machine lost the step and a guard caught it, and an
-   anomaly is recorded. For a step into, the target may have run through the called method, and the reply says that too.
+3. **Which hits count.** Only the stepped thread's, and only in the frame the step began in or its callers. Hits elsewhere are run
+   on from. This holds for a step into as well: an exception filter runs in a deeper frame of its own method, and a guard there
+   stopped where a plain step does not (probe 155).
+4. **When a guard ends the step.** A guard and the step often end at the same place, and both stops then queue. If the step's own
+   is queued (`ICorDebugController::HasQueuedCallbacks`), it is an ordinary step. If not, the guard ended it.
+5. **DrHook says what it saw, not why.** The reply says that a guard stopped the target and that the step's own stop did not come,
+   which happens when the machine loses the step, and now and then when it does not. It does not say "lost": probe 155 saw such
+   stops on machines that lose nothing. For a step into, the reply also says that a called method may have run through.
 6. **Only on Windows arm64**, on every such machine. Its name does not tell whether it loses the flag. Elsewhere a step stays as
    it is: guards cost calls at every step, and stop other threads that run the same method. The guarded step is a class of its
    own, chosen when the session starts, not a flag inside the ordinary one.
@@ -63,19 +66,29 @@ was at the time, and that is most often the method the step began in.
   have to find a call's target itself, which .NET's stepper does.
 - **Know the machine by name.** The next machine that loses the flag would not be on the list.
 
-## To be shown before this is Accepted
+## What had to be shown before this is Accepted
 
 1. **Does the target run away from a breakpoint that stays set?** Shown 2026-12-25, run 51730009736: no. On one runner at the same
    time, 20 of 404,889 steps were lost, and a breakpoint that stayed set was hit again all 328,513 times. So a continue needs no
    guard in a loop that comes back to its breakpoint. Whether the flag was ever lost there the probe cannot tell: a target
    that ran on unharmed looks the same. A pause after such a continue was not tried.
-2. **Do the guards catch a lost step in each case?** Probe 155, with the step cancelled on purpose: a branch, a loop's end, a
-   return to the caller, a call stepped into, recursion, a handler, and another thread in the same method.
-3. **What does a guarded step cost** in a method of a few hundred statements, and with other threads running through it?
-4. **Does `HasQueuedCallbacks` answer reliably** when the guard and the step end at the same place?
+   Open beside it: CI run 51730003997, the same day on the same kind of machine, failed a test whose breakpoint stays set and logs
+   (`AHitCount_...`): fewer than three logs in 30 s. The cause is not known.
+2. **Do the guards catch a lost step in each case?** Shown with probe 155 on omega and omega-windows: yes, for a step over. The
+   target ran with guards alone from every place in seven walks through branches, loops, a switch, a return, recursion, an
+   iterator, an exception and a method another thread runs: every walk reached its end. 431 and 432 stops were where a plain step ends;
+   22 on each were later, at most at the next statement: after a return the plain step stops inside the calling statement, and a
+   guard stands at the next. A step into went over the call and stopped after it.
+3. **What does a guarded step cost?** On omega-windows 7 ms with some 50 guards and 36 ms with 350, where a plain step takes 1 to
+   2 ms; on omega 10 and 20 ms, where a plain step takes 3 to 5 ms.
+4. **Does `HasQueuedCallbacks` tell a lost step from an ordinary one?** No, not always. The guard came first 838 times on omega and
+   843 times on omega-windows, and the step's own stop was not queued 7 and 9 times, though neither machine loses steps. It was so where
+   an exception was caught, in a recursion whose deeper hits had been run on from, and, on omega-windows only, twice in the method that
+   another thread runs. Hence decision 5.
 
 ## Consequences
 
-- A step on Windows arm64 ends at a stop where the guards reach, also when the machine loses it, and the user is told.
-- Steps there are slower, by an amount that item 3 measures.
+- A step on Windows arm64 ends at a stop where the guards reach, also when the machine loses it, and the user is told that a guard
+  stopped it.
+- Steps there take some tens of milliseconds at most in a method of 350 statements.
 - The fault itself stays: it is below .NET.
