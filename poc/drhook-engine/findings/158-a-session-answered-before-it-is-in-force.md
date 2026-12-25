@@ -13,7 +13,11 @@ omega, 50 to 80 s, 10 to 12 processes at once, each opening sessions of its own 
 | 20 ms after it | 0 of 4,419 | 0 of 374 |
 | after the answer to a second request | 0 of 2,255 | 0 of 374 |
 
-In all 7 it was the first collection alone, within 0.7 ms of the answer. omega-ubuntu, which has .NET 10 only, lacked none in 1,533.
+In all 7 it was the first collection alone, within 0.7 ms of the answer.
+
+omega-ubuntu (4 cores, Microsoft's .NET 11.0.1), 80 s, 6 processes at once: 1,141 of 1,398 sessions at once after the answer lacked something, 0 of 1,397
+20 ms after it, and 0 of 1,395 after a second answer. In 1,121 only the first collections lacked their start, from one of them to all five.
+The other 20 had another pattern, or lacked an end as well; the probe does not tell which. On its .NET 10.0.16, none of 1,533 at once.
 
 ## Why
 
