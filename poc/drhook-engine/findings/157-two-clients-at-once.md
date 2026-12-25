@@ -50,3 +50,6 @@ Probe `158-requests-in-turn.cs` on omega-windows, 50 s: two processes at once op
 | `GcMonitor`, and `StackInspector` now and then | 390 sessions, all answered | 388, all answered |
 
 The two silent targets answered nobody afterwards either.
+
+On GitHub's Windows runners, 180 s (run 51811436428): without turns silent before the first session was through on x64, on both versions, and on
+arm64 with .NET 10.0.16; on arm64 with 11.0.1 after 50. With turns 6,956 sessions on the four targets, all answered.
