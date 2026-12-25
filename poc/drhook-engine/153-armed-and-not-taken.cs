@@ -31,6 +31,10 @@
 // On the runners the same day (run 51544467530): Windows arm64 lost 6 steps, 5 of them of 177,469 in the loop that waits, and
 // 0 of 315,175 breakpoints. The other five platforms lost none of 2,716,972. The cause is finding 154.
 //
+// From 2026-12-25 DrHook guards a step itself on Windows arm64 (ADR-021). `step` and `step-waits` then lose none, and count the steps a
+// guard ended: on a machine that loses none that is 0 in these loops, so the count is of lost steps that were caught. `step-backed` no longer
+// tells one: the late end of a step that was given up is no stop any more, "where it was" does not come, and its count is not to be used.
+//
 // Arguments: <step|break|step-waits|break-waits|step-backed|step-backed-waits|break-kept|break-kept-waits> <seconds> <sessions>
 
 using System.Diagnostics;
@@ -71,7 +75,7 @@ int line = Array.FindIndex(File.ReadAllLines(source), l => l.Contains(marker, St
 Console.WriteLine($"platform: {RuntimeInformation.OSDescription} {RuntimeInformation.OSArchitecture}, the debugger on .NET {Environment.Version}, {Environment.ProcessorCount} cores; {args[0]}, {sessions} sessions of {seconds} s, line {line}");
 string dotnet = Path.Combine(Environment.GetEnvironmentVariable("DOTNET_ROOT") ?? Path.GetFullPath(Path.Combine(RuntimeEnvironment.GetRuntimeDirectory(), "..", "..", "..")), OperatingSystem.IsWindows() ? "dotnet.exe" : "dotnet");
 
-long armed = 0; int lost = 0;
+long armed = 0; int lost = 0, guarded = 0;
 for (int s = 1; s <= sessions; s++)
 {
     var anomalies = new BoundedAnomalySink(BoundedAnomalySink.SessionCapacity);
@@ -99,6 +103,7 @@ for (int s = 1; s <= sessions; s++)
             else { if (!kept || here == 0) breakpoint = session.SetBreakpointAtLine(source, line); session.Resume(); }
             armed++; here++;
             StopInfo? stop = session.WaitForStop(TimeSpan.FromSeconds(3));
+            if (stop is { StepEndedByGuard: true }) guarded++;
             if (backed && stop?.Reason is StopReason.Step or StopReason.Breakpoint)
             {
                 string seen = $"{stop.Reason} {(session.GetStackFrameLocations()[0].Display == from ? "where it was" : "at another place")}";
@@ -138,7 +143,7 @@ for (int s = 1; s <= sessions; s++)
 }
 if (backed) Console.WriteLine($"CAUGHT by a breakpoint, the step itself never came: {backedStops.Where(b => b.Key.StartsWith("[Breakpoint", StringComparison.Ordinal) && !b.Key.EndsWith("-> Step where it was]", StringComparison.Ordinal)).Sum(b => b.Value)} of {backedStops.Where(b => b.Key.StartsWith("[Breakpoint", StringComparison.Ordinal)).Sum(b => b.Value)}");
 if (backed) Console.WriteLine($"the stops of {args[0]}: {string.Join(", ", backedStops.Select(b => $"{b.Value} {b.Key}"))}");
-Console.WriteLine($"RESULT {args[0]}: {armed} armed, {lost} lost, in {sessions} sessions");
+Console.WriteLine($"RESULT {args[0]}: {armed} armed, {lost} lost, {guarded} ended by a guard, in {sessions} sessions");
 return lost == 0 ? 0 : 1;
 
 // Both loops of the target have a `round`; the one of the loop that does not run is 0.
