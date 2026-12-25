@@ -361,6 +361,16 @@ jobs:
           cat break-1.txt break-2.txt work-1.txt | tee "$out"
           exit $status
 
+      - name: Which machine this is
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $k = 'HKLM:\HARDWARE\DESCRIPTION\System'
+          $cpu = Get-ItemProperty "$k\CentralProcessor\0"; $bios = Get-ItemProperty "$k\BIOS"; $os = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
+          "processor: $($cpu.ProcessorNameString), $($cpu.Identifier), MIDR 0x$('{0:X}' -f $cpu.'CP 4000')"
+          "machine: $($bios.SystemManufacturer), $($bios.SystemProductName), firmware $($bios.BIOSVersion)"
+          "Windows: $($os.CurrentBuild).$($os.UBR) $($os.EditionID)"
+
       - name: Probe 153, armed and not taken
         if: inputs.probe == '153-armed-and-not-taken'
         shell: bash

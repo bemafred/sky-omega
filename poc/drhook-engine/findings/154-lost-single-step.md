@@ -41,6 +41,17 @@ Probe 154 is a C program with neither DrHook nor .NET. It sets that flag in an e
 
 With the flag left out on purpose in one round of 1,000, the probe told of 801 of 801.
 
+## The two machines
+
+| | GitHub's runner | omega-windows |
+|---|---|---|
+| Windows | 11 Enterprise, build 26200 | Pro 26H2, build 26300.10251 |
+| Virtual machine | Azure, image `windows-11-vs2026-arm64` 20261213.244 | Parallels Desktop 1.26.4 on macOS 27.0.1 |
+| Processor | not known: the log does not say | Apple M5 Max; the guest is told "Apple Silicon" |
+
+A program can ask which machine it is on, from .NET too: Windows keeps the processor's name and the machine's maker in the
+registry, under `HARDWARE\DESCRIPTION\System`. That tells where it runs, not whether that machine loses the flag.
+
 ## Not shown
 
 - Which of the runner's Windows build, its hypervisor or its processor loses the flag.
