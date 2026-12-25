@@ -18,6 +18,8 @@
 //
 // `step-backed` and `step-backed-waits` set breakpoints at the loop's other lines beside each step: does one catch the target
 // when the step is lost? Then the stop is a Breakpoint and not a Step.
+// A breakpoint that stops the target first leaves its step to come at the next stop, "where it was": 1,900 of 1,900 on omega,
+// which loses no step. A breakpoint without that late step after it has caught a lost one, and the probe counts those.
 //
 // Hypothesis: the loss is per arming, and not per session: some thousand armings in one session lose one. Refuted if a
 // hundred thousand armings lose none where probe 149 loses 1 in 7,000.
@@ -81,6 +83,7 @@ for (int s = 1; s <= sessions; s++)
 
         var clock = Stopwatch.StartNew();
         long here = 0;
+        string last = "start";
         while (clock.Elapsed.TotalSeconds < seconds)
         {
             long before = Round(session);
@@ -95,7 +98,9 @@ for (int s = 1; s <= sessions; s++)
             if (backed && stop?.Reason is StopReason.Step or StopReason.Breakpoint)
             {
                 string seen = $"{stop.Reason} {(session.GetStackFrameLocations()[0].Display == from ? "where it was" : "at another place")}";
-                backedStops[seen] = backedStops.GetValueOrDefault(seen) + 1;
+                string pair = $"[{last} -> {seen}]";
+                backedStops[pair] = backedStops.GetValueOrDefault(pair) + 1;
+                last = seen;
                 session.ClearBreakpoints();
                 continue;
             }
@@ -127,6 +132,7 @@ for (int s = 1; s <= sessions; s++)
     }
     finally { session.Abandon(); session.Dispose(); }
 }
+if (backed) Console.WriteLine($"CAUGHT by a breakpoint, the step itself never came: {backedStops.Where(b => b.Key.StartsWith("[Breakpoint", StringComparison.Ordinal) && !b.Key.EndsWith("-> Step where it was]", StringComparison.Ordinal)).Sum(b => b.Value)} of {backedStops.Where(b => b.Key.StartsWith("[Breakpoint", StringComparison.Ordinal)).Sum(b => b.Value)}");
 if (backed) Console.WriteLine($"the stops of {args[0]}: {string.Join(", ", backedStops.Select(b => $"{b.Value} {b.Key}"))}");
 Console.WriteLine($"RESULT {args[0]}: {armed} armed, {lost} lost, in {sessions} sessions");
 return lost == 0 ? 0 : 1;

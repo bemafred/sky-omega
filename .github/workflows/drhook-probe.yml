@@ -68,7 +68,7 @@
 #   153-armed-and-not-taken   Steps and breakpoints that the target runs past, some hundred armed a second, in a loop with
 #                       and without a wait: the four kinds side by side, 60 sessions of 7 s each.
 #   153-step-backed     Windows only: probe 153's steps with breakpoints beside them: does one catch the target when the step is
-#                       lost (finding 154)? Two of each loop side by side, 60 sessions of 7 s each.
+#                       lost (finding 154)? Beside plain steps on the same machine, 60 sessions of 7 s each.
 #   154-single-step-flag   Windows only: does the processor's single-step flag always give its exception? A C program, with
 #                       neither DrHook nor .NET, 7 minutes with sleeps and 2 without. The built program is uploaded too.
 #   pause-flood-loop    Not a probe, Linux only: DrHook's integration test
@@ -394,13 +394,13 @@ jobs:
         run: |
           dotnet build 153-armed-and-not-taken.cs -v quiet -nologo
           pids=()
-          for part in step-backed_1 step-backed_2 step-backed-waits_1 step-backed-waits_2; do
-            dotnet run --no-build 153-armed-and-not-taken.cs -- ${part%_*} 7 60 > $part.txt 2>&1 &
+          for part in step step-waits step-backed step-backed-waits; do
+            dotnet run --no-build 153-armed-and-not-taken.cs -- $part 7 60 > $part.txt 2>&1 &
             pids+=($!)
           done
           status=0
           for pid in "${pids[@]}"; do wait $pid || status=$?; done
-          cat step-backed*.txt | tee "probe-$PROBE-$FILE.txt"
+          cat step*.txt | tee "probe-$PROBE-$FILE.txt"
           exit $status
 
       - name: Probe 154, build the program
