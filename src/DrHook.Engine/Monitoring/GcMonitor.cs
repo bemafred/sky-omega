@@ -10,6 +10,7 @@ using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Diagnostics.Tracing;
 using Microsoft.Diagnostics.NETCore.Client;
+using SkyOmega.DrHook.Engine.Diagnostics;
 
 namespace SkyOmega.DrHook.Engine.Monitoring;
 
@@ -39,6 +40,7 @@ public sealed class GcMonitor : IDisposable
 
     private static readonly TimeSpan StopBound = TimeSpan.FromSeconds(2);
 
+    private readonly int _processId;
     private readonly EventPipeSession _session;
     private readonly Thread _reader;
     private readonly Lock _lock = new();
@@ -56,8 +58,9 @@ public sealed class GcMonitor : IDisposable
     private string? _ended;
     private bool _whole;                // the trace was read to the mark that the runtime writes at its end
 
-    private GcMonitor(EventPipeSession session)
+    private GcMonitor(int processId, EventPipeSession session)
     {
+        _processId = processId;
         _session = session;
         _reader = new Thread(Read) { IsBackground = true, Name = "drhook-gc-monitor" };
         _reader.Start();
@@ -76,10 +79,10 @@ public sealed class GcMonitor : IDisposable
         using var limit = new CancellationTokenSource(bound);
         try
         {
-            EventPipeSession session = new DiagnosticsClient(processId).StartEventPipeSessionAsync(
+            EventPipeSession session = RequestTurn.Ask(processId, () => new DiagnosticsClient(processId).StartEventPipeSessionAsync(
                 [new EventPipeProvider(RuntimeProvider, EventLevel.Informational, GcKeyword)],
-                requestRundown: false, circularBufferMB: bufferMB, limit.Token).GetAwaiter().GetResult();
-            return new GcMonitor(session);
+                requestRundown: false, circularBufferMB: bufferMB, limit.Token), limit.Token).GetAwaiter().GetResult();
+            return new GcMonitor(processId, session);
         }
         catch (OperationCanceledException) { whyNot = $"its runtime did not answer within {bound.TotalSeconds:0.#} s"; }
         catch (ServerNotAvailableException ex) { whyNot = $"its runtime has no diagnostics server to ask (DOTNET_EnableDiagnostics_IPC=0 turns it off): {ex.Message}"; }
@@ -228,7 +231,7 @@ public sealed class GcMonitor : IDisposable
     {
         using (var limit = new CancellationTokenSource(StopBound))
         {
-            try { _session.StopAsync(limit.Token).GetAwaiter().GetResult(); }
+            try { RequestTurn.Ask(_processId, () => _session.StopAsync(limit.Token), limit.Token).GetAwaiter().GetResult(); }
             catch (Exception) { /* the target has ended, or does not answer: closing the stream below ends the session there */ }
         }
         _reader.Join(StopBound);

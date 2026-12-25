@@ -115,12 +115,12 @@ public sealed class StackInspector
 
             var client = new DiagnosticsClient(pid);
             var observed = Stopwatch.StartNew();
-            Task<EventPipeSession> opening = client.StartEventPipeSessionAsync(DefaultProviders, requestRundown: true, circularBufferMB: 256, CancellationToken.None);
+            Task<EventPipeSession> opening = RequestTurn.Ask(pid, () => client.StartEventPipeSessionAsync(DefaultProviders, requestRundown: true, circularBufferMB: 256, CancellationToken.None), CancellationToken.None);
             await Answered(opening, "open a session", leave: async () =>
             {
                 using EventPipeSession late = await opening;
                 Task drained = late.EventStream.CopyToAsync(Stream.Null);
-                await late.StopAsync(CancellationToken.None);
+                await RequestTurn.Ask(pid, () => late.StopAsync(CancellationToken.None), CancellationToken.None);
                 await drained;
             });
             EventPipeSession session = await opening;
@@ -157,7 +157,7 @@ public sealed class StackInspector
                     truncated = await Task.WhenAny(window, limitReached.Task) == limitReached.Task;
                     observedMs = (int)observed.ElapsedMilliseconds;
 
-                    Task stopping = session.StopAsync(CancellationToken.None);
+                    Task stopping = RequestTurn.Ask(pid, () => session.StopAsync(CancellationToken.None), CancellationToken.None);
                     async Task ToItsEnd()
                     {
                         leftOpen = true;
