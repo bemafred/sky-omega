@@ -288,6 +288,7 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "ADRs", "ADRs", "{1E5C8B91-3
 		docs\adrs\drhook\ADR-018-debugging-a-multi-threaded-target.md = docs\adrs\drhook\ADR-018-debugging-a-multi-threaded-target.md
 		docs\adrs\drhook\ADR-019-a-monitor-beside-every-debug-session.md = docs\adrs\drhook\ADR-019-a-monitor-beside-every-debug-session.md
 		docs\adrs\drhook\ADR-020-an-evaluation-the-target-does-not-return-from.md = docs\adrs\drhook\ADR-020-an-evaluation-the-target-does-not-return-from.md
+		docs\adrs\drhook\ADR-021-a-step-the-machine-loses.md = docs\adrs\drhook\ADR-021-a-step-the-machine-loses.md
 	EndProjectSection
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "SkyOmega.Bcl", "SkyOmega.Bcl", "{1E5C8B91-3F47-4D2A-9C1B-100000000001}"
