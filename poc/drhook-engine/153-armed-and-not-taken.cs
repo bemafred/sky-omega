@@ -21,6 +21,9 @@
 // A breakpoint that stops the target first leaves its step to come at the next stop, "where it was": 1,900 of 1,900 on omega,
 // which loses no step. A breakpoint without that late step after it has caught a lost one, and the probe counts those.
 //
+// `break-kept` and `break-kept-waits` leave the breakpoint set, as a user does: to run on from it, .NET passes over the patched
+// instruction with the same single-step flag (DebuggerPatchSkip, controller.cpp). `break` removes it first and never does that.
+//
 // Hypothesis: the loss is per arming, and not per session: some thousand armings in one session lose one. Refuted if a
 // hundred thousand armings lose none where probe 149 loses 1 in 7,000.
 //
@@ -28,7 +31,7 @@
 // On the runners the same day (run 51544467530): Windows arm64 lost 6 steps, 5 of them of 177,469 in the loop that waits, and
 // 0 of 315,175 breakpoints. The other five platforms lost none of 2,716,972. The cause is finding 154.
 //
-// Arguments: <step|break|step-waits|break-waits|step-backed|step-backed-waits> <seconds> <sessions>
+// Arguments: <step|break|step-waits|break-waits|step-backed|step-backed-waits|break-kept|break-kept-waits> <seconds> <sessions>
 
 using System.Diagnostics;
 using System.Globalization;
@@ -58,6 +61,7 @@ if (args[0] == "target")
     return 0;
 }
 
+bool kept = args[0].StartsWith("break-kept", StringComparison.Ordinal);
 bool backed = args[0].StartsWith("step-backed", StringComparison.Ordinal);
 var backedStops = new SortedDictionary<string, int>();
 bool waits = args[0].EndsWith("-waits", StringComparison.Ordinal);
@@ -92,7 +96,7 @@ for (int s = 1; s <= sessions; s++)
                 foreach (int other in new[] { line - 2, line, line + 1, line + 2 })
                     if (other != session.GetStackFrameLocations()[0].Line) session.SetBreakpointAtLine(source, other);
             if (mode == "step") session.StepOver();
-            else { breakpoint = session.SetBreakpointAtLine(source, line); session.Resume(); }
+            else { if (!kept || here == 0) breakpoint = session.SetBreakpointAtLine(source, line); session.Resume(); }
             armed++; here++;
             StopInfo? stop = session.WaitForStop(TimeSpan.FromSeconds(3));
             if (backed && stop?.Reason is StopReason.Step or StopReason.Breakpoint)
@@ -106,7 +110,7 @@ for (int s = 1; s <= sessions; s++)
             }
             if (stop?.Reason == (mode == "step" ? StopReason.Step : StopReason.Breakpoint))
             {
-                if (mode == "break") session.RemoveBreakpoint(breakpoint);
+                if (mode == "break" && !kept) session.RemoveBreakpoint(breakpoint);
                 continue;
             }
 
