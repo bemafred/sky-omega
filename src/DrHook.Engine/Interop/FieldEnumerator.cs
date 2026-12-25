@@ -37,6 +37,7 @@ internal static unsafe class FieldEnumerator
     private const int CloseEnum     = 3;
     private const int EnumFields    = 20;
     private const int GetFieldProps = 57;
+    private const uint FdStatic     = 0x0010; // CorFieldAttr; a const is static too
 
     private static nint Slot(nint pUnk, int index) => ((nint*)*(nint*)pUnk)[index];
 
@@ -161,12 +162,12 @@ internal static unsafe class FieldEnumerator
                 for (int i = 0; i < fetched; i++)
                 {
                     uint fieldToken = tokens[i];
-                    string name = GetFieldName(pImport, fieldToken);
-                    if (name.Length == 0) continue;
+                    string name = InstanceFieldName(pImport, fieldToken);
+                    if (name.Length == 0) continue; // a static field, or one without a name
 
                     nint fieldValue;
                     if (getFieldValue(objectValue, klass, fieldToken, &fieldValue) < 0 || fieldValue == 0)
-                        continue; // static field, or otherwise unavailable on this instance
+                        continue; // unavailable on this instance
 
                     try
                     {
@@ -184,7 +185,10 @@ internal static unsafe class FieldEnumerator
         finally { closeEnum(pImport, hEnum); }
     }
 
-    private static string GetFieldName(nint pImport, uint fieldToken)
+    // The field's name, or "" for a static field, which is no part of the value. The metadata has to say so: for a static field of a struct
+    // of 8 bytes the runtime does not refuse GetFieldValue but answers with the struct's own bits (finding 159: TimeSpan.Zero shown as 90
+    // minutes).
+    private static string InstanceFieldName(nint pImport, uint fieldToken)
     {
         // GetFieldProps(mb, &class, name, cchName, &pchName, &attr, &sig, &cbSig, &cplusType, &value, &pcchValue)
         var getFieldProps = (delegate* unmanaged[Cdecl]<nint, uint, uint*, char*, uint, uint*, uint*, nint*, uint*, uint*, nint*, uint*, int>)Slot(pImport, GetFieldProps);
@@ -193,6 +197,7 @@ internal static unsafe class FieldEnumerator
         char* nameBuf = stackalloc char[256];
         if (getFieldProps(pImport, fieldToken, &declClass, nameBuf, 256, &pchName, &attr, &sig, &cbSig, &cplusType, &value, &pcchValue) < 0)
             return "";
+        if ((attr & FdStatic) != 0) return "";
         int len = pchName > 0 ? (int)pchName - 1 : 0; // -1 strips the trailing nul written by the API
         return len > 0 ? new string(nameBuf, 0, len) : "";
     }
@@ -299,7 +304,7 @@ internal static unsafe class FieldEnumerator
                 }
                 for (int i = 0; i < fetched; i++)
                 {
-                    if (!string.Equals(GetFieldName(pImport, tokens[i]), name, StringComparison.Ordinal)) continue;
+                    if (!string.Equals(InstanceFieldName(pImport, tokens[i]), name, StringComparison.Ordinal)) continue;
                     nint fieldValue;
                     if (getFieldValue(objectValue, klass, tokens[i], &fieldValue) < 0) return 0;
                     return fieldValue; // owned — caller releases

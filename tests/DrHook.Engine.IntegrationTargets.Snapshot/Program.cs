@@ -126,6 +126,15 @@ if (args is ["called-from-native"])
     }
 }
 
+// Structs of 8 bytes with static fields of their own type, for what a stop shows of them (ValuesShownTest).
+if (args is ["values"])
+{
+    DateTime utc = new(2026, 12, 26, 1, 2, 3, DateTimeKind.Utc);
+    TimeSpan span = TimeSpan.FromMinutes(90.5);
+    Console.WriteLine($"{utc} {span}");   // VALUES_HERE
+    return;
+}
+
 // `names-and-text`: the NamesAndTextTest mode. Methods to find by name: two overloads, one of that name on another type, and a
 // local function; with texts, a null and an object among their arguments. Then an exception that is caught.
 if (args is ["names-and-text"])
