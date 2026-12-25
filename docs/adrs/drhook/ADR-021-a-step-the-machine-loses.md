@@ -44,11 +44,26 @@ was at the time, and that is most often the method the step began in.
 5. **DrHook says what it saw, not why.** The reply says that a guard stopped the target and that the step's own stop did not come,
    which happens when the machine loses the step, and now and then when it does not. It does not say "lost": probe 155 saw such
    stops on machines that lose nothing. For a step into, the reply also says that a called method may have run through.
+   **Beside the user's breakpoints.** At one statement each is a breakpoint of its own, and taking one away leaves the other (probe
+   155 `overlap`: 20 of 20 on omega and on omega-windows, both ways round). When both stand where a step ends, three stops queue:
+   the guard's, the user's, the step's. So:
+   - the queued stops at one place are one stop, and the user's breakpoint names it: its hit is counted, and its condition and log
+     are used, once;
+   - guards are taken away before a condition or a log is evaluated, for an evaluation runs code in the target. If the
+     user's breakpoint then declines and the step is not done, they are set again before the target runs on;
+   - the user sets and removes breakpoints only while the target is stopped, and then no guard is set;
+   - a detach, a pause and the session's end take the guards away first.
 6. **Only on Windows arm64**, on every such machine. Its name does not tell whether it loses the flag. Elsewhere a step stays as
    it is: guards cost calls at every step, and stop other threads that run the same method. The guarded step is a class of its
    own, chosen when the session starts, not a flag inside the ordinary one.
 7. **Tested on every platform**, by losing a step on purpose: arm it, cancel .NET's stepper, and let the target run. The guard
    must catch it.
+
+## An existing fault of the same kind, on every platform
+
+When a step ends on a line where the user has a breakpoint, DrHook reports the breakpoint, and the next step reports the step's
+own late stop at the same line: it does not move (probe 153's "Step where it was", 1,900 of 1,900 on omega). The rule that the queued
+stops at one place are one stop mends that too, and is built for every platform.
 
 ## What it does not cover
 
@@ -85,6 +100,9 @@ was at the time, and that is most often the method the step began in.
    843 times on omega-windows, and the step's own stop was not queued 7 and 9 times, though neither machine loses steps. It was so where
    an exception was caught, in a recursion whose deeper hits had been run on from, and, on omega-windows only, twice in the method that
    another thread runs. Hence decision 5.
+
+5. **To be tested as it is built:** a guard's hit on another thread that is still queued when the guard is taken away is run on from,
+   and is never taken for a user's breakpoint: `ICorDebugBreakpoint` addresses are reused after a release (seen in probe 155).
 
 ## Consequences
 
