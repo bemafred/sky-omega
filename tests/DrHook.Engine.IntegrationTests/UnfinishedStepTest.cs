@@ -51,6 +51,47 @@ public sealed class UnfinishedStepTest
         File.Delete(report);
     }
 
+    // ADR-021: a step that ends where the user has a breakpoint queues two stops, the breakpoint's and its own. Until 2026-12-25 the
+    // step's own came at the next resume: the next step did not move, and a continue stopped at once at the same line.
+    [TestMethod]
+    public void AStepThatEndsOnABreakpoint_IsOneStop_AndTheNextStepMoves_AndAContinueRunsOn()
+    {
+        string source = IntegrationTargetPaths.SnapshotTargetSource();
+        string[] lines = File.ReadAllLines(source);
+        int snapshot = Array.FindIndex(lines, l => l.Contains("// SNAPSHOT_HERE", StringComparison.Ordinal)) + 1;
+        int keepAlive = Array.FindIndex(lines, l => l.Contains("GC.KeepAlive(tags);", StringComparison.Ordinal)) + 1;
+        int returnTotal = Array.FindIndex(lines, l => l.Contains("return Total;", StringComparison.Ordinal)) + 1;
+        DebugSession session = DebugSession.Launch(IntegrationTargetPaths.DotnetHost(), new[] { IntegrationTargetPaths.SnapshotTargetDll() },
+            workingDirectory: null, sink: new BoundedAnomalySink(256), entryModule: "DrHookSnapshotTarget");
+        try
+        {
+            Assert.AreEqual(StopReason.EntryModuleLoaded, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The first stop is the entry-module hold.");
+            int first = session.SetBreakpointAtLine(source, snapshot);
+            session.Resume();
+            Assert.AreEqual(StopReason.Breakpoint, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The breakpoint at SNAPSHOT_HERE is hit.");
+            session.SetBreakpointAtLine(source, keepAlive);
+
+            session.StepOver();
+            Assert.AreEqual(StopReason.Breakpoint, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The step ends on the breakpoint, and the breakpoint is the stop.");
+            Assert.AreEqual($"Worker.Compute @ Program.cs:{keepAlive}", session.GetStackFrames()[0], "The stop is at the breakpoint's line.");
+
+            session.StepOver();
+            Assert.AreEqual(StopReason.Step, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The next step completes.");
+            Assert.AreEqual($"Worker.Compute @ Program.cs:{returnTotal}", session.GetStackFrames()[0], "The next step moves to the next line.");
+
+            session.Resume();
+            Assert.AreEqual(StopReason.Breakpoint, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The next beat stops at SNAPSHOT_HERE.");
+            session.StepOver();
+            Assert.AreEqual(StopReason.Breakpoint, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The step ends on the breakpoint again.");
+            session.RemoveBreakpoint(first);
+            int beat = session.GetArguments().Single(a => a.Name == "n").RawValue is { } n ? Convert.ToInt32(n, CultureInfo.InvariantCulture) : -1;
+            session.Resume();
+            Assert.AreEqual(StopReason.Breakpoint, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The continue runs on to the breakpoint, and does not stop for the old step.");
+            Assert.AreEqual(beat + 1, Convert.ToInt32(session.GetArguments().Single(a => a.Name == "n").RawValue, CultureInfo.InvariantCulture), "The breakpoint is hit in the next beat.");
+        }
+        finally { session.Dispose(); }
+    }
+
     // Through the session drhook-mcp's worker runs: the step's reply said "Step 1 complete" when a breakpoint had stopped it.
     [TestMethod]
     public async Task AStepThatABreakpointInterrupts_IsNotSaidToBeComplete_AndTheSessionEnds()

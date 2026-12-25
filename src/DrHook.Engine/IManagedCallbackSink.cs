@@ -31,7 +31,7 @@ internal enum CallbackKind
 /// implementation must enqueue and return promptly — it must never block that thread.</summary>
 internal interface IManagedCallbackSink
 {
-    void OnCallback(CallbackKind kind, string name, nint appDomain, nint thread, int detail, nint breakpoint = 0, uint errorCode = 0);
+    void OnCallback(CallbackKind kind, string name, nint appDomain, nint thread, int detail, nint breakpoint = 0, uint errorCode = 0, nint stepper = 0);
 }
 
 /// <summary>A delivered callback queued for the worker. <paramref name="Thread"/> /
@@ -44,5 +44,7 @@ internal interface IManagedCallbackSink
 /// <see cref="CallbackKind.BreakpointHit"/> (the specific breakpoint that fired); <c>0</c>
 /// for all other callback kinds. Captured so the substrate can resolve hits back to their
 /// stored <see cref="BreakpointPolicy"/> for evaluation (finding 34 + ADR-010 Increment 2).
-/// <paramref name="ErrorCode"/> is <c>DebuggerError</c>'s <c>errorCode</c> (the CLR error), else 0.</summary>
-internal readonly record struct CallbackEvent(CallbackKind Kind, string Name, nint AppDomain, nint Thread, int Detail, nint Breakpoint = 0, uint ErrorCode = 0);
+/// <paramref name="ErrorCode"/> is <c>DebuggerError</c>'s <c>errorCode</c> (the CLR error), else 0.
+/// <paramref name="Stepper"/> is the raw <c>ICorDebugStepper</c> pointer for <see cref="CallbackKind.StepComplete"/>, else 0:
+/// it tells the step that ended from one that was given up.</summary>
+internal readonly record struct CallbackEvent(CallbackKind Kind, string Name, nint AppDomain, nint Thread, int Detail, nint Breakpoint = 0, uint ErrorCode = 0, nint Stepper = 0);

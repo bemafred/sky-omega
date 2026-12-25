@@ -826,7 +826,8 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                     session.TryBindPending(pModule);
                 },
                 targetProcess is null ? null : () => session.TargetHasExited,
-                holdAtAttach);
+                holdAtAttach,
+                session.IsCurrentStep);
             // First successful attach locks this PROCESS to the target's runtime major — dbgshim has now
             // loaded that version's mscordbi/DAC, and they never unload. Finding 86.
             _processRuntimeMajor ??= DbgShim.RuntimeMajorLoadedBy(processId) ?? targetRuntimeMajor;
@@ -1331,6 +1332,15 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                         ["ranges"] = statement is null ? "none" : string.Join(", ", statement.Select(r => $"IL {r.Start}..{r.End}")),
                     }));
         }
+    }
+
+    /// <summary>Whether <paramref name="stepper"/> is the last step armed and not given up. A step's end that was queued behind
+    /// another stop is delivered after the step was given up (<see cref="CancelUnfinishedStep"/>). The queued event holds a
+    /// reference to its stepper until it is delivered (<c>ShimProxyCallback::StepComplete</c>, debug/di/shimcallback.cpp,
+    /// v10.0.16), so the step armed in its place has another address. Called on the pump's worker thread.</summary>
+    private bool IsCurrentStep(nint stepper)
+    {
+        lock (_stepGate) return stepper == _stepper;
     }
 
     /// <summary>Cancel the last step if it has not completed: a breakpoint inside the call it steps over came first, or the

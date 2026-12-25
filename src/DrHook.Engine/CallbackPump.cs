@@ -32,6 +32,7 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
     private readonly BlockingCollection<StopInfo> _stops = new();
     private readonly IDebugEventSink _userSink;
     private Func<ResumeKind, nint, int>? _resumeHandler;
+    private Func<nint, bool>? _isCurrentStep; // is this ICorDebugStepper the session's last step, not given up? Null: every step is
     private Action? _pauseHandler;
     private Func<nint, bool>? _moduleHoldHandler; // ADR-011 Layer 2: one-shot entry-module hold on launch (null = no hold)
     private Action<nint>? _moduleLoadHandler;     // full pending-breakpoints: bind pending breakpoints on each LoadModule (null = none)
@@ -128,7 +129,7 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
 
     /// <summary>Enqueue side — invoked by the callback thunks on mscordbi's event thread.
     /// Returns immediately so the event thread is never blocked.</summary>
-    public void OnCallback(CallbackKind kind, string name, nint appDomain, nint thread, int detail, nint breakpoint = 0, uint errorCode = 0)
+    public void OnCallback(CallbackKind kind, string name, nint appDomain, nint thread, int detail, nint breakpoint = 0, uint errorCode = 0, nint stepper = 0)
     {
         // First, before any disposed check: the teardown waits on this whether or not the pump still runs.
         if (name == "CreateProcess") _processCreated.Set();
@@ -159,7 +160,7 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
         }
         try
         {
-            _events.Add(new CallbackEvent(kind, name, appDomain, thread, detail, breakpoint, errorCode));
+            _events.Add(new CallbackEvent(kind, name, appDomain, thread, detail, breakpoint, errorCode, stepper));
         }
         catch (Exception ex) when (ex is InvalidOperationException or ObjectDisposedException)
         {
@@ -292,10 +293,12 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
     /// <paramref name="targetEnded"/> reads the operating system for the target's end, for the session's own verdict
     /// on a lost debugger (<see cref="ExitDeliveryBound"/>); null when the session has no way to know.
     /// <paramref name="holdAtCreateProcess"/> holds the debuggee at mscordbi's first callback, as a
-    /// <see cref="StopReason.Attached"/> stop, until the caller resumes it.</summary>
-    public void Start(Func<ResumeKind, nint, int> resume, Action pause, Func<nint, bool>? moduleHold = null, Action<nint>? moduleLoad = null, Func<bool>? targetEnded = null, bool holdAtCreateProcess = false)
+    /// <see cref="StopReason.Attached"/> stop, until the caller resumes it.
+    /// <paramref name="isCurrentStep"/> tells the session's last step from one it has given up, whose end is no stop.</summary>
+    public void Start(Func<ResumeKind, nint, int> resume, Action pause, Func<nint, bool>? moduleHold = null, Action<nint>? moduleLoad = null, Func<bool>? targetEnded = null, bool holdAtCreateProcess = false, Func<nint, bool>? isCurrentStep = null)
     {
         _resumeHandler = resume;
+        _isCurrentStep = isCurrentStep;
         _pauseHandler = pause;
         _moduleHoldHandler = moduleHold;
         _moduleLoadHandler = moduleLoad;
@@ -572,6 +575,16 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
                     // the queue behind this event is empty until we resume. Capture the breakpoint
                     // pointer on BreakpointHit so caller-thread policy lookup (ADR-010 Increment 2c,
                     // caller-thread refactor) can map back to the entry.
+                    // ADR-021: the end of a step that was given up, queued behind the stop it was given up at. A step that ends on
+                    // the user's breakpoint queues both, the breakpoint's first, and the caller's next step or continue gives
+                    // the old one up. Its end is then no stop: until 2026-12-25 it was, and that step did not move.
+                    if (e.Kind == CallbackKind.StepComplete && _isCurrentStep?.Invoke(e.Stepper) == false)
+                    {
+                        _userSink.OnEvent(e.Name);
+                        if (Volatile.Read(ref _lostStop) is not null) break;
+                        _resumeHandler!(ResumeKind.Continue, 0);
+                        continue;
+                    }
                     if (Detaching)
                     {
                         // ADR-016 6.6: nobody waits for a stop now. The callback is counted with the others and

@@ -33,7 +33,7 @@ public sealed unsafe class ManagedCallbackHostTests
         public List<int> Details { get; } = new();
         public List<nint> Breakpoints { get; } = new();
         public List<uint> ErrorCodes { get; } = new();
-        public void OnCallback(CallbackKind kind, string name, nint appDomain, nint thread, int detail, nint breakpoint = 0, uint errorCode = 0)
+        public void OnCallback(CallbackKind kind, string name, nint appDomain, nint thread, int detail, nint breakpoint = 0, uint errorCode = 0, nint stepper = 0)
         {
             Events.Add(name);
             Kinds.Add(kind);

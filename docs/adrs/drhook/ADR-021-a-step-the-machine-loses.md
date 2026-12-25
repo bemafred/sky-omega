@@ -63,7 +63,8 @@ was at the time, and that is most often the method the step began in.
 
 When a step ends on a line where the user has a breakpoint, DrHook reports the breakpoint, and the next step reports the step's
 own late stop at the same line: it does not move (probe 153's "Step where it was", 1,900 of 1,900 on omega). The rule that the queued
-stops at one place are one stop mends that too, and is built for every platform.
+stops at one place are one stop mends that too, and is built for every platform. Built first, 2026-12-25: a step's end names its
+stepper, and the end of a step that was given up is run on from (`DebugSession.IsCurrentStep`).
 
 ## What it does not cover
 
@@ -102,7 +103,8 @@ stops at one place are one stop mends that too, and is built for every platform.
    another thread runs. Hence decision 5.
 
 5. **To be tested as it is built:** a guard's hit on another thread that is still queued when the guard is taken away is run on from,
-   and is never taken for a user's breakpoint: `ICorDebugBreakpoint` addresses are reused after a release (seen in probe 155).
+   and is never taken for a user's breakpoint: `ICorDebugBreakpoint` addresses are reused after a release (seen in probe 155). A queued
+   hit holds its breakpoint until it is delivered (`shimcallback.cpp`, v10.0.16), so its address is not reused before that.
 
 ## Consequences
 
