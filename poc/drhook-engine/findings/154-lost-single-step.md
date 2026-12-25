@@ -45,16 +45,21 @@ With the flag left out on purpose in one round of 1,000, the probe told of 801 o
 
 | | GitHub's runner | omega-windows |
 |---|---|---|
-| Windows | 11 Enterprise, build 26200 | Pro 26H2, build 26300.10251 |
+| Windows | 11 Enterprise 25H2, build 26200.10251 (the image's readme) | Pro 26H2, build 26300.10251 |
 | Virtual machine | Azure, image `windows-11-vs2026-arm64` 20261213.244 | Parallels Desktop 1.26.4 on macOS 27.0.1 |
 | Processor | not known: the log does not say | Apple M5 Max; the guest is told "Apple Silicon" |
+
+The two builds are one Windows. 24H2 (26100), 25H2 (26200) and 26H2 (26300) have the same system files, and a small package turns
+on the newer one's features and changes the number (Microsoft, KB5121794); 10251 is the same update of 2026-12-10 on both
+(KB5143579). omega-windows' kernel file says 26100.10248. So a fault in Windows' own code, mended in the newer build, is an
+unlikely cause; the virtual machine and the processor are left. Features and settings that differ are not ruled out.
 
 A program can ask which machine it is on, from .NET too: Windows keeps the processor's name and the machine's maker in the
 registry, under `HARDWARE\DESCRIPTION\System`. That tells where it runs, not whether that machine loses the flag.
 
 ## Not shown
 
-- Which of the runner's Windows build, its hypervisor or its processor loses the flag.
+- Whether the runner's hypervisor or its processor loses the flag. Its Windows is unlikely to, see above.
 - That the target which answers no pause does so because of the lost flag. It fits: while a thread passes over a patched
   instruction "other threads" cannot suspend it (`DebuggerPatchSkip`, `controller.cpp`), and that ends with the single step.
 - That the breakpoint run past in probe 150 (once on the runner, and a session that looks the same on omega-windows, which
