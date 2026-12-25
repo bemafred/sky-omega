@@ -35,6 +35,7 @@ using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using System.Threading;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using SkyOmega.DrHook.Engine.Interop;
 
 namespace DrHook.Engine.IntegrationTests;
 
@@ -360,6 +361,17 @@ public static class SpawnedProcessGroups
         lock (s_lock) s_groups.Add(processGroup);
     }
 
+    // The runtime files that were in the temporary directory before this run: an earlier program's, not this run's to delete.
+    private static readonly HashSet<string> s_filesBefore = new();
+
+    [AssemblyInitialize]
+    public static void ReadTheRuntimeFilesThatAreThere(TestContext _)
+    {
+        if (OperatingSystem.IsWindows()) return; // named pipes there, which end with their process
+        s_filesBefore.UnionWith(Directory.EnumerateFileSystemEntries(Path.GetTempPath(), "dotnet-diagnostic-*"));
+        s_filesBefore.UnionWith(Directory.EnumerateFileSystemEntries(Path.GetTempPath(), "clr-debug-pipe-*"));
+    }
+
     [AssemblyCleanup]
     public static void KillAll()
     {
@@ -368,6 +380,25 @@ public static class SpawnedProcessGroups
         lock (s_lock) { groups = s_groups.ToArray(); s_groups.Clear(); }
         foreach (int group in groups)
             _ = kill(-group, SIGKILL);
+
+        // The tests end their programs by signals, and a .NET program that a signal ends leaves its diagnostic socket and the
+        // debugger's pipes behind (finding 147: 65 files a run on omega). Those that came during the run are deleted here, each
+        // once no running process has both the PID and the start time in its name. A program killed just above has 5 s to end.
+        var waited = Stopwatch.StartNew();
+        foreach (int group in groups)
+            while (kill(-group, 0) == 0 && waited.ElapsedMilliseconds < 5000) Thread.Sleep(20);
+        foreach (string file in Directory.EnumerateFileSystemEntries(Path.GetTempPath(), "dotnet-diagnostic-*")
+                     .Concat(Directory.EnumerateFileSystemEntries(Path.GetTempPath(), "clr-debug-pipe-*"))
+                     .Where(f => !s_filesBefore.Contains(f)).ToArray())
+        {
+            Match name = Regex.Match(Path.GetFileName(file), @"^(?:dotnet-diagnostic|clr-debug-pipe)-(\d+)-(\d+)-");
+            if (!name.Success) continue;
+            int pid = int.Parse(name.Groups[1].Value, CultureInfo.InvariantCulture);
+            long key = long.Parse(name.Groups[2].Value, CultureInfo.InvariantCulture);
+            if (ProcessLifetime.StartOf(pid) is not null && ProcessLifetime.DisambiguationKeyOf(pid) == key) continue;
+            try { File.Delete(file); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* a file left, not a failed test */ }
+        }
     }
 
     [System.Runtime.InteropServices.DllImport("libc", SetLastError = true)]

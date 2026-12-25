@@ -47,6 +47,12 @@ Once the end of a program that DrHook launched has been read, its three files ar
 launch, and the end of a discarded worker's target. The names carry the PID and the start time, so no other process's file is meant: 524 PIDs occurred more than once among
 omega's. Nothing of an attached program is touched. In 250 sessions afterwards the stopped and the killed programs left none.
 
+**2026-12-26, the worker's own.** drhook-worker is a .NET program too, and the change above left it out: one that drhook-mcp discarded left its own three files. They are
+now deleted when drhook-mcp lets go of a worker that has ended, however it ended. `WorkerTest.AWorkerThatStopsAnswering_…` asserts it, and failed before the change.
+
+The integration suite left 65 files in a run on omega: 9 of three discarded workers, the rest of targets that the tests themselves kill. The run now deletes at its end the
+runtime files that came during it and whose program no longer runs. The same run then left none.
+
 ## Not closed
 
 - A program that DrHook launched and left running, and that a signal ends after its worker is gone, leaves them.

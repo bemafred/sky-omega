@@ -275,6 +275,8 @@ public sealed class WorkerTest
             long start = ProcessLifetime.StartOf(pid)!.Value;
             worker = supervisor.SessionWorkerPid!.Value;
             supervisor.DrainAnomaliesAsJson(); // only what the discard raises, below
+            string workersFiles = $"*-{worker}-{ProcessLifetime.DisambiguationKeyOf(worker)}*";
+            Assert.AreEqual(3, Directory.GetFiles(Path.GetTempPath(), workersFiles).Length, "While it runs the worker has its socket and the debugger's two pipes.");
 
             // No breakpoint left, so the continue waits for a stop that does not come; meanwhile the worker is stopped,
             // once it has reported the target running. It reports that when the target has run 250 ms without a stop
@@ -306,6 +308,7 @@ public sealed class WorkerTest
                 Assert.IsTrue(root.GetProperty("target").GetProperty("endedByDrHook").GetBoolean(), $"continue: {discarded}");
             }
             Assert.IsTrue(Ended(worker, TimeSpan.FromSeconds(5)), $"The discarded worker {worker} should have been killed.");
+            Assert.AreEqual(0, Directory.GetFiles(Path.GetTempPath(), workersFiles).Length, "None of the worker's own files is left (finding 147).");
             Assert.AreEqual(true, ProcessLifetime.HasEnded(pid, start), $"The owned target {pid} should have been ended.");
 
             // Journaled before each act (ADR-016 6.9): the discard, then the kill of its owned target.

@@ -34,6 +34,7 @@ internal sealed class WorkerProcess : IDisposable
     public const string Discarded = "discarded";
 
     private readonly Process _process;
+    private readonly long? _start;
     private readonly IDebugEventSink _records;
     private readonly ConcurrentDictionary<long, (string Tool, TaskCompletionSource<WorkerAnswer> Answer)> _pending = new();
     private readonly ConcurrentDictionary<long, TaskCompletionSource<JsonNode?>> _health = new();
@@ -56,6 +57,7 @@ internal sealed class WorkerProcess : IDisposable
         _process = process;
         _records = records;
         Pid = process.Id;
+        _start = SkyOmega.DrHook.Engine.Interop.ProcessLifetime.StartOf(Pid);
     }
 
     /// <summary>The worker's own PID, kept from its start: it is still named after the worker has ended.</summary>
@@ -129,7 +131,7 @@ internal sealed class WorkerProcess : IDisposable
             failure = null;
             return worker;
         }
-        worker.Kill();
+        worker.KillAndWait();
         worker.Dispose();
         return null;
     }
@@ -169,7 +171,7 @@ internal sealed class WorkerProcess : IDisposable
     {
         Send(WorkerProtocol.Exit());
         bool ended = _process.WaitForExit(ExitBound);
-        if (!ended) Kill();
+        if (!ended) KillAndWait();
         Dispose();
         return ended;
     }
@@ -178,7 +180,8 @@ internal sealed class WorkerProcess : IDisposable
     /// with by the supervisor (<see cref="TargetHasEnded()"/>, <see cref="KillTarget"/>).</summary>
     public void KillAndWait()
     {
-        Kill();
+        try { _process.Kill(entireProcessTree: false); }
+        catch (InvalidOperationException) { /* already ended */ }
         _process.WaitForExit(ExitBound);
     }
 
@@ -231,12 +234,6 @@ internal sealed class WorkerProcess : IDisposable
             catch (IOException) { }
         }
         return _process.WaitForExit(bound);
-    }
-
-    private void Kill()
-    {
-        try { _process.Kill(entireProcessTree: false); }
-        catch (InvalidOperationException) { /* already ended */ }
     }
 
     private bool Send(string line)
@@ -339,8 +336,11 @@ internal sealed class WorkerProcess : IDisposable
         return new TargetIdentity(pid, start, owned, handle);
     }
 
+    // A worker is a .NET program too: one that was killed, or crashed, leaves its runtime's files (finding 147). One that
+    // still runs keeps them.
     public void Dispose()
     {
+        if (_start is long start) SkyOmega.DrHook.Engine.Interop.ProcessLifetime.DeleteRuntimeFilesOf(Pid, start);
         _target?.Handle?.Dispose();
         _process.Dispose();
     }
