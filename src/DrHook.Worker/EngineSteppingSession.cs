@@ -1922,6 +1922,13 @@ public sealed class EngineSteppingSession : IDisposable
         if (gc.BackgroundRunning) summary["backgroundRunning"] = true;
         if (gc.DelayedByDebugger > 0)
             summary["waitedOnDebugger"] = new JsonObject { ["collections"] = gc.DelayedByDebugger, ["restarts"] = gc.Restarts };
+        string? missing = (gc.EventsLost > 0, gc.EndMissing) switch
+        {
+            (true, _) => $"the target lost {gc.EventsLost} of its GC events, written faster than they could be sent",
+            (_, true) => "the target's last GC events did not come",
+            _ => null,
+        };
+        if (missing is not null) summary["incomplete"] = $"{missing}: these numbers are from those that came, so there were at least so many collections";
         return summary;
     }
 

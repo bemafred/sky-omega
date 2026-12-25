@@ -7,8 +7,12 @@
 //
 // The format: https://github.com/microsoft/perfview/blob/main/src/TraceEvent/EventPipe/NetTraceFormat_v5.md. The client
 // asks the runtime for version 4 of it. "Nettrace", then "!FastSerialization.1" with its length, then objects: a tag, a
-// type (version, oldest reader, name), a payload, a tag. Only the Trace object's clock, the metadata blocks and the event
-// blocks are read; any other block states its size and is passed over.
+// type (version, oldest reader, name), a payload, a tag. The Trace object's clock, the metadata blocks, the event blocks and
+// the sequence points are read; any other block states its size and is passed over.
+//
+// A target that writes faster than its buffer is emptied loses events, and the runtime writes no event to say so. It numbers
+// each thread's events, the lost ones too, so a gap in a thread's numbers is what was lost. A sequence point gives every
+// thread's last number, which shows the events lost after the last one that came (probe 156).
 
 using System.Buffers.Binary;
 using System.Text;
@@ -29,11 +33,18 @@ internal sealed class NettraceReader(Stream stream)
 
     private readonly Dictionary<int, (string Provider, int EventId)> _metadata = [];
     private readonly byte[] _small = new byte[48];
+    // By the thread that wrote: the number of its last event read, and the highest read since the last sequence point. They differ
+    // when the system has given a new thread, which numbers from 1, the id of one that ended.
+    private readonly Dictionary<ulong, (uint Last, uint Highest)> _numbers = [];
     private long _position;
     private bool _started;
 
     /// <summary>The timestamps' ticks per second; 0 until the first block has been read.</summary>
     public long Frequency { get; private set; }
+
+    /// <summary>How many events the target has lost since the trace began, as far as what has been read shows: a loss shows at
+    /// the thread's next event, or at a sequence point.</summary>
+    public long EventsLost { get; private set; }
 
     /// <summary>Read the next object, waiting for it, and add its events, if it has any, to <paramref name="events"/> in
     /// the order written: sorted for each thread, not across threads. False at the trace's end.</summary>
@@ -68,6 +79,7 @@ internal sealed class NettraceReader(Stream stream)
             Fill(block);
             if (type == "MetadataBlock") ReadEvents(block, null);
             else if (type == "EventBlock") ReadEvents(block, events);
+            else if (type == "SPBlock") ReadSequencePoint(block);
         }
         Expect(ReadByte(), EndObject);
         return true;
@@ -81,11 +93,19 @@ internal sealed class NettraceReader(Stream stream)
         if (!compressed) throw new InvalidDataException("a block without header compression, which the runtime has not written since .NET Core 3.0");
         int at = headerSize, metadataId = 0, payloadSize = 0;
         long timestamp = 0;
+        uint number = 0;
+        ulong writer = 0;
         while (at < block.Length)
         {
             byte flags = block[at++];
             if ((flags & 1) != 0) metadataId = (int)ReadVariable(block, ref at);
-            if ((flags & 2) != 0) { ReadVariable(block, ref at); ReadVariable(block, ref at); ReadVariable(block, ref at); } // sequence, capturing thread, processor
+            if ((flags & 2) != 0)
+            {
+                number += (uint)ReadVariable(block, ref at);
+                writer = ReadVariable(block, ref at);
+                ReadVariable(block, ref at);                    // processor
+            }
+            if (metadataId != 0) number++;                      // a metadata block's have no number
             if ((flags & 4) != 0) ReadVariable(block, ref at);  // thread
             if ((flags & 8) != 0) ReadVariable(block, ref at);  // stack
             timestamp += (long)ReadVariable(block, ref at);
@@ -93,10 +113,32 @@ internal sealed class NettraceReader(Stream stream)
             if ((flags & 32) != 0) at += 16;                    // related activity
             if ((flags & 128) != 0) payloadSize = (int)ReadVariable(block, ref at);
             if (payloadSize < 0 || at + payloadSize > block.Length) throw new InvalidDataException($"an event of {payloadSize} bytes at {at} of a block of {block.Length}");
-            if (events is null) ReadMetadata(block.AsSpan(at, payloadSize));
-            else if (_metadata.TryGetValue(metadataId & 0x7FFFFFFF, out (string Provider, int EventId) known))
+            if (events is null) { ReadMetadata(block.AsSpan(at, payloadSize)); at += payloadSize; continue; }
+            CountLost(writer, number);
+            if (_metadata.TryGetValue(metadataId & 0x7FFFFFFF, out (string Provider, int EventId) known))
                 events.Add(new NettraceEvent(known.Provider, known.EventId, timestamp, block.AsMemory(at, payloadSize)));
             at += payloadSize;
+        }
+    }
+
+    private void CountLost(ulong writer, uint number)
+    {
+        (uint last, uint highest) = _numbers.GetValueOrDefault(writer);
+        if (number <= last) last = 0; // a new thread with an ended one's id
+        EventsLost += number - last - 1;
+        _numbers[writer] = (number, Math.Max(highest, number));
+    }
+
+    private void ReadSequencePoint(ReadOnlySpan<byte> block)
+    {
+        int threads = BinaryPrimitives.ReadInt32LittleEndian(block[8..]); // after its timestamp
+        for (int at = 12; threads > 0; threads--, at += 12)
+        {
+            ulong writer = BinaryPrimitives.ReadUInt64LittleEndian(block[at..]);
+            uint number = BinaryPrimitives.ReadUInt32LittleEndian(block[(at + 8)..]);
+            uint highest = _numbers.GetValueOrDefault(writer).Highest;
+            if (number > highest) EventsLost += number - highest;
+            _numbers[writer] = (number, number);
         }
     }
 

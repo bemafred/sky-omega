@@ -95,6 +95,9 @@ Two reasons meet here:
      where a step's reply counted such a collection and had no `heapMB`.
    - `waitedOnDebugger` is the debugger's own effect: the suspensions that the runtime began again, and how often. It is
      there only when there were some.
+   - `incomplete` says that events are missing: the target lost some, written faster than they could be sent, or its last ones
+     never came, as when it is killed. The numbers are then from the events that came: at least so many collections
+     (finding 156).
    - `notMeasured`, with the reason, stands in place of the numbers when the monitor does not run, so that none and not
      measured cannot be taken for each other.
    - Counts and lengths, never the events. They fill finding 128's gap without a func-eval.
@@ -108,7 +111,8 @@ Two reasons meet here:
    (`DOTNET_EnableDiagnostics_IPC=0`), or an open that did not complete in its time. A wait that times out while a
    collection waits on the debugger says that too. An open that fails is an anomaly, and the debug session goes on without the
    monitor. Nothing is silent.
-5. **Its resources are bounded at introduction:** a buffer of 4 MB in the target; events counted and dropped within about a
+5. **Its resources are bounded at introduction:** a buffer of at most 64 MB in the target, taken as events come (4 MB until 2026-12-25,
+   finding 156); events counted and dropped within about a
    second; 5 s for the open, 2 s for the close, and 1 s for the last events at the target's end.
 
 ## Consequences

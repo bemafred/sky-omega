@@ -385,7 +385,7 @@ public sealed class DrHookTools
     [McpServerTool(Name = "drhook_locals"), Description(
         "Inspect local variables + arguments at the current stop — names, values, types, and the target's process " +
         "metrics (working set, private bytes, thread count, with deltas; and gc, its garbage collections since the " +
-        "previous reply, with waitedOnDebugger when the debugger itself held some up). " +
+        "previous reply, with waitedOnDebugger when the debugger itself held some up, and incomplete when events of them are missing). " +
         "Returns ONE level: each object/array node carries a hasChildren flag instead of being " +
         "walked deep (deep recursion faulted in the runtime's unwinder at scale, ADR-007). To look " +
         "inside a node, call drhook_expand with its name — expansion is lazy and navigable. notAvailable marks a variable " +

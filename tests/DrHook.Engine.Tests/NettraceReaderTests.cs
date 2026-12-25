@@ -45,7 +45,8 @@ public sealed class NettraceReaderTests
         var actual = read.Where(e => e.Provider == "Microsoft-Windows-DotNETRuntime").OrderBy(e => e.Timestamp)
             .Select(e => (e.Provider, e.EventId, Convert.ToHexString(e.Payload.Span))).ToList();
         Assert.Equal(System.Diagnostics.Stopwatch.Frequency, reader.Frequency);
-        Assert.True(expected.Count(e => e.Item2 == 1) >= 5, $"TraceEvent read {expected.Count} events, {expected.Count(e => e.Item2 == 1)} of them the start of a collection");
+        Assert.True(expected.Count(e => e.Item2 == 1) >= 5, $"TraceEvent read {expected.Count} events, {expected.Count(e => e.Item2 == 1)} of them the start of a collection; {reader.EventsLost} were lost; "
+            + $"by id: {string.Join(", ", expected.GroupBy(e => e.Item2).OrderBy(g => g.Key).Select(g => $"{g.Key}: {g.Count()}"))}");
         Assert.Equal(expected.Order(), actual.Order());
     }
 

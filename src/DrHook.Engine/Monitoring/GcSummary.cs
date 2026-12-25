@@ -14,4 +14,8 @@ namespace SkyOmega.DrHook.Engine.Monitoring;
 /// <param name="DelayedByDebugger">Suspensions that the runtime gave up and began again because the debugger had a thread at
 /// an unsafe place, most often one just started (finding 129). This is the debugger's effect, not the target's.</param>
 /// <param name="Restarts">How many times it began again, over all of them.</param>
-public sealed record GcSummary(int Gen0, int Gen1, int Gen2, double PauseMs, double LongestPauseMs, long? HeapBytes, bool BackgroundRunning, int DelayedByDebugger, long Restarts);
+/// <param name="EventsLost">Events the target wrote faster than its buffer was emptied, and which never came. When there are any,
+/// the other numbers are what the events that came show, and the collections were at least so many.</param>
+/// <param name="EndMissing">True in the summary at the target's end when the trace has no end: the target was killed, or its last
+/// events did not come in the time given. Then too the collections were at least so many.</param>
+public sealed record GcSummary(int Gen0, int Gen1, int Gen2, double PauseMs, double LongestPauseMs, long? HeapBytes, bool BackgroundRunning, int DelayedByDebugger, long Restarts, long EventsLost, bool EndMissing);

@@ -67,6 +67,8 @@ public sealed class GcMonitorTest
                 Assert.AreEqual("processExited", doc.RootElement.GetProperty("stoppedReason").GetString(), $"ended: {ended}");
                 Assert.AreEqual(1, doc.RootElement.GetProperty("metrics").GetProperty("gc").GetProperty("gen0").GetInt32(),
                     $"The end's reply has the collection between the last stop and the end: {ended}");
+                Assert.IsFalse(doc.RootElement.GetProperty("metrics").GetProperty("gc").TryGetProperty("incomplete", out _),
+                    $"A target that ends by itself sends all its events: {ended}");
             }
         }
         finally
@@ -181,6 +183,46 @@ public sealed class GcMonitorTest
             Assert.IsTrue(gc.TryGetProperty("notMeasured", out _), $"Not measured is not the same as none: {launch}");
             Assert.IsFalse(gc.TryGetProperty("gen0", out _), $"launch: {launch}");
             Assert.IsTrue(anomalies.Drain().Anomalies.Any(a => a.Kind == AnomalyKind.MonitorNotRunning), "The missing monitor is an anomaly.");
+        }
+        finally
+        {
+            try { session.Dispose(); } catch { /* idempotent */ }
+            if (pid != 0) { try { Process.GetProcessById(pid).Kill(entireProcessTree: true); } catch { /* already gone */ } }
+        }
+    }
+
+    [TestMethod]
+    public async Task ATargetThatIsKilled_CannotSendItsLastEvents_AndTheEndsReplySaysSo()
+    {
+        string targetDll = IntegrationTargetPaths.SnapshotTargetDll();
+        string source = IntegrationTargetPaths.SnapshotTargetSource();
+        int marker = Array.FindIndex(File.ReadAllLines(source), l => l.Contains("// SNAPSHOT_HERE", StringComparison.Ordinal)) + 1;
+        Assert.IsTrue(marker > 0, $"'SNAPSHOT_HERE' marker not found in {source}.");
+
+        using var session = new EngineSteppingSession(new CompositeEventSink());
+        int pid = 0;
+        try
+        {
+            string launch = await session.LaunchAsync(IntegrationTargetPaths.DotnetHost(), new[] { "exec", targetDll }, cwd: null,
+                source, marker, hypothesis: "stops in a loop that does not end by itself", env: null, CancellationToken.None);
+            using (JsonDocument doc = JsonDocument.Parse(launch))
+            {
+                Assert.AreEqual("breakpoint", doc.RootElement.GetProperty("stoppedReason").GetString(), $"launch: {launch}");
+                pid = doc.RootElement.GetProperty("pid").GetInt32();
+                Assert.IsFalse(doc.RootElement.GetProperty("metrics").GetProperty("gc").TryGetProperty("incomplete", out _), $"Nothing is missing at a stop: {launch}");
+            }
+            await session.ClearBreakpointsAsync(category: null, CancellationToken.None);
+            Task<string> continuing = Task.Run(() => session.ContinueAsync("runs until something outside ends it", waitForBreakpoint: true, CancellationToken.None));
+            await Task.Delay(500);
+            using (Process target = Process.GetProcessById(pid)) target.Kill();
+
+            string ended = await continuing;
+            using (JsonDocument doc = JsonDocument.Parse(ended))
+            {
+                Assert.AreEqual("processExited", doc.RootElement.GetProperty("stoppedReason").GetString(), $"ended: {ended}");
+                string? incomplete = doc.RootElement.GetProperty("metrics").GetProperty("gc").GetProperty("incomplete").GetString();
+                StringAssert.StartsWith(incomplete, "the target's last GC events did not come", $"ended: {ended}");
+            }
         }
         finally
         {

@@ -22,9 +22,11 @@ public sealed class GcMonitor : IDisposable
     private const int GCStart = 1, GCEnd = 2, GCRestartEnd = 3, GCHeapStats = 4, GCRestartBegin = 7, GCSuspendEnd = 8, GCSuspendBegin = 9;
     private const uint SuspendForGC = 1, SuspendForGCPrep = 6, BackgroundCollection = 1;
 
-    // The target's buffer for events not yet sent. A back-off writes about 20 events a millisecond (finding 130), and a
-    // batch leaves every 100 ms, so a batch is a few hundred KB at most.
-    private const int BufferMB = 4;
+    // The most the target's runtime sets aside for events not yet sent; it takes the memory as events come and frees it when they
+    // are sent. A batch leaves every 100 ms. 4 MB, the size until 2026-12-25, was too little: a target that collected in a tight
+    // loop, 18,768 times in 2 s, kept 1,270 of the collections' starts, and all of them with 64 MB (probe 156). A target can
+    // still write more than this, and what it loses is counted (GcSummary.EventsLost).
+    private const int BufferMB = 64;
 
     /// <summary>The runtime sends its events in batches, also while a debugger holds the target, and sleeps 100 ms between two
     /// (ep-session.c, streaming_thread). On Windows that sleep takes up to 180 ms. This long after a stop, the events from
@@ -45,13 +47,14 @@ public sealed class GcMonitor : IDisposable
     private readonly List<(NettraceEvent Event, long Order)> _pending = [];
     private long _order;
     private int _gen0, _gen1, _gen2, _delayed;
-    private long _restarts, _restartsNow;
+    private long _restarts, _restartsNow, _lost;
     private double _pauseMs, _longestPauseMs;
     private long? _heapBytes;
     private uint? _background;          // the number of the background collection that runs now
     private long _suspendingSince;      // the open suspension's begin, 0 when none is open
     private bool _suspended;            // that suspension has ended: the threads are held and the collection runs
     private string? _ended;
+    private bool _whole;                // the trace was read to the mark that the runtime writes at its end
 
     private GcMonitor(EventPipeSession session)
     {
@@ -65,7 +68,9 @@ public sealed class GcMonitor : IDisposable
 
     /// <summary>Open a session on the process, or say why it could not be. A target whose diagnostics are off
     /// (<c>DOTNET_EnableDiagnostics_IPC=0</c>) refuses at once; one that does not answer is given <paramref name="bound"/>.</summary>
-    public static GcMonitor? TryOpen(int processId, TimeSpan bound, out string? whyNot)
+    public static GcMonitor? TryOpen(int processId, TimeSpan bound, out string? whyNot) => TryOpen(processId, bound, BufferMB, out whyNot);
+
+    internal static GcMonitor? TryOpen(int processId, TimeSpan bound, int bufferMB, out string? whyNot)
     {
         whyNot = null;
         using var limit = new CancellationTokenSource(bound);
@@ -73,7 +78,7 @@ public sealed class GcMonitor : IDisposable
         {
             EventPipeSession session = new DiagnosticsClient(processId).StartEventPipeSessionAsync(
                 [new EventPipeProvider(RuntimeProvider, EventLevel.Informational, GcKeyword)],
-                requestRundown: false, circularBufferMB: BufferMB, limit.Token).GetAwaiter().GetResult();
+                requestRundown: false, circularBufferMB: bufferMB, limit.Token).GetAwaiter().GetResult();
             return new GcMonitor(session);
         }
         catch (OperationCanceledException) { whyNot = $"its runtime did not answer within {bound.TotalSeconds:0.#} s"; }
@@ -100,20 +105,22 @@ public sealed class GcMonitor : IDisposable
         lock (_lock)
         {
             Count(long.MaxValue);
-            var summary = new GcSummary(_gen0, _gen1, _gen2, _pauseMs, _longestPauseMs, _heapBytes, _background is not null, _delayed, _restarts);
+            var summary = new GcSummary(_gen0, _gen1, _gen2, _pauseMs, _longestPauseMs, _heapBytes, _background is not null, _delayed, _restarts, _lost, EndMissing: false);
             _gen0 = _gen1 = _gen2 = _delayed = 0;
-            _restarts = 0;
+            _restarts = _lost = 0;
             _pauseMs = _longestPauseMs = 0;
             return summary;
         }
     }
 
     /// <summary>The last summary, after the target's end: waits, at most <paramref name="bound"/>, until every event the
-    /// runtime sent has been read.</summary>
+    /// runtime sent has been read. <see cref="GcSummary.EndMissing"/> when they did not all come.</summary>
     public GcSummary SummarizeAtTheEnd(TimeSpan bound)
     {
         _reader.Join(bound);
-        return Summarize(null);
+        bool whole;
+        lock (_lock) whole = _whole;
+        return Summarize(null) with { EndMissing = !whole };
     }
 
     /// <summary>How long a collection has been waiting on the debugger, when one is now: its suspension has begun, has not
@@ -134,15 +141,19 @@ public sealed class GcMonitor : IDisposable
     {
         var reader = new NettraceReader(_session.EventStream);
         var block = new List<NettraceEvent>();
+        long lostBefore = 0;
         try
         {
             while (reader.ReadBlock(block))
             {
                 // The events' times are compared with a stop's, so both must come from one clock: Stopwatch's, on every platform.
                 if (reader.Frequency != Stopwatch.Frequency) throw new InvalidDataException($"the trace's clock runs at {reader.Frequency} Hz, and Stopwatch's at {Stopwatch.Frequency}");
-                if (block.Count == 0) continue;
+                long lost = reader.EventsLost - lostBefore;
+                if (block.Count == 0 && lost == 0) continue;
+                lostBefore = reader.EventsLost;
                 lock (_lock)
                 {
+                    _lost += lost;
                     long newest = 0;
                     foreach (NettraceEvent e in block)
                     {
@@ -154,6 +165,7 @@ public sealed class GcMonitor : IDisposable
                 }
                 block.Clear();
             }
+            lock (_lock) _whole = true;
         }
         catch (Exception ex) when (ex is EndOfStreamException or IOException or ObjectDisposedException) { /* the target ended, or Dispose closed the session */ }
         catch (Exception ex) { lock (_lock) _ended = $"{ex.GetType().Name}: {ex.Message}"; }
