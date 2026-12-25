@@ -44,9 +44,10 @@ public sealed class GcMonitorTests
         int before = GC.CollectionCount(0), counted = 0;
         long lost = 0;
         var ran = Stopwatch.StartNew();
-        while (lost == 0 && ran.Elapsed < TimeSpan.FromSeconds(60))
+        for (int burst = 2_000; lost == 0 && ran.Elapsed < TimeSpan.FromSeconds(60); burst *= 2)
         {
-            for (int n = 0; n < 2_000; n++) GC.Collect(0);
+            for (int n = 0; n < burst; n++) GC.Collect(0);
+            Thread.Sleep(GcMonitor.BatchArrival); // the monitor's reader, which the collections stop too, reads what was sent
             GcSummary sofar = monitor.Summarize(null);
             (counted, lost) = (counted + sofar.Gen0, lost + sofar.EventsLost);
         }
