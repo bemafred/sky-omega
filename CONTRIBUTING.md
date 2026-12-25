@@ -28,6 +28,16 @@ Before touching anything, understand what Sky Omega *is*:
 
 ---
 
+## Design Principles
+
+- **Intent before implementation**
+- **Transparency before complexity**
+- **Semantics before scale**
+- **Recursion as structure**
+- **Code as a mirror of cognition**
+
+---
+
 ## Architecture — The Non-Negotiables
 
 Sky Omega is composed of named components with defined responsibilities. These are not arbitrary labels:

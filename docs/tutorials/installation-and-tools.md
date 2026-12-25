@@ -252,19 +252,32 @@ A JSON response with `"boolean": true` (if data exists) or `"boolean": false`
 If `mercury` is not recognized after installation, the .NET tools directory is
 not in your PATH.
 
-**macOS / Linux:**
+**macOS:**
+
+.NET's installer writes the directory as `~/.dotnet/tools` in `/etc/paths.d`, and zsh, the
+shell of macOS, does not read the `~` there. Add the full path, and open a new terminal:
 
 ```bash
-export PATH="$PATH:$HOME/.dotnet/tools"
+echo 'export PATH="$PATH:$HOME/.dotnet/tools"' >> ~/.zprofile
 ```
 
-Add this line to your shell profile (`~/.bashrc`, `~/.zshrc`, or equivalent)
-to make it permanent.
+**Linux:**
+
+With .NET from `dotnet-install.sh`, nothing is added to your PATH. Put both lines in
+`~/.profile`, and log in again:
+
+```bash
+export DOTNET_ROOT="$HOME/.dotnet"
+export PATH="$DOTNET_ROOT:$DOTNET_ROOT/tools:$PATH"
+```
+
+Without `DOTNET_ROOT`, a tool that is found ends with `You must install .NET to run this
+application.` See the [Linux .NET runbook](../operations/runbook-linux-dotnet-runtime.md).
 
 **Windows:**
 
-The .NET SDK installer typically adds `%USERPROFILE%\.dotnet\tools` to PATH.
-If not, add it manually via System Properties > Environment Variables.
+`dotnet` adds `%USERPROFILE%\.dotnet\tools` to your PATH the first time it runs. A terminal
+that was open before does not see it: open a new one.
 
 ### `Internal CLR error. (0x80131506)` on Linux
 
