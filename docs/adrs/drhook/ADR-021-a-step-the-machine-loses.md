@@ -1,7 +1,7 @@
 # ADR-021: A Step the Machine Loses — Catch the Target with Breakpoints Beside the Step, and Say So
 
-**Status:** Proposed — 2026-12-25. Martin approved the design the same day, before probe 155; it changes decisions 3, 4 and 5,
-and that change waits for his word.
+**Status:** Accepted — 2026-12-25. Martin approved the design, and then its change after probe 155 (decisions 3, 4 and 5, the rules
+beside the user's breakpoints, and the reply's wording). Built the same day; not yet run on a machine that loses steps.
 
 ## The question
 
@@ -30,7 +30,7 @@ On some Windows arm64 machines a step now and then never comes, and the target r
 The rest of a step is .NET's own breakpoints, which do not need the flag. So a lost step is lost in the method where the thread
 was at the time, and that is most often the method the step began in.
 
-## Decision (proposed)
+## Decision
 
 1. **Guards.** When DrHook arms a step, it also sets breakpoints of its own, guards, at every statement of the current method
    and at every statement of the nearest caller that is the user's code. It does not need to know which comes next.
@@ -57,7 +57,11 @@ was at the time, and that is most often the method the step began in.
    it is: guards cost calls at every step, and stop other threads that run the same method. The guarded step is a class of its
    own, chosen when the session starts, not a flag inside the ordinary one.
 7. **Tested on every platform**, by losing a step on purpose: arm it, cancel .NET's stepper, and let the target run. The guard
-   must catch it.
+   must catch it (`GuardedStepTest`).
+8. **A step runs on from 1,000 hits that are not its own, and then its guards are taken away** and .NET's step goes on alone. Added while
+   building: a step over a call that comes back to the same method, or a method other threads run, hits a guard at every statement, and
+   each hit stops the whole target. Without a bound a step over a deep recursion would take minutes or hours where a plain one takes
+   milliseconds. A step lost after that is not caught. The number has not been measured on a machine that loses steps.
 
 ## An existing fault of the same kind, on every platform
 
@@ -65,6 +69,13 @@ When a step ends on a line where the user has a breakpoint, DrHook reports the b
 own late stop at the same line: it does not move (probe 153's "Step where it was", 1,900 of 1,900 on omega). The rule that the queued
 stops at one place are one stop mends that too, and is built for every platform. Built first, 2026-12-25: a step's end names its
 stepper, and the end of a step that was given up is run on from (`DebugSession.IsCurrentStep`).
+
+## A second one, found while building, on every platform
+
+When a step ended on a breakpoint whose condition or log calls code in the target, and which then did not stop, the step never ended: the
+evaluation runs the target, the step's own stop came meanwhile and was passed over, and the target ran on. `UnfinishedStepTest` showed it on
+omega, with no guard and no lost step. Now the step's end is the stop when the breakpoint declines (`DebugSession.StepEndedHere`), and the
+same rule serves a guard.
 
 ## What it does not cover
 
@@ -82,7 +93,7 @@ stepper, and the end of a step that was given up is run on from (`DebugSession.I
   have to find a call's target itself, which .NET's stepper does.
 - **Know the machine by name.** The next machine that loses the flag would not be on the list.
 
-## What had to be shown before this is Accepted
+## What was shown before it was built
 
 1. **Does the target run away from a breakpoint that stays set?** Shown 2026-12-25, run 51730009736: no. On one runner at the same
    time, 20 of 404,889 steps were lost, and a breakpoint that stayed set was hit again all 328,513 times. So a continue needs no
