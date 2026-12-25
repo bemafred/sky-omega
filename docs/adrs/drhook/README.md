@@ -24,4 +24,4 @@ Intent and rationale: [ADR-004 — DrHook: Runtime Observation Substrate](../ADR
 | [ADR-018](ADR-018-debugging-a-multi-threaded-target.md)          | Debugging a Multi-Threaded Target — What a Stop Shows of Each Thread, Choosing One, and What a Step Does to the Others | Accepted |
 | [ADR-019](ADR-019-a-monitor-beside-every-debug-session.md)       | A Monitor Beside Every Debug Session — a Standing EventPipe Session of GC Events, Summarized in Every Reply | Accepted |
 | [ADR-020](ADR-020-an-evaluation-the-target-does-not-return-from.md) | An Evaluation the Target Does Not Return From — Report Where It Is Held, Abort What Can Be, End the Session Cleanly | Completed |
-| [ADR-021](ADR-021-a-step-the-machine-loses.md) | A Step the Machine Loses — Catch the Target with Breakpoints Beside the Step, and Say So | Accepted |
+| [ADR-021](ADR-021-a-step-the-machine-loses.md) | A Step the Machine Loses — Catch the Target with Breakpoints Beside the Step, and Say So | Completed |

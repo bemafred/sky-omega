@@ -1,7 +1,8 @@
 # ADR-021: A Step the Machine Loses — Catch the Target with Breakpoints Beside the Step, and Say So
 
-**Status:** Accepted — 2026-12-25. Martin approved the design, and then its change after probe 155 (decisions 3, 4 and 5, the rules
-beside the user's breakpoints, and the reply's wording). Built the same day, and run on a machine that loses steps: none of
+**Status:** Completed — 2026-12-25: at `dfbdf08c` the tests pass on all six platforms in CI (run 51748772609). Accepted the same day:
+Martin approved the design, and then its change after probe 155 (decisions 3, 4 and 5, the rules beside the user's breakpoints, and
+the reply's wording). Built the same day, and run on a machine that loses steps: none of
 79,348 ran away, and a guard ended 24; on omega-windows, which loses none, a guard ended 0 of 54,340 (finding 154).
 
 ## The question
