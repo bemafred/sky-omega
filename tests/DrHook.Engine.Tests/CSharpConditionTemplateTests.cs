@@ -186,6 +186,14 @@ public sealed class CSharpConditionTemplateTests
         IReadOnlyList<ArgumentValue> IEvalContext.Arguments => Arguments ?? new();
     }
 
+    [Theory]
+    [InlineData("{name == \"Ada\"}", "True")]
+    [InlineData("\"{name}\" {name.StartsWith(\"A\")} \"", "\"Ada\" True \"")]
+    [InlineData("{{\"{name.Contains(\"\")}\"}}", "{\"True\"}")]
+    [InlineData("{name.IndexOf('d')}{name.ToUpper()}", "1ADA")]
+    public void ATextInAFragment_IsWrittenAsInCSharp(string template, string expected)
+        => Assert.Equal(expected, CSharpCondition.CompileTemplate(template, new NullMemberResolver())(new FakeEvalContext(new() { new LocalValue("name", 0x0E, null, "Ada") })));
+
     private sealed class NullMemberResolver : IMemberResolver
     {
         public EvalStatus TryEvalMemberCall(string thisLocalName, string memberName, TimeSpan timeout, out ArgumentValue result)

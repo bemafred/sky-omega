@@ -23,7 +23,7 @@ namespace SkyOmega.DrHook.Engine.Expressions;
 ///   <item><see cref="IdentifierNameSyntax"/> — resolves to a local via <see cref="IEvalContext.Locals"/>;
 ///         the local's CLR type is read from <see cref="LocalValue.RawValue"/>'s runtime type at
 ///         the schema-bind point, so the operand becomes a typed Expression node.</item>
-///   <item><see cref="MemberAccessExpressionSyntax"/> — <c>operand.Member</c> where operand is an identifier;
+///   <item><see cref="MemberAccessExpressionSyntax"/> and <c>?.</c> — a variable, or <c>this</c>, and members after it, as many as there are;
 ///         resolves at evaluation time via <see cref="IMemberResolver.TryEvalMemberCall"/>, and an
 ///         operator on it is chosen then, by the types both sides have. <c>DayOfWeek.Friday</c> beside an enum's value is that type's
 ///         member (finding 164); a name that is not its type's, or no member of it, is a fault.</item>
@@ -92,10 +92,26 @@ internal static class CSharpCondition
         ValidateBraceStructure(template);
 
         // Wrap as a verbatim interpolated string so Roslyn parses fragments natively via the C# grammar.
-        // Verbatim form (`$@"..."`) escapes embedded `"` by doubling; brace literals already use {{/}}
-        // in the template, which is Roslyn's own escape convention.
-        string quoted = "$@\"" + template.Replace("\"", "\"\"") + "\"";
-        ExpressionSyntax tree = SyntaxFactory.ParseExpression(quoted);
+        // Verbatim form (`$@"..."`) escapes a `"` of the literal text by doubling; brace literals already use {{/}}
+        // in the template, which is Roslyn's own escape convention. A fragment's quotes are C#'s own and stay as they are:
+        // until 2026-12-26 they were doubled too, and `{name == "x"}` was refused.
+        var quoted = new StringBuilder("$@\"");
+        bool inFragment = false, inText = false;
+        for (int i = 0; i < template.Length; i++)
+        {
+            char c = template[i];
+            quoted.Append(c);
+            if (!inFragment)
+            {
+                if (c == '"') quoted.Append('"');
+                else if (c == '{' && template[i + 1] == '{') quoted.Append(template[++i]);
+                else inFragment = c == '{';
+            }
+            else if (c == '"') inText = !inText;
+            else if (c == '}' && !inText) inFragment = false;
+        }
+        quoted.Append('"');
+        ExpressionSyntax tree = SyntaxFactory.ParseExpression(quoted.ToString());
         ThrowOnDiagnostics(tree, $"template: \"{template}\"");
         if (tree is not InterpolatedStringExpressionSyntax interp)
             throw new FormatException($"template did not parse as an interpolated string: \"{template}\"");
@@ -176,8 +192,7 @@ internal static class CSharpCondition
     {
         ParameterExpression ctxParam = Expression.Parameter(typeof(IEvalContext), "ctx");
         TranslationContext tc = new(ctxParam, schema, resolver);
-        Expression body = Build(tree, tc);
-        body = Coerce(body, typeof(T));
+        Expression body = typeof(T) == typeof(bool) ? AsBool(tree, tc) : Coerce(Build(tree, tc), typeof(T));
         return Expression.Lambda<Func<IEvalContext, T>>(body, ctxParam).Compile();
     }
 
@@ -225,17 +240,20 @@ internal static class CSharpCondition
 
     // ─── Translator (Roslyn ExpressionSyntax → System.Linq.Expressions.Expression) ────────────
 
-    private sealed record TranslationContext(ParameterExpression CtxParam, Schema Schema, IMemberResolver Resolver);
+    // Bound: what stands before the `?.` whose right side is being built, as `order.Customer?`.
+    private sealed record TranslationContext(ParameterExpression CtxParam, Schema Schema, IMemberResolver Resolver, string? Bound = null);
 
     private static Expression Build(ExpressionSyntax node, TranslationContext tc) => node switch
     {
         LiteralExpressionSyntax lit => BuildLiteral(lit),
-        IdentifierNameSyntax id     => BuildIdentifier(id, tc),
-        MemberAccessExpressionSyntax ma when ma.Kind() == SyntaxKind.SimpleMemberAccessExpression
-            => BuildMemberAccess(ma, tc),
+        IdentifierNameSyntax or ThisExpressionSyntax or MemberAccessExpressionSyntax { RawKind: (int)SyntaxKind.SimpleMemberAccessExpression } or MemberBindingExpressionSyntax
+            => BuildChain(node, tc),
+        ConditionalAccessExpressionSyntax conditional => ChainOf(conditional, tc.Bound) is not null ? BuildChain(conditional, tc)
+            : Build(conditional.WhenNotNull, tc with { Bound = (ChainOf(conditional.Expression, tc.Bound) ?? throw NotAChain(conditional.Expression)) + "?" }),
+        InvocationExpressionSyntax call => BuildTextMethod(call, tc),
         ParenthesizedExpressionSyntax p => Build(p.Expression, tc),
         PrefixUnaryExpressionSyntax u when u.Kind() == SyntaxKind.LogicalNotExpression
-            => Expression.Not(Coerce(Build(u.Operand, tc), typeof(bool))),
+            => Expression.Not(AsBool(u.Operand, tc)),
         PrefixUnaryExpressionSyntax u when u.Kind() == SyntaxKind.UnaryMinusExpression
             => Expression.Negate(Build(u.Operand, tc)),
         BinaryExpressionSyntax bin => BuildBinary(bin, tc),
@@ -251,9 +269,8 @@ internal static class CSharpCondition
         return Expression.Constant(value, type);
     }
 
-    private static Expression BuildIdentifier(IdentifierNameSyntax id, TranslationContext tc)
+    private static Expression BuildIdentifier(string name, TranslationContext tc)
     {
-        string name = id.Identifier.Text;
         // If the identifier is a known local OR argument, emit a typed unbox so binary ops see the
         // real CLR type. Otherwise emit an untyped call: ReadIdentifierRaw throws at runtime, but only
         // if reached (short-circuit logical operators may guard the call). The translator must not
@@ -265,19 +282,112 @@ internal static class CSharpCondition
         return rawCall;
     }
 
-    private static Expression BuildMemberAccess(MemberAccessExpressionSyntax ma, TranslationContext tc)
+    /// <summary><c>order.Customer?.Name</c> as it is written, when it is a variable and members after it, or null. <paramref name="bound"/> is
+    /// what stands before the <c>?.</c> that <paramref name="node"/> is on the right of.</summary>
+    private static string? ChainOf(ExpressionSyntax node, string? bound) => node switch
     {
-        if (ma.Expression is not IdentifierNameSyntax target)
-            throw new NotSupportedException($"member-access operand must be an identifier, got {ma.Expression.Kind()}");
-        // The return type is only knowable after the func-eval succeeds at hit time; emit as object
-        // and let the binary-coercion path narrow to the partner operand's type. For standalone use
-        // (e.g. as a bool predicate body), the outer Coerce-to-T at lambda compile widens via
-        // Expression.Convert(object→bool), which unboxes correctly when the resolver returns a bool.
-        return Expression.Call(
-            ResolveMemberMethod,
-            Expression.Constant(tc.Resolver),
-            Expression.Constant(target.Identifier.Text),
-            Expression.Constant(ma.Name.Identifier.Text));
+        IdentifierNameSyntax id => id.Identifier.Text,
+        ThisExpressionSyntax => "this",
+        MemberBindingExpressionSyntax b => bound is null ? null : $"{bound}.{b.Name.Identifier.Text}",
+        MemberAccessExpressionSyntax { RawKind: (int)SyntaxKind.SimpleMemberAccessExpression } a => ChainOf(a.Expression, bound) is { } of ? $"{of}.{a.Name.Identifier.Text}" : null,
+        ConditionalAccessExpressionSyntax c => ChainOf(c.Expression, bound) is { } before ? ChainOf(c.WhenNotNull, before + "?") : null,
+        _ => null,
+    };
+
+    private static NotSupportedException NotAChain(ExpressionSyntax node) =>
+        new($"'{node}' is not a variable with members after it, and of anything else no member is read but the Length of a text");
+
+    private static Expression BuildChain(ExpressionSyntax node, TranslationContext tc)
+    {
+        if (ChainOf(node, tc.Bound) is not { } chain)
+            return node is MemberAccessExpressionSyntax { Name.Identifier.Text: "Length", Expression: InvocationExpressionSyntax text }
+                ? Expression.Call(TextMethodMethod, Coerce(Build(text, tc), typeof(object)), Expression.Constant(text.ToString()), Expression.Constant("Length"), Expression.Constant(Array.Empty<object>()), Expression.Constant(false))
+                : throw NotAChain(node is MemberAccessExpressionSyntax of ? of.Expression : node);
+        int end = chain.AsSpan().IndexOfAny('?', '.');
+        if (end < 0) return BuildIdentifier(chain, tc);
+        // The type is only knowable once the member is read at the hit; emit as object, and an operator on it is chosen then.
+        return Expression.Call(ResolveMemberMethod, Expression.Constant(tc.Resolver), Expression.Constant(chain[..end]), Expression.Constant(chain[end] == '.' ? chain[(end + 1)..] : chain[end..]));
+    }
+
+    private static Expression AsBool(ExpressionSyntax node, TranslationContext tc)
+    {
+        Expression built = Build(node, tc);
+        return built.Type == typeof(bool) ? built : Expression.Call(TrueOrFalseMethod, Coerce(built, typeof(object)), Expression.Constant(node.ToString()));
+    }
+
+    private static readonly MethodInfo TrueOrFalseMethod =
+        typeof(CSharpCondition).GetMethod(nameof(TrueOrFalse), BindingFlags.Static | BindingFlags.NonPublic)!;
+
+    private static bool TrueOrFalse(object? value, string written) => value switch
+    {
+        bool answer => answer,
+        null or NoValue => throw new InvalidOperationException($"'{written}' is null, neither true nor false. Say which it counts as: {written} == true"),
+        _ => throw new InvalidOperationException($"'{written}' is {Described(value)}, neither true nor false"),
+    };
+
+    // ─── A text's methods ─────────────────────────────────────────────────────────────────────
+
+    // DrHook has the whole text, and answers for it: no code runs in the target (finding 166).
+    private static Expression BuildTextMethod(InvocationExpressionSyntax call, TranslationContext tc)
+    {
+        Expression arguments = Expression.NewArrayInit(typeof(object), call.ArgumentList.Arguments.Select(a =>
+            a.Expression is MemberAccessExpressionSyntax { Expression: var of } named && of.ToString() is "StringComparison" or "System.StringComparison"
+                ? Expression.Constant(Enum.TryParse(((MemberAccessExpressionSyntax)a.Expression).Name.Identifier.Text, out StringComparison how) ? how
+                    : throw new NotSupportedException($"StringComparison has no member '{((MemberAccessExpressionSyntax)a.Expression).Name}'. It has: {string.Join(", ", Enum.GetNames<StringComparison>())}"), typeof(object))
+                : Coerce(Build(a.Expression, tc with { Bound = null }), typeof(object))));
+        (Expression receiver, string written, string method, bool afterQuestion) = call.Expression switch
+        {
+            MemberAccessExpressionSyntax { Expression: var type } known when type.ToString() is "string" or "String" or "System.String"
+                => (Expression.Constant(null), "string", "string." + known.Name.Identifier.Text, false),
+            MemberAccessExpressionSyntax of => (Coerce(Build(of.Expression, tc), typeof(object)), ChainOf(of.Expression, tc.Bound) ?? of.Expression.ToString(), of.Name.Identifier.Text, false),
+            MemberBindingExpressionSyntax bound when tc.Bound is { } before
+                => (Coerce(BuildChain(SyntaxFactory.ParseExpression(before[..^1]), tc with { Bound = null }), typeof(object)), before[..^1], bound.Name.Identifier.Text, true),
+            _ => throw new NotSupportedException($"'{call}' calls a method of the program's, which a condition does not"),
+        };
+        return Expression.Call(TextMethodMethod, receiver, Expression.Constant(written), Expression.Constant(method), arguments, Expression.Constant(afterQuestion));
+    }
+
+    private static readonly MethodInfo TextMethodMethod =
+        typeof(CSharpCondition).GetMethod(nameof(TextMethod), BindingFlags.Static | BindingFlags.NonPublic)!;
+
+    private const string TextMethods = "StartsWith, EndsWith, Contains, Equals, IndexOf, Trim, ToUpper, ToLower, ToUpperInvariant, ToLowerInvariant, string.IsNullOrEmpty and string.IsNullOrWhiteSpace";
+
+    private static object? TextMethod(object? of, string written, string method, object?[] arguments, bool afterQuestion)
+    {
+        arguments = Array.ConvertAll(arguments, a => a is NoValue ? null : a);
+        switch (method, arguments)
+        {
+            case ("string.IsNullOrEmpty", [null or string]): return string.IsNullOrEmpty((string?)arguments[0]);
+            case ("string.IsNullOrWhiteSpace", [null or string]): return string.IsNullOrWhiteSpace((string?)arguments[0]);
+        }
+        if (of is NoValue { TypeName: null } || of is null && afterQuestion) return new NoValue(null); // a ?. before it met a null
+        if (of is null && written != "string") throw new InvalidOperationException($"'{written}' is null, so it has no {method}. With ?. it is asked only of one that is not: {written}?.{method}(…) == true");
+        if (of is not string text)
+            throw new InvalidOperationException(written == "string" ? $"{method} is not a method DrHook works out here. It works out: {TextMethods}"
+                : $"'{written}' is {Described(of)}, not a text: a condition calls a text's methods and no others");
+        return (method, arguments) switch
+        {
+            ("Length", []) => text.Length,
+            ("StartsWith", [string s]) => text.StartsWith(s, StringComparison.Ordinal),
+            ("StartsWith", [string s, StringComparison how]) => text.StartsWith(s, how),
+            ("StartsWith", [char c]) => text.StartsWith(c),
+            ("EndsWith", [string s]) => text.EndsWith(s, StringComparison.Ordinal),
+            ("EndsWith", [string s, StringComparison how]) => text.EndsWith(s, how),
+            ("EndsWith", [char c]) => text.EndsWith(c),
+            ("Contains", [string s]) => text.Contains(s, StringComparison.Ordinal),
+            ("Contains", [string s, StringComparison how]) => text.Contains(s, how),
+            ("Contains", [char c]) => text.Contains(c),
+            ("Equals", [null] or [null, StringComparison]) => false,
+            ("Equals", [string s]) => text == s,
+            ("Equals", [string s, StringComparison how]) => text.Equals(s, how),
+            ("IndexOf", [string s]) => text.IndexOf(s, StringComparison.Ordinal),
+            ("IndexOf", [string s, StringComparison how]) => text.IndexOf(s, how),
+            ("IndexOf", [char c]) => text.IndexOf(c),
+            ("Trim", []) => text.Trim(),
+            ("ToUpper" or "ToUpperInvariant", []) => text.ToUpperInvariant(),
+            ("ToLower" or "ToLowerInvariant", []) => text.ToLowerInvariant(),
+            _ => throw new InvalidOperationException($"{method}({string.Join(", ", arguments.Select(a => a is null ? "null" : a.GetType().Name))}) is not a method DrHook works out for a text. It works out: {TextMethods}"),
+        };
     }
 
     private static Expression BuildBinary(BinaryExpressionSyntax bin, TranslationContext tc)
@@ -286,8 +396,8 @@ internal static class CSharpCondition
         // Short-circuit logical operators stay bool-typed end-to-end.
         if (kind == SyntaxKind.LogicalAndExpression || kind == SyntaxKind.LogicalOrExpression)
         {
-            Expression bl = Coerce(Build(bin.Left, tc), typeof(bool));
-            Expression br = Coerce(Build(bin.Right, tc), typeof(bool));
+            Expression bl = AsBool(bin.Left, tc);
+            Expression br = AsBool(bin.Right, tc);
             return kind == SyntaxKind.LogicalAndExpression
                 ? Expression.AndAlso(bl, br)
                 : Expression.OrElse(bl, br);
@@ -479,9 +589,9 @@ internal static class CSharpCondition
                 if (name == member) return new EnumAtTheStop(number, type, name, members);
             throw new InvalidOperationException($"{type} has no member '{member}'. It has: {string.Join(", ", members.Take(20).Select(m => m.Name))}{(members.Count > 20 ? ", …" : "")}");
         }
-        if (!of.Contains('.') && resolver.TryEvalMemberCall(of, member, TimeSpan.FromSeconds(10), out ArgumentValue v) is var status and not EvalStatus.SetupFailed)
-            return status == EvalStatus.Completed ? ValueOf($"member '{of}.{member}'", v.ElementType, v.RawValue, v.StringValue, v.HasChildren, v.TypeName, v.EnumMember, v.EnumMembers)
-                : throw new InvalidOperationException($"member eval '{of}.{member}' did not complete: {status}");
+        string variable = of.Split('.')[0], chain = $"{of}.{member}"[(variable.Length + 1)..];
+        EvalStatus status = resolver.TryEvalMemberCall(variable, chain, TimeSpan.FromSeconds(10), out ArgumentValue v);
+        if (status != EvalStatus.SetupFailed || v.Name is { Length: > 0 }) return MemberAt(status, v, variable, chain);
         throw new InvalidOperationException($"'{of}' is no variable at this stop{(type is null ? $", and '{otherWritten}' is no enum's value, of whose type it could be the name" : $", and '{otherWritten}' is a {type}, not a {of}")}");
     }
 
@@ -498,10 +608,22 @@ internal static class CSharpCondition
 
     private static object? ResolveMember(IMemberResolver resolver, string thisLocalName, string memberName)
     {
-        EvalStatus st = resolver.TryEvalMemberCall(thisLocalName, memberName, TimeSpan.FromSeconds(10), out ArgumentValue v);
-        if (st != EvalStatus.Completed)
-            throw new InvalidOperationException($"member eval '{thisLocalName}.{memberName}' did not complete: {st}");
-        return ValueOf($"member '{thisLocalName}.{memberName}'", v.ElementType, v.RawValue, v.StringValue, v.HasChildren, v.TypeName, v.EnumMember, v.EnumMembers);
+        EvalStatus status = resolver.TryEvalMemberCall(thisLocalName, memberName, TimeSpan.FromSeconds(10), out ArgumentValue v);
+        return MemberAt(status, v, thisLocalName, memberName);
+    }
+
+    private static object? MemberAt(EvalStatus status, ArgumentValue v, string of, string members)
+    {
+        string written = members.StartsWith('?') ? of + members : $"{of}.{members}";
+        if (status == EvalStatus.Completed) return ValueOf($"member '{written}'", v.ElementType, v.RawValue, v.StringValue, v.HasChildren, v.TypeName, v.EnumMember, v.EnumMembers);
+        if (v.Name is not { Length: > 0 } reached) throw new InvalidOperationException($"member eval '{written}' did not complete: {status}");
+        string next = written.Length > reached.Length ? written[reached.Length..].TrimStart('?', '.').Split('.', '?')[0] : "";
+        throw new InvalidOperationException(status switch
+        {
+            EvalStatus.NullOnTheWay => $"'{reached}' is null, so it has no '{next}'. With ?. it is asked only of one that is not: {reached}?.{next}",
+            EvalStatus.ThrewException => $"'{reached}' threw {v.TypeName ?? "an exception"}",
+            _ => $"'{reached}' has no '{next}' that can be read",
+        });
     }
 
     // ─── Diagnostics passthrough + template brace pre-validation ──────────────────────────────

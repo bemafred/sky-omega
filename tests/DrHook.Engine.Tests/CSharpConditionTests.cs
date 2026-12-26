@@ -252,14 +252,77 @@ public sealed class CSharpConditionTests
     }
 
     [Fact]
-    public void MemberAccess_OperandNotIdentifier_ThrowsNotSupported()
+    public void AMemberOfWhatIsNoVariable_ThrowsNotSupported()
     {
-        // Roslyn parses "1.ToString()" as a member access whose operand is a numeric literal.
-        // The walker rejects non-identifier operands.
+        // Roslyn parses "(1).ToString" as a member access whose operand is a numeric literal.
         var predicate = CSharpCondition.Compile("(1).ToString == 1", new NullMemberResolver());
         var ex = Assert.Throws<NotSupportedException>(()
             => predicate(new FakeEvalContext(Locals: new())));
-        Assert.Contains("identifier", ex.Message);
+        Assert.Contains("'(1)' is not a variable with members after it", ex.Message);
+    }
+
+    // ─── Members of members, and a text's methods (finding 166) ───────────────
+
+    static ArgumentValue Text(string? text) => new(0x0E, null, text);
+    static LocalValue TextLocal(string name, string? text) => new(name, 0x0E, null, text);
+
+    [Theory]
+    [InlineData("order.Customer.Name == \"Ada\"", "Customer.Name")]
+    [InlineData("order.Customer?.Name == \"Ada\"", "Customer?.Name")]
+    [InlineData("order?.Customer?.Name == \"Ada\"", "?.Customer?.Name")]
+    [InlineData("order?.Customer.Name == \"Ada\"", "?.Customer.Name")]
+    [InlineData("order.Customer.Name.StartsWith(\"A\")", "Customer.Name")]
+    [InlineData("order.Customer?.Name.StartsWith(\"A\") == true", "Customer?.Name")]
+    [InlineData("order?.Name?.StartsWith(\"A\") == true", "?.Name")]
+    [InlineData("order.Customer.Name.Trim().Length == 3", "Customer.Name")]
+    public void AChain_IsAskedForAsItIsWritten(string expression, string asked)
+    {
+        var resolver = new FakeMemberResolver();
+        resolver.Provide("order", asked, Text("Ada"));
+        Assert.True(CSharpCondition.Compile(expression, resolver)(new FakeEvalContext(new() { new LocalValue("order", 0x12, null, HasChildren: true, TypeName: "Order") })));
+        Assert.Equal(("order", asked), resolver.LastResolved);
+    }
+
+    [Theory]
+    [InlineData("name.StartsWith(\"Ada\")", true)]
+    [InlineData("name.StartsWith(\"ada\")", false)]
+    [InlineData("name.StartsWith('A')", true)]
+    [InlineData("name.StartsWith(first)", true)]
+    [InlineData("name.StartsWith(\"ada\", StringComparison.OrdinalIgnoreCase)", true)]
+    [InlineData("name.EndsWith(\"lace\") && name.EndsWith('e') && !name.EndsWith(\"LACE\") && name.EndsWith(\"LACE\", System.StringComparison.OrdinalIgnoreCase)", true)]
+    [InlineData("name.Contains(\"Love\") && name.Contains(' ') && !name.Contains(\"love\") && name.Contains(\"love\", StringComparison.OrdinalIgnoreCase)", true)]
+    [InlineData("name.Equals(\"Ada Lovelace\") && !name.Equals(null) && name.Equals(\"ada lovelace\", StringComparison.OrdinalIgnoreCase)", true)]
+    [InlineData("name.IndexOf(\"Love\") == 4 && name.IndexOf('x') < 0 && name.IndexOf(\"LOVE\", StringComparison.OrdinalIgnoreCase) == 4", true)]
+    [InlineData("name.ToLower().Contains(\"love\") && name.ToUpperInvariant() == \"ADA LOVELACE\" && padded.Trim() == first", true)]
+    [InlineData("string.IsNullOrEmpty(nothing) && string.IsNullOrEmpty(\"\") && !string.IsNullOrEmpty(name) && String.IsNullOrWhiteSpace(\" \")", true)]
+    [InlineData("nothing?.StartsWith(\"A\") == true", false)]
+    [InlineData("nothing?.StartsWith(\"A\") == null", true)]
+    [InlineData("nothing?.Trim().StartsWith(\"A\") == null", true)]
+    [InlineData("name?.Trim().StartsWith(\"A\") == true", true)]
+    [InlineData("nothing != null && nothing.StartsWith(\"A\")", false)]
+    public void ATextsMethods_AreWorkedOutHere(string expression, bool expected)
+        => Assert.Equal(expected, CSharpCondition.Compile(expression, new NullMemberResolver())(
+            new FakeEvalContext(new() { TextLocal("name", "Ada Lovelace"), TextLocal("first", "Ada"), TextLocal("padded", " Ada "), TextLocal("nothing", null) })));
+
+    [Theory]
+    [InlineData("nothing.StartsWith(\"A\")", "'nothing' is null, so it has no StartsWith")]
+    [InlineData("nothing?.StartsWith(\"A\")", "neither true nor false")]
+    [InlineData("name", "'name' is a String, neither true nor false")]
+    [InlineData("name.Substring(1) == \"da\"", "Substring(Int32) is not a method DrHook works out")]
+    [InlineData("name.StartsWith(nothing)", "StartsWith(null)")]
+    [InlineData("number.Equals(1)", "'number' is a Int64, not a text")]
+    [InlineData("string.Concat(name, name) == name", "string.Concat is not a method DrHook works out")]
+    public void WhatHasNoAnswer_IsAFault_NeverFalse(string expression, string told)
+        => Assert.Contains(told, Assert.Throws<InvalidOperationException>(() => CSharpCondition.Compile(expression, new NullMemberResolver())(
+            new FakeEvalContext(new() { TextLocal("name", "Ada"), TextLocal("nothing", null), L("number", 1) }))).Message);
+
+    // At an exception's stop `ex` is no variable, and its chain is asked for too.
+    [Fact]
+    public void AChainOfNoVariable_IsAskedFor()
+    {
+        var resolver = new FakeMemberResolver();
+        resolver.Provide("ex", "InnerException.Message", Text("cause"));
+        Assert.True(CSharpCondition.Compile("ex.InnerException.Message == \"cause\" && ex.InnerException.Message.EndsWith(\"se\")", resolver)(new FakeEvalContext(new())));
     }
 
     // ─── An enum's member by its name (finding 164) ───────────────────────────

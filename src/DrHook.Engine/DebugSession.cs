@@ -888,6 +888,9 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     // step's own stop is queued behind the breakpoint's when both are at one place.
     private (StopInfo Stop, nint Thread, string What)? _stepEndPassedOver;
 
+    // The breakpoints hit at the place under judgment, while they are judged.
+    private List<BreakpointEntry>? _alsoHere;
+
     /// <summary>A breakpoint or exception filter has declined its stop. The step that ended meanwhile, or at the same place, is then the
     /// stop; null when none did, and the target runs on. Until 2026-12-25 a step that ended at a breakpoint whose condition called code
     /// and was false never ended: the evaluation took the step's stop, and the target ran on.</summary>
@@ -956,13 +959,31 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                 entry.HitCount++;
                 if (entry.Policy is null) return stop;
 
-                PolicyVerdict verdict = EvaluatePolicy(entry.Policy, () => ++entry.Matches);
-                switch (verdict.Outcome)
+                // Each of several breakpoints at one place has a hit of its own, queued behind this one, and an evaluation lets those come: they
+                // are judged here, at the same stop. From 2026-12-22 to 2026-12-26 they were passed over, and a logpoint beside a condition that called
+                // code logged nothing (finding 167).
+                _alsoHere = new() { entry };
+                StopInfo? surfaced = null;
+                try
                 {
-                    case PolicyOutcome.Resume: if (StepEndedHere() is { } ended) return ended; _pump.RunOn(); continue;
-                    case PolicyOutcome.ConditionFault: return End is { } end ? end with { Detail = verdict.Fault } : new StopInfo(StopReason.ConditionError, Detail: verdict.Fault);
-                    default: return stop;
+                    for (int i = 0; i < _alsoHere.Count && End is null; i++)
+                    {
+                        BreakpointEntry at = _alsoHere[i];
+                        if (i > 0) at.HitCount++;
+                        PolicyVerdict verdict = at.Policy is null ? new PolicyVerdict(PolicyOutcome.Surface) : EvaluatePolicy(at.Policy, () => ++at.Matches);
+                        if (verdict.Outcome == PolicyOutcome.ConditionFault)
+                            surfaced = surfaced is { Reason: StopReason.ConditionError } before ? before with { Detail = $"{before.Detail}; {verdict.Fault}" }
+                                : new StopInfo(StopReason.ConditionError, Detail: verdict.Fault);
+                        else if (verdict.Outcome != PolicyOutcome.Resume) surfaced ??= stop;
+                        if (_held is not null) break; // the target is halted in the evaluated code, and nothing more can be asked of it
+                    }
                 }
+                finally { _alsoHere = null; }
+                if (End is { } end) return end with { Detail = surfaced?.Detail };
+                if (surfaced is not null) return surfaced;
+                if (StepEndedHere() is { } ended) return ended;
+                _pump.RunOn();
+                continue;
             }
 
             // Exception stops: type filter + per-filter policy. Same structure as the breakpoint path
@@ -2376,37 +2397,64 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     public EvalStatus TryEvalMemberCall(string thisLocalName, string memberName, TimeSpan timeout, out ArgumentValue result)
     {
         RefuseUnlessStopped(nameof(TryEvalMemberCall));
-        result = default;
-        nint thisValue = Variables.Unwrapped(ResolveReceiverValue(thisLocalName), ofNullable: false);
-        if (thisValue == 0) return EvalStatus.SetupFailed;
-        try
-        {
-            // D3 (ADR-013): a span (ReadOnlySpan<T>/Span<T>) receiver cannot be func-eval'd — a ref
-            // struct cannot be boxed as the getter's `this` argument — so read its field-backed members
-            // (`.Length`) directly off the frame value. Falls through to func-eval for every other
-            // receiver / member, so reference receivers and ordinary getters are unaffected.
-            if (Variables.TryReadLength(thisValue, memberName, out result))
-                return EvalStatus.Completed;
-
-            // A field, or a getter that only returns one, is read: nothing of the program's runs (finding 163).
-            nint read = DisplayInspector.ReadMember(thisValue, memberName, 0);
-            if (read != 0)
-                try { result = Variables.ReadValue(read); return EvalStatus.Completed; }
-                finally { RuntimeNavigation.Release(read); }
-            return GetterResult(thisValue, thisLocalName, memberName, timeout, out result);
-        }
-        finally { RuntimeNavigation.Release(thisValue); }
+        return FollowMembers(ResolveReceiverValue(thisLocalName), thisLocalName, memberName, timeout, out result);
     }
 
-    private EvalStatus GetterResult(nint thisValue, string thisName, string memberName, TimeSpan timeout, out ArgumentValue result)
+    // The chain `members` (IMemberResolver.TryEvalMemberCall says how it is written) from the value `at`, OWNED and released here. Each value
+    // is used before the next call and never after it: a call lets the target run, and the runtime then gives up the pointers to its values.
+    private EvalStatus FollowMembers(nint at, string name, string members, TimeSpan timeout, out ArgumentValue result)
     {
         result = default;
-        if (MemberResolver.Find(thisValue, "get_" + memberName) is not { } getter) return EvalStatus.SetupFailed;
-        EvalStatus status = CallMethod(getter, thisValue, $"{thisName}.{memberName}", timeout, out nint returned);
-        if (returned == 0) return status;
-        if (status == EvalStatus.Completed) result = Variables.ReadValue(returned);
-        RuntimeNavigation.Release(returned);
-        return status;
+        string reached = name;
+        bool mayBeNull = members.StartsWith("?.", StringComparison.Ordinal);
+        string[] chain = (mayBeNull ? members[2..] : members).Split('.');
+        try
+        {
+            for (int m = 0; m < chain.Length; m++)
+            {
+                at = Variables.Unwrapped(at, ofNullable: mayBeNull);
+                if (at == 0) return EvalStatus.SetupFailed;
+                if (mayBeNull && Variables.ReadValue(at).IsNull)
+                {
+                    result = new ArgumentValue(0x11 /* VALUETYPE: a T? without a value */, null);
+                    return EvalStatus.Completed;
+                }
+                mayBeNull = chain[m].EndsWith('?');
+                string member = mayBeNull ? chain[m][..^1] : chain[m];
+
+                // D3 (ADR-013): a span (ReadOnlySpan<T>/Span<T>) receiver cannot be func-eval'd — a ref
+                // struct cannot be boxed as the getter's `this` argument — so its field-backed members
+                // (`.Length`) are read directly off the value, and so is the length of a text, an array and a collection.
+                if (m == chain.Length - 1 && Variables.TryReadLength(at, member, out result)) return EvalStatus.Completed;
+
+                // A field, or a getter that only returns one, is read: nothing of the program's runs (finding 163).
+                nint next = DisplayInspector.ReadMember(at, member, 0);
+                if (next == 0)
+                {
+                    // Asked before the call: a null too has a type, the declared one, whose getter would be called on it.
+                    bool isNull = Variables.ReadValue(at).IsNull;
+                    if (isNull || MemberResolver.Find(at, "get_" + member) is not { } getter)
+                    {
+                        result = new ArgumentValue(0, null) { Name = reached };
+                        return isNull ? EvalStatus.NullOnTheWay : EvalStatus.SetupFailed;
+                    }
+                    EvalStatus status = CallMethod(getter, at, $"{reached}.{member}", timeout, out next);
+                    if (status != EvalStatus.Completed || next == 0)
+                    {
+                        if (next == 0) return status;
+                        result = Variables.ReadValue(next) with { Name = $"{reached}.{member}" }; // the exception it threw
+                        RuntimeNavigation.Release(next);
+                        return status;
+                    }
+                }
+                RuntimeNavigation.Release(at);
+                at = next;
+                reached += (reached.Length == name.Length && members.StartsWith('?') ? "?." : ".") + chain[m];
+            }
+            result = Variables.ReadValue(at);
+            return EvalStatus.Completed;
+        }
+        finally { if (at != 0) RuntimeNavigation.Release(at); }
     }
 
     /// <summary>Call <paramref name="method"/>, released here, on <paramref name="thisValue"/>. <paramref name="returned"/> is what it returned
@@ -2442,14 +2490,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     public EvalStatus TryEvalCurrentExceptionMember(string memberName, TimeSpan timeout, out ArgumentValue result)
     {
         RefuseUnlessStopped(nameof(TryEvalCurrentExceptionMember));
-        result = default;
-        nint thisValue = Interop.ExceptionInspector.CurrentExceptionValue(_pump.StopThread);
-        if (thisValue == 0) return EvalStatus.SetupFailed;
-        try
-        {
-            return GetterResult(thisValue, "ex", memberName, timeout, out result);
-        }
-        finally { RuntimeNavigation.Release(thisValue); }
+        return FollowMembers(Interop.ExceptionInspector.CurrentExceptionValue(_pump.StopThread), "ex", memberName, timeout, out result);
     }
 
     /// <summary>PDB slot of the named local in the active (top) frame, or -1 if not found.</summary>
@@ -3700,6 +3741,8 @@ public enum EvalStatus
     Refused,
     /// <summary>The target ended while the eval ran.</summary>
     TargetEnded,
+    /// <summary>A chain of members, <c>order.Customer.Name</c>, met a null before its end, and no <c>?.</c> there.</summary>
+    NullOnTheWay,
     /// <summary>The eval could not be set up: the method or member did not resolve, or the stop names no thread (a Pause
     /// stop, the entry-module hold), or an eval is held on the stop's thread.</summary>
     SetupFailed,

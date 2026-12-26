@@ -203,6 +203,11 @@ public sealed partial class DebugSession
             string heldEnd = EndHeld(stop);
             lock (_passedOver) _heldEnd = heldEnd;
         }
+        else if (_alsoHere is { } alsoHere && stop.Reason == StopReason.Breakpoint && threadId == evalThreadId && FindBreakpointEntry(_pump.LastBreakpointPointer) is { } here
+                 && Frames.WalkManagedFrames(thread).All(f => f.Method != Frames.EvaluationFrame))
+        {
+            alsoHere.Add(here); // queued behind the hit under judgment, and the evaluated code has not begun: the same stop (NextSurfacedStop)
+        }
         else
         {
             string kind = stop.Reason switch

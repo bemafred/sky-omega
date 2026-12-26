@@ -195,6 +195,22 @@ if (args is ["displays"])
     return;
 }
 
+// Members of members, and a text's methods, in conditions (ChainsTest).
+if (args is ["chains"])
+{
+    var ada = new Chains.Customer("Ada Lovelace", new("Sankt Eriksgatan 1", "Stockholm"), new DateTime(2026, 12, 24));
+    Chains.Order[] orders = [new(1, ada), new(2, null), new(3, ada with { Address = null, Since = null }), new(4, ada)];
+    foreach (Chains.Order order in orders)
+    {
+        order.Look();
+        GC.KeepAlive(order);   // CHAINS_EACH
+    }
+    int runs = Chains.Order.Runs;
+    try { throw new InvalidOperationException("outer", new ArgumentException("inner cause")); }
+    catch (InvalidOperationException) { Console.WriteLine(runs); }
+    return;
+}
+
 // `names-and-text`: the NamesAndTextTest mode. Methods to find by name: two overloads, one of that name on another type, and a
 // local function; with texts, a null and an object among their arguments. Then an exception that is caught.
 if (args is ["names-and-text"])
@@ -444,5 +460,26 @@ namespace Displays
         public int Shown { get; } = 8;
         public event Action? Changed;
         public override string ToString() => $"{_cache}{Changed}";
+    }
+}
+
+static class Chains
+{
+    internal sealed record Address(string Street, string City);
+
+    internal sealed record Customer(string Name, Address? Address, DateTime? Since);
+
+    internal readonly struct Fresh<T>(T within) { public T Within => Count(within); private static T Count(T it) { Order.Runs++; return it; } }
+
+    internal abstract class Numbered(int id) { public int Id { get; } = id; }
+
+    internal sealed class Order(int id, Customer? customer) : Numbered(id)
+    {
+        public static int Runs;
+        public Customer? Customer { get; } = customer;
+        public Order? Itself { get { Runs++; return new Order(Id, Customer); } }   // a new object each time: a chain through it can only follow the value returned
+        public Fresh<Order> Wrapped { get { Runs++; return new(this); } }
+        public string Broken => throw new FormatException("no");
+        public void Look() => GC.KeepAlive(this);   // CHAINS_THIS
     }
 }
