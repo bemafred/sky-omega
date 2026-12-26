@@ -57,8 +57,8 @@ if (options.ShowHelp)
           mercury --attach --store <name>, or -d <path>
 
         There is no authentication: whoever reaches an address it listens on may query the
-        store and update it. Listen on the tailnet's address. + and * listen on every network
-        the machine has, the local one included.
+        store and update it. Listen only on a network where everybody may, such as
+        a VPN's. + and * listen on every network the machine has, the local one included.
 
         SERVICE: a query's SERVICE makes mercuryd send it to any address this machine can
         reach, services that listen only on localhost included; a failure says at most

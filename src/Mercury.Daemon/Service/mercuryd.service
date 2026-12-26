@@ -1,13 +1,14 @@
 # mercuryd as a systemd system unit (ADR-065 D8): it starts at boot with nobody logged in, as the user named below,
-# and is started again when it fails, as when the tailnet's address is not up yet at boot (D3). This is elite's: the
-# store `shared`, made with the Graph profile at the first start (Q4), on the tailnet's address and name (D4).
-# docs/operations/runbook-mercuryd-linux.md installs it, and says what to change for another machine or store.
+# and is started again when it fails (D3). It serves the store `shared`, made with the Graph profile at the first start,
+# to this machine alone.
+# @USER@ and @HOME@ are filled in when it is installed: docs/operations/runbook-mercuryd-linux.md says how, and how to
+# give it another store or let other machines reach it, in a file beside this one that an upgrade leaves alone.
 
 [Unit]
-Description=mercuryd: the Mercury store shared, over the tailnet
+Description=mercuryd: a Mercury store, served until it is stopped
 Documentation=https://github.com/bemafred/sky-omega/blob/main/docs/operations/runbook-mercuryd-linux.md
 Wants=network-online.target
-After=network-online.target tailscaled.service
+After=network-online.target
 
 [Service]
 # systemd counts it started once the store is open and its endpoints serve, and systemctl status shows its status: its
@@ -15,10 +16,10 @@ After=network-online.target tailscaled.service
 # log, so it has no limit; a start that fails exits 1.
 Type=notify
 TimeoutStartSec=infinity
-User=bemafred
+User=@USER@
 # The tools run on Microsoft's .NET, not the distro's (CLAUDE.md), which the tools' launcher finds by DOTNET_ROOT
-Environment=DOTNET_ROOT=/home/bemafred/.dotnet
-ExecStart=/home/bemafred/.dotnet/tools/mercuryd --store shared --profile Graph --listen 100.67.254.98 --listen elite.tail7f8646.ts.net
+Environment=DOTNET_ROOT=@HOME@/.dotnet
+ExecStart=@HOME@/.dotnet/tools/mercuryd --store shared --profile Graph
 Restart=on-failure
 RestartSec=5
 # A stop lets the queries in progress finish, and a query's SERVICE call is bounded at 5 s to connect and 100 s for

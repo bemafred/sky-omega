@@ -58,7 +58,7 @@ public sealed class SparqlHttpServer : IDisposable, IAsyncDisposable
     /// </summary>
     /// <param name="storeFactory">Factory function that returns the current QuadStore.</param>
     /// <param name="baseUris">Base URIs to listen on, at least one (e.g., "http://localhost:3032/",
-    /// "http://100.67.254.98:3032/"). A URI given twice is listened on once.</param>
+    /// "http://192.0.2.1:3032/"). A URI given twice is listened on once.</param>
     /// <param name="options">Server configuration options.</param>
     public SparqlHttpServer(Func<QuadStore> storeFactory, IEnumerable<string> baseUris, SparqlHttpServerOptions? options = null)
     {

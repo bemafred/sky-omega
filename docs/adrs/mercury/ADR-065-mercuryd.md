@@ -478,7 +478,8 @@ The order follows the dependencies (ADR-064's rule).
 7. **Linux:** the unit file and the runbook; mercuryd on elite with the store of Q4, installed by Martin; queried and
    written from zbook and macbook over the tailnet.
    The unit file and the runbook done on zbook, 2026-11-28: [`src/Mercury.Daemon/Service/mercuryd.service`](../../../src/Mercury.Daemon/Service/mercuryd.service)
-   and [the Linux runbook](../../operations/runbook-mercuryd-linux.md). The unit is elite's: `User=`, `DOTNET_ROOT`
+   and [the Linux runbook](../../operations/runbook-mercuryd-linux.md). The unit is elite's (a general one from
+   2026-12-26, on `localhost`; elite's values are in the runbook): `User=`, `DOTNET_ROOT`
    for Microsoft's .NET, `--store shared --profile Graph` and the tailnet's address and name, `Type=simple` (Q6),
    `Restart=on-failure` with 5 seconds between starts, and `TimeoutStopSec=120`, beyond a SERVICE call's 105
    seconds. Measured with its settings on a transient user unit on zbook: the start, a SIGKILL and the restart with

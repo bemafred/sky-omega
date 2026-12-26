@@ -511,7 +511,7 @@ server of that store, mercury-mcp or mercuryd
 mercury -a sky
 mercury --attach --store sky
 mercury --attach -d /path/to/store
-ssh -t elite mercury --attach --store shared   # from another machine, over the tailnet
+ssh -t <machine> mercury --attach --store shared   # from another machine
 ```
 
 ### What you can do in attach mode
