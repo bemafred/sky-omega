@@ -37,6 +37,8 @@ internal static unsafe class FieldEnumerator
     private const int CloseEnum     = 3;
     private const int EnumFields    = 20;
     private const int GetFieldProps = 57;
+    private const int EnumProperties = 32;
+    private const int GetPropertyProps = 58;
     private const int GetCustomAttributeByName = 60;
     private const uint FdStatic     = 0x0010; // CorFieldAttr; a const is static too
     private const uint FdLiteral    = 0x0040; // a const: an enum's member
@@ -173,12 +175,12 @@ internal static unsafe class FieldEnumerator
 
                     try
                     {
-                        ArgumentValue v = Variables.ReadValue(fieldValue);
+                        ArgumentValue v = Variables.ReadShown(fieldValue);
                         // Lazy: read this field ONE level only — never recurse. HasChildren flags an
                         // object/array field as expandable so a caller navigates deeper on demand
                         // (DebugSession.ExpandLocal), instead of the eager multi-level walk that
                         // faulted in coreclr's unwinder at scale (ADR-007 — inspection at scale).
-                        output.Add(new FieldValue(PropertyOrFieldName(name), v.ElementType, v.RawValue, v.StringValue, null, v.HasChildren, v.TypeName, v.EnumMember, v.Count));
+                        output.Add(v.AsChild(PropertyOrFieldName(name)) with { Hidden = IsHidden(pImport, typeToken, fieldToken, name) });
                     }
                     finally { RuntimeNavigation.Release(fieldValue); }
                 }
@@ -202,6 +204,52 @@ internal static unsafe class FieldEnumerator
         if ((attr & FdStatic) != 0) return "";
         int len = pchName > 0 ? (int)pchName - 1 : 0; // -1 strips the trailing nul written by the API
         return len > 0 ? new string(nameBuf, 0, len) : "";
+    }
+
+    // Whether its author marked it [DebuggerBrowsable(Never)]. The compiler marks fields so too, of its own accord and only in code compiled for
+    // debugging: an auto-property's, for which the property is asked, and an event's, which is shown.
+    private static bool IsHidden(nint pImport, uint typeToken, uint fieldToken, string field)
+    {
+        if (PropertyOrFieldName(field) is var property && property != field)
+        {
+            uint token = PropertyNamed(pImport, typeToken, property);
+            return token != 0 && IsNeverBrowsed(pImport, token);
+        }
+        return IsNeverBrowsed(pImport, fieldToken) && Attribute(pImport, fieldToken, "System.Runtime.CompilerServices.CompilerGeneratedAttribute").Length == 0;
+    }
+
+    private static bool IsNeverBrowsed(nint pImport, uint token)
+        => Attribute(pImport, token, "System.Diagnostics.DebuggerBrowsableAttribute") is { Length: >= 6 } blob && System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(blob[2..]) == 0 /* Never */;
+
+    // The attribute's blob, of at least its two first bytes, or empty when the member does not have it.
+    private static ReadOnlySpan<byte> Attribute(nint pImport, uint token, string attribute)
+    {
+        nint data; uint length;
+        fixed (char* name = attribute)
+            return ((delegate* unmanaged[Cdecl]<nint, uint, char*, nint*, uint*, int>)Slot(pImport, GetCustomAttributeByName))(pImport, token, name, &data, &length) == 0 ? new ReadOnlySpan<byte>((void*)data, (int)length) : default;
+    }
+
+    private static uint PropertyNamed(nint pImport, uint typeToken, string property)
+    {
+        var enumProperties = (delegate* unmanaged[Cdecl]<nint, nint*, uint, uint*, uint, uint*, int>)Slot(pImport, EnumProperties);
+        var getPropertyProps = (delegate* unmanaged[Cdecl]<nint, uint, uint*, char*, uint, uint*, uint*, nint*, uint*, uint*, nint*, uint*, uint*, uint*, uint*, uint, uint*, int>)Slot(pImport, GetPropertyProps);
+        char* name = stackalloc char[256];
+        uint* tokens = stackalloc uint[16];
+        nint hEnum = 0;
+        uint fetched;
+        try
+        {
+            while (enumProperties(pImport, &hEnum, typeToken, tokens, 16, &fetched) >= 0 && fetched > 0)
+                for (int i = 0; i < fetched; i++)
+                {
+                    uint declaring, chars = 0, attributes, signatureLength, constantType, constantChars, setter, getter, others;
+                    nint signature, constant;
+                    if (getPropertyProps(pImport, tokens[i], &declaring, name, 256, &chars, &attributes, &signature, &signatureLength, &constantType, &constant, &constantChars, &setter, &getter, null, 0, &others) >= 0
+                        && chars > 1 && chars <= 256 && new ReadOnlySpan<char>(name, (int)chars - 1).SequenceEqual(property)) return tokens[i];
+                }
+        }
+        finally { ((delegate* unmanaged[Cdecl]<nint, nint, void>)Slot(pImport, CloseEnum))(pImport, hEnum); }
+        return 0;
     }
 
     // An auto-property's field by the property's name: the program has no other for it, and no field of its own can have that name too.
@@ -231,10 +279,7 @@ internal static unsafe class FieldEnumerator
             foreach ((string name, ulong own) in members)
                 if (own == bits) return name;
 
-            const uint sOk = 0; // S_FALSE when the type does not have the attribute
-            nint data; uint length;
-            fixed (char* flags = "System.FlagsAttribute")
-                if (((delegate* unmanaged[Cdecl]<nint, uint, char*, nint*, uint*, int>)Slot(pImport, GetCustomAttributeByName))(pImport, typeToken, flags, &data, &length) != sOk) return null;
+            if (Attribute(pImport, typeToken, "System.FlagsAttribute").Length == 0) return null;
             var parts = new List<string>();
             foreach ((string name, ulong own) in members.OrderByDescending(m => m.Bits))
                 if (own != 0 && (bits & own) == own) { parts.Insert(0, name); bits &= ~own; }
@@ -291,8 +336,9 @@ internal static unsafe class FieldEnumerator
     /// <summary>Navigate to a single instance field by name and return its value as an OWNED pointer
     /// the caller releases — the lazy-expansion primitive (one named field, one level). Walks the
     /// type chain like <see cref="GetFields"/> but stops at the first name match. 0 if the value is
-    /// not an object or the field is absent. PRECONDITION: process synchronized.</summary>
-    public static nint GetFieldValueByName(nint pValue, string name)
+    /// not an object or the field is absent. <paramref name="from"/> is how many of the nearest types to pass by, which may have another field
+    /// of the name. PRECONDITION: process synchronized.</summary>
+    public static nint GetFieldValueByName(nint pValue, string name, int from = 0)
     {
         if (pValue == 0 || string.IsNullOrEmpty(name)) return 0;
 
@@ -321,7 +367,7 @@ internal static unsafe class FieldEnumerator
         {
             while (type != 0 && found == 0)
             {
-                found = FindFieldValueAtLevel(objectValue, type, name);
+                if (from-- <= 0) found = FindFieldValueAtLevel(objectValue, type, name);
                 nint baseType = Out(type, TypeGetBase);
                 RuntimeNavigation.Release(type);
                 type = baseType;

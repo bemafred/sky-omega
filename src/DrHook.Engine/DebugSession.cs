@@ -1615,14 +1615,89 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     public ArgumentValue? ReadAt(string name, IReadOnlyList<string> path, int? thread = null, int frame = 0)
     {
         RefuseUnlessStopped(nameof(ReadAt));
+        nint value = OwnedValueAt(name, path, thread, frame);
+        if (value == 0) return null;
+        try { return Variables.ReadShown(value); }
+        finally { RuntimeNavigation.Release(value); }
+    }
+
+    private nint OwnedValueAt(string name, IReadOnlyList<string> path, int? thread, int frame)
+    {
         using ChosenThread chosen = Choose(thread);
         List<Interop.FrameInfo> frames = Frames.WalkManagedFrames(chosen.Pointer);
-        if (frame < 0 || frame >= frames.Count) return null;
-        ArgumentValue? found = null;
+        if (frame < 0 || frame >= frames.Count) return 0;
+        nint found = 0;
+        bool taken = false;
         foreach ((string own, nint value) in VariablesOf(chosen.Pointer, frames[frame], frame))
-            if (found is null && own == name) found = Variables.ReadFrom(value, path);
+            if (!taken && own == name) { taken = true; found = Variables.Walk(value, path); }
             else RuntimeNavigation.Release(value);
         return found;
+    }
+
+    /// <summary>Fill in the <c>[DebuggerDisplay]</c> of the value that <see cref="ReadAt"/> finds, and run the program's code for it where that
+    /// takes a call (finding 163): on the stop's thread, within <paramref name="limit"/> in all. The members it names are called when they
+    /// are a chain of properties and methods without arguments. Null as text: <paramref name="why"/> says why.</summary>
+    /// <remarks><paramref name="thread"/> and <paramref name="frame"/> choose as in <see cref="GetArguments"/>.</remarks>
+    public EvalStatus TryEvalDisplay(string name, IReadOnlyList<string> path, TimeSpan limit, out string? text, out string? why, int? thread = null, int frame = 0)
+    {
+        RefuseUnlessStopped(nameof(TryEvalDisplay));
+        text = why = null;
+        DateTimeOffset until = DateTimeOffset.UtcNow + limit;
+        List<DisplayInspector.Piece>? pieces = null;
+        int from = 0;
+        var filled = new System.Text.StringBuilder();
+        for (int i = 0; pieces is null || i < pieces.Count; i++)
+        {
+            // Read anew for each: the pointer to a variable does not outlive a call.
+            nint at = Variables.Unwrapped(OwnedValueAt(name, path, thread, frame), ofNullable: true);
+            if (at == 0) { why = "it is not there"; return EvalStatus.SetupFailed; }
+            try
+            {
+                if (pieces is null)
+                {
+                    if (DisplayInspector.TemplateOf(at) is not { } own) { why = "its type has no [DebuggerDisplay]"; return EvalStatus.SetupFailed; }
+                    (pieces, from) = (DisplayInspector.Pieces(own.Template), own.Depth);
+                    if (pieces.Count == 0) break;
+                }
+                if (!pieces[i].IsExpression) { filled.Append(pieces[i].Text); continue; }
+                string[] members = pieces[i].Text.Split('.');
+                for (int m = members[0] == "this" && members.Length > 1 ? 1 : 0; m < members.Length; m++)
+                {
+                    bool call = members[m].EndsWith("()", StringComparison.Ordinal);
+                    string member = call ? members[m][..^2] : members[m];
+                    if (!Microsoft.CodeAnalysis.CSharp.SyntaxFacts.IsValidIdentifier(member))
+                    {
+                        why = $"{{{pieces[i].Text}}} is more than properties and methods without arguments, which is all DrHook evaluates in a display";
+                        return EvalStatus.SetupFailed;
+                    }
+                    nint next = call ? 0 : DisplayInspector.ReadMember(at, member, m == 0 ? from : 0);
+                    if (next == 0)
+                    {
+                        if (MemberResolver.Find(at, call ? member : "get_" + member, m == 0 ? from : 0) is not { } method)
+                        {
+                            why = $"{{{pieces[i].Text}}}: there is no {members[m]} here that takes no arguments";
+                            return EvalStatus.SetupFailed;
+                        }
+                        TimeSpan left = until - DateTimeOffset.UtcNow;
+                        EvalStatus status = left <= TimeSpan.Zero ? EvalStatus.SetupFailed : CallMethod(method, at, $"{name}'s display {{{pieces[i].Text}}}", left, out next);
+                        if (status != EvalStatus.Completed)
+                        {
+                            why = left <= TimeSpan.Zero ? $"its {limit.TotalSeconds:0.#} s were used up before {{{pieces[i].Text}}}"
+                                : status == EvalStatus.ThrewException ? $"{{{pieces[i].Text}}} threw {(next == 0 ? "an exception" : Variables.ReadValue(next).TypeName)}"
+                                : status == EvalStatus.SetupFailed ? "the stop names no thread to run it on" : _evalEnd;
+                            if (next != 0) RuntimeNavigation.Release(next);
+                            return status;
+                        }
+                    }
+                    RuntimeNavigation.Release(at);
+                    at = m == members.Length - 1 ? next : Variables.Unwrapped(next, ofNullable: false);
+                }
+                filled.Append(at == 0 ? "" : DisplayInspector.Write(Variables.ReadValue(at), pieces[i].WithoutQuotes));
+            }
+            finally { if (at != 0) RuntimeNavigation.Release(at); }
+        }
+        text = filled.ToString();
+        return EvalStatus.Completed;
     }
 
     /// <summary>The fully-qualified type name of the exception in flight at the current stop (e.g.
@@ -2295,15 +2370,14 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
 
     /// <summary>Call the property getter <c>thisLocal.member</c> by resolving <c>get_&lt;member&gt;</c>
     /// on the local's RUNTIME type — no hardcoded declaring type/module — and func-evaluating it.
-    /// Works for plain reference objects; strings/non-object kinds return SetupFailed (the
-    /// ICorDebugType path is a follow-on). Valid only while stopped. Substrate-validated by probe 24
+    /// A field, and a getter that only returns one, is read and not called. Works for a generic type and a struct too (finding 163). Valid only while stopped. Substrate-validated by probe 24
     /// (finding 32); used as the implementation of <see cref="IMemberResolver.TryEvalMemberCall"/> by
     /// <see cref="Expressions.CSharpCondition"/> and by all conditional / logpoint policy paths.</summary>
     public EvalStatus TryEvalMemberCall(string thisLocalName, string memberName, TimeSpan timeout, out ArgumentValue result)
     {
         RefuseUnlessStopped(nameof(TryEvalMemberCall));
         result = default;
-        nint thisValue = ResolveReceiverValue(thisLocalName);
+        nint thisValue = Variables.Unwrapped(ResolveReceiverValue(thisLocalName), ofNullable: false);
         if (thisValue == 0) return EvalStatus.SetupFailed;
         try
         {
@@ -2314,28 +2388,48 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
             if (Variables.TryReadLength(thisValue, memberName, out result))
                 return EvalStatus.Completed;
 
-            nint function = MemberResolver.ResolveGetter(thisValue, memberName);
-            if (function == 0) return EvalStatus.SetupFailed;
-            try
-            {
-                nint eval = Eval.CreateEval(_pump.StopThread);
-                if (eval == 0) return EvalStatus.SetupFailed;
-                try
-                {
-                    string expression = $"{thisLocalName}.{memberName}";
-                    int hr = Eval.CallWithOneArg(eval, function, thisValue);
-                    if (hr < 0) return Refused(expression, hr);
-                    EvalStatus status = RunEval(eval, expression, timeout);
-                    if (status != EvalStatus.Completed) return status;
-
-                    result = Eval.GetResultValue(eval);
-                    return EvalStatus.Completed;
-                }
-                finally { RuntimeNavigation.Release(eval); }
-            }
-            finally { RuntimeNavigation.Release(function); }
+            // A field, or a getter that only returns one, is read: nothing of the program's runs (finding 163).
+            nint read = DisplayInspector.ReadMember(thisValue, memberName, 0);
+            if (read != 0)
+                try { result = Variables.ReadValue(read); return EvalStatus.Completed; }
+                finally { RuntimeNavigation.Release(read); }
+            return GetterResult(thisValue, thisLocalName, memberName, timeout, out result);
         }
         finally { RuntimeNavigation.Release(thisValue); }
+    }
+
+    private EvalStatus GetterResult(nint thisValue, string thisName, string memberName, TimeSpan timeout, out ArgumentValue result)
+    {
+        result = default;
+        if (MemberResolver.Find(thisValue, "get_" + memberName) is not { } getter) return EvalStatus.SetupFailed;
+        EvalStatus status = CallMethod(getter, thisValue, $"{thisName}.{memberName}", timeout, out nint returned);
+        if (returned == 0) return status;
+        if (status == EvalStatus.Completed) result = Variables.ReadValue(returned);
+        RuntimeNavigation.Release(returned);
+        return status;
+    }
+
+    /// <summary>Call <paramref name="method"/>, released here, on <paramref name="thisValue"/>. <paramref name="returned"/> is what it returned
+    /// or the exception it threw, OWNED by the caller, or 0.</summary>
+    private EvalStatus CallMethod(MemberResolver.Method method, nint thisValue, string expression, TimeSpan timeout, out nint returned)
+    {
+        returned = 0;
+        nint eval = 0;
+        try
+        {
+            eval = Eval.CreateEval(_pump.StopThread);
+            if (eval == 0) return EvalStatus.SetupFailed;
+            int hr = Eval.CallMethod(eval, method, thisValue);
+            if (hr < 0) return Refused(expression, hr);
+            EvalStatus status = RunEval(eval, expression, timeout);
+            if (status is EvalStatus.Completed or EvalStatus.ThrewException) returned = Eval.GetResultRaw(eval);
+            return status;
+        }
+        finally
+        {
+            method.Release();
+            if (eval != 0) RuntimeNavigation.Release(eval);
+        }
     }
 
     /// <summary>At a <see cref="StopReason.Exception"/> stop, call the property getter
@@ -2353,26 +2447,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
         if (thisValue == 0) return EvalStatus.SetupFailed;
         try
         {
-            nint function = MemberResolver.ResolveGetter(thisValue, memberName);
-            if (function == 0) return EvalStatus.SetupFailed;
-            try
-            {
-                nint eval = Eval.CreateEval(_pump.StopThread);
-                if (eval == 0) return EvalStatus.SetupFailed;
-                try
-                {
-                    string expression = $"ex.{memberName}";
-                    int hr = Eval.CallWithOneArg(eval, function, thisValue);
-                    if (hr < 0) return Refused(expression, hr);
-                    EvalStatus status = RunEval(eval, expression, timeout);
-                    if (status != EvalStatus.Completed) return status;
-
-                    result = Eval.GetResultValue(eval);
-                    return EvalStatus.Completed;
-                }
-                finally { RuntimeNavigation.Release(eval); }
-            }
-            finally { RuntimeNavigation.Release(function); }
+            return GetterResult(thisValue, "ex", memberName, timeout, out result);
         }
         finally { RuntimeNavigation.Release(thisValue); }
     }

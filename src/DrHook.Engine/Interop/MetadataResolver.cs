@@ -175,51 +175,6 @@ internal static unsafe class MetadataResolver
     private static string ToName(char* buffer, uint countWithNul)
         => new string(buffer, 0, countWithNul > 0 ? (int)countWithNul - 1 : 0);
 
-    /// <summary>Find a method named <paramref name="methodName"/> on the type given by
-    /// <paramref name="typeToken"/> (an <c>mdTypeDef</c> from <c>ICorDebugClass.GetToken</c>) →
-    /// <c>mdMethodDef</c>; 0 if not found. Unlike <see cref="ResolveMethodToken"/> this takes the
-    /// type token directly (for runtime-class member resolution), skipping <c>FindTypeDefByName</c>.
-    ///
-    /// Walks the <c>extends</c> chain WITHIN the same module so inherited members on a base class
-    /// declared in the same assembly are findable (finding 45). Cross-module bases (<c>mdTypeRef</c>
-    /// → another assembly, e.g. <c>System.Exception</c> in CoreLib) are NOT followed — that's the
-    /// next object-inspection slice. The walk stops at the first match or when the chain leaves
-    /// the module.</summary>
-    public static uint FindMethodInType(nint pModule, uint typeToken, string methodName)
-    {
-        nint pImport = GetMetaDataImport(pModule);
-        if (pImport == 0) return 0;
-        try
-        {
-            uint currentType = typeToken;
-            while (currentType != 0)
-            {
-                uint methodToken = FindMethodInTypeDirectly(pImport, currentType, methodName);
-                if (methodToken != 0) return methodToken;
-                currentType = GetBaseTypeDef(pImport, currentType);
-            }
-            return 0;
-        }
-        finally { Release(pImport); }
-    }
-
-    private static uint FindMethodInTypeDirectly(nint pImport, uint typeToken, string methodName)
-    {
-        var enumWithName = (delegate* unmanaged[Cdecl]<nint, nint*, uint, char*, uint*, uint, uint*, int>)Slot(pImport, EnumMethodsWithName);
-        var closeEnum = (delegate* unmanaged[Cdecl]<nint, nint, void>)Slot(pImport, CloseEnum);
-
-        nint hEnum = 0;
-        uint token = 0;
-        uint fetched = 0;
-        fixed (char* pName = methodName)
-        {
-            if (enumWithName(pImport, &hEnum, typeToken, pName, &token, 1, &fetched) < 0 || fetched == 0)
-                token = 0;
-        }
-        closeEnum(pImport, hEnum);
-        return token;
-    }
-
     /// <summary>Within-module base typedef token of <paramref name="typeToken"/>, or 0 when the
     /// type has no base, when the base is cross-module (<c>mdTypeRef</c>), or when it is a generic
     /// instantiation (<c>mdTypeSpec</c>). <c>System.Object</c>'s extends is nil; user-defined types
@@ -253,7 +208,7 @@ internal static unsafe class MetadataResolver
     }
 
     /// <summary>Resolve an OVERLOADED method/ctor on <paramref name="typeName"/> (or an inherited one,
-    /// walking the within-module base chain like <see cref="FindMethodInType"/>) to the <c>mdMethodDef</c>
+    /// walking the within-module base chain) to the <c>mdMethodDef</c>
     /// whose parameter list matches <paramref name="paramCount"/> and whose leading parameters' <c>CorElementType</c>s
     /// match <paramref name="paramElementTypes"/> position by position (0 at a position = any type; an empty
     /// pattern = arity-only). <see cref="ResolveMethodToken"/> returns the first by-name match only, which is

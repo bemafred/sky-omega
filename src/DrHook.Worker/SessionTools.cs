@@ -65,7 +65,7 @@ internal static class SessionTools
             case "drhook_expand":
             {
                 string[] path = a["path"]!.AsArray().Select(v => (string)v!).ToArray();
-                return new(session.ExpandAsync((string)a["target"]!, path, (string?)a["hypothesis"], ending, (int?)a["thread"], (int?)a["frame"] ?? 0).GetAwaiter().GetResult());
+                return new(session.ExpandAsync((string)a["target"]!, path, (string?)a["hypothesis"], ending, (int?)a["thread"], (int?)a["frame"] ?? 0, (bool?)a["evaluateDisplay"] ?? false).GetAwaiter().GetResult());
             }
             case "drhook_snapshot_image":
             {

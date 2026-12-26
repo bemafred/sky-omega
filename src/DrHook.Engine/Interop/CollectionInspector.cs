@@ -34,8 +34,8 @@ internal static class CollectionInspector
         var shown = new List<FieldValue>();
         Walk(pValue, typeName!, MaxShown, (name, element) =>
         {
-            ArgumentValue v = element == 0 ? new ArgumentValue(0, null) : Variables.ReadValue(element);
-            shown.Add(new FieldValue(name, v.ElementType, v.RawValue, v.StringValue, null, v.HasChildren, v.TypeName, v.EnumMember, v.Count));
+            ArgumentValue v = element == 0 ? new ArgumentValue(0, null) : Variables.ReadShown(element);
+            shown.Add(v.AsChild(name));
             return false;
         });
         if (count > shown.Count) shown.Add(new FieldValue($"[…{(count - shown.Count).ToString(CultureInfo.InvariantCulture)} more]", 0, null));

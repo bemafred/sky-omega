@@ -168,6 +168,31 @@ if (args is ["values"])
     return;
 }
 
+// Types whose authors say how a debugger shows them (DisplaysTest).
+if (args is ["displays"])
+{
+    var ada = new Displays.Person("Ada", 36);
+    var parcel = new Displays.Parcel(7, ada, 12.50m);
+    var nobodys = new Displays.Parcel(8, null, 1m);
+    Displays.Animal cat = new Displays.Cat();
+    var hiding = new Displays.Hiding();
+    var counted = new Displays.Counted();
+    var pairOfInts = new Displays.Pair<int>(1, 2);
+    object boxedPair = new Displays.Pair<string>("a", "b");
+    Displays.Pair<int>? maybePair = pairOfInts;
+    var keyed = new Displays.Keyed<string, int>("k", 9);
+    var thrower = new Displays.Thrower();
+    var stuck = new Displays.Stuck();
+    var anonymous = new { X = 1, Y = "two" };
+    var secretive = new Displays.Secretive();
+    secretive.Changed += () => { };
+    List<Displays.Person> people = [ada, new("Bo", 5)];
+    Console.WriteLine($"{ada}{parcel}{nobodys}{cat}{hiding}{counted}{pairOfInts}{boxedPair}{maybePair}{anonymous}{keyed}{thrower}{stuck}{secretive}{people.Count}");   // DISPLAYS_HERE
+    int runs = Displays.Counted.Runs;
+    Console.WriteLine(runs);   // DISPLAYS_RAN
+    return;
+}
+
 // `names-and-text`: the NamesAndTextTest mode. Methods to find by name: two overloads, one of that name on another type, and a
 // local function; with texts, a null and an object among their arguments. Then an exception that is caught.
 if (args is ["names-and-text"])
@@ -358,5 +383,62 @@ namespace Values
     internal static class Reader
     {
         public static void ByRef(ref decimal price, in Point point) => Console.WriteLine(price + point.X);   // VALUES_BYREF
+    }
+}
+
+namespace Displays
+{
+    [System.Diagnostics.DebuggerDisplay("{Name,nq} ({_age})")]
+    internal sealed class Person(string name, int age)
+    {
+        private readonly int _age = age;
+        public string Name { get { return name; } }
+        public int Age => _age;
+    }
+
+    [System.Diagnostics.DebuggerDisplay(@"\{{Id}\} for {To.Name} aged {this.To.Age}: {Price} {Sent} {On} {To}")]
+    internal sealed record Parcel(int Id, Person? To, decimal Price) { public bool Sent { get; init; } public DayOfWeek On { get; init; } = DayOfWeek.Friday; }
+
+    [System.Diagnostics.DebuggerDisplay("{Sound} {Legs}")]
+    internal abstract class Animal { public virtual string Sound { get; } = "none"; public int Legs { get; } = 4; }
+    internal sealed class Cat : Animal { public override string Sound { get; } = "miaow"; }
+
+    // Its own Legs is another member than the one its base's display names.
+    internal sealed class Hiding : Animal { public new string Legs = "hidden"; }
+
+    [System.Diagnostics.DebuggerDisplay("{DebuggerText(),nq} {Computed}")]
+    internal sealed class Counted
+    {
+        public static int Runs;
+        public int Computed => ++Runs;
+        private string DebuggerText() => $"run {++Runs}";
+    }
+
+    [System.Diagnostics.DebuggerDisplay("<{First}, {Second}>")]
+    internal readonly struct Pair<T>(T first, T second) { public T First { get; } = first; public T Second => second; }
+
+    [System.Diagnostics.DebuggerDisplay("{Text(),nq} {Twice}")]
+    internal readonly struct Keyed<TKey, TValue>(TKey key, TValue value)
+    {
+        private readonly TKey _key = key;
+        private readonly TValue _value = value;
+        public string Twice => $"{_value}{_value}";
+        private string Text() => $"{_key} is {_value}";
+    }
+
+    [System.Diagnostics.DebuggerDisplay("{Fails}")]
+    internal sealed class Thrower { public string Fails => throw new InvalidOperationException("not now"); }
+
+    [System.Diagnostics.DebuggerDisplay("{Forever()}")]
+    internal sealed class Stuck { public int Forever() { while (true) Thread.Sleep(10); } }
+
+    internal sealed class Secretive
+    {
+        [System.Diagnostics.DebuggerBrowsable(System.Diagnostics.DebuggerBrowsableState.Never)] private readonly int _cache = 5;
+        [System.Diagnostics.DebuggerBrowsable(System.Diagnostics.DebuggerBrowsableState.Never)] public int Internal { get; } = 6;
+        [System.Diagnostics.DebuggerBrowsable(System.Diagnostics.DebuggerBrowsableState.Collapsed)] public int Collapsed { get; } = 7;
+        public int Shown { get; } = 8;
+        public event Action? Changed;
+        public override string ToString() => $"{_cache}{Changed}";
     }
 }

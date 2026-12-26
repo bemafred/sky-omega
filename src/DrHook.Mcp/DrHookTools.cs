@@ -412,13 +412,15 @@ public sealed class DrHookTools
         "index, '[\"tea\"]' for a dictionary's key — exactly as drhook_locals shows them; an element past the 64 shown too). Returns that node's immediate children, each " +
         "flagged hasChildren if it can be expanded further. Bounded per call, so an arbitrarily large or " +
         "deep object graph stays fully observable without the wide eager walk that faulted at scale. " +
-        "thread and frame choose whose variable it is, as in drhook_locals.")]
+        "An object may have a display, its author's text for a debugger; displayNotEvaluated is that text when filling it in takes running the program's " +
+        "code, which evaluateDisplay asks for. thread and frame choose whose variable it is, as in drhook_locals.")]
     public async Task<string> Expand(
         [Description("Variable to expand by the name drhook_locals shows: a local name, 'this', or an argument's parameter name (e.g. 'box'); 'argN' still resolves for metadata-less frames.")] string target,
         [Description("REQUIRED: what you expect to find at this node — state it before you look (epistemic discipline).")] string hypothesis,
         [Description("Optional '/'-separated child path to walk before expanding, e.g. '_indexes/[0]/_root'. Empty expands the variable itself.")] string path = "",
         [Description("Whose variable: a thread's id from drhook_threads. Default: the thread that stopped.")] int? thread = null,
         [Description("Which frame of that thread: its index in the stack, 0 the newest.")] int frame = 0,
+        [Description("Run the program's own code to fill in this node's display, shown until then as displayNotEvaluated. Default false: looking at a variable runs none of it. The code runs on the stopped thread, for at most 10 s, and can change the program's state.")] bool evaluateDisplay = false,
         CancellationToken ct = default)
     {
         // A slash inside a dictionary's text key, ["a/b"], belongs to the key.
@@ -428,7 +430,7 @@ public sealed class DrHookTools
             ["target"] = target,
             ["path"] = new JsonArray(segments.Select(p => (JsonNode?)p).ToArray()),
             ["hypothesis"] = string.IsNullOrWhiteSpace(hypothesis) ? null : hypothesis,
-            ["thread"] = thread, ["frame"] = frame,
+            ["thread"] = thread, ["frame"] = frame, ["evaluateDisplay"] = evaluateDisplay,
         }, ct);
     }
 

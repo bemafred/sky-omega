@@ -25,6 +25,8 @@ internal static unsafe class Eval
     private const int ModuleGetFunctionFromToken = 9; // ICorDebugModule
 
     private static readonly Guid IID_ICorDebugGenericValue = new("CC7BCAF8-8A68-11D2-983C-0000F808342D");
+    private static readonly Guid IID_ICorDebugEval2 = new("FB0D9CE7-BE66-4683-9D32-A42A04E2FD91");
+    private const int Eval2CallParameterizedFunction = 3;
     private const int ELEMENT_TYPE_I4 = 0x08;
 
     private static nint Slot(nint pUnk, int index) => ((nint*)*(nint*)pUnk)[index];
@@ -103,6 +105,21 @@ internal static unsafe class Eval
         var call = (delegate* unmanaged[Cdecl]<nint, nint, uint, nint*, int>)Slot(pEval, EvalCallFunction);
         fixed (nint* p = args) // null when empty → a no-arg (static) call
             return call(pEval, pFunction, (uint)args.Length, p);
+    }
+
+    /// <summary>Set up a call to <paramref name="method"/> on <paramref name="pThis"/>, of a generic type with its type's arguments
+    /// (<c>ICorDebugEval2.CallParameterizedFunction</c>, finding 163). Runs on the next Continue. Returns the runtime's HRESULT.</summary>
+    public static int CallMethod(nint pEval, MemberResolver.Method method, nint pThis)
+    {
+        Guid iid = IID_ICorDebugEval2;
+        nint eval2;
+        int hr = ((delegate* unmanaged[Cdecl]<nint, Guid*, nint*, int>)Slot(pEval, 0))(pEval, &iid, &eval2);
+        if (hr < 0) return hr;
+        fixed (nint* types = method.TypeArguments)
+            hr = ((delegate* unmanaged[Cdecl]<nint, nint, uint, nint*, uint, nint*, int>)Slot(eval2, Eval2CallParameterizedFunction))
+                (eval2, method.Function, (uint)method.TypeArguments.Length, types, method.IsStatic ? 0u : 1u, &pThis);
+        RuntimeNavigation.Release(eval2);
+        return hr;
     }
 
     /// <summary>Set up a CONSTRUCTION via <c>ICorDebugEval.NewObject</c>: allocate an instance and run

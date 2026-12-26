@@ -73,7 +73,7 @@ internal static unsafe class Variables
                     }
                     try
                     {
-                        ArgumentValue v = ReadValue(value);
+                        ArgumentValue v = ReadShown(value);
                         string name = ((int)i < argNames.Count && argNames[(int)i].Length > 0) ? argNames[(int)i] : $"arg{i}";
                         args.Add(v with { Name = name, Fields = v.HasChildren ? GetChildren(value, v.ElementType, depth) : null });
                     }
@@ -116,9 +116,9 @@ internal static unsafe class Variables
                     }
                     try
                     {
-                        ArgumentValue v = ReadValue(value);
+                        ArgumentValue v = ReadShown(value);
                         IReadOnlyList<FieldValue>? children = v.HasChildren ? GetChildren(value, v.ElementType, depth) : null;
-                        locals.Add(new LocalValue(name.Name, v.ElementType, v.RawValue, v.StringValue, children, v.HasChildren, v.TypeName, v.EnumMember, v.Count));
+                        locals.Add(new LocalValue(name.Name, v.ElementType, v.RawValue, v.StringValue, children, v.HasChildren, v.TypeName, v.EnumMember, v.Count, v.Display, v.DisplayTemplate));
                     }
                     finally { RuntimeNavigation.Release(value); }
                 }
@@ -228,17 +228,9 @@ internal static unsafe class Variables
         finally { RuntimeNavigation.Release(value); }
     }
 
-    /// <summary>The value at the end of <paramref name="path"/> from an OWNED root, which is released here, or null when a name on the way is
-    /// not there. By its name an element is found also past those that are shown.</summary>
-    public static ArgumentValue? ReadFrom(nint value, IReadOnlyList<string> path)
-    {
-        value = Walk(value, path);
-        if (value == 0) return null;
-        try { return ReadValue(value); }
-        finally { RuntimeNavigation.Release(value); }
-    }
-
-    private static nint Walk(nint value, IReadOnlyList<string> path)
+    /// <summary>The value at the end of <paramref name="path"/> from an OWNED root, which is released here, OWNED too, or 0 when a name on the way
+    /// is not there. By its name an element is found also past those that are shown.</summary>
+    internal static nint Walk(nint value, IReadOnlyList<string> path)
     {
         for (int i = 0; i < path.Count && value != 0; i++)
         {
@@ -277,6 +269,29 @@ internal static unsafe class Variables
     // struct's method, ADR-013), what is in a box, and the value of a T? that has one. A reader of the program means that value.
     private static nint ValueWithin(nint pValue, int elementType)
     {
+        if (ReferredTo(pValue, elementType) is var target and not 0) return target;
+        if (elementType == 0x11 /* VALUETYPE */ && IsNullable(ValueTypeInspector.Read(pValue, elementType).TypeName) && StructValue.Field(pValue, "hasValue") is true)
+            return FieldEnumerator.GetFieldValueByName(pValue, "value");
+        return 0;
+    }
+
+    /// <summary>An OWNED value, or in its place what it carries when it is a <c>ref</c> or a box, on whose type a member is looked up; and for
+    /// <paramref name="ofNullable"/> the value of a <c>T?</c>, whose own members are then out of reach.</summary>
+    internal static nint Unwrapped(nint value, bool ofNullable)
+    {
+        while (value != 0)
+        {
+            int elementType = OutInt(value, ValueGetType);
+            nint inner = ofNullable ? ValueWithin(value, elementType) : ReferredTo(value, elementType);
+            if (inner == 0) break;
+            RuntimeNavigation.Release(value);
+            value = inner;
+        }
+        return value;
+    }
+
+    private static nint ReferredTo(nint pValue, int elementType)
+    {
         if (elementType == 0x10 /* BYREF */) return DerefByRef(pValue);
         if (elementType is 0x12 /* CLASS */ or 0x1C /* OBJECT */)
         {
@@ -288,8 +303,6 @@ internal static unsafe class Variables
             try { return OutPtr(box, BoxValueGetObject); }
             finally { RuntimeNavigation.Release(box); }
         }
-        if (elementType == 0x11 /* VALUETYPE */ && IsNullable(ValueTypeInspector.Read(pValue, elementType).TypeName) && StructValue.Field(pValue, "hasValue") is true)
-            return FieldEnumerator.GetFieldValueByName(pValue, "value");
         return 0;
     }
 
@@ -383,6 +396,24 @@ internal static unsafe class Variables
     // one-level GetChildren; null (a non-expandable leaf) collapses to an empty list.
     private static IReadOnlyList<FieldValue> ImmediateChildren(nint pValue)
         => GetChildren(pValue, ReadValue(pValue).ElementType, 1) ?? Array.Empty<FieldValue>();
+
+    /// <summary>A value to be shown: with what its type's <c>[DebuggerDisplay]</c> says of it, when it is no value of its own. A collection has
+    /// its count and its elements instead.</summary>
+    internal static ArgumentValue ReadShown(nint pValue)
+    {
+        ArgumentValue v = ReadValue(pValue);
+        if (!v.HasChildren || v.Count is not null) return v;
+        (string? text, string? template) = DisplayOf(pValue);
+        return v with { Display = text, DisplayTemplate = template };
+    }
+
+    private static (string? Text, string? Template) DisplayOf(nint pValue)
+    {
+        nint inner = ValueWithin(pValue, OutInt(pValue, ValueGetType));
+        if (inner == 0) return DisplayInspector.Read(pValue);
+        try { return DisplayOf(inner); }
+        finally { RuntimeNavigation.Release(inner); }
+    }
 
     internal static ArgumentValue ReadValue(nint pValue)
     {

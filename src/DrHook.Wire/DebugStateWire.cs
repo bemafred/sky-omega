@@ -40,7 +40,7 @@ public sealed record WireFrame(string Display, string? File, int? Line);
 
 /// <summary>One local / argument on the wire: <see cref="Name"/>, the raw CorElementType
 /// (<see cref="ElementType"/>), the rendered <see cref="Value"/> (a primitive's text or a string's
-/// content; null for an object/array reference or an unavailable value), <see cref="TypeName"/> — the
+/// content, or what an object's own <c>[DebuggerDisplay]</c> says of it; null for any other object/array reference or an unavailable value), <see cref="TypeName"/> — the
 /// runtime type of a non-null object/array/value-type reference (e.g. <c>Worker</c>; null otherwise) — and
 /// <see cref="HasChildren"/>, true when the value is a non-null object/array with expandable members.
 /// Together these let a view render a value precisely: a primitive/string by <see cref="Value"/>, an object

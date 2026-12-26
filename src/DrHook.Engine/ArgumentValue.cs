@@ -23,7 +23,9 @@ namespace SkyOmega.DrHook.Engine;
 /// A struct that is one value to its reader (<c>decimal</c>, the dates, <c>Guid</c>, an enum's number) has that value
 /// as <see cref="RawValue"/>, of the CLR type of the same name, and its type's name; so have a <c>T?</c> that has one, a
 /// boxed value and what a <c>ref</c> refers to (finding 160). <see cref="EnumMember"/> is the name of an enum's number,
-/// null when its type has none for it. <see cref="Count"/> is the number of elements of an array, a list, a dictionary or a set.</summary>
+/// null when its type has none for it. <see cref="Count"/> is the number of elements of an array, a list, a dictionary or a set.
+/// <see cref="Display"/> is the text that the type's <c>[DebuggerDisplay]</c> gives, when it takes no running of the program's code;
+/// otherwise <see cref="DisplayTemplate"/> is that attribute's template, as it is written (finding 163).</summary>
 public readonly record struct ArgumentValue(
     int ElementType,
     object? RawValue,
@@ -33,8 +35,13 @@ public readonly record struct ArgumentValue(
     string Name = "",
     string? TypeName = null,
     string? EnumMember = null,
-    int? Count = null)
+    int? Count = null,
+    string? Display = null,
+    string? DisplayTemplate = null)
 {
+    /// <summary>The same value as a child called <paramref name="name"/>.</summary>
+    internal FieldValue AsChild(string name) => new(name, ElementType, RawValue, StringValue, null, HasChildren, TypeName, EnumMember, Count, Display, DisplayTemplate);
+
     /// <summary>False for a declared parameter the runtime cannot read at this point, as in optimized code that no longer
     /// keeps it: it has no type (<see cref="ElementType"/> 0) and no value, which is not a null.</summary>
     public bool IsAvailable => ElementType != 0;
@@ -61,7 +68,9 @@ public readonly record struct LocalValue(
     bool HasChildren = false,
     string? TypeName = null,
     string? EnumMember = null,
-    int? Count = null)
+    int? Count = null,
+    string? Display = null,
+    string? DisplayTemplate = null)
 {
     /// <summary>False for a local the runtime cannot read at this point; see <see cref="ArgumentValue.IsAvailable"/>.</summary>
     public bool IsAvailable => ElementType != 0;
@@ -75,7 +84,7 @@ public readonly record struct LocalValue(
 /// <see cref="RawValue"/>'s boxed type matches <see cref="ElementType"/>. <see cref="Fields"/> is
 /// null in the lazy model (one level per read); when <see cref="HasChildren"/> is set, expand this
 /// node on demand via <see cref="DebugSession.ExpandLocal"/> / <see cref="DebugSession.ExpandArgument"/>
-/// rather than walking eagerly (ADR-007).</summary>
+/// rather than walking eagerly (ADR-007). <see cref="Hidden"/>: its author marked it <c>[DebuggerBrowsable(Never)]</c>.</summary>
 public readonly record struct FieldValue(
     string Name,
     int ElementType,
@@ -85,7 +94,10 @@ public readonly record struct FieldValue(
     bool HasChildren = false,
     string? TypeName = null,
     string? EnumMember = null,
-    int? Count = null)
+    int? Count = null,
+    string? Display = null,
+    string? DisplayTemplate = null,
+    bool Hidden = false)
 {
     /// <summary>Whether this is a null: a reference to nothing, or a <c>T?</c> without a value.</summary>
     public bool IsNull => ElementType is 0x0E or 0x10 or 0x11 or 0x12 or 0x14 or 0x15 or 0x1C or 0x1D && RawValue is null && StringValue is null && !HasChildren && (TypeName is null || ElementType == 0x11);

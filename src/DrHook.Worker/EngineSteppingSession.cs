@@ -1522,13 +1522,21 @@ public sealed class EngineSteppingSession : IDisposable
     /// shows; "argN" still resolves for frames whose metadata didn't resolve); <paramref name="path"/>
     /// is the child node names to walk into first (field names or "[i]"). Bounded per call — the
     /// navigable substitute for deep inspection.</summary>
-    public Task<string> ExpandAsync(string target, IReadOnlyList<string> path, string? hypothesis, CancellationToken ct, int? thread = null, int frame = 0)
+    public Task<string> ExpandAsync(string target, IReadOnlyList<string> path, string? hypothesis, CancellationToken ct, int? thread = null, int frame = 0, bool evaluateDisplay = false)
     {
         if (_session is null) return Task.FromResult(Error("No active stepping session."));
         if (NothingToRead(thread, frame) is { } why) return Task.FromResult(Error(why));
         EmitHypothesis(hypothesis, HypothesisLens.Inspection);
         try
         {
+            string? evaluated = null, notEvaluated = null;
+            if (evaluateDisplay)
+            {
+                EvalStatus status = _session.TryEvalDisplay(target, path, TimeSpan.FromSeconds(10), out evaluated, out notEvaluated, thread, frame);
+                // The variables are no longer there to read, or are those of the code that has not returned.
+                if (status is EvalStatus.Held or EvalStatus.TargetEnded)
+                    return Task.FromResult(Error($"The display was not evaluated ({status}): {notEvaluated}{WaysOnFromAHeldEvaluation()}"));
+            }
             // Resolve the target to an argument by its real name ("this" or a declared parameter name,
             // as drhook_locals now shows), then by the positional argN fallback (frames with no
             // resolvable metadata), else treat it as a local. Keeps drhook_expand consistent with the
@@ -1553,9 +1561,16 @@ public sealed class EngineSteppingSession : IDisposable
             // The node itself, when it is a value: an element past those that are shown is seen here alone.
             if (_session.ReadAt(target, path, thread, frame) is { } node)
                 foreach ((string key, JsonNode? of) in ArgumentValueToJson(node).AsObject().ToArray())
-                    if (key is "value" or "string" or "typeName" or "count") result[key] = of?.DeepClone();
-            result["childCount"] = children.Count;
-            result["children"] = FieldsToJson(children);
+                    if (key is "value" or "string" or "typeName" or "count" or "display" or "displayNotEvaluated") result[key] = of?.DeepClone();
+            if (evaluated is not null)
+            {
+                result.Remove("displayNotEvaluated");
+                result["display"] = evaluated;
+            }
+            if (notEvaluated is not null) result["displayFailed"] = notEvaluated;
+            JsonArray shown = FieldsToJson(children);
+            result["childCount"] = shown.Count;
+            result["children"] = shown;
             if (hypothesis is not null) result["hypothesis"] = hypothesis;
             if (children.Count == 0)
             {
@@ -1947,19 +1962,26 @@ public sealed class EngineSteppingSession : IDisposable
 
     private static JsonNode LocalValueToJson(LocalValue l)
     {
-        JsonObject node = ValueToJson(new FieldValue(l.Name, l.ElementType, l.RawValue, l.StringValue, l.Fields, l.HasChildren, l.TypeName, l.EnumMember, l.Count), "local");
+        JsonObject node = ValueToJson(new FieldValue(l.Name, l.ElementType, l.RawValue, l.StringValue, l.Fields, l.HasChildren, l.TypeName, l.EnumMember, l.Count, l.Display, l.DisplayTemplate), "local");
         if (!l.IsAvailable) node["notAvailable"] = true;
         return node;
     }
 
     private static JsonNode ArgumentValueToJson(ArgumentValue a)
     {
-        JsonObject node = ValueToJson(new FieldValue(a.Name, a.ElementType, a.RawValue, a.StringValue, a.Fields, a.HasChildren, a.TypeName, a.EnumMember, a.Count), "argument");
+        JsonObject node = ValueToJson(new FieldValue(a.Name, a.ElementType, a.RawValue, a.StringValue, a.Fields, a.HasChildren, a.TypeName, a.EnumMember, a.Count, a.Display, a.DisplayTemplate), "argument");
         if (!a.IsAvailable) node["notAvailable"] = true;
         return node;
     }
 
-    private static JsonArray FieldsToJson(IReadOnlyList<FieldValue> fields) => new(fields.Select(f => (JsonNode)ValueToJson(f, null)).ToArray());
+    // The members that their author hides from a debugger are named, not shown.
+    private static JsonArray FieldsToJson(IReadOnlyList<FieldValue> fields)
+    {
+        string[] hidden = fields.Where(f => f.Hidden).Select(f => f.Name).ToArray();
+        JsonArray shown = new(fields.Where(f => !f.Hidden).Select(f => (JsonNode)ValueToJson(f, null)).ToArray());
+        if (hidden.Length > 0) shown.Add((JsonNode)new JsonObject { ["name"] = $"[…{hidden.Length} hidden by the type: {string.Join(", ", hidden)}]" });
+        return shown;
+    }
 
     private static JsonObject ValueToJson(FieldValue v, string? scope)
     {
@@ -1972,6 +1994,8 @@ public sealed class EngineSteppingSession : IDisposable
         if (v.StringValue is not null) node["string"] = v.StringValue;
         if (v.TypeName is not null) node["typeName"] = v.TypeName;
         if (v.Count is { } count) node["count"] = count;
+        if (v.Display is not null) node["display"] = v.Display;
+        if (v.DisplayTemplate is not null) node["displayNotEvaluated"] = v.DisplayTemplate;
         if (v.HasChildren) node["hasChildren"] = true;
         if (v.Fields is { Count: > 0 } fields) node["fields"] = FieldsToJson(fields);
         return node;

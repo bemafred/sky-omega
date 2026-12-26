@@ -95,12 +95,11 @@ internal static unsafe class ArrayInspector
                 }
                 try
                 {
-                    ArgumentValue v = Variables.ReadValue(elementValue);
+                    ArgumentValue v = Variables.ReadShown(elementValue);
                     // Lazy: ONE level only — never recurse. HasChildren marks an object/array element
                     // as expandable so a caller navigates deeper on demand (DebugSession.ExpandLocal),
                     // not the eager multi-level walk that faulted at scale (ADR-007).
-                    elements.Add(new FieldValue(name,
-                        v.ElementType, v.RawValue, v.StringValue, null, v.HasChildren, v.TypeName, v.EnumMember, v.Count));
+                    elements.Add(v.AsChild(name));
                 }
                 finally { RuntimeNavigation.Release(elementValue); }
             }
