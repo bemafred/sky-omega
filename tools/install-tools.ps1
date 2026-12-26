@@ -2,14 +2,27 @@
 # Usage: .\tools\install-tools.ps1            builds the code this script is in, and installs that
 #        .\install-tools.ps1 1.13.0           installs that version from GitHub, a release or a prerelease (ADR-012);
 #                                             it needs no code, so a copy of this script alone will do
+#        .\install-tools.ps1 latest           installs the newest release; a prerelease is installed by its version
 # A second argument is a URL to take the version's files from, instead of GitHub: the release workflow tries them so,
 # before it publishes them.
 param(
     [string] $Version,
-    [string] $From = "https://github.com/bemafred/sky-omega/releases/download/v$Version"
+    [string] $From
 )
 
 $ErrorActionPreference = "Stop"
+
+if ($Version -eq "latest") {
+    # GitHub answers with the address of the newest release, which ends with its tag; a prerelease is never that one.
+    $newest = curl.exe -sSfL --retry 3 -o NUL -w "%{url_effective}" https://github.com/bemafred/sky-omega/releases/latest
+    if ($LASTEXITCODE -ne 0 -or $newest -notmatch "/releases/tag/v([^/]+)$") {
+        Write-Host "GitHub names no latest release. The versions, prereleases too, are on"
+        Write-Host "https://github.com/bemafred/sky-omega/releases; give one of them instead. Nothing was installed."
+        exit 1
+    }
+    $Version = $Matches[1]
+}
+if (-not $From) { $From = "https://github.com/bemafred/sky-omega/releases/download/v$Version" }
 
 $ToolsDir = Join-Path $env:USERPROFILE ".dotnet\tools"
 $Commands = [ordered]@{
@@ -43,7 +56,8 @@ if ($Version) {
     $WorkDir = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
     $NupkgDir = Join-Path $WorkDir "nupkg"
     if (-not (Test-Path (Join-Path $WorkDir "SkyOmega.sln"))) {
-        Write-Host "This script is not in Sky Omega's code, so it has nothing to build. Give it a version to install, as in"
+        Write-Host "This script is not in Sky Omega's code, so it has nothing to build. Say what to install, the newest release or a version:"
+        Write-Host "  $($MyInvocation.MyCommand.Path) latest"
         Write-Host "  $($MyInvocation.MyCommand.Path) 1.13.0"
         Write-Host "The versions are on https://github.com/bemafred/sky-omega/releases."
         exit 1

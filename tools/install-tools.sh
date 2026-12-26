@@ -5,10 +5,21 @@ set -euo pipefail
 # Usage: ./tools/install-tools.sh             builds the code this script is in, and installs that
 #        bash install-tools.sh 1.13.0         installs that version from GitHub, a release or a prerelease (ADR-012);
 #                                             it needs no code, so a copy of this script alone will do
+#        bash install-tools.sh latest         installs the newest release; a prerelease is installed by its version
 # A second argument is a URL to take the version's files from, instead of GitHub: the release workflow tries them so,
 # before it publishes them.
 
 version="${1:-}"
+if [ "$version" = latest ]; then
+    # GitHub answers with the address of the newest release, which ends with its tag; a prerelease is never that one.
+    newest=$(curl -sSfL --retry 3 -o /dev/null -w '%{url_effective}' https://github.com/bemafred/sky-omega/releases/latest) || newest=""
+    case "$newest" in
+        */releases/tag/v*) version="${newest##*/v}" ;;
+        *)  echo "GitHub names no latest release. The versions, prereleases too, are on"
+            echo "https://github.com/bemafred/sky-omega/releases; give one of them instead. Nothing was installed."
+            exit 1 ;;
+    esac
+fi
 from="${2:-https://github.com/bemafred/sky-omega/releases/download/v$version}"
 TOOLS_STORE="$HOME/.dotnet/tools/.store/skyomega."
 packages="SkyOmega.Mercury.Cli SkyOmega.Mercury.Cli.Sparql SkyOmega.Mercury.Cli.Turtle SkyOmega.Mercury.Mcp
@@ -23,7 +34,8 @@ else
     WORK_DIR="$(cd "$(dirname "$0")/.." && pwd -P)"
     NUPKG_DIR="$WORK_DIR/nupkg"
     if [ ! -f "$WORK_DIR/SkyOmega.sln" ]; then
-        echo "This script is not in Sky Omega's code, so it has nothing to build. Give it a version to install, as in"
+        echo "This script is not in Sky Omega's code, so it has nothing to build. Say what to install, the newest release or a version:"
+        echo "  bash $0 latest"
         echo "  bash $0 1.13.0"
         echo "The versions are on https://github.com/bemafred/sky-omega/releases."
         exit 1
