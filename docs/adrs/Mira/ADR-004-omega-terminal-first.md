@@ -2,7 +2,7 @@
 
 **Component:** Mira (interaction and presentation surfaces)
 
-**Status:** Proposed — 2026-11-12
+**Status:** Proposed — 2026-11-12; D7 (iPhone and iPad) added 2026-12-26
 
 **Related:** [Mira ADR-001 — Interaction Surface Architecture](ADR-001-interaction-surface-architecture.md); [DrHook ADR-012 — Debug-State Surfaces](../drhook/ADR-012-debug-state-surfaces.md)
 
@@ -104,6 +104,34 @@ Omega is initially a terminal-hosting desktop application. This does not automat
 
 How a desktop terminal participates in Mira's broader surface contract is a separate question under [Mira ADR-001](ADR-001-interaction-surface-architecture.md). Do not create a speculative surface adapter, registry, or cognitive-message protocol until there is an actual consumer and validated requirement.
 
+### D7 — iPhone and iPad: an app of their own, sharing the terminal core
+
+*Added 2026-12-26, on Martin's direction. Nothing of it is built, and it starts after DrHook has been hardened.*
+
+Omega on the desktop stays an Avalonia application. iPhone and iPad get a separate application, built with .NET MAUI. One application for all of them might be possible, but it would be far more complicated than two simple ones.
+
+An iOS app may not start other programs, so there is no local shell on an iPhone or iPad. The app is a terminal connected to another computer over ssh, and the shell, Claude Code and `dotnet` run there. D1's demand that Omega works without a network connection therefore holds for the desktop application only.
+
+- **Shared:** the terminal core (`AvaloniaTerm.Core` in the POC, which uses nothing of Avalonia or of any one system) and the connection to a remote machine. The desktop application can use that connection too. In the POC, `TerminalSession` starts a local process itself (`PtyFactory.Spawn`); it must instead be given its connection, local or remote.
+- **Not shared:** windows, drawing and input. Each application does these in its own framework.
+- **Layout follows the window's size, not the device.** An iPad app can run in a narrow window beside another, and the iPhone's layout is then the right one.
+- **Special keys are buttons.** A row of buttons gives Esc, Tab, Ctrl and the arrows, as in Blink, which Martin uses on both devices. Keys on a hardware keyboard are not required of the first version.
+- **The ssh protocol comes from a library.** We do not write our own. The library is a dependency of the applications, never of Mercury or DrHook.
+
+Android may follow later. MAUI covers it, which is a reason to choose MAUI over Apple's UIKit alone, but nothing is designed or tested for it now.
+
+**The first step is a trial, not a product:** one terminal, the button row and one ssh connection to one of our own machines, running Claude Code on Martin's iPhone and iPad. It is to answer:
+
+1. Does each typed character reach the terminal at once, without autocorrection? This probably needs a small native view for each system.
+2. Is the text grid drawn fast enough when a program redraws the whole screen?
+3. Does the ssh library work on iOS, including telling the remote side when the window changes size? SSH.NET is the first candidate; its `ShellStream` has `ChangeWindow`. We have not tried it on iOS.
+4. What happens to the connection when the app goes into the background, and is tmux on the remote machine enough to carry on where one was?
+5. Where is the private key kept, and how is the remote machine's host key checked?
+
+If typing or drawing turns out badly in MAUI, the fallback is an app written directly against UIKit, in C#.
+
+Blink already does the terminal's part well. As with any existing terminal, Omega on iPhone and iPad earns its place only by giving something Blink does not. The trial shows whether it can be built, not that it should be.
+
 ## Existing DrHook visualization boundary — an emergent opportunity
 
 [DrHook ADR-012](../drhook/ADR-012-debug-state-surfaces.md) already establishes a surface-agnostic debugging-state contract, independently of Omega. This is implemented evidence, not a newly proposed Omega subsystem:
@@ -117,11 +145,13 @@ Omega is a plausible future home for an Avalonia `IDebugStateView` implementatio
 
 The current transport is read-only; bidirectional debugger control and human/agent command serialization remain separate, unresolved work. Cross-platform visualization must also verify the transport and session rendezvous on Windows rather than infer portability from avalonia-term's already demonstrated terminal support. The first justified integration experiment, if one emerges, should be an independently attachable read-only view consuming the existing DrHook stream. Do not tie the agent-owned debugger session's lifetime to an Omega tab or window.
 
+The stream is a local socket on the machine where the debugger runs. A view on an iPhone or iPad (D7) could not reach it as it is; how it would is not decided.
+
 ## Explicitly out of scope for the first experiment
 
 - A built-in source-code editor, language server, project system, or IDE workspace model.
 - Embedded Claude/Codex SDKs or custom agent conversation panes.
-- A custom shell, replacement for tmux, or an SSH protocol implementation.
+- A custom shell, replacement for tmux, or an SSH protocol implementation of our own (D7 uses a library).
 - Mercury or DrHook dashboards absent a demonstrated use case.
 - Automatic remote-session discovery, process supervision, or collaboration protocols.
 - A general plugin architecture or a comprehensive Mira interface hierarchy.
@@ -146,6 +176,8 @@ Acceptance of this ADR should be based on recorded evidence, not on the attracti
 - [ ] Determine the minimal install/run approach for a first Omega application. Assess .NET tool packaging for a graphical desktop application on all three OSes rather than treating packaging as already solved.
 - [ ] Compare the POC with the relevant parts of Mira ADR-001 and DrHook ADR-012; document any actual conflict before restructuring components.
 
+- [ ] Run D7's trial on an iPhone and an iPad, and record the answers to its five questions. The desktop application does not wait for it.
+
 An initial delivery can be considerably smaller than this full validation list; these items are acceptance questions, not permission to expand the POC speculatively.
 
 ## Consequences
@@ -165,6 +197,8 @@ An initial delivery can be considerably smaller than this full validation list; 
 - A successful POC may tempt premature productization; keeping it experimental is intentional.
 - .NET tool distribution of a desktop GUI may require platform-specific packaging investigation.
 - A terminal alone does not provide the structured observation available through DrHook or Mercury; terminal output should not be mistaken for authoritative machine-readable state.
+- Two applications mean two sets of windows, drawing and input to maintain. Only the terminal core and the connection are written once.
+- Building for iPhone and iPad requires a Mac with an Xcode version that the installed .NET workload supports. An app installed with a free Apple account stops working after 7 days; TestFlight and the App Store require the paid membership.
 - DrHook visualization is an enticing adjacent capability; prematurely integrating it would violate the terminal-first scope and EEE admission discipline.
 
 ## Alternatives considered
@@ -173,6 +207,7 @@ An initial delivery can be considerably smaller than this full validation list; 
 2. **Build an IDE extension for Rider/Visual Studio/VS Code first:** not chosen for the initial experiment; those applications place the terminal inside a broader IDE and introduce their own integration constraints.
 3. **Use an existing terminal with no Omega application:** remains a valid baseline. Omega earns its existence only by proving a distinct benefit in actual use.
 4. **Build agent-specific UI before terminal capabilities:** deferred; Claude Code and Codex already have terminal interfaces.
+5. **One Avalonia application for desktop, iPhone and iPad:** rejected by Martin, 2026-12-26. It might be possible, but it would be too complicated for what it gives.
 
 ## Open questions
 
@@ -183,6 +218,7 @@ These are deliberately unresolved and should not become implementation requireme
 - How should a local terminal eventually relate to Mira's formal interaction-surface contract, if at all?
 - Does actual use justify hosting DrHook ADR-012’s planned Avalonia view inside Omega, or is a standalone view preferable? If justified, can an Omega view attach read-only through `DrHook.Viz` without altering DrHook session ownership or relying on unverified Windows transport behavior?
 - When does terminal session ownership need to be separated from window/tab lifetime?
+- What does Omega on iPhone and iPad give that Blink does not? DrHook's live view beside the terminal is one guess.
 - What concrete security and lifecycle characteristics are required before publishing a production tool?
 
 ## Initial repository action
