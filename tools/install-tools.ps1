@@ -85,17 +85,30 @@ $running = @(Get-CimInstance Win32_Process | Where-Object {
     ($_.CommandLine -and $_.CommandLine.IndexOf("$ToolsDir\.store\skyomega.", [StringComparison]::OrdinalIgnoreCase) -ge 0)
 })
 if ($running.Count -gt 0) {
-    Write-Host "Sky Omega tools are running. The install would replace their files, or its clean delete them, under them:"
-    foreach ($process in $running) { Write-Host "  $($process.ProcessId)  $($process.CommandLine)" }
-    Write-Host @"
-A running tool keeps its old version until it restarts, and fails when it next loads a file that is gone.
-Stop each one, then run the install again:
-  mercury-mcp, drhook-mcp and its drhook-worker: disable the server in Claude Code's /mcp, in every session that
-    runs it, and enable it after the install.
-  mercuryd: stop it (as a service, Stop-Service mercuryd), and start it after the install.
-  mercury, mercury-sparql, mercury-turtle, drhook-viz-tui, drhook-viz-console, a test run: end it.
-Nothing was cleaned, built or installed.
-"@
+    Write-Host "Nothing was installed: Sky Omega tools are running, and the install would replace their files under them."
+    Write-Host "Stop these, then run the install again:"
+    foreach ($process in $running) {
+        $name = [IO.Path]::GetFileNameWithoutExtension($process.Name)
+        Write-Host ""
+        Write-Host "  $name, process $($process.ProcessId)"
+        switch ($name) {
+            "mercuryd" {
+                $service = Get-CimInstance Win32_Service -Filter "ProcessId = $($process.ProcessId)"
+                if ($service) {
+                    Write-Host "    now:                Stop-Service $($service.Name)"
+                    Write-Host "    after the install:  Start-Service $($service.Name)"
+                } else {
+                    Write-Host "    End it where it was started, and start it again after the install."
+                }
+            }
+            { $_ -in "mercury-mcp", "drhook-mcp" } {
+                Write-Host "    Disable its server in /mcp, in every Claude Code session that runs it, or in the other program that"
+                Write-Host "    does. Enable it again after the install."
+            }
+            "drhook-worker" { Write-Host "    It ends with its drhook-mcp." }
+            default { Write-Host "    End it: $($process.CommandLine)" }
+        }
+    }
     exit 1
 }
 

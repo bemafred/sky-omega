@@ -57,6 +57,9 @@ powershell -ExecutionPolicy Bypass -File install-tools.ps1 1.13.0-preview.2
 This is a prerelease; there is no full release here yet. Newer versions are on the
 [releases page](https://github.com/bemafred/sky-omega/releases).
 
+To update later, run the same two commands with the new version. The tools must not be running then. If any is, the
+script installs nothing, and tells you which one and how to stop it.
+
 **2. Let your terminal find them.** .NET puts its tools in a folder of its own, `.dotnet/tools` in your home folder.
 
 - **Windows:** .NET has already added it. Open a new terminal.

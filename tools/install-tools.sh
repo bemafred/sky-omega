@@ -71,17 +71,31 @@ else
                               if (index(n, store) == 1 || (index(n, repo) == 1 && index(n, "/bin/"))) print pid }' | sort -u)
 fi
 if [ -n "$running" ]; then
-    echo "Sky Omega tools are running. The install would replace their files, or its clean delete them, under them:"
-    for pid in $running; do echo "  $pid  $(ps -o command= -p "$pid")"; done
-    cat <<'EOF'
-A running tool keeps its old version until it restarts, and fails when it next loads a file that is gone.
-Stop each one, then run the install again:
-  mercury-mcp, drhook-mcp and its drhook-worker: disable the server in Claude Code's /mcp, in every session that
-    runs it, and enable it after the install.
-  mercuryd: stop it (as a service, sudo systemctl stop mercuryd), and start it after the install.
-  mercury, mercury-sparql, mercury-turtle, drhook-viz-tui, drhook-viz-console, a test run: end it.
-Nothing was cleaned, built or installed.
-EOF
+    echo "Nothing was installed: Sky Omega tools are running, and the install would replace their files under them."
+    echo "Stop these, then run the install again:"
+    for pid in $running; do
+        command=$(ps -ww -o command= -p "$pid") || continue   # it has ended since
+        name=${command%% *}
+        name=${name##*/}
+        echo ""
+        echo "  $name, process $pid"
+        case "$name" in
+            mercuryd)
+                unit=$(ps -o unit= -p "$pid" 2> /dev/null) || unit=""   # systemd's name for it; macOS has none
+                case "$unit" in
+                    mercuryd*.service)
+                        echo "    now:                sudo systemctl stop ${unit%.service}"
+                        echo "    after the install:  sudo systemctl start ${unit%.service}" ;;
+                    *)  echo "    End it where it was started, and start it again after the install." ;;
+                esac ;;
+            mercury-mcp | drhook-mcp)
+                echo "    Disable its server in /mcp, in every Claude Code session that runs it, or in the other program that"
+                echo "    does. Enable it again after the install." ;;
+            drhook-worker)
+                echo "    It ends with its drhook-mcp." ;;
+            *)  echo "    End it: $command" ;;
+        esac
+    done
     exit 1
 fi
 

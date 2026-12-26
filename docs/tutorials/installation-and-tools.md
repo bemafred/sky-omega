@@ -98,7 +98,10 @@ Replace `SkyOmega.Mercury.Cli` with any of the package IDs listed above.
 
 ## Updating Tools
 
-After pulling new code from the repository, stop the tools, then re-run the install script:
+To update to a release or prerelease, stop the tools, then run its install script with its version, as in
+[the README](../../README.md#get-started).
+
+To update from the code, stop the tools, pull, then re-run the install script:
 
 ```bash
 git pull
@@ -107,7 +110,7 @@ git pull
 
 Stop every Sky Omega tool first: disable `mercury` and `drhook` in Claude Code's `/mcp` (in every
 session that runs them), stop `mercuryd`, and end any `mercury` or `drhook-viz-*` you started.
-The script refuses while one runs and names it. Enable the MCP servers again after the install;
+The script installs nothing while one runs; it names each, with how to stop it. Enable the MCP servers again after the install;
 they start on the new version.
 
 The script installs a tool that is missing and updates one with a lower version.

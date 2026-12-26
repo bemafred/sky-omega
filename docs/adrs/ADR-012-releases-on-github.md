@@ -80,6 +80,9 @@ What stands in the way today:
    first prerelease, `v1.13.0-preview.1`, shows that it works. Immutable releases are turned on since 2026-12-24.
    *Done 2026-12-24: published by run 51536415162, four minutes after its tag.*
 3. `install-tools` with a version, tried on elite with a prerelease: elite then needs no build.
+   *Done 2026-12-26: Martin installed `1.13.0-preview.2` on elite with the script alone. The script had refused while
+   mercuryd ran, but its message was too easy to misread; it now leads with the tool's name and says how to stop that
+   one.*
 4. The first release, on Martin's word.
 
 The rest comes after ADR-011's revision, so the first release runs on .NET 11. C# 15 comes after elite has installed
