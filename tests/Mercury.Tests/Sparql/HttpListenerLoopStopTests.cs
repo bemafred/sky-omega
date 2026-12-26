@@ -3,6 +3,7 @@
 
 using System.Net;
 using System.Net.Sockets;
+using System.Reflection;
 using System.Text;
 using SkyOmega.Mercury.Sparql.Protocol;
 using SkyOmega.Mercury.Tests.Fixtures;
@@ -123,6 +124,47 @@ public sealed class HttpListenerLoopStopTests
         Assert.Equal("HTTP/1.1 200 OK", head[0]);
         Assert.Contains($"Content-Length: {Body.Length}", head);
         Assert.Equal(headEnd + 4, text.Length);
+    }
+
+    [Fact]
+    public async Task AStop_Returns_WhenAnAddressIsNoLongerTheMachines()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "http.sys closes a listener without looking its hosts up again.");
+        var ct = TestContext.Current.CancellationToken;
+
+        // An address cannot be taken from the machine in a test, nor a name from its name server. So the running
+        // listener is given a URI at an address the machine does not have (192.0.2.1 is reserved for documentation),
+        // in the table its close reads: the close then fails as it does once the network is down.
+        static HttpListener LoseAnAddress(HttpListenerLoop loop, int port)
+        {
+            var listener = (HttpListener)typeof(HttpListenerLoop)
+                .GetField("_listener", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(loop)!;
+            var uris = (System.Collections.Hashtable)typeof(HttpListener)
+                .GetField("_uriPrefixes", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(listener)!;
+            uris[$"http://192.0.2.1:{port}/"] = $"http://192.0.2.1:{port}/";
+            return listener;
+        }
+
+        // The listener's own close does fail so
+        var alone = FreePort.Start(
+            port => new HttpListenerLoop([$"http://localhost:{port}/"], (context, token) => Task.FromResult(Body)),
+            loop => loop.Start(), out var alonePort);
+        Assert.Throws<HttpListenerException>(LoseAnAddress(alone, alonePort).Close);
+
+        // As the host does it: a stop, then a disposal, which stops it again. Neither throws nor waits for ever.
+        var stopped = FreePort.Start(
+            port => new HttpListenerLoop([$"http://localhost:{port}/"], (context, token) => Task.FromResult(Body)),
+            loop => loop.Start(), out var stoppedPort);
+        LoseAnAddress(stopped, stoppedPort);
+        await stopped.StopAsync().WaitAsync(TimeSpan.FromSeconds(30), ct);
+        await stopped.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(30), ct);
+
+        // And a disposal without a stop
+        var disposed = FreePort.Start(
+            port => new HttpListenerLoop([$"http://localhost:{port}/"], (context, token) => Task.FromResult(Body)),
+            loop => loop.Start(), out var disposedPort);
+        LoseAnAddress(disposed, disposedPort);
+        disposed.Dispose();
     }
 
     [Fact]

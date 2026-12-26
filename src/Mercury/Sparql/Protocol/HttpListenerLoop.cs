@@ -145,8 +145,32 @@ internal sealed class HttpListenerLoop : IDisposable, IAsyncDisposable
         }
         await Task.WhenAll(inProgress).ConfigureAwait(false);
 
-        _listener.Close();
-        await _acceptTask.ConfigureAwait(false);
+        CloseListener();
+        if (_acceptTask is { } accepting)
+            await accepting.ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Closes the listener. A close that fails leaves the accept loop nothing to wait for, so no stop waits for it.
+    /// </summary>
+    /// <remarks>
+    /// On Linux and macOS the listener's close looks up the host of each URI again, and fails when one no longer
+    /// resolves or is no longer the machine's address, as when the network goes down before the process is stopped. It
+    /// fails before it ends the wait for the next request, and a second close does nothing, so that wait never ends:
+    /// mercuryd waited for it until its service manager killed it, at each of elite's restarts, and its store was not
+    /// closed (2026-12-26). The listener's socket is then left to the process's end; a request that still reaches it
+    /// is answered 503.
+    /// </remarks>
+    private void CloseListener()
+    {
+        try
+        {
+            _listener.Close();
+        }
+        catch (HttpListenerException)
+        {
+            _acceptTask = null;
+        }
     }
 
     private async Task AcceptAsync()
@@ -261,7 +285,7 @@ internal sealed class HttpListenerLoop : IDisposable, IAsyncDisposable
 
         _stopping = true;
         _disposing.Cancel();
-        _listener.Close();
+        CloseListener();
         _disposing.Dispose();
     }
 
@@ -273,7 +297,7 @@ internal sealed class HttpListenerLoop : IDisposable, IAsyncDisposable
         await StopAsync().ConfigureAwait(false);
         _stopping = true;
         _disposing.Cancel();
-        _listener.Close();
+        CloseListener();
         _disposing.Dispose();
     }
 }
