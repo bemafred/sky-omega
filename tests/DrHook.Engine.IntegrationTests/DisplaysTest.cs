@@ -57,6 +57,11 @@ public sealed class DisplaysTest
             Assert.AreEqual("Changed | Collapsed | Shown | […2 hidden by the type: _cache, Internal]", string.Join(" | ", members));
             Assert.AreEqual(6, JsonDocument.Parse(await session.ExpandAsync("secretive", ["Internal"], "reached by its name", CancellationToken.None)).RootElement.GetProperty("value").GetInt32());
 
+            // What the compiler made a field for goes by the name the program has for it.
+            foreach ((string name, string fields) in new[] { ("anonymous", "X Y"), ("ada", "name _age"), ("pairOfInts", "second First") })
+                Assert.AreEqual(fields, string.Join(" ", variables.Single(v => v.GetProperty("name").GetString() == name).GetProperty("fields").EnumerateArray().Select(f => f.GetProperty("name").GetString())), name);
+            Assert.AreEqual("two", JsonDocument.Parse(await session.ExpandAsync("anonymous", ["Y"], "reached by it too", CancellationToken.None)).RootElement.GetProperty("string").GetString());
+
             // Nothing of the program's ran for all this: its own count of the two getters says so.
             int after = Array.FindIndex(File.ReadAllLines(source), l => l.Contains("// DISPLAYS_RAN", StringComparison.Ordinal)) + 1;
             await session.SetBreakpointAsync(source, after, null, null, null, null, CancellationToken.None);

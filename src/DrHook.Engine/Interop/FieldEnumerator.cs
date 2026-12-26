@@ -207,7 +207,7 @@ internal static unsafe class FieldEnumerator
     }
 
     // Whether its author marked it [DebuggerBrowsable(Never)]. The compiler marks fields so too, of its own accord and only in code compiled for
-    // debugging: an auto-property's, for which the property is asked, and an event's, which is shown.
+    // debugging: an auto-property's and an anonymous type's, for which the property is asked, and an event's, which is shown.
     private static bool IsHidden(nint pImport, uint typeToken, uint fieldToken, string field)
     {
         if (PropertyOrFieldName(field) is var property && property != field)
@@ -252,9 +252,10 @@ internal static unsafe class FieldEnumerator
         return 0;
     }
 
-    // An auto-property's field by the property's name: the program has no other for it, and no field of its own can have that name too.
+    // A field that the compiler made for something the program has a name for goes by that name: an auto-property's, an anonymous type's
+    // property's, and a primary constructor's parameter's.
     private static string PropertyOrFieldName(string field)
-        => field.StartsWith('<') && field.EndsWith(">k__BackingField", StringComparison.Ordinal) ? field[1..field.IndexOf('>')] : field;
+        => field.StartsWith('<') && field.IndexOf('>') is > 1 and var end && field[end..] is ">k__BackingField" or ">i__Field" or ">P" ? field[1..end] : field;
 
     /// <summary>The name of an enum's <paramref name="number"/>, as the enum's own <c>ToString</c> writes it: the member of that number, or
     /// for a <c>[Flags]</c> enum the members that make it up. Null when there is none. <paramref name="pValue"/> is the enum's value.</summary>

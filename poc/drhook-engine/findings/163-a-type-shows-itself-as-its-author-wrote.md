@@ -33,8 +33,9 @@ chain of properties and methods without arguments; it says so of any other expre
 
 A name is the member that C# finds from the type that has the attribute. An override in a derived type is that member. A new member of the same name is another one, and the base's is shown.
 
-The compiler marks fields `[DebuggerBrowsable(Never)]` too, in debug builds: those of auto-properties and of events. For an auto-property the property's own mark counts, and an event's field
-is shown.
+The compiler marks fields `[DebuggerBrowsable(Never)]` too: those of auto-properties and of events in debug builds, and an anonymous type's. For the first and the last the property's own mark
+counts, and an event's field is shown. The first look through the live server found the anonymous type: it said `[…2 hidden by the type: <X>i__Field, <Y>i__Field]`, which its author had not
+asked for. Its fields are now `X` and `Y`, and a primary constructor's parameter goes by its name, not `<name>P`.
 
 ## Generic types and structs
 
