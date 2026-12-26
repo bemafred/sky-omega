@@ -388,7 +388,9 @@ public sealed class DrHookTools
         "previous reply, with waitedOnDebugger when the debugger itself held some up, and incomplete when events of them are missing). " +
         "Returns ONE level: each object/array node carries a hasChildren flag instead of being " +
         "walked deep (deep recursion faulted in the runtime's unwinder at scale, ADR-007). To look " +
-        "inside a node, call drhook_expand with its name — expansion is lazy and navigable. notAvailable marks a variable " +
+        "inside a node, call drhook_expand with its name — expansion is lazy and navigable. A decimal, a date, a Guid, an enum " +
+        "('Friday (5)'), a T?, a boxed value and what a ref refers to read as the value; a null as value: null. Only the locals " +
+        "in scope at the frame's position are listed. notAvailable marks a variable " +
         "the runtime cannot read at this point, as in optimized code (a Release build, the framework): not a null. By default " +
         "the stop's own thread and its newest frame; thread and frame choose others, as drhook_threads shows them.")]
     public async Task<string> Locals(

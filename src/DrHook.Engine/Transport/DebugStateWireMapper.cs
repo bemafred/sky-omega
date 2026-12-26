@@ -46,8 +46,8 @@ public static class DebugStateWireMapper
 
     private static WireFrame ToWire(FrameLocation f) => new(f.Display, f.File, f.Line);
 
-    private static WireVar ToWire(LocalValue l) => new(l.Name, l.ElementType, l.StringValue ?? Render(l.RawValue), l.HasChildren, l.TypeName);
-    private static WireVar ToWire(ArgumentValue a) => new(a.Name, a.ElementType, a.StringValue ?? Render(a.RawValue), a.HasChildren, a.TypeName);
+    private static WireVar ToWire(LocalValue l) => new(l.Name, l.ElementType, l.StringValue ?? Render(l.RawValue, l.EnumMember), l.HasChildren, l.TypeName);
+    private static WireVar ToWire(ArgumentValue a) => new(a.Name, a.ElementType, a.StringValue ?? Render(a.RawValue, a.EnumMember), a.HasChildren, a.TypeName);
 
     private static WireBreakpoint ToWire(BreakpointStatus b) => b.Info switch
     {
@@ -58,5 +58,5 @@ public static class DebugStateWireMapper
     };
 
     private static string At(DateTimeOffset at) => at.ToString("O", CultureInfo.InvariantCulture);
-    private static string? Render(object? v) => v is null ? null : Convert.ToString(v, CultureInfo.InvariantCulture);
+    private static string? Render(object? v, string? enumMember) => v is null ? null : ValueText.Of(v, enumMember);
 }

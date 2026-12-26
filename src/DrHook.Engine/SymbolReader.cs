@@ -271,9 +271,11 @@ public sealed class SymbolReader : IDisposable
         return false;
     }
 
-    /// <summary>Local variable names (slot → name) for an <c>mdMethodDef</c> token. Empty if the
-    /// method has no PDB local scopes.</summary>
-    public IReadOnlyList<LocalName> GetLocalNames(int methodToken)
+    /// <summary>Local variable names (slot → name) of an <c>mdMethodDef</c> token that are in scope at <paramref name="ilOffset"/>, or
+    /// all of the method's when it is -1. Two blocks can each have a local of one name, and optimized code can keep two blocks' locals in one
+    /// slot: only the scope tells which is meant (finding 161). In a <paramref name="caller"/>'s frame the offset can be the one after the
+    /// call, which a block may end at. Empty if the method has no PDB local scopes.</summary>
+    public IReadOnlyList<LocalName> GetLocalNames(int methodToken, int ilOffset = -1, bool caller = false)
     {
         List<LocalName> names = new();
         if ((methodToken >> 24) != 0x06) return names;
@@ -283,6 +285,7 @@ public sealed class SymbolReader : IDisposable
             foreach (LocalScopeHandle scopeHandle in _pdb.GetLocalScopes(method))
             {
                 LocalScope scope = _pdb.GetLocalScope(scopeHandle);
+                if (ilOffset >= 0 && !(scope.StartOffset <= ilOffset && ilOffset < scope.EndOffset) && !(caller && scope.StartOffset < ilOffset && ilOffset == scope.EndOffset)) continue;
                 foreach (LocalVariableHandle lvHandle in scope.GetLocalVariables())
                 {
                     LocalVariable lv = _pdb.GetLocalVariable(lvHandle);

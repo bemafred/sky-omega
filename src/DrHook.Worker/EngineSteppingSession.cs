@@ -1592,22 +1592,22 @@ public sealed class EngineSteppingSession : IDisposable
         if (!isLocal && !arguments.Any(a => a.Name == target))
             return ($"There is no variable '{target}' at this stop. There are: {string.Join(", ", locals.Select(l => l.Name).Concat(arguments.Select(a => a.Name)))}.", false);
 
-        object? value; string? typeName; int elementType; bool hasChildren;
-        if (isLocal) { LocalValue l = locals.First(v => v.Name == target); (value, typeName, elementType, hasChildren) = (l.RawValue ?? l.StringValue, l.TypeName, l.ElementType, l.HasChildren); }
-        else { ArgumentValue a = arguments.First(v => v.Name == target); (value, typeName, elementType, hasChildren) = (a.RawValue ?? a.StringValue, a.TypeName, a.ElementType, a.HasChildren); }
+        FieldValue v;
+        if (isLocal) { LocalValue l = locals.First(v => v.Name == target); v = new(l.Name, l.ElementType, l.RawValue, l.StringValue, null, l.HasChildren, l.TypeName, l.EnumMember); }
+        else { ArgumentValue a = arguments.First(v => v.Name == target); v = new(a.Name, a.ElementType, a.RawValue, a.StringValue, null, a.HasChildren, a.TypeName, a.EnumMember); }
         string at = target;
         for (int i = 0; i < path.Count; i++)
         {
             IReadOnlyList<FieldValue> children = expand(path.Take(i).ToArray());
             if (!children.Any(c => c.Name == path[i]))
                 return ($"'{at}' has no child '{path[i]}'. {(children.Count == 0 ? "It has none." : $"It has: {string.Join(", ", children.Take(20).Select(c => c.Name))}{(children.Count > 20 ? $", and {children.Count - 20} more" : "")}.")}", false);
-            FieldValue child = children.First(c => c.Name == path[i]);
-            (value, typeName, elementType, hasChildren) = (child.RawValue ?? child.StringValue, child.TypeName, child.ElementType, child.HasChildren);
+            v = children.First(c => c.Name == path[i]);
             at = $"{at}/{path[i]}";
         }
-        if (elementType == 0) return ($"'{at}' is not available at this stop, as in optimized code that no longer keeps it.", true);
-        if (value is not null) return ($"'{at}' is {(value is string text ? $"the text \"{text}\"" : string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0}", value))}, a value with no children.", true);
-        return (typeName is null && !hasChildren ? $"'{at}' is null." : $"'{at}' is a {typeName ?? "value"} with no fields or elements.", true);
+        if (v.ElementType == 0) return ($"'{at}' is not available at this stop, as in optimized code that no longer keeps it.", true);
+        if (v.StringValue is { } text) return ($"'{at}' is the text \"{text}\", a value with no children.", true);
+        if (v.RawValue is { } raw) return ($"'{at}' is {ValueText.Of(raw, v.EnumMember)}, a value with no children.", true);
+        return (v.IsNull ? $"'{at}' is null." : $"'{at}' is a {v.TypeName ?? "value"} with no fields or elements.", true);
     }
 
     // ─── Helpers ──────────────────────────────────────────────────────────────────────────────
@@ -1939,56 +1939,33 @@ public sealed class EngineSteppingSession : IDisposable
 
     private static JsonNode LocalValueToJson(LocalValue l)
     {
-        JsonObject node = new()
-        {
-            ["scope"] = "local",
-            ["name"] = l.Name,
-            ["elementType"] = $"0x{l.ElementType:X2}",
-        };
+        JsonObject node = ValueToJson(new FieldValue(l.Name, l.ElementType, l.RawValue, l.StringValue, l.Fields, l.HasChildren, l.TypeName, l.EnumMember), "local");
         if (!l.IsAvailable) node["notAvailable"] = true;
-        if (l.RawValue is { } raw) node["value"] = RawToJson(raw);
-        if (l.StringValue is not null) node["string"] = l.StringValue;
-        if (l.TypeName is not null) node["typeName"] = l.TypeName;
-        if (l.HasChildren) node["hasChildren"] = true;
-        if (l.Fields is { Count: > 0 } fs) node["fields"] = FieldsToJson(fs);
         return node;
     }
 
     private static JsonNode ArgumentValueToJson(ArgumentValue a)
     {
-        JsonObject node = new()
-        {
-            ["scope"] = "argument",
-            ["name"] = a.Name,
-            ["elementType"] = $"0x{a.ElementType:X2}",
-        };
+        JsonObject node = ValueToJson(new FieldValue(a.Name, a.ElementType, a.RawValue, a.StringValue, a.Fields, a.HasChildren, a.TypeName, a.EnumMember), "argument");
         if (!a.IsAvailable) node["notAvailable"] = true;
-        if (a.RawValue is { } raw) node["value"] = RawToJson(raw);
-        if (a.StringValue is not null) node["string"] = a.StringValue;
-        if (a.TypeName is not null) node["typeName"] = a.TypeName;
-        if (a.HasChildren) node["hasChildren"] = true;
-        if (a.Fields is { Count: > 0 } fs) node["fields"] = FieldsToJson(fs);
         return node;
     }
 
-    private static JsonArray FieldsToJson(IReadOnlyList<FieldValue> fields)
+    private static JsonArray FieldsToJson(IReadOnlyList<FieldValue> fields) => new(fields.Select(f => (JsonNode)ValueToJson(f, null)).ToArray());
+
+    private static JsonObject ValueToJson(FieldValue v, string? scope)
     {
-        JsonArray arr = new();
-        foreach (FieldValue f in fields)
-        {
-            JsonObject node = new()
-            {
-                ["name"] = f.Name,
-                ["elementType"] = $"0x{f.ElementType:X2}",
-            };
-            if (f.RawValue is { } raw) node["value"] = RawToJson(raw);
-            if (f.StringValue is not null) node["string"] = f.StringValue;
-            if (f.TypeName is not null) node["typeName"] = f.TypeName;
-            if (f.HasChildren) node["hasChildren"] = true;
-            if (f.Fields is { Count: > 0 } sub) node["fields"] = FieldsToJson(sub);
-            arr.Add(node);
-        }
-        return arr;
+        JsonObject node = new();
+        if (scope is not null) node["scope"] = scope;
+        node["name"] = v.Name;
+        node["elementType"] = $"0x{v.ElementType:X2}";
+        if (v.RawValue is { } raw) node["value"] = v.EnumMember is null ? RawToJson(raw) : ValueText.Of(raw, v.EnumMember);
+        else if (v.IsNull) node["value"] = null;
+        if (v.StringValue is not null) node["string"] = v.StringValue;
+        if (v.TypeName is not null) node["typeName"] = v.TypeName;
+        if (v.HasChildren) node["hasChildren"] = true;
+        if (v.Fields is { Count: > 0 } fields) node["fields"] = FieldsToJson(fields);
+        return node;
     }
 
     // JsonValue.Create(object) forces resolver-based serialization (the value's static type is
@@ -2010,11 +1987,11 @@ public sealed class EngineSteppingSession : IDisposable
         uint v => JsonValue.Create(v),
         long v => JsonValue.Create(v),
         ulong v => JsonValue.Create(v),
-        float v => JsonValue.Create(v),
-        double v => JsonValue.Create(v),
+        float v when float.IsFinite(v) => JsonValue.Create(v), // JSON has no number for the others
+        double v when double.IsFinite(v) => JsonValue.Create(v),
         decimal v => JsonValue.Create(v),
         char c => JsonValue.Create(c.ToString()),
-        _ => JsonValue.Create(raw.ToString() ?? raw.GetType().Name),
+        _ => JsonValue.Create(ValueText.Of(raw)),
     };
 
     /// <summary>Set a source-line breakpoint, and keep its policy's string form for drhook_break_list: the one

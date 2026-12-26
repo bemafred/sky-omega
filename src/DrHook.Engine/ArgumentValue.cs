@@ -19,7 +19,11 @@ namespace SkyOmega.DrHook.Engine;
 /// case a consumer supplies a positional <c>argN</c> fallback. <see cref="TypeName"/> is the runtime
 /// type name of an object / array / value-type reference (e.g. <c>Worker</c>, <c>System.Exception</c>),
 /// resolved from metadata via <c>ICorDebugValue2.GetExactType</c>; null for primitives, strings, and
-/// null references — it lets a view render an object as its type rather than a bare placeholder.</summary>
+/// null references — it lets a view render an object as its type rather than a bare placeholder.
+/// A struct that is one value to its reader (<c>decimal</c>, the dates, <c>Guid</c>, an enum's number) has that value
+/// as <see cref="RawValue"/>, of the CLR type of the same name, and its type's name; so have a <c>T?</c> that has one, a
+/// boxed value and what a <c>ref</c> refers to (finding 160). <see cref="EnumMember"/> is the name of an enum's number,
+/// null when its type has none for it.</summary>
 public readonly record struct ArgumentValue(
     int ElementType,
     object? RawValue,
@@ -27,11 +31,15 @@ public readonly record struct ArgumentValue(
     IReadOnlyList<FieldValue>? Fields = null,
     bool HasChildren = false,
     string Name = "",
-    string? TypeName = null)
+    string? TypeName = null,
+    string? EnumMember = null)
 {
     /// <summary>False for a declared parameter the runtime cannot read at this point, as in optimized code that no longer
     /// keeps it: it has no type (<see cref="ElementType"/> 0) and no value, which is not a null.</summary>
     public bool IsAvailable => ElementType != 0;
+
+    /// <summary>Whether this is a null: a reference to nothing, or a <c>T?</c> without a value.</summary>
+    public bool IsNull => ElementType is 0x0E or 0x10 or 0x11 or 0x12 or 0x14 or 0x15 or 0x1C or 0x1D && RawValue is null && StringValue is null && !HasChildren && (TypeName is null || ElementType == 0x11);
 }
 
 /// <summary>A named local variable at a stop: its source name (from the PDB) plus the same
@@ -50,10 +58,14 @@ public readonly record struct LocalValue(
     string? StringValue = null,
     IReadOnlyList<FieldValue>? Fields = null,
     bool HasChildren = false,
-    string? TypeName = null)
+    string? TypeName = null,
+    string? EnumMember = null)
 {
     /// <summary>False for a local the runtime cannot read at this point; see <see cref="ArgumentValue.IsAvailable"/>.</summary>
     public bool IsAvailable => ElementType != 0;
+
+    /// <summary>Whether this is a null: a reference to nothing, or a <c>T?</c> without a value.</summary>
+    public bool IsNull => ElementType is 0x0E or 0x10 or 0x11 or 0x12 or 0x14 or 0x15 or 0x1C or 0x1D && RawValue is null && StringValue is null && !HasChildren && (TypeName is null || ElementType == 0x11);
 }
 
 /// <summary>An instance field on an object value. Same shape as <see cref="LocalValue"/> — a
@@ -69,7 +81,12 @@ public readonly record struct FieldValue(
     string? StringValue = null,
     IReadOnlyList<FieldValue>? Fields = null,
     bool HasChildren = false,
-    string? TypeName = null);
+    string? TypeName = null,
+    string? EnumMember = null)
+{
+    /// <summary>Whether this is a null: a reference to nothing, or a <c>T?</c> without a value.</summary>
+    public bool IsNull => ElementType is 0x0E or 0x10 or 0x11 or 0x12 or 0x14 or 0x15 or 0x1C or 0x1D && RawValue is null && StringValue is null && !HasChildren && (TypeName is null || ElementType == 0x11);
+}
 
 /// <summary>Read-only snapshot of a stop's inspectable state, passed to a conditional-breakpoint
 /// predicate. A C#-expression front end (e.g. a Roslyn walker) resolves identifiers against this.</summary>

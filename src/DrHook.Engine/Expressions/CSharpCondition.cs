@@ -24,8 +24,8 @@ namespace SkyOmega.DrHook.Engine.Expressions;
 ///         the local's CLR type is read from <see cref="LocalValue.RawValue"/>'s runtime type at
 ///         the schema-bind point, so the operand becomes a typed Expression node.</item>
 ///   <item><see cref="MemberAccessExpressionSyntax"/> — <c>operand.Member</c> where operand is an identifier;
-///         resolves at evaluation time via <see cref="IMemberResolver.TryEvalMemberCall"/>. The
-///         walker emits a typed unboxing convert based on the binary partner's static type.</item>
+///         resolves at evaluation time via <see cref="IMemberResolver.TryEvalMemberCall"/>, and an
+///         operator on it is chosen then, by the types both sides have.</item>
 ///   <item><see cref="ParenthesizedExpressionSyntax"/> — passthrough.</item>
 ///   <item><see cref="PrefixUnaryExpressionSyntax"/> — logical NOT (<c>!expr</c>) and unary minus.</item>
 ///   <item><see cref="BinaryExpressionSyntax"/> — full arithmetic <c>+ - * / %</c>, comparison
@@ -40,7 +40,8 @@ namespace SkyOmega.DrHook.Engine.Expressions;
 /// speed. A hit where a name has another type, as an exception's stop in another method, compiles again.</para>
 ///
 /// <para>Values: a primitive is itself, a string its text. Any other reference is <c>null</c> or an object, which compares
-/// with <c>null</c> and renders as its type's name. A struct has no value here, and using it is a fault.</para>
+/// with <c>null</c> and renders as its type's name. A struct that is one value to its reader (<c>decimal</c>, the dates, an
+/// enum's number) is that value; a <c>T?</c> is its value or <c>null</c>. Using any other struct is a fault.</para>
 ///
 /// <para>Failures: malformed templates throw <see cref="FormatException"/> at compile-call;
 /// unsupported syntax throws <see cref="NotSupportedException"/> at first-hit compilation;
@@ -204,7 +205,7 @@ internal static class CSharpCondition
                     segments.Add(c =>
                     {
                         object? value = fragmentDelegate(c);
-                        return value is null ? "null" : Convert.ToString(value, CultureInfo.InvariantCulture) ?? "";
+                        return value is null ? "null" : ValueText.Of(value);
                     });
                     break;
                 default:
@@ -291,40 +292,62 @@ internal static class CSharpCondition
 
         Expression left  = Build(bin.Left, tc);
         Expression right = Build(bin.Right, tc);
-        (left, right) = UnifyNumericOperandTypes(left, right, bin);
-        return Expression.MakeBinary(MapBinaryKind(kind), left, right);
+        ExpressionType op = MapBinaryKind(kind);
+        if (left.Type != typeof(object) && right.Type != typeof(object)) return OfKnownTypes(op, left, right);
+        // A member's type is known only at the hit, and so is what the operator means.
+        Expression atTheHit = Expression.Call(OfTheHitsTypesMethod, Expression.Constant(op),
+            Coerce(left, typeof(object)), Expression.Constant(bin.Left.ToString()), Coerce(right, typeof(object)), Expression.Constant(bin.Right.ToString()));
+        return op is ExpressionType.Add or ExpressionType.Subtract or ExpressionType.Multiply or ExpressionType.Divide or ExpressionType.Modulo
+            ? atTheHit : Expression.Convert(atTheHit, typeof(bool));
     }
 
-    private static (Expression, Expression) UnifyNumericOperandTypes(Expression left, Expression right, BinaryExpressionSyntax bin)
+    private static Expression OfKnownTypes(ExpressionType op, Expression left, Expression right)
     {
-        if (left.Type == right.Type) return (left, right);
-        // If one side is object (e.g. unresolved member access), narrow it to the other side's type.
-        if (left.Type == typeof(object))  return (Narrow(left,  right.Type, bin.Left), right);
-        if (right.Type == typeof(object)) return (left,  Narrow(right, left.Type, bin.Right));
-        // Otherwise widen to a common numeric type via standard C# promotion (double > float > long > int).
-        Type common = WidenedNumericType(left.Type, right.Type);
-        if (left.Type  != common) left  = Expression.Convert(left,  common);
-        if (right.Type != common) right = Expression.Convert(right, common);
-        return (left, right);
+        if (left.Type != right.Type)
+        {
+            // Widen to a common numeric type via standard C# promotion (double > float > long > int).
+            Type common = WidenedNumericType(left.Type, right.Type);
+            (left, right) = (Coerce(left, common), Coerce(right, common));
+        }
+        return Expression.MakeBinary(op, left, right);
     }
 
-    // An object operand as the other side's type, known only at the hit: what it is instead is said, not left to a cast.
-    private static Expression Narrow(Expression operand, Type target, ExpressionSyntax written) =>
-        Expression.Convert(Expression.Call(NarrowValueMethod, operand, Expression.Constant(target), Expression.Constant(written.ToString())), target);
-
-    private static object? NarrowValue(object? value, Type target, string written)
+    private static object? OfTheHitsTypes(ExpressionType op, object? left, string leftWritten, object? right, string rightWritten)
     {
-        if (value is null && !target.IsValueType) return null;
-        if (value is not null && target.IsInstanceOfType(value)) return value;
-        if (value is IConvertible number and not string and not bool && target.IsPrimitive && target != typeof(bool))
-            return Convert.ChangeType(number, target, CultureInfo.InvariantCulture);
-        throw new InvalidOperationException($"'{written}' is {(value is null ? "null" : value is ObjectAtTheStop o ? $"an object ({o})" : $"a {value.GetType().Name}")}, which cannot be compared or combined with a value of type {target.Name}");
+        // As C# lifts it: a T? without a value equals null and nothing else, is neither less nor greater, and any sum with it has none.
+        if (left is NoValue || right is NoValue)
+        {
+            bool equal = left is null or NoValue && right is null or NoValue;
+            return op switch
+            {
+                ExpressionType.Equal => equal,
+                ExpressionType.NotEqual => !equal,
+                ExpressionType.LessThan or ExpressionType.LessThanOrEqual or ExpressionType.GreaterThan or ExpressionType.GreaterThanOrEqual => false,
+                _ => NoValue.Instance,
+            };
+        }
+        // Whether a reference is null can be asked of every object and text; of two objects no more is known.
+        if ((left is null || right is null) && (left ?? right) is null or string or ObjectAtTheStop && op is ExpressionType.Equal or ExpressionType.NotEqual)
+            return (left is null && right is null) == (op == ExpressionType.Equal);
+        if (left is not null and not ObjectAtTheStop && right is not null and not ObjectAtTheStop && (left.GetType() == right.GetType() || (IsNumber(left) && IsNumber(right))))
+            return Expression.Lambda<Func<object>>(Coerce(OfKnownTypes(op, Expression.Constant(left), Expression.Constant(right)), typeof(object))).Compile(preferInterpretation: true)();
+
+        (object? odd, string written, object? other) = left is null or ObjectAtTheStop || IsNumber(right) ? (left, leftWritten, right) : (right, rightWritten, left);
+        throw new InvalidOperationException($"'{written}' is {Described(odd)}, which cannot be compared or combined with {(other is null or ObjectAtTheStop ? Described(other) : $"a value of type {other.GetType().Name}")}");
     }
+
+    private static bool IsNumber(object? value) => value is sbyte or byte or short or ushort or int or uint or long or ulong or float or double or char or decimal or Half or Int128 or UInt128;
+
+    private static string Described(object? value) => value switch { null => "null", ObjectAtTheStop o => $"an object ({o})", _ => $"a {value.GetType().Name}" };
 
     private static Type WidenedNumericType(Type a, Type b)
     {
+        if (a == typeof(decimal) || b == typeof(decimal)) return typeof(decimal);
         if (a == typeof(double) || b == typeof(double)) return typeof(double);
         if (a == typeof(float)  || b == typeof(float))  return typeof(float);
+        if (a == typeof(Half)   || b == typeof(Half))   return typeof(double);
+        if (a == typeof(UInt128) || b == typeof(UInt128)) return typeof(UInt128);
+        if (a == typeof(Int128) || b == typeof(Int128)) return typeof(Int128);
         if (a == typeof(ulong)  || b == typeof(ulong))  return typeof(ulong);
         if (a == typeof(long)   || b == typeof(long))   return typeof(long);
         if (a == typeof(uint)   || b == typeof(uint))   return typeof(uint);
@@ -350,18 +373,26 @@ internal static class CSharpCondition
     private static Expression Coerce(Expression e, Type target)
     {
         if (e.Type == target) return e;
+        if (target == typeof(decimal) && (e.Type == typeof(double) || e.Type == typeof(float)))
+            return Expression.Call(AsWrittenMethod, Expression.Convert(e, typeof(object)));
         // object → T unboxes; T → object boxes; numeric → numeric converts. Expression.Convert
         // handles all three uniformly via the runtime conversion logic the IL emitter produces.
         return Expression.Convert(e, target);
     }
+
+    private static readonly MethodInfo AsWrittenMethod =
+        typeof(CSharpCondition).GetMethod(nameof(AsWritten), BindingFlags.Static | BindingFlags.NonPublic)!;
+
+    // 99.95 is compared with a decimal as 99.95. The runtime's own conversion gives that on .NET 10 and 99.95000000000000284217094304 on .NET 11.
+    private static decimal AsWritten(object number) => decimal.Parse(Convert.ToString(number, CultureInfo.InvariantCulture)!, NumberStyles.Float, CultureInfo.InvariantCulture);
 
     // ─── Runtime helpers (called via Expression.Call from the compiled delegate) ──────────────
 
     private static readonly MethodInfo ReadIdentifierRawMethod =
         typeof(CSharpCondition).GetMethod(nameof(ReadIdentifierRaw), BindingFlags.Static | BindingFlags.NonPublic)!;
 
-    private static readonly MethodInfo NarrowValueMethod =
-        typeof(CSharpCondition).GetMethod(nameof(NarrowValue), BindingFlags.Static | BindingFlags.NonPublic)!;
+    private static readonly MethodInfo OfTheHitsTypesMethod =
+        typeof(CSharpCondition).GetMethod(nameof(OfTheHitsTypes), BindingFlags.Static | BindingFlags.NonPublic)!;
 
     private static readonly MethodInfo ResolveMemberMethod =
         typeof(CSharpCondition).GetMethod(nameof(ResolveMember), BindingFlags.Static | BindingFlags.NonPublic)!;
@@ -386,11 +417,19 @@ internal static class CSharpCondition
         public override string ToString() => TypeName;
     }
 
+    /// <summary>A <c>T?</c> without a value, in an expression.</summary>
+    private sealed class NoValue
+    {
+        public static readonly NoValue Instance = new();
+        public override string ToString() => "null";
+    }
+
     private static object? ValueOf(string what, int elementType, object? rawValue, string? text, bool hasChildren, string? typeName)
     {
         if ((rawValue ?? text) is { } value) return value;
-        // STRING, CLASS, ARRAY, GENERICINST, OBJECT, SZARRAY: a reference. A null one has no type's name and no children.
-        if (elementType is 0x0E or 0x12 or 0x14 or 0x15 or 0x1C or 0x1D)
+        if (elementType == 0x11 && !hasChildren) return NoValue.Instance; // a struct has children, and a T? without a value none
+        // STRING, BYREF, CLASS, ARRAY, GENERICINST, OBJECT, SZARRAY: a reference. A null one has no type's name and no children.
+        if (elementType is 0x0E or 0x10 or 0x12 or 0x14 or 0x15 or 0x1C or 0x1D)
             return typeName is null && !hasChildren ? null : new ObjectAtTheStop(typeName ?? "object");
         throw new InvalidOperationException($"{what} has no primitive value{(typeName is null ? "" : $": it is a {typeName}")}");
     }

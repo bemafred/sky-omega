@@ -37,7 +37,9 @@ internal static unsafe class FieldEnumerator
     private const int CloseEnum     = 3;
     private const int EnumFields    = 20;
     private const int GetFieldProps = 57;
+    private const int GetCustomAttributeByName = 60;
     private const uint FdStatic     = 0x0010; // CorFieldAttr; a const is static too
+    private const uint FdLiteral    = 0x0040; // a const: an enum's member
 
     private static nint Slot(nint pUnk, int index) => ((nint*)*(nint*)pUnk)[index];
 
@@ -176,7 +178,7 @@ internal static unsafe class FieldEnumerator
                         // object/array field as expandable so a caller navigates deeper on demand
                         // (DebugSession.ExpandLocal), instead of the eager multi-level walk that
                         // faulted in coreclr's unwinder at scale (ADR-007 — inspection at scale).
-                        output.Add(new FieldValue(name, v.ElementType, v.RawValue, v.StringValue, null, v.HasChildren, v.TypeName));
+                        output.Add(new FieldValue(PropertyOrFieldName(name), v.ElementType, v.RawValue, v.StringValue, null, v.HasChildren, v.TypeName, v.EnumMember));
                     }
                     finally { RuntimeNavigation.Release(fieldValue); }
                 }
@@ -200,6 +202,79 @@ internal static unsafe class FieldEnumerator
         if ((attr & FdStatic) != 0) return "";
         int len = pchName > 0 ? (int)pchName - 1 : 0; // -1 strips the trailing nul written by the API
         return len > 0 ? new string(nameBuf, 0, len) : "";
+    }
+
+    // An auto-property's field by the property's name: the program has no other for it, and no field of its own can have that name too.
+    private static string PropertyOrFieldName(string field)
+        => field.StartsWith('<') && field.EndsWith(">k__BackingField", StringComparison.Ordinal) ? field[1..field.IndexOf('>')] : field;
+
+    /// <summary>The name of an enum's <paramref name="number"/>, as the enum's own <c>ToString</c> writes it: the member of that number, or
+    /// for a <c>[Flags]</c> enum the members that make it up. Null when there is none. <paramref name="pValue"/> is the enum's value.</summary>
+    public static string? EnumMemberName(nint pValue, object number)
+    {
+        nint value2 = QueryInterface(pValue, IID_ICorDebugValue2);
+        if (value2 == 0) return null;
+        nint type = 0, klass = 0, module = 0, pImport = 0;
+        try
+        {
+            uint typeToken;
+            if ((type = Out(value2, Value2GetExactType)) == 0 || (klass = Out(type, TypeGetClass)) == 0 || (module = Out(klass, ClassGetModule)) == 0
+                || ((delegate* unmanaged[Cdecl]<nint, uint*, int>)Slot(klass, ClassGetToken))(klass, &typeToken) < 0
+                || (pImport = GetMetaDataImport(module)) == 0) return null;
+
+            ulong bits = number switch
+            {
+                sbyte n => (byte)n, byte n => n, short n => (ushort)n, ushort n => n, int n => (uint)n, uint n => n, long n => (ulong)n, ulong n => n,
+                char n => n, bool n => n ? 1UL : 0, _ => 0,
+            };
+            List<(string Name, ulong Bits)> members = EnumMembers(pImport, typeToken);
+            foreach ((string name, ulong own) in members)
+                if (own == bits) return name;
+
+            const uint sOk = 0; // S_FALSE when the type does not have the attribute
+            nint data; uint length;
+            fixed (char* flags = "System.FlagsAttribute")
+                if (((delegate* unmanaged[Cdecl]<nint, uint, char*, nint*, uint*, int>)Slot(pImport, GetCustomAttributeByName))(pImport, typeToken, flags, &data, &length) != sOk) return null;
+            var parts = new List<string>();
+            foreach ((string name, ulong own) in members.OrderByDescending(m => m.Bits))
+                if (own != 0 && (bits & own) == own) { parts.Insert(0, name); bits &= ~own; }
+            return bits == 0 && parts.Count > 0 ? string.Join(", ", parts) : null;
+        }
+        finally
+        {
+            RuntimeNavigation.Release(value2);
+            foreach (nint pUnk in new[] { type, klass, module, pImport })
+                if (pUnk != 0) RuntimeNavigation.Release(pUnk);
+        }
+    }
+
+    private static List<(string Name, ulong Bits)> EnumMembers(nint pImport, uint typeToken)
+    {
+        var enumFields = (delegate* unmanaged[Cdecl]<nint, nint*, uint, uint*, uint, uint*, int>)Slot(pImport, EnumFields);
+        var getFieldProps = (delegate* unmanaged[Cdecl]<nint, uint, uint*, char*, uint, uint*, uint*, nint*, uint*, uint*, nint*, uint*, int>)Slot(pImport, GetFieldProps);
+        var members = new List<(string, ulong)>();
+        char* nameBuf = stackalloc char[256];
+        uint* tokens = stackalloc uint[16];
+        nint hEnum = 0;
+        uint fetched;
+        try
+        {
+            while (enumFields(pImport, &hEnum, typeToken, tokens, 16, &fetched) >= 0 && fetched > 0)
+                for (int i = 0; i < fetched; i++)
+                {
+                    uint declClass = 0, pchName = 0, attr = 0, cbSig = 0, constantType = 0, pcchValue = 0;
+                    nint sig = 0, constant = 0;
+                    if (getFieldProps(pImport, tokens[i], &declClass, nameBuf, 256, &pchName, &attr, &sig, &cbSig, &constantType, &constant, &pcchValue) < 0
+                        || (attr & FdLiteral) == 0 || constant == 0 || pchName < 2) continue;
+                    // The constant lies in the metadata unaligned, in as many bytes as its type has.
+                    int size = constantType switch { 0x02 or 0x04 or 0x05 => 1, 0x03 or 0x06 or 0x07 => 2, 0x08 or 0x09 => 4, 0x0A or 0x0B => 8, _ => 0 };
+                    ulong bits = 0;
+                    for (int b = size - 1; b >= 0; b--) bits = bits << 8 | ((byte*)constant)[b];
+                    if (size > 0) members.Add((new string(nameBuf, 0, (int)pchName - 1), bits));
+                }
+        }
+        finally { ((delegate* unmanaged[Cdecl]<nint, nint, void>)Slot(pImport, CloseEnum))(pImport, hEnum); }
+        return members;
     }
 
     private static nint GetMetaDataImport(nint pModule)
@@ -304,7 +379,8 @@ internal static unsafe class FieldEnumerator
                 }
                 for (int i = 0; i < fetched; i++)
                 {
-                    if (!string.Equals(InstanceFieldName(pImport, tokens[i]), name, StringComparison.Ordinal)) continue;
+                    string found = InstanceFieldName(pImport, tokens[i]);
+                    if (found != name && PropertyOrFieldName(found) != name) continue;
                     nint fieldValue;
                     if (getFieldValue(objectValue, klass, tokens[i], &fieldValue) < 0) return 0;
                     return fieldValue; // owned — caller releases

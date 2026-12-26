@@ -131,7 +131,30 @@ if (args is ["values"])
 {
     DateTime utc = new(2026, 12, 26, 1, 2, 3, DateTimeKind.Utc);
     TimeSpan span = TimeSpan.FromMinutes(90.5);
-    Console.WriteLine($"{utc} {span}");   // VALUES_HERE
+    decimal price = 1234.50m, negative = -0.001m;
+    DateTime local = new(2026, 6, 1, 12, 0, 0, DateTimeKind.Local);
+    DateTimeOffset offset = new(2026, 12, 26, 1, 2, 3, TimeSpan.FromHours(-2.5));
+    DateOnly day = new(2026, 12, 26);
+    TimeOnly time = new(13, 14, 15);
+    Guid guid = Guid.Parse("0f8fad5b-d9cb-469f-a165-70867728950e");
+    int? some = 42, none = null;
+    decimal? maybe = 9.99m;
+    Values.Point? where = new Values.Point(1, 2);
+    DayOfWeek dow = DayOfWeek.Friday, noDay = (DayOfWeek)9;
+    System.IO.FileShare share = System.IO.FileShare.Read | System.IO.FileShare.Delete;
+    Values.Small small = Values.Small.Least;
+    Half half = (Half)1.5;
+    Int128 big = Int128.MaxValue;
+    double notANumber = double.NaN;
+    Values.Point point = new(3, 4);
+    object boxedPrice = 5.25m, boxedInt = 7, boxedDay = DayOfWeek.Monday, boxedPoint = point;
+    object? nothing = null;
+    var order = new Values.Order(17, 99.95m) { Note = "first" };
+    DayOfWeek[] days = [DayOfWeek.Saturday, DayOfWeek.Sunday];
+    Values.Reader.ByRef(ref price, in point);
+    Console.WriteLine($"{utc}{span}{price}{negative}{local}{offset}{day}{time}{guid}{some}{none}{maybe}{where}{dow}{noDay}{share}{small}{half}{big}{notANumber}{point}{boxedPrice}{boxedInt}{boxedDay}{boxedPoint}{nothing}{order}{days.Length}");   // VALUES_HERE
+    foreach (Values.Order each in new Values.Order[] { new(1, 98.6m), new(2, 99m), new(3, 99.4m) })
+        Console.WriteLine(each.Total);   // VALUES_EACH
     return;
 }
 
@@ -311,5 +334,19 @@ namespace Names
     internal static class Other
     {
         public static int Greet(string whom) => whom.Length;
+    }
+}
+
+namespace Values
+{
+    internal readonly record struct Point(int X, int Y);
+
+    internal enum Small : sbyte { Least = -128, One = 1 }
+
+    internal sealed record Order(int Id, decimal Total) { public string? Note { get; set; } }
+
+    internal static class Reader
+    {
+        public static void ByRef(ref decimal price, in Point point) => Console.WriteLine(price + point.X);   // VALUES_BYREF
     }
 }

@@ -57,6 +57,9 @@ public sealed class CSharpConditionTests
     [InlineData("text == null", null, true)]
     [InlineData("text == null", "", false)]
     [InlineData("text == \"twelve\"", null, false)]
+    [InlineData("text != null", "eleven", true)]
+    [InlineData("null != text", "eleven", true)]
+    [InlineData("text != null", null, false)]
     public void AText_ComparesByItsContent_AndWithNull(string condition, string? text, bool expected)
     {
         var predicate = CSharpCondition.Compile(condition, new NullMemberResolver());
@@ -82,6 +85,35 @@ public sealed class CSharpConditionTests
         var ex = Assert.Throws<InvalidOperationException>(() => CSharpCondition.Compile("total == 7", new NullMemberResolver())(new FakeEvalContext(Locals: new() { total })));
         Assert.Contains("System.Decimal", ex.Message);
     }
+
+    [Theory]
+    [InlineData("order.Ratio > 1", 1.4, true)]     // until 2026-12-26 false: 1.4 was made a whole number, 1, for the comparison
+    [InlineData("order.Ratio == 100", 99.95, false)]
+    [InlineData("100 == order.Ratio", 99.95, false)]
+    [InlineData("order.Ratio == 100", 100.0, true)]
+    public void AMembersNumber_KeepsItsFraction_AgainstAWholeNumber(string condition, double ratio, bool expected)
+        => Assert.Equal(expected, CSharpCondition.Compile(condition, new OneMember(() => new ArgumentValue(0x0D, ratio)))(new FakeEvalContext(Locals: new())));
+
+    [Theory]
+    [InlineData("total > 99", true)]
+    [InlineData("total == 100", false)]
+    [InlineData("total == 99.95", true)]
+    [InlineData("order.Total == 100", false)]
+    [InlineData("order.Total == total", true)]
+    public void ADecimal_IsCompared_Exactly(string condition, bool expected)
+        => Assert.Equal(expected, CSharpCondition.Compile(condition, new OneMember(() => new ArgumentValue(0x11, 99.95m)))(new FakeEvalContext(Locals: new() { new LocalValue("total", 0x11, 99.95m) })));
+
+    [Theory]
+    [InlineData("none == null", true)]
+    [InlineData("none == 42", false)]
+    [InlineData("none != 42", true)]
+    [InlineData("none > 0", false)]
+    public void ANullableWithoutAValue_IsANull_AndNoNumber(string condition, bool expected)
+        => Assert.Equal(expected, CSharpCondition.Compile(condition, new NullMemberResolver())(new FakeEvalContext(Locals: new() { new LocalValue("none", 0x11, null, TypeName: "System.Nullable<Int32>") })));
+
+    [Fact]
+    public void TwoMembers_AreComparedByTheirValues()
+        => Assert.True(CSharpCondition.Compile("a.Count == b.Count", new OneMember(() => new ArgumentValue(ELEMENT_TYPE_I4, 3)))(new FakeEvalContext(Locals: new())));
 
     [Fact]
     public void AName_MayHaveAnotherTypeAtTheNextHit()
@@ -315,6 +347,16 @@ public sealed class CSharpConditionTests
                 return EvalStatus.Completed;
             result = default;
             return EvalStatus.SetupFailed;
+        }
+    }
+
+    /// <summary>Every member of every object has this value, read anew each time.</summary>
+    private sealed class OneMember(Func<ArgumentValue> read) : IMemberResolver
+    {
+        public EvalStatus TryEvalMemberCall(string thisLocalName, string memberName, TimeSpan timeout, out ArgumentValue result)
+        {
+            result = read();
+            return EvalStatus.Completed;
         }
     }
 }

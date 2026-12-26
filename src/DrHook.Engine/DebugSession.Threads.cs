@@ -86,9 +86,7 @@ public sealed partial class DebugSession
                     {
                         nint fieldValue = field.HasChildren ? FieldEnumerator.GetFieldValueByName(value, field.Name) : 0;
                         if (fieldValue == 0) continue;
-                        // An auto-property's field by the property's name: the program has no other for it.
-                        string own = field.Name.StartsWith('<') && field.Name.IndexOf(">k__BackingField", StringComparison.Ordinal) is var end and > 1 ? field.Name[1..end] : field.Name;
-                        try { Match($"{name}.{own}", fieldValue); }
+                        try { Match($"{name}.{field.Name}", fieldValue); }
                         finally { RuntimeNavigation.Release(fieldValue); }
                     }
         }
@@ -112,7 +110,7 @@ public sealed partial class DebugSession
         IReadOnlyList<string> arguments = ArgumentNamesOf(of);
         for (int i = 0; i < arguments.Count; i++)
             if (Variables.GetActiveFrameArgumentValue(thread, i, frame) is var value and not 0) values.Add((arguments[i], value));
-        foreach (LocalName local in SymbolsFor(of.ModulePath)?.GetLocalNames(of.Token) ?? [])
+        foreach (LocalName local in SymbolsFor(of.ModulePath)?.GetLocalNames(of.Token, of.IlOffset, frame > 0) ?? [])
             if (Variables.GetActiveFrameLocalValue(thread, local.Slot, frame) is var value and not 0) values.Add((local.Name, value));
         return values;
     }

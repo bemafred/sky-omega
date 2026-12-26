@@ -19,6 +19,9 @@ internal static unsafe class Variables
     private static readonly Guid IID_ICorDebugGenericValue = new("CC7BCAF8-8A68-11D2-983C-0000F808342D");
     private static readonly Guid IID_ICorDebugReferenceValue = new("CC7BCAF9-8A68-11D2-983C-0000F808342D");
 
+    private static readonly Guid IID_ICorDebugBoxValue = new("CC7BCAFC-8A68-11D2-983C-0000F808342D");
+
+    private const int BoxValueGetObject = 9;     // ICorDebugBoxValue (Value 3-6, HeapValue 7-8, GetObject 9)
     private const int ILFrameGetLocalVariable = 14; // ICorDebugILFrame (GetIP11, SetIP12, EnumLocals13, GetLocalVariable14)
     private const int ILFrameGetArgument = 16;   // ICorDebugILFrame (ILFrame methods after ICorDebugFrame 3-10: GetIP11..GetArgument16)
     private const int ValueGetType = 3;          // ICorDebugValue
@@ -71,9 +74,8 @@ internal static unsafe class Variables
                     try
                     {
                         ArgumentValue v = ReadValue(value);
-                        IReadOnlyList<FieldValue>? children = GetChildren(value, v.ElementType, depth);
                         string name = ((int)i < argNames.Count && argNames[(int)i].Length > 0) ? argNames[(int)i] : $"arg{i}";
-                        args.Add(new ArgumentValue(v.ElementType, v.RawValue, v.StringValue, children, v.HasChildren, name, v.TypeName));
+                        args.Add(v with { Name = name, Fields = v.HasChildren ? GetChildren(value, v.ElementType, depth) : null });
                     }
                     finally { RuntimeNavigation.Release(value); }
                 }
@@ -115,8 +117,8 @@ internal static unsafe class Variables
                     try
                     {
                         ArgumentValue v = ReadValue(value);
-                        IReadOnlyList<FieldValue>? children = GetChildren(value, v.ElementType, depth);
-                        locals.Add(new LocalValue(name.Name, v.ElementType, v.RawValue, v.StringValue, children, v.HasChildren, v.TypeName));
+                        IReadOnlyList<FieldValue>? children = v.HasChildren ? GetChildren(value, v.ElementType, depth) : null;
+                        locals.Add(new LocalValue(name.Name, v.ElementType, v.RawValue, v.StringValue, children, v.HasChildren, v.TypeName, v.EnumMember));
                     }
                     finally { RuntimeNavigation.Release(value); }
                 }
@@ -135,14 +137,11 @@ internal static unsafe class Variables
     internal static IReadOnlyList<FieldValue>? GetChildren(nint pValue, int elementType, int depth)
     {
         if (pValue == 0 || depth <= 0) return null;
-        // BYREF (a ref T — e.g. the receiver of a ref-struct instance method): deref one level to
-        // the target value and expand THAT. The byref is transparent to the caller (ADR-013).
-        if (elementType == 0x10 /* BYREF */)
+        nint inner = ValueWithin(pValue, elementType);
+        if (inner != 0)
         {
-            nint target = DerefByRef(pValue);
-            if (target == 0) return null;
-            try { return GetChildren(target, ReadValue(target).ElementType, depth); }
-            finally { RuntimeNavigation.Release(target); }
+            try { return GetChildren(inner, OutInt(inner, ValueGetType), depth); }
+            finally { RuntimeNavigation.Release(inner); }
         }
         // CLASS / OBJECT / VALUETYPE all enumerate instance fields. A value type's ICorDebugValue
         // supports ICorDebugObjectValue directly (no deref), so GetFields handles structs + spans
@@ -243,14 +242,11 @@ internal static unsafe class Variables
     private static nint GetChildValueByName(nint pValue, string name)
     {
         if (pValue == 0 || string.IsNullOrEmpty(name)) return 0;
-        // A byref (ref T — e.g. `this` in a ref-struct method): deref to the target, then look up
-        // the named child on it (ADR-013). The deref'd target is owned here and released after.
-        if (ReadValue(pValue).ElementType == 0x10 /* BYREF */)
+        nint inner = ValueWithin(pValue, OutInt(pValue, ValueGetType));
+        if (inner != 0)
         {
-            nint target = DerefByRef(pValue);
-            if (target == 0) return 0;
-            try { return GetChildValueByName(target, name); }
-            finally { RuntimeNavigation.Release(target); }
+            try { return GetChildValueByName(inner, name); }
+            finally { RuntimeNavigation.Release(inner); }
         }
         if (name.Length >= 2 && name[0] == '[' && name[^1] == ']')
         {
@@ -262,6 +258,28 @@ internal static unsafe class Variables
         }
         return FieldEnumerator.GetFieldValueByName(pValue, name);
     }
+
+    // The value that this one only carries, OWNED by the caller, or 0 when it is a value itself: what a ref refers to (e.g. `this` in a
+    // struct's method, ADR-013), what is in a box, and the value of a T? that has one. A reader of the program means that value.
+    private static nint ValueWithin(nint pValue, int elementType)
+    {
+        if (elementType == 0x10 /* BYREF */) return DerefByRef(pValue);
+        if (elementType is 0x12 /* CLASS */ or 0x1C /* OBJECT */)
+        {
+            nint target = DerefByRef(pValue); // 0 for a null reference
+            if (target == 0) return 0;
+            nint box = QueryInterface(target, IID_ICorDebugBoxValue);
+            RuntimeNavigation.Release(target);
+            if (box == 0) return 0;
+            try { return OutPtr(box, BoxValueGetObject); }
+            finally { RuntimeNavigation.Release(box); }
+        }
+        if (elementType == 0x11 /* VALUETYPE */ && IsNullable(ValueTypeInspector.Read(pValue, elementType).TypeName) && StructValue.Field(pValue, "hasValue") is true)
+            return FieldEnumerator.GetFieldValueByName(pValue, "value");
+        return 0;
+    }
+
+    private static bool IsNullable(string? typeName) => typeName is not null && typeName.StartsWith("System.Nullable<", StringComparison.Ordinal);
 
     // Dereference a BYREF (ref T) one level to its target — an OWNED pointer the caller releases
     // (0 if not a reference). ADR-013: makes a ref-struct method's `this` and other byrefs navigable.
@@ -342,6 +360,21 @@ internal static unsafe class Variables
     {
         int elementType = OutInt(pValue, ValueGetType);
 
+        nint inner = ValueWithin(pValue, elementType);
+        if (inner != 0)
+        {
+            try
+            {
+                ArgumentValue v = ReadValue(inner);
+                // Of a T? the declared type; of a box and a ref the value's, which for a primitive is said here: the element type is the reference's.
+                string? type = elementType == 0x11 ? ValueTypeInspector.Read(pValue, elementType).TypeName
+                    : v.TypeName ?? (v.IsNull ? null : ValueTypeInspector.Read(inner, v.ElementType).TypeName);
+                return v with { ElementType = elementType, TypeName = type };
+            }
+            finally { RuntimeNavigation.Release(inner); }
+        }
+        if (elementType == 0x11 /* VALUETYPE */) return ReadStruct(pValue);
+
         object? raw = null;
         nint generic = QueryInterface(pValue, IID_ICorDebugGenericValue);
         if (generic != 0)
@@ -385,6 +418,18 @@ internal static unsafe class Variables
         }
 
         return new ArgumentValue(elementType, raw, stringValue, null, hasChildren, "", typeName);
+    }
+
+    // A struct: its value when it is one to its reader, else its type, to be expanded into its fields. Never its bytes as one number, which
+    // is what a struct of at most 8 bytes was shown as (finding 160).
+    private static ArgumentValue ReadStruct(nint pValue)
+    {
+        string? typeName = ValueTypeInspector.Read(pValue, 0x11).TypeName;
+        if (IsNullable(typeName)) return new ArgumentValue(0x11, null, TypeName: typeName); // without a value: ValueWithin found none
+        if (StructValue.Read(pValue, typeName) is { } value) return new ArgumentValue(0x11, value, TypeName: typeName);
+        if (StructValue.Field(pValue, "value__") is { } number) // an enum's one field
+            return new ArgumentValue(0x11, number, TypeName: typeName, EnumMember: FieldEnumerator.EnumMemberName(pValue, number));
+        return new ArgumentValue(0x11, null, HasChildren: true, TypeName: typeName);
     }
 
     /// <summary>Reify the raw 8-byte buffer returned by <c>ICorDebugGenericValue.GetValue</c> as a

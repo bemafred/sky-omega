@@ -1542,8 +1542,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
 
     /// <summary>Named local variables of the active (top) frame at the current stop — PDB names
     /// (via the module's Portable PDB) paired with values read from the frame. Empty if no PDB.
-    /// A local not yet in scope/assigned at the current line surfaces with a null
-    /// <see cref="LocalValue.RawValue"/>. When <paramref name="depth"/> &gt; 0, object locals have
+    /// Those in scope at the frame's position (finding 161); one not assigned yet has its type's zero. When <paramref name="depth"/> &gt; 0, object locals have
     /// their <see cref="LocalValue.Fields"/> populated with ONE level of immediate fields/elements
     /// (finding 48); deeper levels are reached lazily via <see cref="ExpandLocal"/>, not by recursion
     /// (the eager multi-level walk faulted in the runtime's unwinder at scale, ADR-007). Valid only
@@ -1568,7 +1567,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
         Interop.FrameInfo top = frames[frame];
         if (top.ModulePath.Length == 0 || (top.Token >> 24) != 0x06) return Array.Empty<LocalValue>();
 
-        IReadOnlyList<LocalName> names = SymbolsFor(top.ModulePath)?.GetLocalNames(top.Token) ?? Array.Empty<LocalName>();
+        IReadOnlyList<LocalName> names = SymbolsFor(top.ModulePath)?.GetLocalNames(top.Token, top.IlOffset, frame > 0) ?? Array.Empty<LocalName>();
         return Variables.ReadActiveFrameLocals(chosen.Pointer, names, depth, frame);
     }
 
@@ -1589,7 +1588,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
         Interop.FrameInfo top = frames[frame];
         if (top.ModulePath.Length == 0 || (top.Token >> 24) != 0x06) return Array.Empty<FieldValue>();
 
-        IReadOnlyList<LocalName> names = SymbolsFor(top.ModulePath)?.GetLocalNames(top.Token) ?? Array.Empty<LocalName>();
+        IReadOnlyList<LocalName> names = SymbolsFor(top.ModulePath)?.GetLocalNames(top.Token, top.IlOffset, frame > 0) ?? Array.Empty<LocalName>();
         foreach (LocalName n in names)
             if (string.Equals(n.Name, localName, StringComparison.Ordinal))
                 return Variables.ExpandLocalChildren(chosen.Pointer, n.Slot, childPath, frame);
@@ -2370,7 +2369,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
 
         SymbolReader? symbols = SymbolsFor(top.ModulePath);
         if (symbols is null) return -1;
-        foreach (LocalName local in symbols.GetLocalNames(top.Token))
+        foreach (LocalName local in symbols.GetLocalNames(top.Token, top.IlOffset))
             if (local.Name == localName) return local.Slot;
         return -1;
     }
