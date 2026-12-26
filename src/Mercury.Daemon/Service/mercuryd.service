@@ -1,8 +1,8 @@
-# mercuryd as a systemd system unit (ADR-065 D8): it starts at boot with nobody logged in, as the user named below,
-# and is started again when it fails (D3). It serves the store `shared`, made with the Graph profile at the first start,
-# to this machine alone.
-# @USER@ and @HOME@ are filled in when it is installed: docs/operations/runbook-mercuryd-linux.md says how, and how to
-# give it another store or let other machines reach it, in a file beside this one that an upgrade leaves alone.
+# mercuryd as a systemd system unit (ADR-065 D8): it starts at boot, as a user of its own, and is started again when it
+# fails (D3). It serves one store, /var/lib/mercuryd/shared, made with the Graph profile at the first start, to this
+# machine alone. Nothing of it is in anybody's home directory.
+# docs/operations/runbook-mercuryd-linux.md installs it, and says how to give it another store, let other machines reach
+# it, or run it as yourself, in a file beside this one that an upgrade leaves alone.
 
 [Unit]
 Description=mercuryd: a Mercury store, served until it is stopped
@@ -16,10 +16,13 @@ After=network-online.target
 # log, so it has no limit; a start that fails exits 1.
 Type=notify
 TimeoutStartSec=infinity
-User=@USER@
+User=mercury
+# systemd makes /var/lib/mercuryd, the user's own, before the start. Only that user, and root, can read the store.
+StateDirectory=mercuryd
+StateDirectoryMode=0700
 # The tools run on Microsoft's .NET, not the distro's (CLAUDE.md), which the tools' launcher finds by DOTNET_ROOT
-Environment=DOTNET_ROOT=@HOME@/.dotnet
-ExecStart=@HOME@/.dotnet/tools/mercuryd --store shared --profile Graph
+Environment=DOTNET_ROOT=/opt/dotnet
+ExecStart=/opt/sky-omega/mercuryd -d /var/lib/mercuryd/shared --profile Graph
 Restart=on-failure
 RestartSec=5
 # A stop lets the queries in progress finish, and a query's SERVICE call is bounded at 5 s to connect and 100 s for
