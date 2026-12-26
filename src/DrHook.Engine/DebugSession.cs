@@ -1484,7 +1484,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
         SymbolReader? symbols = SymbolsFor(top.ModulePath);
         if (symbols is null) return null;
         inUserCode = !_optimizedModules.Contains(top.ModulePath);
-        IReadOnlyList<(int Start, int End)> ranges = symbols.StepRanges(top.Token, top.IlOffset, Frames.ActiveMethodIlSize(pThread));
+        IReadOnlyList<(int Start, int End)> ranges = symbols.StepRanges(top.Token, top.IlOffset, Frames.NewestMethodIlSize(pThread));
         return ranges.Count == 0 ? null : ranges.Select(r => new IlRange((uint)r.Start, (uint)r.End)).ToArray();
     }
 

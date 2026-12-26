@@ -18,7 +18,6 @@ internal readonly record struct FrameInfo(string Method, string ModulePath, int 
 internal static unsafe class Frames
 {
     private const int ThreadGetActiveChain = 14; // ICorDebugThread
-    private const int ThreadGetActiveFrame = 15;
     private const int ChainGetCaller = 6;         // ICorDebugChain
     private const int ChainGetActiveFrame = 12;
     private const int FrameGetFunction = 5;       // ICorDebugFrame
@@ -39,6 +38,11 @@ internal static unsafe class Frames
 
     private static nint Slot(nint pUnk, int index) => ((nint*)*(nint*)pUnk)[index];
 
+    /// <summary>Whether the frame is one of the runtime's own while it handles an exception. ICorDebug gives none of them on .NET 10. On
+    /// .NET 11 they stand above the method that threw, and between it and a filter that runs (finding 168): no frame here is one.</summary>
+    private static bool IsExceptionHandling(FrameInfo frame) =>
+        frame.Method.StartsWith("System.Runtime.EH.", StringComparison.Ordinal) && Path.GetFileNameWithoutExtension(frame.ModulePath) == "System.Private.CoreLib";
+
     /// <summary>Walk the managed call stack (top frame first), through every chain of the thread. At most 256 frames.</summary>
     public static List<FrameInfo> WalkManagedFrames(nint pThread)
     {
@@ -51,7 +55,7 @@ internal static unsafe class Frames
             nint frame = OutPtr(chain, ChainGetActiveFrame); // none in a chain of native code
             while (frame != 0)
             {
-                frames.Add(Describe(frame));
+                if (Describe(frame) is var told && !IsExceptionHandling(told)) frames.Add(told);
                 nint caller = frames.Count < 256 ? OutPtr(frame, FrameGetCaller) : 0;
                 RuntimeNavigation.Release(frame);
                 frame = caller;
@@ -79,9 +83,9 @@ internal static unsafe class Frames
         for (int chains = 0, at = 0; chain != 0 && chains < 64; chains++)
         {
             nint frame = OutPtr(chain, ChainGetActiveFrame);
-            for (; frame != 0; at++)
+            while (frame != 0)
             {
-                if (at == index) { RuntimeNavigation.Release(chain); return frame; }
+                if (!IsExceptionHandling(Describe(frame)) && at++ == index) { RuntimeNavigation.Release(chain); return frame; }
                 nint caller = OutPtr(frame, FrameGetCaller);
                 RuntimeNavigation.Release(frame);
                 frame = caller;
@@ -94,7 +98,7 @@ internal static unsafe class Frames
         return 0;
     }
 
-    /// <summary>How many managed frames the thread has. Every one is counted, where <see cref="WalkManagedFrames"/> stops at 256: two
+    /// <summary>How many managed frames the thread has. Every one is counted, the runtime's own for an exception too, where <see cref="WalkManagedFrames"/> stops at 256: two
     /// places in a deep recursion are told apart by it.</summary>
     public static int Depth(nint pThread)
     {
@@ -186,12 +190,12 @@ internal static unsafe class Frames
     private const int FunctionGetILCode = 6;      // ICorDebugFunction (GetModule3, GetClass4, GetToken5, GetILCode6)
     private const int CodeGetSize = 6;            // ICorDebugCode (IsIL3, GetFunction4, GetAddress5, GetSize6)
 
-    /// <summary>The size in bytes of the IL of the method the thread's active frame runs, or -1 if unavailable: the
+    /// <summary>The size in bytes of the IL of the method the thread's newest frame runs, or -1 if unavailable: the
     /// end of the IL range of a method's last statement.</summary>
-    public static int ActiveMethodIlSize(nint pThread)
+    public static int NewestMethodIlSize(nint pThread)
     {
         if (pThread == 0) return -1;
-        nint frame = OutPtr(pThread, ThreadGetActiveFrame);
+        nint frame = NewestFrame(pThread);
         if (frame == 0) return -1;
         try
         {

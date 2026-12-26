@@ -45,6 +45,7 @@ public sealed class ChainsTest
             StringAssert.Contains(broken, "conditionError", broken);
             string thrown = await session.ContinueAsync("the exception's own chain", waitForBreakpoint: true, CancellationToken.None);
             StringAssert.Contains(thrown, "\"stoppedReason\": \"exception:FirstChance\"", thrown);
+            StringAssert.Contains(thrown, "\"topFrame\": \"Program.<Main>$ @", "The method that threw is on top, on .NET 11 too (finding 168).");
 
             string all = string.Join("|", logs.Peek().Records.Select(l => l.Message));
             foreach (string told in new[]

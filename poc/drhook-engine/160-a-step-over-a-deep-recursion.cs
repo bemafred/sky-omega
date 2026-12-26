@@ -10,7 +10,8 @@
 // machine that loses steps. The log does not tell a lost step from a slow one.
 //
 // What: the outermost of 400 calls is stepped over, with the session's own guards, again and again. A step with no stop within 20 s is
-// followed by a breakpoint at the loop's next turn: a target that reached a later turn ran past the step's end.
+// looked at from outside: the target writes the turn it is in to a file, and one that reached a later turn ran past the step's end. Then it is
+// paused. The first version asked by a breakpoint after a pause, and on the runner (51996906750) the pause had no answer in 20 s either.
 // Hypothesis: on GitHub's Windows arm64 runner some steps are lost so, and on omega and omega-windows none.
 // Falsified by: no step without a stop in some hundreds on the runner; or one whose target is still in the turn it was stepped in (slow).
 //
@@ -44,12 +45,13 @@ using (Process b = Process.Start(new ProcessStartInfo("dotnet", ["build", source
 
 int own = 0, byGuard = 0, elsewhere = 0, lost = 0, slow = 0, sessions = 0;
 var took = new List<double>();
+string told = Path.Combine(Path.GetTempPath(), $"probe-160-turn-{Environment.ProcessId}");
 var ran = Stopwatch.StartNew();
 while (ran.Elapsed.TotalSeconds < seconds)
 {
     sessions++;
-    var anomalies = new BoundedAnomalySink(256);
-    DebugSession session = DebugSession.Launch(dotnetHost, ["exec", dll], Path.GetDirectoryName(dll), anomalies, entryModule: "160-deep-recursion-target");
+    var sink = new Counting();
+    DebugSession session = DebugSession.Launch(dotnetHost, ["exec", dll, told], Path.GetDirectoryName(dll), sink, entryModule: "160-deep-recursion-target");
     int pid = session.ProcessId;
     try
     {
@@ -80,18 +82,19 @@ while (ran.Elapsed.TotalSeconds < seconds)
                 else { elsewhere++; Console.WriteLine($"  a step ended at {session.GetStackFrames()[0]}, {session.GetStackFrames().Count - depth} frames deeper"); }
                 continue;
             }
-            // No stop: where is the target? Halt it, set the breakpoint, and see which turn comes.
+            // No stop. The target says itself which turn it is in: read twice, 2 s apart, with its processor time and the debugger's events.
+            using Process target = Process.GetProcessById(pid);
+            (long turnA, TimeSpan cpuA, int eventsA) = (TurnIn(told), target.TotalProcessorTime, sink.Events);
+            Thread.Sleep(2_000);
+            target.Refresh();
+            (long turnB, TimeSpan cpuB, int eventsB) = (TurnIn(told), target.TotalProcessorTime, sink.Events);
+            if (turnA > stepped) lost++; else slow++;
+            Console.WriteLine($"  step {took.Count}, {ran.Elapsed.TotalSeconds:0} s: {stop?.Reason.ToString() ?? "no stop"} in 20 s. Stepped in turn {stepped}, then turn {turnA} and 2 s later {turnB}; processor {(cpuB - cpuA).TotalMilliseconds:0} ms of the 2 s; events {eventsA}, then {eventsB}, last {sink.Last}");
+            at = Stopwatch.GetTimestamp();
             session.Pause();
-            StopInfo? pause = session.WaitForStop(TimeSpan.FromSeconds(20));
-            session.SetBreakpointAtLine(source, turnLine);
-            session.Resume();
-            StopInfo? later = session.WaitForStop(TimeSpan.FromSeconds(20));
-            if (later?.Reason != StopReason.Breakpoint) { slow++; Console.WriteLine($"  no stop in 20 s ({stop?.Reason}), pause {pause?.Reason}, and no later turn ({later?.Reason})"); break; }
-            session.StepOver();
-            session.WaitForStop(TimeSpan.FromSeconds(20));
-            long found = Convert.ToInt64(session.GetLocals().First(l => l.Name == "now").RawValue, CultureInfo.InvariantCulture);
-            if (found > stepped + 1) lost++; else slow++;
-            Console.WriteLine($"  step {took.Count}: no stop in 20 s; stepped in turn {stepped}, the target is at turn {found}");
+            StopInfo? pause = session.WaitForStop(TimeSpan.FromSeconds(30));
+            Console.WriteLine($"    a pause: {pause?.Reason.ToString() ?? "no stop"} after {Stopwatch.GetElapsedTime(at).TotalMilliseconds:0} ms, turn {TurnIn(told)}, events {sink.Events}, last {sink.Last}{(pause is { EndsSession: false } ? ", at " + session.GetStackFrameLocations()[0].Display + ", " + (session.GetStackFrames().Count - depth) + " frames deeper" : "")}");
+            foreach (string a in sink.Anomalies) Console.WriteLine($"    anomaly: {a}");
             break;
         }
     }
@@ -104,4 +107,23 @@ while (ran.Elapsed.TotalSeconds < seconds)
 }
 took.Sort();
 Console.WriteLine($"RESULT: {took.Count} steps in {sessions} sessions: {own} ended by themselves, {byGuard} at a guard, {elsewhere} elsewhere, {lost} LOST (the target ran past), {slow} slow; median {(took.Count == 0 ? 0 : took[took.Count / 2]):0} ms, longest {(took.Count == 0 ? 0 : took[^1]):0} ms");
+File.Delete(told);
 return 0;
+
+static long TurnIn(string file)
+{
+    var eight = new byte[8];
+    using FileStream read = new(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+    read.ReadExactly(eight);
+    return BitConverter.ToInt64(eight);
+}
+
+sealed class Counting : IDebugEventSink
+{
+    private int _events;
+    public int Events => Volatile.Read(ref _events);
+    public volatile string Last = "";
+    public readonly System.Collections.Concurrent.ConcurrentQueue<string> Anomalies = new();
+    public void OnEvent(string name) { Interlocked.Increment(ref _events); Last = name; }
+    public void OnAnomaly(EngineAnomaly anomaly) => Anomalies.Enqueue($"{anomaly.Kind} {anomaly.Operation}: {anomaly.Observed}");
+}
