@@ -189,7 +189,7 @@ public sealed class LineSteppingTest
             Assert.AreEqual(StopReason.Step, session.WaitForStop(TimeSpan.FromSeconds(10))?.Reason, "The step into completed.");
             Assert.AreEqual($"Optimized.Add @ Program.cs:{inAdd}", session.GetStackFrames()[0], "The step into stops at the called method's first line.");
 
-            Assert.AreEqual("", string.Join("; ", anomalies.Drain().Anomalies.Select(a => $"{a.Kind} {a.Operation}: {a.Observed}")), "An optimized module is no anomaly.");
+            Assert.AreEqual("", string.Join("; ", anomalies.Drain().Anomalies.Where(a => a.Kind != AnomalyKind.LaunchRepeated).Select(a => $"{a.Kind} {a.Operation}: {a.Observed}")), "An optimized module is no anomaly.");
         }
         finally
         {

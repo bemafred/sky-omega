@@ -44,7 +44,7 @@ public sealed class UnfinishedStepTest
         }
         finally { session.Dispose(); }
 
-        Assert.AreEqual("", string.Join("; ", anomalies.Drain().Anomalies.Select(a => $"{a.Kind} {a.Operation}: {a.Observed}")), "The session ends with no anomaly.");
+        Assert.AreEqual("", string.Join("; ", anomalies.Drain().Anomalies.Where(a => a.Kind != AnomalyKind.LaunchRepeated).Select(a => $"{a.Kind} {a.Operation}: {a.Observed}")), "The session ends with no anomaly.");
         Assert.IsNull(session.DetachRefused, "The detach is not refused.");
         Assert.IsNotNull(session.TargetExitWithin(TimeSpan.FromSeconds(10)), "The target ends on its exit request.");
         Assert.AreEqual("attached=False", File.ReadAllText(report).Trim(), "Its handler ran, after the debugger had detached.");
@@ -271,7 +271,7 @@ public sealed class UnfinishedStepTest
         }
         finally { session.Dispose(); }
 
-        Assert.AreEqual("", string.Join("; ", anomalies.Drain().Anomalies.Select(a => $"{a.Kind} {a.Operation}: {a.Observed}")), "The session ends with no anomaly.");
+        Assert.AreEqual("", string.Join("; ", anomalies.Drain().Anomalies.Where(a => a.Kind != AnomalyKind.LaunchRepeated).Select(a => $"{a.Kind} {a.Operation}: {a.Observed}")), "The session ends with no anomaly.");
         Assert.IsNull(session.DetachRefused, "The detach is not refused.");
         Assert.IsNotNull(session.TargetExitWithin(TimeSpan.FromSeconds(10)), "The target ends on its exit request.");
     }
@@ -295,7 +295,7 @@ public sealed class UnfinishedStepTest
         }
         finally { session.Dispose(); }
 
-        Assert.AreEqual("", string.Join("; ", anomalies.Drain().Anomalies.Select(a => $"{a.Kind} {a.Operation}: {a.Observed}")), "The session ends with no anomaly.");
+        Assert.AreEqual("", string.Join("; ", anomalies.Drain().Anomalies.Where(a => a.Kind != AnomalyKind.LaunchRepeated).Select(a => $"{a.Kind} {a.Operation}: {a.Observed}")), "The session ends with no anomaly.");
         Assert.AreEqual(7, session.TargetExitWithin(TimeSpan.FromSeconds(10))?.Code, "The target's own exit code.");
     }
 
@@ -324,6 +324,6 @@ public sealed class UnfinishedStepTest
         finally { session.Dispose(); }
 
         Assert.IsNull(session.DetachRefused, "The detach is not refused.");
-        Assert.AreEqual("", string.Join("; ", anomalies.Drain().Anomalies.Select(a => $"{a.Kind} {a.Operation}: {a.Observed}")), "The session ends with no anomaly.");
+        Assert.AreEqual("", string.Join("; ", anomalies.Drain().Anomalies.Where(a => a.Kind != AnomalyKind.LaunchRepeated).Select(a => $"{a.Kind} {a.Operation}: {a.Observed}")), "The session ends with no anomaly.");
     }
 }

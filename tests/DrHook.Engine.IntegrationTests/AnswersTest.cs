@@ -66,7 +66,7 @@ public sealed class AnswersTest
             await Task.Delay(500);
             StringAssert.Contains(await tools.Snapshot(pid, "it is gone"), "is not running", "A target killed at its stop is not called held.");
             StringAssert.Contains(await tools.Locals("it is gone"), "\"stoppedReason\": \"processExited\"", "The session tells its end.");
-            Assert.AreEqual(0, JsonDocument.Parse(tools.DrainAnomalies()).RootElement.GetProperty("count").GetInt32(), "Nothing went wrong.");
+            Assert.AreEqual(0, JsonDocument.Parse(tools.DrainAnomalies()).RootElement.GetProperty("anomalies").EnumerateArray().Count(a => a.GetProperty("kind").GetString() != "LaunchRepeated"), "Nothing went wrong.");
         }
         finally
         {

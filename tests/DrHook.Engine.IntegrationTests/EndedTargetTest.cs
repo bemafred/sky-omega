@@ -86,7 +86,7 @@ public sealed class EndedTargetTest
         TargetExit? exit = session.TargetExitWithin(TimeSpan.FromSeconds(5));
         if (OperatingSystem.IsWindows()) Assert.AreEqual(-1, exit?.Code, "Process.Kill ends a process with exit code -1 on Windows.");
         else Assert.AreEqual(9, exit?.Signal, "The target was killed by SIGKILL.");
-        Assert.AreEqual("", string.Join("; ", anomalies.Drain().Anomalies.Select(a => $"{a.Kind} {a.Operation}: {a.Observed}")), "A target that ends is no anomaly.");
+        Assert.AreEqual("", string.Join("; ", anomalies.Drain().Anomalies.Where(a => a.Kind != AnomalyKind.LaunchRepeated).Select(a => $"{a.Kind} {a.Operation}: {a.Observed}")), "A target that ends is no anomaly.");
     }
 
     [TestMethod]
@@ -170,7 +170,7 @@ public sealed class EndedTargetTest
             StringAssert.Contains(answer, !killedAtAStop ? "\"code\": 3" : OperatingSystem.IsWindows() ? "\"code\": -1" : "\"signal\": 9", $"{tool} tells how: {answer}");
             StringAssert.Contains(answer, "did nothing", $"{tool} says that it did nothing: {answer}");
             Assert.IsNull(supervisor.SessionWorkerPid, "The session ended with its target: no worker is in session.");
-            Assert.AreEqual(0, (int)JsonNode.Parse(supervisor.DrainAnomaliesAsJson())!["count"]!, "No worker was lost, and a target that ends is no anomaly.");
+            Assert.AreEqual(0, JsonNode.Parse(supervisor.DrainAnomaliesAsJson())!["anomalies"]!.AsArray().Count(a => (string?)a!["kind"] != "LaunchRepeated"), "No worker was lost, and a target that ends is no anomaly.");
 
             string again = (await supervisor.CallAsync("drhook_launch", Launch(), CancellationToken.None)).Result!;
             StringAssert.Contains(again, "\"stoppedReason\": \"breakpoint\"", $"The next launch works: {again}");

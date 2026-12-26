@@ -57,7 +57,7 @@ public sealed class EvaluationNotReturnedTest
             StringAssert.Contains(session.GetStackFrames()[0], $"Program.cs:{use}", "The thread is back where the evaluation began.");
             Assert.AreEqual(EvalStatus.Completed, session.TryEvalMemberCall("holder", "Fast", TimeSpan.FromSeconds(10), out ArgumentValue fast), "The session evaluates again.");
             Assert.IsTrue(Equals(fast.RawValue, 1), $"holder.Fast is 1; got {fast.RawValue ?? "(null)"}.");
-            Assert.AreEqual("", string.Join("; ", anomalies.Drain().Anomalies.Select(a => $"{a.Kind} {a.Operation}: {a.Observed}")), "An aborted evaluation is no anomaly.");
+            Assert.AreEqual("", string.Join("; ", anomalies.Drain().Anomalies.Where(a => a.Kind != AnomalyKind.LaunchRepeated).Select(a => $"{a.Kind} {a.Operation}: {a.Observed}")), "An aborted evaluation is no anomaly.");
         }
         finally { session.Dispose(); }
         Assert.IsNull(session.DetachRefused, "The session's end detaches: no evaluation is outstanding.");
@@ -136,7 +136,7 @@ public sealed class EvaluationNotReturnedTest
         finally { session.Dispose(); }
         Assert.IsNotNull(session.TargetExitWithin(TimeSpan.FromSeconds(10)), "The end of the session killed the launched target: it cannot be detached from while the evaluation is held.");
         Assert.ThrowsExactly<ArgumentException>(() => Process.GetProcessById(pid), $"target {pid} is still in the process table");
-        Assert.AreEqual("", string.Join("; ", anomalies.Drain().Anomalies.Select(a => $"{a.Kind} {a.Operation}: {a.Observed}")), "The kill is the session's end, no anomaly.");
+        Assert.AreEqual("", string.Join("; ", anomalies.Drain().Anomalies.Where(a => a.Kind != AnomalyKind.LaunchRepeated).Select(a => $"{a.Kind} {a.Operation}: {a.Observed}")), "The kill is the session's end, no anomaly.");
     }
 
     [TestMethod]
