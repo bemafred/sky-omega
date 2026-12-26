@@ -25,7 +25,8 @@ namespace SkyOmega.DrHook.Engine;
 /// boxed value and what a <c>ref</c> refers to (finding 160). <see cref="EnumMember"/> is the name of an enum's number,
 /// null when its type has none for it. <see cref="Count"/> is the number of elements of an array, a list, a dictionary or a set.
 /// <see cref="Display"/> is the text that the type's <c>[DebuggerDisplay]</c> gives, when it takes no running of the program's code;
-/// otherwise <see cref="DisplayTemplate"/> is that attribute's template, as it is written (finding 163).</summary>
+/// otherwise <see cref="DisplayTemplate"/> is that attribute's template, as it is written (finding 163).
+/// <see cref="EnumMembers"/> are the members of an enum's type, for a condition that names one (finding 164).</summary>
 public readonly record struct ArgumentValue(
     int ElementType,
     object? RawValue,
@@ -37,7 +38,8 @@ public readonly record struct ArgumentValue(
     string? EnumMember = null,
     int? Count = null,
     string? Display = null,
-    string? DisplayTemplate = null)
+    string? DisplayTemplate = null,
+    IReadOnlyList<(string Name, object Number)>? EnumMembers = null)
 {
     /// <summary>The same value as a child called <paramref name="name"/>.</summary>
     internal FieldValue AsChild(string name) => new(name, ElementType, RawValue, StringValue, null, HasChildren, TypeName, EnumMember, Count, Display, DisplayTemplate);
@@ -70,7 +72,8 @@ public readonly record struct LocalValue(
     string? EnumMember = null,
     int? Count = null,
     string? Display = null,
-    string? DisplayTemplate = null)
+    string? DisplayTemplate = null,
+    IReadOnlyList<(string Name, object Number)>? EnumMembers = null)
 {
     /// <summary>False for a local the runtime cannot read at this point; see <see cref="ArgumentValue.IsAvailable"/>.</summary>
     public bool IsAvailable => ElementType != 0;

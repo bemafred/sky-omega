@@ -226,4 +226,38 @@ public sealed class ValuesShownTest
             try { Process.GetProcessById(pid).Kill(entireProcessTree: true); } catch { /* already gone */ }
         }
     }
+    // Finding 164: an enum's member goes by its name in a condition, checked against the value's type.
+    [TestMethod]
+    public async Task AConditionNamesAnEnumsMember()
+    {
+        string source = IntegrationTargetPaths.SnapshotTargetSource();
+        string[] lines = File.ReadAllLines(source);
+        int here = Array.FindIndex(lines, l => l.Contains("// VALUES_HERE", StringComparison.Ordinal)) + 1;
+        int each = Array.FindIndex(lines, l => l.Contains("// VALUES_EACH", StringComparison.Ordinal)) + 1;
+        var logs = new BoundedLogSink(64);
+        using var session = new EngineSteppingSession(logs);
+        string launch = await session.LaunchAsync(IntegrationTargetPaths.DotnetHost(), new[] { "exec", IntegrationTargetPaths.SnapshotTargetDll(), "values" }, cwd: null,
+            source, here, hypothesis: "stops before the loop", env: null, CancellationToken.None);
+        StringAssert.Contains(launch, "\"stoppedReason\": \"breakpoint\"", $"launch: {launch}");
+        int pid = JsonDocument.Parse(launch).RootElement.GetProperty("pid").GetInt32();
+        try
+        {
+            await session.SetBreakpointAsync(source, each,
+                "each.Id == 1 && dow == DayOfWeek.Friday && dow != System.DayOfWeek.Monday && DayOfWeek.Monday < dow && dow == 5 && noDay > DayOfWeek.Saturday"
+                + " && small == Small.Least && small < Values.Small.One && maybeDay == DayOfWeek.Friday && noDayAtAll != DayOfWeek.Friday && noDayAtAll == null"
+                + " && visit.Day == DayOfWeek.Sunday && visit.Length == Visit.Kind.Long && visit.Computed == Kind.Short && maybeDay == dow",
+                null, "{dow} {noDay} {share} {visit.Length} {maybeDay} {noDayAtAll}", "none", CancellationToken.None);
+            await session.SetBreakpointAsync(source, each, "each.Id == 2 && dow == Small.One", null, null, null, CancellationToken.None);
+
+            string wrong = await session.ContinueAsync("the wrong enum is told", waitForBreakpoint: true, CancellationToken.None);
+            StringAssert.Contains(wrong, "conditionError", wrong);
+            Assert.AreEqual("Friday (5) 9 Read, Delete (5) Long (200) Friday (5) null", logs.Peek().Records.First().Message);
+            StringAssert.Contains(string.Join("|", logs.Peek().Records.Select(l => l.Message)), "'dow' is a System.DayOfWeek, not a Small");
+        }
+        finally
+        {
+            session.Dispose();
+            try { Process.GetProcessById(pid).Kill(entireProcessTree: true); } catch { /* already gone */ }
+        }
+    }
 }

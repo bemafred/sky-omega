@@ -262,6 +262,45 @@ public sealed class CSharpConditionTests
         Assert.Contains("identifier", ex.Message);
     }
 
+    // ─── An enum's member by its name (finding 164) ───────────────────────────
+
+    static readonly (string, object)[] Days = [("Sunday", 0), ("Monday", 1), ("Friday", 5)];
+    static LocalValue Day(string name, object? number, string type = "System.DayOfWeek") => new(name, 0x11, number, TypeName: type, EnumMembers: number is null ? null : Days);
+
+    [Theory]
+    [InlineData("day == DayOfWeek.Friday", true)]
+    [InlineData("DayOfWeek.Friday == day", true)]
+    [InlineData("day != System.DayOfWeek.Friday", false)]
+    [InlineData("DayOfWeek.Monday < day", true)]
+    [InlineData("day < DayOfWeek.Monday", false)]
+    [InlineData("day == 5 && day + 1 == 6", true)]
+    [InlineData("none == DayOfWeek.Friday", false)]
+    [InlineData("none != DayOfWeek.Friday", true)]
+    [InlineData("day == same", true)]
+    public void AnEnumsMember_GoesByItsName(string expression, bool expected)
+        => Assert.Equal(expected, CSharpCondition.Compile(expression, new FakeMemberResolver())(new FakeEvalContext(
+            new() { Day("day", 5), Day("none", null, "System.Nullable<System.DayOfWeek>"), Day("same", 5, "System.Nullable<System.DayOfWeek>") })));
+
+    [Theory]
+    [InlineData("day == DayOfWeek.Fridy", "System.DayOfWeek has no member 'Fridy'. It has: Sunday, Monday, Friday")]
+    [InlineData("day == Colour.Red", "'day' is a System.DayOfWeek, not a Colour")]
+    [InlineData("day == OfWeek.Friday", "not a OfWeek")]
+    [InlineData("day == colour", "'day' is a System.DayOfWeek and 'colour' a Colour")]
+    [InlineData("number == DayOfWeek.Friday", "'DayOfWeek' is no variable at this stop, and 'number' is no enum's value")]
+    public void AWrongEnumName_IsAFault_NeverFalse(string expression, string told)
+        => Assert.Contains(told, Assert.Throws<InvalidOperationException>(() => CSharpCondition.Compile(expression, new FakeMemberResolver())(
+            new FakeEvalContext(new() { Day("day", 5), Day("colour", 5, "Colour"), L("number", 5) }))).Message);
+
+    // At an exception's stop `ex` is no variable either.
+    [Fact]
+    public void AMemberOfNoVariable_IsStillAskedFor()
+    {
+        var resolver = new FakeMemberResolver();
+        resolver.Provide("ex", "Code", new ArgumentValue(ELEMENT_TYPE_I4, 42));
+        resolver.Provide("ex", "Day", new ArgumentValue(0x11, 5, TypeName: "System.DayOfWeek", EnumMembers: Days));
+        Assert.True(CSharpCondition.Compile("ex.Code == 42 && 41 < ex.Code && ex.Day == day", resolver)(new FakeEvalContext(new() { Day("day", 5) })));
+    }
+
     // ─── Arithmetic (ADR-010 Increment 7: typed Expression.MakeBinary on typed operands) ─────
 
     [Theory]

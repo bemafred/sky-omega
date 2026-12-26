@@ -266,7 +266,7 @@ public sealed class DrHookTools
     public async Task<string> BreakSource(
         [Description("Absolute path to the source file")] string sourceFile,
         [Description("Line number for the breakpoint")] int line,
-        [Description("Optional C# condition (e.g. 'value == 3', 's.Length > 0'). Has access to locals + arguments of the current frame. Compiled via the substrate's CSharpCondition walker.")] string? condition = null,
+        [Description("Optional C# condition (e.g. 'value == 3', 's.Length > 0', 'day == DayOfWeek.Friday'). Has access to locals + arguments of the current frame. Compiled via the substrate's CSharpCondition walker.")] string? condition = null,
         [Description("Optional hit-count gate, counted over the hits at which the condition holds. Fires on the Nth of them; hitMode changes that.")] int? hitCount = null,
         [Description("Optional log-message template with literal text and {expr} interpolation fragments (e.g. 'v={value} size={box.Size}'). Each fragment uses the same expression subset as condition — literals, identifiers, member access, parens, NOT, comparison binops, and typed arithmetic (+ - * / %); format specifiers are NOT yet supported. Use {{ and }} for literal braces. Rendered per hit and emitted via IDebugEventSink.OnLog.")] string? logMessage = null,
         [Description("'all' (default — surface the stop) or 'none' (don't stop; intended for logpoint mode when paired with logMessage).")] string? suspend = null,

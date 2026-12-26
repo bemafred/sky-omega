@@ -118,7 +118,7 @@ internal static unsafe class Variables
                     {
                         ArgumentValue v = ReadShown(value);
                         IReadOnlyList<FieldValue>? children = v.HasChildren ? GetChildren(value, v.ElementType, depth) : null;
-                        locals.Add(new LocalValue(name.Name, v.ElementType, v.RawValue, v.StringValue, children, v.HasChildren, v.TypeName, v.EnumMember, v.Count, v.Display, v.DisplayTemplate));
+                        locals.Add(new LocalValue(name.Name, v.ElementType, v.RawValue, v.StringValue, children, v.HasChildren, v.TypeName, v.EnumMember, v.Count, v.Display, v.DisplayTemplate, v.EnumMembers));
                     }
                     finally { RuntimeNavigation.Release(value); }
                 }
@@ -492,7 +492,7 @@ internal static unsafe class Variables
         if (IsNullable(typeName)) return new ArgumentValue(0x11, null, TypeName: typeName); // without a value: ValueWithin found none
         if (StructValue.Read(pValue, typeName) is { } value) return new ArgumentValue(0x11, value, TypeName: typeName);
         if (StructValue.Field(pValue, "value__") is { } number) // an enum's one field
-            return new ArgumentValue(0x11, number, TypeName: typeName, EnumMember: FieldEnumerator.EnumMemberName(pValue, number));
+            return new ArgumentValue(0x11, number, TypeName: typeName, EnumMember: FieldEnumerator.EnumMemberName(pValue, number, out var members), EnumMembers: members);
         return new ArgumentValue(0x11, null, HasChildren: true, TypeName: typeName);
     }
 

@@ -25,7 +25,8 @@ namespace SkyOmega.DrHook.Engine.Expressions;
 ///         the schema-bind point, so the operand becomes a typed Expression node.</item>
 ///   <item><see cref="MemberAccessExpressionSyntax"/> — <c>operand.Member</c> where operand is an identifier;
 ///         resolves at evaluation time via <see cref="IMemberResolver.TryEvalMemberCall"/>, and an
-///         operator on it is chosen then, by the types both sides have.</item>
+///         operator on it is chosen then, by the types both sides have. <c>DayOfWeek.Friday</c> beside an enum's value is that type's
+///         member (finding 164); a name that is not its type's, or no member of it, is a fault.</item>
 ///   <item><see cref="ParenthesizedExpressionSyntax"/> — passthrough.</item>
 ///   <item><see cref="PrefixUnaryExpressionSyntax"/> — logical NOT (<c>!expr</c>) and unary minus.</item>
 ///   <item><see cref="BinaryExpressionSyntax"/> — full arithmetic <c>+ - * / %</c>, comparison
@@ -40,8 +41,8 @@ namespace SkyOmega.DrHook.Engine.Expressions;
 /// speed. A hit where a name has another type, as an exception's stop in another method, compiles again.</para>
 ///
 /// <para>Values: a primitive is itself, a string its text. Any other reference is <c>null</c> or an object, which compares
-/// with <c>null</c> and renders as its type's name. A struct that is one value to its reader (<c>decimal</c>, the dates, an
-/// enum's number) is that value; a <c>T?</c> is its value or <c>null</c>. Using any other struct is a fault.</para>
+/// with <c>null</c> and renders as its type's name. A struct that is one value to its reader (<c>decimal</c>, the dates) is that value;
+/// an enum's is its number, and renders as <c>Friday (5)</c>; a <c>T?</c> is its value or <c>null</c>. Using any other struct is a fault.</para>
 ///
 /// <para>Failures: malformed templates throw <see cref="FormatException"/> at compile-call;
 /// unsupported syntax throws <see cref="NotSupportedException"/> at first-hit compilation;
@@ -123,17 +124,19 @@ internal static class CSharpCondition
         private Schema(IReadOnlyDictionary<string, Type> locals, IReadOnlyDictionary<string, Type> args)
         { Locals = locals; Arguments = args; }
 
+        public bool HasVariable(string name) => Locals.ContainsKey(name) || Arguments.ContainsKey(name);
+
         public static Schema From(IEvalContext ctx)
         {
             Dictionary<string, Type> locals = new(StringComparer.Ordinal);
             foreach (LocalValue l in ctx.Locals)
-                locals[l.Name] = TypeOf(l.RawValue, l.StringValue, l.ElementType);
+                locals[l.Name] = l.EnumMembers is null ? TypeOf(l.RawValue, l.StringValue, l.ElementType) : typeof(object);
             // Arguments are keyed by their real source name (this + declared parameters), so a
             // condition or logpoint template can reference a parameter by name — e.g. `index % 2 == 0`
             // or `seed == 7`. A local shadows a same-named argument (locals are the inner scope).
             Dictionary<string, Type> args = new(StringComparer.Ordinal);
             foreach (ArgumentValue a in ctx.Arguments)
-                if (a.Name.Length > 0) args[a.Name] = TypeOf(a.RawValue, a.StringValue, a.ElementType);
+                if (a.Name.Length > 0) args[a.Name] = a.EnumMembers is null ? TypeOf(a.RawValue, a.StringValue, a.ElementType) : typeof(object);
             return new Schema(locals, args);
         }
 
@@ -290,11 +293,36 @@ internal static class CSharpCondition
                 : Expression.OrElse(bl, br);
         }
 
+        ExpressionType op = MapBinaryKind(kind);
+        if (NamedIn(bin.Right, tc) is { } onTheRight) return WithAName(op, bin.Left, onTheRight, nameIsLeft: false, bin, tc);
+        if (NamedIn(bin.Left, tc) is { } onTheLeft) return WithAName(op, bin.Right, onTheLeft, nameIsLeft: true, bin, tc);
         Expression left  = Build(bin.Left, tc);
         Expression right = Build(bin.Right, tc);
-        ExpressionType op = MapBinaryKind(kind);
         if (left.Type != typeof(object) && right.Type != typeof(object)) return OfKnownTypes(op, left, right);
         // A member's type is known only at the hit, and so is what the operator means.
+        return AtTheHit(op, left, right, bin);
+    }
+
+    // DayOfWeek.Friday, or System.DayOfWeek.Friday: a member of something that is no variable of the frame. It can be an enum's, whose type the
+    // other operand has; and `ex` is no variable either.
+    private static (string Of, string Member)? NamedIn(ExpressionSyntax node, TranslationContext tc)
+    {
+        if (node is not MemberAccessExpressionSyntax { RawKind: (int)SyntaxKind.SimpleMemberAccessExpression } access) return null;
+        ExpressionSyntax first = access.Expression;
+        while (first is MemberAccessExpressionSyntax { RawKind: (int)SyntaxKind.SimpleMemberAccessExpression } within) first = within.Expression;
+        return first is IdentifierNameSyntax id && !tc.Schema.HasVariable(id.Identifier.Text) ? (access.Expression.ToString(), access.Name.Identifier.Text) : null;
+    }
+
+    private static Expression WithAName(ExpressionType op, ExpressionSyntax other, (string Of, string Member) name, bool nameIsLeft, BinaryExpressionSyntax bin, TranslationContext tc)
+    {
+        ParameterExpression value = Expression.Variable(typeof(object));
+        Expression named = Expression.Call(NamedForMethod, value, Expression.Constant(other.ToString()), Expression.Constant(name.Of), Expression.Constant(name.Member), Expression.Constant(tc.Resolver));
+        return Expression.Block([value], Expression.Assign(value, Coerce(Build(other, tc), typeof(object))),
+            nameIsLeft ? AtTheHit(op, named, value, bin) : AtTheHit(op, value, named, bin));
+    }
+
+    private static Expression AtTheHit(ExpressionType op, Expression left, Expression right, BinaryExpressionSyntax bin)
+    {
         Expression atTheHit = Expression.Call(OfTheHitsTypesMethod, Expression.Constant(op),
             Coerce(left, typeof(object)), Expression.Constant(bin.Left.ToString()), Coerce(right, typeof(object)), Expression.Constant(bin.Right.ToString()));
         return op is ExpressionType.Add or ExpressionType.Subtract or ExpressionType.Multiply or ExpressionType.Divide or ExpressionType.Modulo
@@ -314,6 +342,10 @@ internal static class CSharpCondition
 
     private static object? OfTheHitsTypes(ExpressionType op, object? left, string leftWritten, object? right, string rightWritten)
     {
+        // An enum is its number, and compared with another enum it has to be of the same type.
+        if (left is EnumAtTheStop one && right is EnumAtTheStop two && one.TypeName != two.TypeName)
+            throw new InvalidOperationException($"'{leftWritten}' is a {one.TypeName} and '{rightWritten}' a {two.TypeName}, which cannot be compared or combined");
+        (left, right) = ((left as EnumAtTheStop)?.Number ?? left, (right as EnumAtTheStop)?.Number ?? right);
         // As C# lifts it: a T? without a value equals null and nothing else, is neither less nor greater, and any sum with it has none.
         if (left is NoValue || right is NoValue)
         {
@@ -323,7 +355,7 @@ internal static class CSharpCondition
                 ExpressionType.Equal => equal,
                 ExpressionType.NotEqual => !equal,
                 ExpressionType.LessThan or ExpressionType.LessThanOrEqual or ExpressionType.GreaterThan or ExpressionType.GreaterThanOrEqual => false,
-                _ => NoValue.Instance,
+                _ => new NoValue(null),
             };
         }
         // Whether a reference is null can be asked of every object and text; of two objects no more is known.
@@ -402,10 +434,10 @@ internal static class CSharpCondition
         // Locals are the inner scope: a local shadows a same-named argument.
         foreach (LocalValue l in ctx.Locals)
             if (l.Name == name)
-                return l.IsAvailable ? ValueOf($"local '{name}'", l.ElementType, l.RawValue, l.StringValue, l.HasChildren, l.TypeName) : throw NotAvailable($"local '{name}'");
+                return l.IsAvailable ? ValueOf($"local '{name}'", l.ElementType, l.RawValue, l.StringValue, l.HasChildren, l.TypeName, l.EnumMember, l.EnumMembers) : throw NotAvailable($"local '{name}'");
         foreach (ArgumentValue a in ctx.Arguments)
             if (a.Name == name)
-                return a.IsAvailable ? ValueOf($"argument '{name}'", a.ElementType, a.RawValue, a.StringValue, a.HasChildren, a.TypeName) : throw NotAvailable($"argument '{name}'");
+                return a.IsAvailable ? ValueOf($"argument '{name}'", a.ElementType, a.RawValue, a.StringValue, a.HasChildren, a.TypeName, a.EnumMember, a.EnumMembers) : throw NotAvailable($"argument '{name}'");
         throw new InvalidOperationException($"identifier '{name}' not found at this stop (no local or argument)");
     }
 
@@ -418,16 +450,46 @@ internal static class CSharpCondition
     }
 
     /// <summary>A <c>T?</c> without a value, in an expression.</summary>
-    private sealed class NoValue
+    private sealed class NoValue(string? typeName)
     {
-        public static readonly NoValue Instance = new();
+        public string? TypeName => typeName;
         public override string ToString() => "null";
     }
 
-    private static object? ValueOf(string what, int elementType, object? rawValue, string? text, bool hasChildren, string? typeName)
+    /// <summary>An enum's value, in an expression.</summary>
+    private sealed record EnumAtTheStop(object Number, string TypeName, string? Member, IReadOnlyList<(string Name, object Number)> Members)
     {
+        public override string ToString() => ValueText.Of(Number, Member);
+    }
+
+    private static string WithoutNullable(string typeName) => typeName.StartsWith("System.Nullable<", StringComparison.Ordinal) ? typeName[16..^1] : typeName;
+
+    private static readonly MethodInfo NamedForMethod =
+        typeof(CSharpCondition).GetMethod(nameof(NamedFor), BindingFlags.Static | BindingFlags.NonPublic)!;
+
+    // `of.member` as the operand beside `other`: the member of its enum type, when `of` is that type's name, or else what the resolver has.
+    private static object? NamedFor(object? other, string otherWritten, string of, string member, IMemberResolver resolver)
+    {
+        string? type = other is EnumAtTheStop value ? value.TypeName : other is NoValue { TypeName: { } nullable } ? WithoutNullable(nullable) : null;
+        // The runtime's name of a nested type lacks the type it is in, and the program may leave out the namespace.
+        if (type is not null && (type == of || type.EndsWith("." + of, StringComparison.Ordinal) || of.EndsWith("." + type, StringComparison.Ordinal)))
+        {
+            if (other is not EnumAtTheStop { Members: var members }) return of; // beside a T? without a value: something, which is all that is asked
+            foreach ((string name, object number) in members)
+                if (name == member) return new EnumAtTheStop(number, type, name, members);
+            throw new InvalidOperationException($"{type} has no member '{member}'. It has: {string.Join(", ", members.Take(20).Select(m => m.Name))}{(members.Count > 20 ? ", …" : "")}");
+        }
+        if (!of.Contains('.') && resolver.TryEvalMemberCall(of, member, TimeSpan.FromSeconds(10), out ArgumentValue v) is var status and not EvalStatus.SetupFailed)
+            return status == EvalStatus.Completed ? ValueOf($"member '{of}.{member}'", v.ElementType, v.RawValue, v.StringValue, v.HasChildren, v.TypeName, v.EnumMember, v.EnumMembers)
+                : throw new InvalidOperationException($"member eval '{of}.{member}' did not complete: {status}");
+        throw new InvalidOperationException($"'{of}' is no variable at this stop{(type is null ? $", and '{otherWritten}' is no enum's value, of whose type it could be the name" : $", and '{otherWritten}' is a {type}, not a {of}")}");
+    }
+
+    private static object? ValueOf(string what, int elementType, object? rawValue, string? text, bool hasChildren, string? typeName, string? enumMember = null, IReadOnlyList<(string Name, object Number)>? enumMembers = null)
+    {
+        if (rawValue is not null && enumMembers is not null) return new EnumAtTheStop(rawValue, WithoutNullable(typeName!), enumMember, enumMembers);
         if ((rawValue ?? text) is { } value) return value;
-        if (elementType == 0x11 && !hasChildren) return NoValue.Instance; // a struct has children, and a T? without a value none
+        if (elementType == 0x11 && !hasChildren) return new NoValue(typeName); // a struct has children, and a T? without a value none
         // STRING, BYREF, CLASS, ARRAY, GENERICINST, OBJECT, SZARRAY: a reference. A null one has no type's name and no children.
         if (elementType is 0x0E or 0x10 or 0x12 or 0x14 or 0x15 or 0x1C or 0x1D)
             return typeName is null && !hasChildren ? null : new ObjectAtTheStop(typeName ?? "object");
@@ -439,7 +501,7 @@ internal static class CSharpCondition
         EvalStatus st = resolver.TryEvalMemberCall(thisLocalName, memberName, TimeSpan.FromSeconds(10), out ArgumentValue v);
         if (st != EvalStatus.Completed)
             throw new InvalidOperationException($"member eval '{thisLocalName}.{memberName}' did not complete: {st}");
-        return ValueOf($"member '{thisLocalName}.{memberName}'", v.ElementType, v.RawValue, v.StringValue, v.HasChildren, v.TypeName);
+        return ValueOf($"member '{thisLocalName}.{memberName}'", v.ElementType, v.RawValue, v.StringValue, v.HasChildren, v.TypeName, v.EnumMember, v.EnumMembers);
     }
 
     // ─── Diagnostics passthrough + template brace pre-validation ──────────────────────────────

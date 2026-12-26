@@ -258,9 +258,11 @@ internal static unsafe class FieldEnumerator
         => field.StartsWith('<') && field.IndexOf('>') is > 1 and var end && field[end..] is ">k__BackingField" or ">i__Field" or ">P" ? field[1..end] : field;
 
     /// <summary>The name of an enum's <paramref name="number"/>, as the enum's own <c>ToString</c> writes it: the member of that number, or
-    /// for a <c>[Flags]</c> enum the members that make it up. Null when there is none. <paramref name="pValue"/> is the enum's value.</summary>
-    public static string? EnumMemberName(nint pValue, object number)
+    /// for a <c>[Flags]</c> enum the members that make it up. Null when there is none. <paramref name="pValue"/> is the enum's value, and
+    /// <paramref name="ofItsType"/> are all the members of its type.</summary>
+    public static string? EnumMemberName(nint pValue, object number, out IReadOnlyList<(string Name, object Number)> ofItsType)
     {
+        ofItsType = [];
         nint value2 = QueryInterface(pValue, IID_ICorDebugValue2);
         if (value2 == 0) return null;
         nint type = 0, klass = 0, module = 0, pImport = 0;
@@ -277,6 +279,11 @@ internal static unsafe class FieldEnumerator
                 char n => n, bool n => n ? 1UL : 0, _ => 0,
             };
             List<(string Name, ulong Bits)> members = EnumMembers(pImport, typeToken);
+            ofItsType = members.ConvertAll(m => (m.Name, number switch
+            {
+                sbyte => (sbyte)m.Bits, byte => (byte)m.Bits, short => (short)m.Bits, ushort => (ushort)m.Bits, int => (int)m.Bits, uint => (uint)m.Bits,
+                long => (long)m.Bits, char => (char)m.Bits, bool => m.Bits != 0, _ => (object)m.Bits,
+            }));
             foreach ((string name, ulong own) in members)
                 if (own == bits) return name;
 
