@@ -18,6 +18,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using SkyOmega.DrHook.Engine;
+using SkyOmega.DrHook.Engine.Interop;
 using SkyOmega.DrHook.Mcp;
 
 namespace DrHook.Engine.IntegrationTests;
@@ -150,10 +151,18 @@ public sealed class EndedTargetTest
             StringAssert.Contains(launch, "\"stoppedReason\": \"breakpoint\"", $"launch: {launch}");
             int pid = (int)JsonNode.Parse(launch)!["pid"]!;
             using Process target = Process.GetProcessById(pid);
+            long? start = OperatingSystem.IsWindows() ? null : ProcessLifetime.StartOf(pid);
             if (killedAtAStop) target.Kill();
             else
                 await supervisor.CallAsync("drhook_continue", new JsonObject { ["hypothesis"] = "it exits", ["waitForBreakpoint"] = false }, CancellationToken.None);
-            await Task.Delay(TimeSpan.FromSeconds(1));
+            // Its end as DrHook sees it. One second was not enough on a loaded macOS runner (CI 51977192243): the target still ran, and the continue
+            // rightly waited for its end instead of doing nothing.
+            var waited = Stopwatch.StartNew();
+            while (!(start is long since ? ProcessLifetime.HasEnded(pid, since) == true : target.HasExited))
+            {
+                Assert.IsTrue(waited.Elapsed < TimeSpan.FromSeconds(120), "The target ends.");
+                await Task.Delay(20);
+            }
 
             JsonObject args = tool switch
             {
