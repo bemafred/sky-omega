@@ -118,7 +118,7 @@ internal static unsafe class Variables
                     {
                         ArgumentValue v = ReadValue(value);
                         IReadOnlyList<FieldValue>? children = v.HasChildren ? GetChildren(value, v.ElementType, depth) : null;
-                        locals.Add(new LocalValue(name.Name, v.ElementType, v.RawValue, v.StringValue, children, v.HasChildren, v.TypeName, v.EnumMember));
+                        locals.Add(new LocalValue(name.Name, v.ElementType, v.RawValue, v.StringValue, children, v.HasChildren, v.TypeName, v.EnumMember, v.Count));
                     }
                     finally { RuntimeNavigation.Release(value); }
                 }
@@ -146,6 +146,7 @@ internal static unsafe class Variables
         // CLASS / OBJECT / VALUETYPE all enumerate instance fields. A value type's ICorDebugValue
         // supports ICorDebugObjectValue directly (no deref), so GetFields handles structs + spans
         // the same way it handles objects (ADR-013 adds VALUETYPE).
+        if (elementType == 0x12 /* CLASS */ && CollectionInspector.Elements(pValue) is { } elements) return elements;
         if (elementType == 0x12 /* CLASS */ || elementType == 0x1C /* OBJECT */ || elementType == 0x11 /* VALUETYPE */)
             return FieldEnumerator.GetFields(pValue, depth);
         if (elementType == 0x14 /* ARRAY */ || elementType == 0x1D /* SZARRAY */)
@@ -221,19 +222,31 @@ internal static unsafe class Variables
     // eager recursion. The root and every intermediate are released here; the returned list is detached.
     private static IReadOnlyList<FieldValue> ExpandFrom(nint value, IReadOnlyList<string> path)
     {
+        value = Walk(value, path);
         if (value == 0) return Array.Empty<FieldValue>();
-        try
+        try { return ImmediateChildren(value); }
+        finally { RuntimeNavigation.Release(value); }
+    }
+
+    /// <summary>The value at the end of <paramref name="path"/> from an OWNED root, which is released here, or null when a name on the way is
+    /// not there. By its name an element is found also past those that are shown.</summary>
+    public static ArgumentValue? ReadFrom(nint value, IReadOnlyList<string> path)
+    {
+        value = Walk(value, path);
+        if (value == 0) return null;
+        try { return ReadValue(value); }
+        finally { RuntimeNavigation.Release(value); }
+    }
+
+    private static nint Walk(nint value, IReadOnlyList<string> path)
+    {
+        for (int i = 0; i < path.Count && value != 0; i++)
         {
-            for (int i = 0; i < path.Count; i++)
-            {
-                nint child = GetChildValueByName(value, path[i]);
-                RuntimeNavigation.Release(value);
-                value = child;
-                if (value == 0) return Array.Empty<FieldValue>();
-            }
-            return ImmediateChildren(value);
+            nint child = GetChildValueByName(value, path[i]);
+            RuntimeNavigation.Release(value);
+            value = child;
         }
-        finally { if (value != 0) RuntimeNavigation.Release(value); }
+        return value;
     }
 
     // One navigation step: "[i]" or "[i,j]" → that array element; otherwise → the named field. Returns an OWNED
@@ -250,6 +263,7 @@ internal static unsafe class Variables
         }
         if (name.Length >= 2 && name[0] == '[' && name[^1] == ']')
         {
+            if (CollectionInspector.ElementByName(pValue, name) is var element and not 0) return element;
             string[] written = name[1..^1].Split(',');
             int[] indices = new int[written.Length];
             for (int d = 0; d < written.Length; d++)
@@ -299,8 +313,22 @@ internal static unsafe class Variables
     /// field); any other member or receiver returns false so the caller falls back to the func-eval path
     /// (which still serves reference receivers and ordinary getters). A byref receiver (a ref-struct
     /// method's <c>this</c>) is dereferenced one level first. Returns an OWNED-free <paramref name="result"/>
-    /// (the field value is read and released here). PRECONDITION: process synchronized.</summary>
-    internal static bool TryReadSpanMember(nint pValue, string memberName, out ArgumentValue result)
+    /// (the field value is read and released here).
+    /// The same goes for an array's and a string's <c>.Length</c>, and the <c>.Count</c> of a list, a dictionary and a set, whose getters are
+    /// not callable by the plain evaluation or need none (finding 162). PRECONDITION: process synchronized.</summary>
+    internal static bool TryReadLength(nint pValue, string memberName, out ArgumentValue result)
+    {
+        if (TryReadSpanMember(pValue, memberName, out result)) return true;
+        if (pValue == 0 || memberName is not ("Length" or "Count")) return false;
+        ArgumentValue v = ReadValue(pValue);
+        int? length = memberName == "Count" ? (v.TypeName?.EndsWith("[]", StringComparison.Ordinal) == true ? null : v.Count)
+            : v.StringValue is { } text ? text.Length : v.TypeName?.EndsWith("[]", StringComparison.Ordinal) == true ? v.Count : null;
+        if (length is not { } n) return false;
+        result = new ArgumentValue(0x08, n);
+        return true;
+    }
+
+    private static bool TryReadSpanMember(nint pValue, string memberName, out ArgumentValue result)
     {
         result = default;
         if (pValue == 0) return false;
@@ -410,14 +438,19 @@ internal static unsafe class Variables
         // safe for large value types (ADR-014). A null reference is then NOT expandable.
         bool hasChildren = IsExpandable(elementType);
         string? typeName = null;
+        int? count = null;
         if (hasChildren && raw is null && stringValue is null)
         {
             ValueTypeInspector.TypeInfo info = ValueTypeInspector.Read(pValue, elementType);
             if (info.IsNullReference) hasChildren = false;
-            else typeName = info.TypeName;
+            else
+            {
+                typeName = info.TypeName;
+                count = elementType is 0x14 or 0x1D ? ArrayInspector.CountOf(pValue) : CollectionInspector.CountOf(pValue, typeName);
+            }
         }
 
-        return new ArgumentValue(elementType, raw, stringValue, null, hasChildren, "", typeName);
+        return new ArgumentValue(elementType, raw, stringValue, null, hasChildren, "", typeName, Count: count);
     }
 
     // A struct: its value when it is one to its reader, else its type, to be expanded into its fields. Never its bytes as one number, which

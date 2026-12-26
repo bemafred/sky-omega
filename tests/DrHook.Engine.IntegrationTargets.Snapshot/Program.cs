@@ -137,6 +137,7 @@ if (args is ["values"])
     DateOnly day = new(2026, 12, 26);
     TimeOnly time = new(13, 14, 15);
     Guid guid = Guid.Parse("0f8fad5b-d9cb-469f-a165-70867728950e");
+    string guidText = guid.ToString();
     int? some = 42, none = null;
     decimal? maybe = 9.99m;
     Values.Point? where = new Values.Point(1, 2);
@@ -151,8 +152,17 @@ if (args is ["values"])
     object? nothing = null;
     var order = new Values.Order(17, 99.95m) { Note = "first" };
     DayOfWeek[] days = [DayOfWeek.Saturday, DayOfWeek.Sunday];
+    List<int> list = [1, 2, 3];
+    var many = new List<int>(Enumerable.Range(0, 200));
+    int[] manyInArray = Enumerable.Range(0, 200).ToArray();
+    var prices = new Dictionary<string, decimal> { ["gone"] = 1m, ["tea"] = 12.5m, ["a/\"b\""] = 9m };
+    prices.Remove("gone");
+    var byDay = new Dictionary<DayOfWeek, List<int>> { [DayOfWeek.Friday] = list };
+    var byPoint = new Dictionary<Values.Point, string> { [point] = "here" };
+    HashSet<string> set = ["x", "y"];
+    var empty = new Dictionary<string, int>();
     Values.Reader.ByRef(ref price, in point);
-    Console.WriteLine($"{utc}{span}{price}{negative}{local}{offset}{day}{time}{guid}{some}{none}{maybe}{where}{dow}{noDay}{share}{small}{half}{big}{notANumber}{point}{boxedPrice}{boxedInt}{boxedDay}{boxedPoint}{nothing}{order}{days.Length}");   // VALUES_HERE
+    Console.WriteLine($"{utc}{span}{price}{negative}{local}{offset}{day}{time}{guid}{some}{none}{maybe}{where}{dow}{noDay}{share}{small}{half}{big}{notANumber}{point}{boxedPrice}{boxedInt}{boxedDay}{boxedPoint}{nothing}{order}{days.Length}{guidText}{list.Count}{many.Count}{manyInArray.Length}{prices.Count}{byDay.Count}{byPoint.Count}{set.Count}{empty.Count}");   // VALUES_HERE
     foreach (Values.Order each in new Values.Order[] { new(1, 98.6m), new(2, 99m), new(3, 99.4m) })
         Console.WriteLine(each.Total);   // VALUES_EACH
     return;

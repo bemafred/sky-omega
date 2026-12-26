@@ -122,6 +122,58 @@ public sealed class ValuesShownTest
         }
     }
 
+    // Finding 162: a collection's elements are its children, named as C# reaches them.
+    [TestMethod]
+    public async Task ACollection_ShowsItsElements()
+    {
+        string source = IntegrationTargetPaths.SnapshotTargetSource();
+        int line = Array.FindIndex(File.ReadAllLines(source), l => l.Contains("// VALUES_HERE", StringComparison.Ordinal)) + 1;
+        using var session = new EngineSteppingSession(new BoundedLogSink(64));
+        string launch = await session.LaunchAsync(IntegrationTargetPaths.DotnetHost(), new[] { "exec", IntegrationTargetPaths.SnapshotTargetDll(), "values" }, cwd: null,
+            source, line, hypothesis: "stops with the collections filled", env: null, CancellationToken.None);
+        StringAssert.Contains(launch, "\"stoppedReason\": \"breakpoint\"", $"launch: {launch}");
+        int pid = JsonDocument.Parse(launch).RootElement.GetProperty("pid").GetInt32();
+        try
+        {
+            JsonElement[] variables = JsonDocument.Parse(await session.InspectVariablesAsync(1, "elements, not internals", CancellationToken.None)).RootElement.GetProperty("variables").EnumerateArray().ToArray();
+            foreach ((string name, int count, string children) in new[]
+            {
+                ("list", 3, "[0]=1 [1]=2 [2]=3"),
+                ("prices", 2, "[\"tea\"]=12.5 [\"a/\\\"b\\\"\"]=9"),
+                ("set", 2, "[#0]=\"x\" [#1]=\"y\""),
+                ("byDay", 1, "[Friday (5)]=System.Collections.Generic.List<Int32>"),
+                ("byPoint", 1, "[#0]=Entry<Values.Point, String>"),
+                ("empty", 0, ""),
+            })
+            {
+                JsonElement variable = variables.Single(v => v.GetProperty("name").GetString() == name);
+                Assert.AreEqual(count, variable.GetProperty("count").GetInt32(), name);
+                Assert.AreEqual(children, variable.TryGetProperty("fields", out JsonElement fields) ? string.Join(" ", fields.EnumerateArray().Select(f =>
+                    $"{f.GetProperty("name").GetString()}={(f.TryGetProperty("value", out JsonElement value) || f.TryGetProperty("string", out value) ? value.GetRawText() : f.GetProperty("typeName").GetString())}")) : "", name);
+            }
+            foreach (string name in new[] { "many", "manyInArray" })
+            {
+                JsonElement variable = variables.Single(v => v.GetProperty("name").GetString() == name);
+                Assert.AreEqual(200, variable.GetProperty("count").GetInt32(), name);
+                Assert.AreEqual("[…136 more]", variable.GetProperty("fields").EnumerateArray().Last().GetProperty("name").GetString(), name);
+                JsonElement past = JsonDocument.Parse(await session.ExpandAsync(name, ["[150]"], "an element past those shown", CancellationToken.None)).RootElement;
+                Assert.AreEqual(150, past.GetProperty("value").GetInt32(), $"{name}: {past}");
+                StringAssert.Contains(await session.ExpandAsync(name, ["[200]"], "none there", CancellationToken.None), "has no child '[200]'", name);
+            }
+
+            Assert.AreEqual(9m, JsonDocument.Parse(await session.ExpandAsync("prices", ["[\"a/\\\"b\\\"\"]"], "by its key", CancellationToken.None)).RootElement.GetProperty("value").GetDecimal());
+            Assert.AreEqual(2, JsonDocument.Parse(await session.ExpandAsync("byDay", ["[Friday (5)]", "[1]"], "a list within", CancellationToken.None)).RootElement.GetProperty("value").GetInt32());
+            StringAssert.Contains(await session.ExpandAsync("byPoint", ["[#0]", "key"], "the key that is no single value", CancellationToken.None), "\"X\"");
+            StringAssert.Contains(await session.ExpandAsync("prices", ["[\"gone\"]"], "removed", CancellationToken.None), "has no child");
+            StringAssert.Contains(await session.ExpandAsync("list", ["_items"], "the internals by name", CancellationToken.None), "Int32[]");
+        }
+        finally
+        {
+            session.Dispose();
+            try { Process.GetProcessById(pid).Kill(entireProcessTree: true); } catch { /* already gone */ }
+        }
+    }
+
     [TestMethod]
     public async Task WhatARefRefersTo_IsShown()
     {
@@ -163,7 +215,7 @@ public sealed class ValuesShownTest
         try
         {
             // The totals are 98.6, 99 and 99.4: as whole numbers all three are 99.
-            await session.SetBreakpointAsync(source, each, "each.Total == 99", null, "{each.Id} {each.Total} {utc} {none}", "none", CancellationToken.None);
+            await session.SetBreakpointAsync(source, each, "each.Total == 99 && list.Count == 3 && prices.Count == 2 && manyInArray.Length > 199 && guidText.Length == 36", null, "{each.Id} {each.Total} {utc} {none}", "none", CancellationToken.None);
             string end = await session.ContinueAsync("only the second order is logged", waitForBreakpoint: true, CancellationToken.None);
             StringAssert.Contains(end, "processExited", end);
             Assert.AreEqual("2 99 2026-12-26T01:02:03Z null", string.Join("|", logs.Drain().Records.Select(l => l.Message)));

@@ -178,7 +178,7 @@ internal static unsafe class FieldEnumerator
                         // object/array field as expandable so a caller navigates deeper on demand
                         // (DebugSession.ExpandLocal), instead of the eager multi-level walk that
                         // faulted in coreclr's unwinder at scale (ADR-007 — inspection at scale).
-                        output.Add(new FieldValue(PropertyOrFieldName(name), v.ElementType, v.RawValue, v.StringValue, null, v.HasChildren, v.TypeName, v.EnumMember));
+                        output.Add(new FieldValue(PropertyOrFieldName(name), v.ElementType, v.RawValue, v.StringValue, null, v.HasChildren, v.TypeName, v.EnumMember, v.Count));
                     }
                     finally { RuntimeNavigation.Release(fieldValue); }
                 }

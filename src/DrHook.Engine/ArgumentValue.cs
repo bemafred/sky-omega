@@ -23,7 +23,7 @@ namespace SkyOmega.DrHook.Engine;
 /// A struct that is one value to its reader (<c>decimal</c>, the dates, <c>Guid</c>, an enum's number) has that value
 /// as <see cref="RawValue"/>, of the CLR type of the same name, and its type's name; so have a <c>T?</c> that has one, a
 /// boxed value and what a <c>ref</c> refers to (finding 160). <see cref="EnumMember"/> is the name of an enum's number,
-/// null when its type has none for it.</summary>
+/// null when its type has none for it. <see cref="Count"/> is the number of elements of an array, a list, a dictionary or a set.</summary>
 public readonly record struct ArgumentValue(
     int ElementType,
     object? RawValue,
@@ -32,7 +32,8 @@ public readonly record struct ArgumentValue(
     bool HasChildren = false,
     string Name = "",
     string? TypeName = null,
-    string? EnumMember = null)
+    string? EnumMember = null,
+    int? Count = null)
 {
     /// <summary>False for a declared parameter the runtime cannot read at this point, as in optimized code that no longer
     /// keeps it: it has no type (<see cref="ElementType"/> 0) and no value, which is not a null.</summary>
@@ -59,7 +60,8 @@ public readonly record struct LocalValue(
     IReadOnlyList<FieldValue>? Fields = null,
     bool HasChildren = false,
     string? TypeName = null,
-    string? EnumMember = null)
+    string? EnumMember = null,
+    int? Count = null)
 {
     /// <summary>False for a local the runtime cannot read at this point; see <see cref="ArgumentValue.IsAvailable"/>.</summary>
     public bool IsAvailable => ElementType != 0;
@@ -82,7 +84,8 @@ public readonly record struct FieldValue(
     IReadOnlyList<FieldValue>? Fields = null,
     bool HasChildren = false,
     string? TypeName = null,
-    string? EnumMember = null)
+    string? EnumMember = null,
+    int? Count = null)
 {
     /// <summary>Whether this is a null: a reference to nothing, or a <c>T?</c> without a value.</summary>
     public bool IsNull => ElementType is 0x0E or 0x10 or 0x11 or 0x12 or 0x14 or 0x15 or 0x1C or 0x1D && RawValue is null && StringValue is null && !HasChildren && (TypeName is null || ElementType == 0x11);

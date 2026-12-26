@@ -1606,6 +1606,25 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
         return Variables.ExpandArgumentChildren(chosen.Pointer, argIndex, childPath, frame);
     }
 
+    /// <summary>How many of a dictionary's entries are looked through for a key.</summary>
+    public const int MaxEntriesSearched = CollectionInspector.MaxSearched;
+
+    /// <summary>The value itself at the end of <paramref name="path"/> from the variable <paramref name="name"/>, a local or else an argument,
+    /// or null when there is none. Valid only while stopped.</summary>
+    /// <remarks><paramref name="thread"/> and <paramref name="frame"/> choose as in <see cref="GetArguments"/>.</remarks>
+    public ArgumentValue? ReadAt(string name, IReadOnlyList<string> path, int? thread = null, int frame = 0)
+    {
+        RefuseUnlessStopped(nameof(ReadAt));
+        using ChosenThread chosen = Choose(thread);
+        List<Interop.FrameInfo> frames = Frames.WalkManagedFrames(chosen.Pointer);
+        if (frame < 0 || frame >= frames.Count) return null;
+        ArgumentValue? found = null;
+        foreach ((string own, nint value) in VariablesOf(chosen.Pointer, frames[frame], frame))
+            if (found is null && own == name) found = Variables.ReadFrom(value, path);
+            else RuntimeNavigation.Release(value);
+        return found;
+    }
+
     /// <summary>The fully-qualified type name of the exception in flight at the current stop (e.g.
     /// "System.InvalidOperationException"), or null if none. Meaningful at a
     /// <see cref="StopReason.Exception"/> stop; reads <c>ICorDebugThread.GetCurrentException</c> on
@@ -2292,7 +2311,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
             // struct cannot be boxed as the getter's `this` argument — so read its field-backed members
             // (`.Length`) directly off the frame value. Falls through to func-eval for every other
             // receiver / member, so reference receivers and ordinary getters are unaffected.
-            if (Variables.TryReadSpanMember(thisValue, memberName, out result))
+            if (Variables.TryReadLength(thisValue, memberName, out result))
                 return EvalStatus.Completed;
 
             nint function = MemberResolver.ResolveGetter(thisValue, memberName);

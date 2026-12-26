@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Microsoft.Diagnostics.NETCore.Client;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
@@ -389,7 +390,7 @@ public sealed class DrHookTools
         "Returns ONE level: each object/array node carries a hasChildren flag instead of being " +
         "walked deep (deep recursion faulted in the runtime's unwinder at scale, ADR-007). To look " +
         "inside a node, call drhook_expand with its name — expansion is lazy and navigable. A decimal, a date, a Guid, an enum " +
-        "('Friday (5)'), a T?, a boxed value and what a ref refers to read as the value; a null as value: null. Only the locals " +
+        "('Friday (5)'), a T?, a boxed value and what a ref refers to read as the value; a null as value: null. A list, a dictionary and a set have their elements as children, and with an array a count. Only the locals " +
         "in scope at the frame's position are listed. notAvailable marks a variable " +
         "the runtime cannot read at this point, as in optimized code (a Release build, the framework): not a null. By default " +
         "the stop's own thread and its newest frame; thread and frame choose others, as drhook_threads shows them.")]
@@ -407,8 +408,8 @@ public sealed class DrHookTools
         "Lazily expand ONE level of an object or array at the current stop — the navigable replacement " +
         "for deep drhook_locals. Give the variable by the name drhook_locals shows — a local name, 'this', " +
         "or an argument's parameter name (e.g. 'box'); 'argN' still resolves for metadata-less frames — and an " +
-        "optional '/'-separated path of child node names to walk into first (field names, or '[i]' for an " +
-        "array index — exactly as drhook_locals shows them). Returns that node's immediate children, each " +
+        "optional '/'-separated path of child node names to walk into first (field names, '[i]' for an " +
+        "index, '[\"tea\"]' for a dictionary's key — exactly as drhook_locals shows them; an element past the 64 shown too). Returns that node's immediate children, each " +
         "flagged hasChildren if it can be expanded further. Bounded per call, so an arbitrarily large or " +
         "deep object graph stays fully observable without the wide eager walk that faulted at scale. " +
         "thread and frame choose whose variable it is, as in drhook_locals.")]
@@ -420,7 +421,8 @@ public sealed class DrHookTools
         [Description("Which frame of that thread: its index in the stack, 0 the newest.")] int frame = 0,
         CancellationToken ct = default)
     {
-        string[] segments = path.Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        // A slash inside a dictionary's text key, ["a/b"], belongs to the key.
+        string[] segments = Regex.Matches(path, """(?:"(?:[^"\\]|\\.)*"|[^/])+""").Select(m => m.Value.Trim()).Where(s => s.Length > 0).ToArray();
         return await Session("drhook_expand", new JsonObject
         {
             ["target"] = target,

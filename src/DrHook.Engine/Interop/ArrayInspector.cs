@@ -100,7 +100,7 @@ internal static unsafe class ArrayInspector
                     // as expandable so a caller navigates deeper on demand (DebugSession.ExpandLocal),
                     // not the eager multi-level walk that faulted at scale (ADR-007).
                     elements.Add(new FieldValue(name,
-                        v.ElementType, v.RawValue, v.StringValue, null, v.HasChildren, v.TypeName, v.EnumMember));
+                        v.ElementType, v.RawValue, v.StringValue, null, v.HasChildren, v.TypeName, v.EnumMember, v.Count));
                 }
                 finally { RuntimeNavigation.Release(elementValue); }
             }
@@ -115,6 +115,23 @@ internal static unsafe class ArrayInspector
             RuntimeNavigation.Release(arrayValue);
             if (dereferenced != 0) RuntimeNavigation.Release(dereferenced);
         }
+    }
+
+    /// <summary>The number of elements in all dimensions, or null for a value that is no array.</summary>
+    public static int? CountOf(nint pValue)
+    {
+        nint reference = QueryInterface(pValue, IID_ICorDebugReferenceValue);
+        nint target = reference == 0 ? 0 : Out(reference, ReferenceValueDereference);
+        nint arrayValue = QueryInterface(target != 0 ? target : pValue, IID_ICorDebugArrayValue);
+        if (reference != 0) RuntimeNavigation.Release(reference);
+        if (target != 0) RuntimeNavigation.Release(target);
+        if (arrayValue == 0) return null;
+        try
+        {
+            uint count;
+            return ((delegate* unmanaged[Cdecl]<nint, uint*, int>)Slot(arrayValue, ArrayValueGetCount))(arrayValue, &count) < 0 ? null : (int)count;
+        }
+        finally { RuntimeNavigation.Release(arrayValue); }
     }
 
     // The length and the lowest index of each dimension. A lowest index other than 0 comes from Array.CreateInstance alone.

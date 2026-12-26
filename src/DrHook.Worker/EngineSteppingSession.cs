@@ -1549,13 +1549,17 @@ public sealed class EngineSteppingSession : IDisposable
             {
                 ["target"] = target,
                 ["path"] = new JsonArray(path.Select(p => (JsonNode)JsonValue.Create(p)!).ToArray()),
-                ["childCount"] = children.Count,
-                ["children"] = FieldsToJson(children),
             };
+            // The node itself, when it is a value: an element past those that are shown is seen here alone.
+            if (_session.ReadAt(target, path, thread, frame) is { } node)
+                foreach ((string key, JsonNode? of) in ArgumentValueToJson(node).AsObject().ToArray())
+                    if (key is "value" or "string" or "typeName" or "count") result[key] = of?.DeepClone();
+            result["childCount"] = children.Count;
+            result["children"] = FieldsToJson(children);
             if (hypothesis is not null) result["hypothesis"] = hypothesis;
             if (children.Count == 0)
             {
-                (string said, bool found) = WhyNoChildren(target, path, args, _session.GetLocals(0, thread, frame), level => argIndex >= 0 ? _session.ExpandArgument(argIndex, level, thread, frame) : _session.ExpandLocal(target, level, thread, frame));
+                (string said, bool found) = WhyNoChildren(target, path, args, _session.GetLocals(0, thread, frame), level => argIndex >= 0 ? _session.ExpandArgument(argIndex, level, thread, frame) : _session.ExpandLocal(target, level, thread, frame), thread, frame);
                 if (!found) return Task.FromResult(Error(said));
                 result["prompt"] = said;
             }
@@ -1586,23 +1590,27 @@ public sealed class EngineSteppingSession : IDisposable
 
     /// <summary>What an expansion with no children found, and whether what it was asked for is there at all: the names are walked one by
     /// one, so that a wrong one is told with those there are.</summary>
-    private (string Said, bool Found) WhyNoChildren(string target, IReadOnlyList<string> path, IReadOnlyList<ArgumentValue> arguments, IReadOnlyList<LocalValue> locals, Func<IReadOnlyList<string>, IReadOnlyList<FieldValue>> expand)
+    private (string Said, bool Found) WhyNoChildren(string target, IReadOnlyList<string> path, IReadOnlyList<ArgumentValue> arguments, IReadOnlyList<LocalValue> locals, Func<IReadOnlyList<string>, IReadOnlyList<FieldValue>> expand, int? thread, int frame)
     {
         bool isLocal = locals.Any(l => l.Name == target);
         if (!isLocal && !arguments.Any(a => a.Name == target))
             return ($"There is no variable '{target}' at this stop. There are: {string.Join(", ", locals.Select(l => l.Name).Concat(arguments.Select(a => a.Name)))}.", false);
 
-        FieldValue v;
-        if (isLocal) { LocalValue l = locals.First(v => v.Name == target); v = new(l.Name, l.ElementType, l.RawValue, l.StringValue, null, l.HasChildren, l.TypeName, l.EnumMember); }
-        else { ArgumentValue a = arguments.First(v => v.Name == target); v = new(a.Name, a.ElementType, a.RawValue, a.StringValue, null, a.HasChildren, a.TypeName, a.EnumMember); }
+        // Asked by the names one by one: an element past those that are shown is there too.
+        ArgumentValue v = default;
         string at = target;
-        for (int i = 0; i < path.Count; i++)
+        for (int i = 0; i <= path.Count; i++)
         {
-            IReadOnlyList<FieldValue> children = expand(path.Take(i).ToArray());
-            if (!children.Any(c => c.Name == path[i]))
-                return ($"'{at}' has no child '{path[i]}'. {(children.Count == 0 ? "It has none." : $"It has: {string.Join(", ", children.Take(20).Select(c => c.Name))}{(children.Count > 20 ? $", and {children.Count - 20} more" : "")}.")}", false);
-            v = children.First(c => c.Name == path[i]);
-            at = $"{at}/{path[i]}";
+            if (_session!.ReadAt(target, path.Take(i).ToArray(), thread, frame) is { } found)
+            {
+                v = found;
+                if (i > 0) at = $"{at}/{path[i - 1]}";
+                continue;
+            }
+            if (i == 0) break; // a variable that cannot be read here
+            IReadOnlyList<FieldValue> children = expand(path.Take(i - 1).ToArray());
+            string partly = v.Count > DebugSession.MaxEntriesSearched && !path[i - 1].StartsWith("[#", StringComparison.Ordinal) && children.Count > 0 ? $" Only its first {DebugSession.MaxEntriesSearched} entries were looked through." : "";
+            return ($"'{at}' has no child '{path[i - 1]}'.{partly} {(children.Count == 0 ? "It has none." : $"It has: {string.Join(", ", children.Take(20).Select(c => c.Name))}{(children.Count > 20 ? $", and {(v.Count ?? children.Count) - 20} more" : "")}.")}", false);
         }
         if (v.ElementType == 0) return ($"'{at}' is not available at this stop, as in optimized code that no longer keeps it.", true);
         if (v.StringValue is { } text) return ($"'{at}' is the text \"{text}\", a value with no children.", true);
@@ -1939,14 +1947,14 @@ public sealed class EngineSteppingSession : IDisposable
 
     private static JsonNode LocalValueToJson(LocalValue l)
     {
-        JsonObject node = ValueToJson(new FieldValue(l.Name, l.ElementType, l.RawValue, l.StringValue, l.Fields, l.HasChildren, l.TypeName, l.EnumMember), "local");
+        JsonObject node = ValueToJson(new FieldValue(l.Name, l.ElementType, l.RawValue, l.StringValue, l.Fields, l.HasChildren, l.TypeName, l.EnumMember, l.Count), "local");
         if (!l.IsAvailable) node["notAvailable"] = true;
         return node;
     }
 
     private static JsonNode ArgumentValueToJson(ArgumentValue a)
     {
-        JsonObject node = ValueToJson(new FieldValue(a.Name, a.ElementType, a.RawValue, a.StringValue, a.Fields, a.HasChildren, a.TypeName, a.EnumMember), "argument");
+        JsonObject node = ValueToJson(new FieldValue(a.Name, a.ElementType, a.RawValue, a.StringValue, a.Fields, a.HasChildren, a.TypeName, a.EnumMember, a.Count), "argument");
         if (!a.IsAvailable) node["notAvailable"] = true;
         return node;
     }
@@ -1963,6 +1971,7 @@ public sealed class EngineSteppingSession : IDisposable
         else if (v.IsNull) node["value"] = null;
         if (v.StringValue is not null) node["string"] = v.StringValue;
         if (v.TypeName is not null) node["typeName"] = v.TypeName;
+        if (v.Count is { } count) node["count"] = count;
         if (v.HasChildren) node["hasChildren"] = true;
         if (v.Fields is { Count: > 0 } fields) node["fields"] = FieldsToJson(fields);
         return node;

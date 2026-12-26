@@ -51,5 +51,5 @@ written: `total == 99.95` holds for 99.95 on both.
 
 ## Not yet
 
-Lists and dictionaries show their internals. `day == DayOfWeek.Friday`, text methods, and properties of generic types in conditions are not built. `BigInteger`, `Index`,
+Lists and dictionaries are [finding 162](162-a-collection-shows-its-elements.md). `day == DayOfWeek.Friday`, text methods, and properties of generic types in conditions are not built. `BigInteger`, `Index`,
 `Range` and the like show their fields.
