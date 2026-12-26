@@ -11,7 +11,7 @@ using Xunit;
 
 namespace SkyOmega.DrHook.Engine.Tests;
 
-public sealed class DebugStateServerTests
+public sealed class DebugStateServerTests : IDisposable
 {
     private static DebugStateSnapshot Snapshot(ExecutionState execution) => new(
         CapturedAt: DateTimeOffset.UnixEpoch,
@@ -25,7 +25,17 @@ public sealed class DebugStateServerTests
 
     // In the user's temp folder: on Windows a literal /tmp is \tmp at the root of the current drive. The name is short
     // because a Unix socket's path may be at most 104 bytes on macOS; under the login's temp folder there this is 89.
-    private static string TempSocketPath() => Path.Combine(Path.GetTempPath(), $"dh-{Guid.NewGuid():N}.sock");
+    private string TempSocketPath()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"dh-{Guid.NewGuid():N}.sock");
+        _addresses.Add(path);
+        return path;
+    }
+
+    private readonly List<string> _addresses = new();
+
+    // A server leaves its address's owner file on purpose (finding 165); a test's address is nobody's afterwards.
+    public void Dispose() => _addresses.ForEach(a => File.Delete(a + ".owner"));
 
     private static Socket Connect(string path)
     {
@@ -478,5 +488,53 @@ public sealed class DebugStateServerTests
         using var view = new BufferedView(sock);
         using JsonDocument? m = view.Read();
         Assert.Equal("next", Field(m!, "event"));
+    }
+
+    // Two sessions at once on one address (finding 165): a view finds the newest, and the older one's end leaves that one there.
+    [Fact]
+    public void AnOlderSessionsEnd_LeavesTheNewersAddress()
+    {
+        string sock = TempSocketPath();
+        using var older = new DebugStateServer(sock);
+        older.Start();
+        using var newer = new DebugStateServer(sock);
+        newer.Start();
+        newer.PublishSnapshot(Snapshot(ExecutionState.Exited));
+
+        older.Stop();
+
+        using (Socket view = Connect(sock))
+        using (JsonDocument first = ReadMessage(view))
+            Assert.Contains("exited", first.RootElement.GetRawText(), StringComparison.OrdinalIgnoreCase);
+        newer.Stop();
+        Assert.False(File.Exists(sock), "The last session's end takes the address away.");
+    }
+
+    [Fact]
+    public void SessionsThatStartAtTheSameMoment_AllStart()
+    {
+        string sock = TempSocketPath();
+        var servers = Enumerable.Range(0, 8).Select(_ => new DebugStateServer(sock)).ToArray();
+        try
+        {
+            for (int round = 0; round < 25; round++)
+            {
+                using var together = new Barrier(servers.Length);
+                var failed = new System.Collections.Concurrent.ConcurrentBag<Exception>();
+                Thread[] starts = servers.Select(s => new Thread(() =>
+                {
+                    together.SignalAndWait();
+                    try { s.Start(); } catch (Exception ex) { failed.Add(ex); }
+                })).ToArray();
+                foreach (Thread t in starts) t.Start();
+                foreach (Thread t in starts) t.Join();
+                Assert.Empty(failed);
+                using (Connect(sock)) { }
+                foreach (Thread t in servers.Select(s => new Thread(s.Stop)).Select(t => { t.Start(); return t; }).ToArray()) t.Join();
+            }
+            Assert.False(File.Exists(sock), "The last session's end takes the address away.");
+            Assert.False(File.Exists(sock + ".new"), "No listener is left under its first name.");
+        }
+        finally { foreach (DebugStateServer s in servers) s.Dispose(); }
     }
 }

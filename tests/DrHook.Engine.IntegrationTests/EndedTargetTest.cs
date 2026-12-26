@@ -176,10 +176,14 @@ public sealed class EndedTargetTest
             string answer = (await supervisor.CallAsync(tool, args, CancellationToken.None)).Result!;
 
             StringAssert.Contains(answer, "\"stoppedReason\": \"processExited\"", $"{tool} tells the end: {answer}");
-            StringAssert.Contains(answer, !killedAtAStop ? "\"code\": 3" : OperatingSystem.IsWindows() ? "\"code\": -1" : "\"signal\": 9", $"{tool} tells how: {answer}");
+            // On Linux mscordbi's PAL may collect the exit status before DrHook's own wait reads it (1 of about 270 on omega-ubuntu, 2026-12-26);
+            // DrHook then says so.
+            if (!OperatingSystem.IsLinux() || !answer.Contains(TargetExit.CollectedByAnotherReaper, StringComparison.Ordinal))
+                StringAssert.Contains(answer, !killedAtAStop ? "\"code\": 3" : OperatingSystem.IsWindows() ? "\"code\": -1" : "\"signal\": 9", $"{tool} tells how: {answer}");
             StringAssert.Contains(answer, "did nothing", $"{tool} says that it did nothing: {answer}");
             Assert.IsNull(supervisor.SessionWorkerPid, "The session ended with its target: no worker is in session.");
-            Assert.AreEqual(0, JsonNode.Parse(supervisor.DrainAnomaliesAsJson())!["anomalies"]!.AsArray().Count(a => (string?)a!["kind"] != "LaunchRepeated"), "No worker was lost, and a target that ends is no anomaly.");
+            string anomalies = supervisor.DrainAnomaliesAsJson();
+            Assert.AreEqual(0, JsonNode.Parse(anomalies)!["anomalies"]!.AsArray().Count(a => (string?)a!["kind"] != "LaunchRepeated"), $"No worker was lost, and a target that ends is no anomaly: {anomalies}");
 
             string again = (await supervisor.CallAsync("drhook_launch", Launch(), CancellationToken.None)).Result!;
             StringAssert.Contains(again, "\"stoppedReason\": \"breakpoint\"", $"The next launch works: {again}");

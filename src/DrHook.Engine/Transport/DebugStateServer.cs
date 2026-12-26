@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net.Sockets;
 using System.Text;
 
@@ -119,7 +120,7 @@ public sealed class DebugStateServer : IDebugEventSink, IDisposable
     /// <summary>Current number of connected views.</summary>
     public int ClientCount { get { lock (_clientsLock) return _clients.Count; } }
 
-    /// <summary>Bind the listener (unlinking any stale socket file first), and start the accept +
+    /// <summary>Bind the listener (taking the address over from a stale socket file or an older session), and start the accept +
     /// publisher threads. Idempotent-guarded: throws if already running. The caller (the MCP host) should
     /// treat a bind failure as non-fatal — the debug session works without the transport.</summary>
     public void Start()
@@ -132,12 +133,7 @@ public sealed class DebugStateServer : IDebugEventSink, IDisposable
 
         string? dir = Path.GetDirectoryName(_socketPath);
         if (dir is not null) Directory.CreateDirectory(dir);
-        TryUnlinkSocketFile();
-
-        var listener = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
-        listener.Bind(new UnixDomainSocketEndPoint(_socketPath));
-        listener.Listen(_maxClients);
-        _listener = listener;
+        _listener = ClaimAddress();
         _running = true;
 
         CancellationToken run = _shutdownCts.Token; // this run's own: cancelled by Stop, and it stays cancelled
@@ -383,7 +379,7 @@ public sealed class DebugStateServer : IDebugEventSink, IDisposable
     }
 
     /// <summary>Send the connected views what was published before this call, then close the listener, drop
-    /// all client connections, join the threads, and unlink the socket file. The sending is bounded by the
+    /// all client connections, join the threads, and unlink the socket file unless a newer session has taken the address. The sending is bounded by the
     /// send timeout. Closing client connections never calls back into the session (ADR-012: session-end
     /// drops view connections, but a view drop never affects the session). Idempotent.</summary>
     public void Stop()
@@ -402,8 +398,7 @@ public sealed class DebugStateServer : IDebugEventSink, IDisposable
         _acceptThread = null;
         _publishThread = null;
 
-        try { _listener?.Close(); } catch { } // safe now — the accept thread has exited; no in-flight Accept
-        _listener = null;
+        LeaveAddress(); // safe now — the accept thread has exited; no in-flight Accept
 
         lock (_clientsLock)
         {
@@ -417,7 +412,6 @@ public sealed class DebugStateServer : IDebugEventSink, IDisposable
             _queue.Clear();
             _history.Clear();
         }
-        TryUnlinkSocketFile();
     }
 
     public void Dispose()
@@ -427,9 +421,63 @@ public sealed class DebugStateServer : IDebugEventSink, IDisposable
         _shutdownCts.Dispose();
     }
 
-    private void TryUnlinkSocketFile()
+    // Every session on the machine listens at one address, and the newest has it (finding 165). <address>.owner names the
+    // session that has it, and is held exclusively while the address changes hands: two that start together both start, and a
+    // session that ends takes the address away only while it is its own. It stays: removing a lock file is itself a race.
+    private static readonly TimeSpan AddressLockWait = TimeSpan.FromSeconds(2);
+    private readonly byte[] _ownerMark = Guid.NewGuid().ToByteArray();
+
+    // Listens under a name of its own first, and is then moved over the address: a view finds the old listener or the new one,
+    // never none. .NET deletes the name a socket was bound to when it closes, so bound to the address itself, an older
+    // session's end would take the newer one's away.
+    private Socket ClaimAddress()
     {
-        try { if (File.Exists(_socketPath)) File.Delete(_socketPath); } catch { /* best effort */ }
+        using FileStream owner = HoldTheAddress();
+        string unclaimed = _socketPath + ".new";
+        File.Delete(unclaimed); // left by a session that died right here
+        var listener = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+        try
+        {
+            listener.Bind(new UnixDomainSocketEndPoint(unclaimed));
+            listener.Listen(_maxClients);
+            File.Move(unclaimed, _socketPath, overwrite: true);
+            owner.SetLength(0);
+            owner.Write(_ownerMark);
+            return listener;
+        }
+        catch
+        {
+            listener.Dispose();
+            throw;
+        }
+    }
+
+    // Best effort: an address left behind by a session that is gone is replaced by the next one.
+    private void LeaveAddress()
+    {
+        try
+        {
+            using FileStream owner = HoldTheAddress();
+            Span<byte> mark = stackalloc byte[16];
+            if (owner.ReadAtLeast(mark, mark.Length, throwOnEndOfStream: false) == mark.Length && mark.SequenceEqual(_ownerMark))
+            {
+                File.Delete(_socketPath);
+                owner.SetLength(0);
+            }
+            _listener?.Close();
+        }
+        catch { try { _listener?.Close(); } catch { } }
+        _listener = null;
+    }
+
+    private FileStream HoldTheAddress()
+    {
+        var waited = Stopwatch.StartNew();
+        while (true)
+        {
+            try { return new FileStream(_socketPath + ".owner", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
+            catch (IOException) when (waited.Elapsed < AddressLockWait) { Thread.Sleep(5); }
+        }
     }
 
     private static void SafeClose(Socket s)

@@ -10,7 +10,7 @@ using Xunit;
 
 namespace SkyOmega.DrHook.Viz.Tests;
 
-public sealed class DebugStateClientTests
+public sealed class DebugStateClientTests : IDisposable
 {
     private sealed class RecordingView : IDebugStateView
     {
@@ -40,7 +40,17 @@ public sealed class DebugStateClientTests
 
     // In the user's temp folder: on Windows a literal /tmp is \tmp at the root of the current drive. The name is short
     // because a Unix socket's path may be at most 104 bytes on macOS; under the login's temp folder there this is 93.
-    private static string TempSocketPath() => Path.Combine(Path.GetTempPath(), $"dh-viz-{Guid.NewGuid():N}.sock");
+    private string TempSocketPath()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"dh-viz-{Guid.NewGuid():N}.sock");
+        _addresses.Add(path);
+        return path;
+    }
+
+    private readonly List<string> _addresses = new();
+
+    // A server leaves its address's owner file on purpose (finding 165); a test's address is nobody's afterwards.
+    public void Dispose() => _addresses.ForEach(a => File.Delete(a + ".owner"));
 
     [Fact]
     public async Task Client_ConnectsToServer_ReceivesSnapshotThenDeltas_AndUpdatesModel()
