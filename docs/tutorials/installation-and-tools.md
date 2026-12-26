@@ -158,11 +158,13 @@ On Linux, `$XDG_DATA_HOME` replaces `~/.local/share` when it is set.
 The store directory is created automatically on first use. It contains
 memory-mapped B+Tree indexes, an atom store, and a write-ahead log.
 
-Both `mercury` and `mercury-sparql` also support custom store paths:
+Each tool that takes a store takes it by its name, `--store <name>`, or by its path,
+`-d <path>`, and every tool opens the same store by the same name:
 
 ```bash
-mercury ./my-project-data
-mercury-sparql --store ./my-project-data --query "..."
+mercury --store shared
+mercury -d ./my-project-data
+mercury-sparql -d ./my-project-data --query "..."
 ```
 
 ---

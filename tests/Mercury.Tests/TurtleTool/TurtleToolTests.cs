@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Threading.Tasks;
 using SkyOmega.Mercury.Abstractions;
+using SkyOmega.Mercury.Serving;
 using SkyOmega.Mercury.Turtle.Tool;
 using Xunit;
 using TurtleToolLib = SkyOmega.Mercury.Turtle.Tool.TurtleTool;
@@ -286,5 +287,25 @@ public class TurtleToolTests : IDisposable
 
         Assert.Equal(0, result.ExitCode);
         Assert.True(File.Exists(outputFile));
+    }
+
+    [Fact]
+    public async Task TurtleTool_LoadsIntoTheStoreMercuryHolds()
+    {
+        var storePath = Path.Combine(_tempDir, "mercurys");
+        // As mercury, mercury-mcp and mercuryd open it
+        using (var session = StoreSession.Open(storePath, "mercury", "test"))
+            session.Pool.Active.AddCurrent("<http://ex/s>", "<http://ex/p>", "\"by mercury\"");
+
+        var result = await TurtleToolLib.RunAsync(
+            new TurtleToolOptions { InputFile = _testTurtleFile, StorePath = storePath }, new StringWriter(), new StringWriter());
+
+        Assert.Equal(0, result.ExitCode);
+        using (var session = StoreSession.Open(storePath, "mercury", "test"))
+        {
+            var rows = SparqlEngine.Query(session.Pool.Active, "SELECT ?s WHERE { ?s ?p ?o }", TestContext.Current.CancellationToken).Rows!;
+            Assert.Contains(rows, row => row["s"] == "<http://ex/s>");
+            Assert.Contains(rows, row => row["s"] != "<http://ex/s>");
+        }
     }
 }

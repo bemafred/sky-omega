@@ -1,5 +1,7 @@
 using System.IO;
+using System.Linq;
 using System.Text.Json;
+using SkyOmega.Mercury.Abstractions;
 using SkyOmega.Mercury.Storage;
 using Xunit;
 
@@ -105,5 +107,41 @@ public class QuadStorePoolMigrationTests : IDisposable
         _pool = new QuadStorePool(_tempDir, QuadStorePoolOptions.ForTesting);
         var (count, _, _) = _pool.Active.GetStatistics();
         Assert.Equal(3, count);
+    }
+
+    [Fact]
+    public void Migration_KeepsTheTextsAndTheProfile()
+    {
+        // A flat store whose profile is not the default one
+        using (var store = new QuadStore(_tempDir, null, null, new StorageOptions { Profile = StoreProfile.Graph }))
+            store.AddCurrent("<http://ex/s>", "<http://ex/p>", "\"hello\"");
+
+        _pool = new QuadStorePool(_tempDir, QuadStorePoolOptions.ForTesting);
+
+        // The atoms and the schema moved with the indexes: what was written is read, not only counted
+        var result = SparqlEngine.Query(_pool.Active, "SELECT ?s ?o WHERE { ?s <http://ex/p> ?o }", TestContext.Current.CancellationToken);
+        var row = Assert.Single(result.Rows!);
+        Assert.Equal("<http://ex/s>", row["s"]);
+        Assert.Equal("\"hello\"", row["o"]);
+        Assert.Equal(StoreProfile.Graph, _pool.Active.Schema.Profile);
+
+        // Nothing of the store is left beside the pool's own files
+        Assert.Equal(["pool.json", "store.lock"], Directory.GetFiles(_tempDir).Select(Path.GetFileName).Order());
+    }
+
+    [Fact]
+    public void AFlatStoreBesideAPool_DoesNotReplaceIt()
+    {
+        _pool = new QuadStorePool(_tempDir, QuadStorePoolOptions.ForTesting);
+        _pool.EnsureActive("primary").AddCurrent("<http://ex/s>", "<http://ex/p>", "\"the pool's\"");
+        _pool.Dispose();
+        // mercury-sparql up to 1.12.0 opened a pool's directory as a flat store, and left one there
+        using (var stray = new QuadStore(_tempDir))
+            stray.AddCurrent("<http://ex/s>", "<http://ex/p>", "\"the stray's\"");
+
+        _pool = new QuadStorePool(_tempDir, QuadStorePoolOptions.ForTesting);
+
+        var result = SparqlEngine.Query(_pool.Active, "SELECT ?o WHERE { ?s <http://ex/p> ?o }", TestContext.Current.CancellationToken);
+        Assert.Equal("\"the pool's\"", Assert.Single(result.Rows!)["o"]);
     }
 }

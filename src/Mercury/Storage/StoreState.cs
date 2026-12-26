@@ -33,7 +33,7 @@ public enum StoreIndexState
 /// </summary>
 internal static class StoreStateFile
 {
-    private const string FileName = "index-state";
+    internal const string FileName = "index-state";
 
     public static StoreIndexState Read(string baseDirectory)
     {

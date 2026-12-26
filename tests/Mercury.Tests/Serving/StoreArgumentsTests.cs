@@ -229,4 +229,18 @@ public sealed class StoreArgumentsTests
     {
         Assert.Equal(expected, StoreArguments.LooksLikeSparql(arg));
     }
+
+    [Theory]
+    [InlineData("./mydb")]
+    [InlineData("/stores/x")]
+    [InlineData("mydb/")]
+    [InlineData("..")]
+    public void Store_APathWhereTheNameGoes_IsRefused_AndSaysWhereAPathGoes(string path)
+    {
+        var (store, last, _) = ReadAll(All, "--store", path);
+
+        Assert.Equal(ArgumentRead.Refused, last);
+        Assert.Null(store.Name);
+        Assert.Equal($"--store takes a store's name, and '{path}' is a path. Give a path with -d.", store.Error);
+    }
 }

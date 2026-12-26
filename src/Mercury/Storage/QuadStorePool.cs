@@ -207,9 +207,6 @@ public sealed class QuadStorePool : IDisposable
         _observabilityListener = opts.ObservabilityListener;
         _logger = opts.Logger;
 
-        // Auto-migrate flat QuadStore format to pool structure
-        MigrateFlatStore(_basePath);
-
         // Ensure directories exist
         Directory.CreateDirectory(_basePath);
         Directory.CreateDirectory(StoresPath);
@@ -217,6 +214,9 @@ public sealed class QuadStorePool : IDisposable
 
         // Acquire exclusive store lock (prevents concurrent access from other processes)
         _storeLock = AcquireStoreLock(_basePath);
+
+        // A flat QuadStore becomes the pool's primary store, moved while this process alone holds the directory
+        MigrateFlatStore(_basePath);
 
         // Load or create metadata
         _metadata = PoolMetadata.Load(PoolJsonPath);
@@ -902,37 +902,25 @@ public sealed class QuadStorePool : IDisposable
     /// </summary>
     private static void MigrateFlatStore(string basePath)
     {
-        var gspoFile = Path.Combine(basePath, "gspo.tdb");
-        if (!File.Exists(gspoFile))
-            return; // Not a flat store — nothing to migrate
+        // A directory with a pool.json is a pool. The files of a flat store beside it were left there by a tool that
+        // opened the directory as one; to migrate them would replace the pool's metadata, and hide its stores.
+        if (File.Exists(Path.Combine(basePath, PoolJsonFileName)) || !File.Exists(Path.Combine(basePath, "gspo.tdb")))
+            return;
 
         // Generate a store slot GUID
         var guid = Guid.CreateVersion7().ToString("N");
-        var storesDir = Path.Combine(basePath, StoresDirectoryName);
-        var storePath = Path.Combine(storesDir, guid);
-        var pooledDir = Path.Combine(basePath, PooledDirectoryName);
-
-        // Create pool directory structure
-        Directory.CreateDirectory(storesDir);
+        var storePath = Path.Combine(basePath, StoresDirectoryName, guid);
         Directory.CreateDirectory(storePath);
-        Directory.CreateDirectory(pooledDir);
 
-        // Move known QuadStore files into the store slot
-        string[] knownFiles = ["gspo.tdb", "gpos.tdb", "gosp.tdb", "tgsp.tdb", "wal.log"];
-        foreach (var fileName in knownFiles)
+        // Move every file of the store: its indexes, its atoms, its trigrams, its log, its schema and its state
+        foreach (var file in Directory.GetFiles(basePath))
         {
-            var src = Path.Combine(basePath, fileName);
-            if (File.Exists(src))
-                File.Move(src, Path.Combine(storePath, fileName));
-        }
-
-        // Move known subdirectories
-        string[] knownDirs = ["atoms", "trigram"];
-        foreach (var dirName in knownDirs)
-        {
-            var src = Path.Combine(basePath, dirName);
-            if (Directory.Exists(src))
-                Directory.Move(src, Path.Combine(storePath, dirName));
+            var fileName = Path.GetFileName(file);
+            if (fileName is "gspo.tdb" or "gpos.tdb" or "gosp.tdb" or "tgsp.tdb" or "wal.log"
+                    or StoreSchema.FileName or StoreStateFile.FileName
+                || fileName.StartsWith("atoms.", StringComparison.Ordinal)
+                || fileName.StartsWith("trigram.", StringComparison.Ordinal))
+                File.Move(file, Path.Combine(storePath, fileName));
         }
 
         // Create pool.json with "primary" → guid mapping

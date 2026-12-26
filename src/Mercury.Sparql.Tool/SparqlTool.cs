@@ -4,6 +4,8 @@
 using System.Text;
 using SkyOmega.Mercury;
 using SkyOmega.Mercury.Abstractions;
+using SkyOmega.Mercury.Runtime;
+using SkyOmega.Mercury.Serving;
 using SkyOmega.Mercury.Sparql.Results;
 using SkyOmega.Mercury.Storage;
 
@@ -23,15 +25,16 @@ public static class SparqlTool
     /// <returns>Tool result with exit code.</returns>
     public static async Task<ToolResult> RunAsync(SparqlToolOptions options, TextWriter output, TextWriter error)
     {
-        // Determine store path: named (persistent) or temp (auto-deleted)
-        var isTemp = options.StorePath == null;
-        var storePath = options.StorePath
-            ?? Path.Combine(Path.GetTempPath(), $"mercury-sparql-{Guid.NewGuid():N}");
-
         try
         {
-            // Create store if it doesn't exist (works for both temp and named)
-            using var store = new QuadStore(storePath);
+            // Opened as mercury opens it, made if it does not exist: the same store, held by one process at a time.
+            // With no path, a temporary one, deleted when it is closed.
+            using var session = options.StorePath is { } path
+                ? StoreSession.Open(path, "mercury-sparql", ToolVersion.Of(typeof(SparqlTool).Assembly))
+                : StoreSession.OpenTemporary("sparql", "mercury-sparql");
+            if (session.LogWarning is { } logWarning)
+                await error.WriteLineAsync(logWarning);
+            var store = session.Pool.Active;
 
             // Load RDF data if specified
             if (options.LoadFile != null)
@@ -56,12 +59,12 @@ public static class SparqlTool
             }
             else if (options.Repl)
             {
-                return await RunReplAsync(store, options.Format, options.RdfOutputFormat, storePath, output, error, Console.In);
+                return await RunReplAsync(store, options.Format, options.RdfOutputFormat, session.Path, output, error, Console.In);
             }
-            else if (!isTemp && options.LoadFile != null)
+            else if (options.StorePath != null && options.LoadFile != null)
             {
-                // Just loaded data into named store - success
-                await output.WriteLineAsync($"Store ready at: {storePath}");
+                // Just loaded data into a persistent store - success
+                await output.WriteLineAsync($"Store ready at: {session.Path}");
                 return ToolResult.Ok();
             }
             else if (options.LoadFile == null && options.StorePath == null)
@@ -77,15 +80,6 @@ public static class SparqlTool
         {
             await error.WriteLineAsync($"Error: {ex.Message}");
             return ToolResult.FromException(ex);
-        }
-        finally
-        {
-            // Only cleanup temp stores, preserve named stores
-            if (isTemp && Directory.Exists(storePath))
-            {
-                try { Directory.Delete(storePath, recursive: true); }
-                catch { /* Ignore cleanup errors */ }
-            }
         }
     }
 

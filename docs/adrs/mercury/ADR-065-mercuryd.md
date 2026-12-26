@@ -284,7 +284,7 @@ Mercury.Abstractions
 | Project | What it holds | Used by |
 |---|---|---|
 | `Mercury.Runtime`, more in it | Where a store's attach socket or pipe is (D6), for the daemon and for the client. The listener addresses from `--listen` and `--port` (D4). Beside `MercuryPorts`, `PipeServer` and `PipeClient`. The version line, `ToolVersion`: here, not in `Mercury.Serving`, so that mercury-sparql and mercury-turtle use it too without a reference they have no other use for (moved here while Step 2 was done). | every tool |
-| `Mercury.Serving`, new | What a process that holds one store does: open the store with its log, close it and log the stop; the REPL session over it, with the commands each tool offers, prune's options among them; the options the tools share (`--store`, `-d`, `--profile`, `--listen`, `--port`); `LooksLikeSparql`. | mercury, mercury-mcp, mercuryd |
+| `Mercury.Serving`, new | What a process that holds one store does: open the store with its log, close it and log the stop; the REPL session over it, with the commands each tool offers, prune's options among them; the options the tools share (`--store`, `-d`, `--profile`, `--listen`, `--port`); `LooksLikeSparql`. | mercury, mercury-mcp, mercuryd; from 2026-12-26 mercury-sparql and mercury-turtle, which opened a store in another way, and left a second one beside it |
 | `Mercury.Hosting`, new | What a process that holds one store until it is stopped does: the hosted HTTP and attach services; the stop signals held until the store is closed (ADR-058 Q7); the store host both tools run; mercuryd's options. | mercury-mcp, mercuryd |
 
 - `Mercury.Serving` cannot be in `Mercury.Runtime`, which is below the core. It is not in the core, which would then

@@ -6,7 +6,9 @@ using System.Threading.Tasks;
 using SkyOmega.Mercury;
 using SkyOmega.Mercury.Abstractions;
 using SkyOmega.Mercury.Runtime;
+using SkyOmega.Mercury.Serving;
 using SkyOmega.Mercury.Turtle.Tool;
+using SkyOmega.Mercury.Storage;
 
 namespace SkyOmega.Mercury.Cli.Turtle;
 
@@ -34,6 +36,13 @@ internal static class Program
             Console.Error.WriteLine("Use --help for usage information.");
             return 1;
         }
+
+        // A store given by its name is made only when that is asked for: a name mistyped would be a new, empty store.
+        if (options.Store is { Path: null, Name: { } name } && !options.Create &&
+            options.Store.ResolvePath() is { } path && !QuadStorePool.Exists(path) &&
+            !NewStore.IsWanted(name, path, StoreProfile.Cognitive, Console.IsInputRedirected ? null : Console.In,
+                Console.Error))
+            return 1;
 
         var result = await TurtleTool.RunAsync(options.ToToolOptions(), Console.Out, Console.Error);
         return result.ExitCode;
@@ -98,10 +107,15 @@ internal static class Program
                     i++;
                     break;
 
-                case "-s":
+                case "-d":
+                case "--data":
                 case "--store":
-                    if (i + 1 >= args.Length) { options.Error = "--store requires a directory path"; return options; }
-                    options.StorePath = args[++i];
+                    if (i + 1 >= args.Length) { options.Error = arg == "--store" ? "--store requires a store's name" : $"{arg} requires a directory path"; return options; }
+                    if (options.Store.Read(args, ref i) == ArgumentRead.Refused) { options.Error = options.Store.Error; return options; }
+                    break;
+
+                case "--create":
+                    options.Create = true;
                     break;
 
                 default:
@@ -133,7 +147,10 @@ internal static class Program
                 --stats                 Show statistics (triple count, predicates)
                 -b, --benchmark         Run performance benchmark
                 -n, --count <N>         Number of triples for benchmark (default: 10000)
-                -s, --store <PATH>      Load into persistent QuadStore
+                --store <NAME>          Load into the persistent store of that name, the one mercury --store <NAME>
+                                        uses. Asks before it makes one that does not exist
+                --create                Make the store --store names, if it does not exist, without asking
+                -d, --data <PATH>       Load into the persistent store at path (made if it does not exist)
 
             EXAMPLES:
                 # Validate Turtle syntax
@@ -149,7 +166,7 @@ internal static class Program
                 mercury-turtle --stats data.ttl
 
                 # Load into persistent store
-                mercury-turtle --input data.ttl --store ./mydb
+                mercury-turtle --input data.ttl -d ./mydb
 
                 # Run performance benchmark
                 mercury-turtle --benchmark --count 100000
@@ -171,7 +188,8 @@ internal class CliOptions
     public string? InputFile { get; set; }
     public string? OutputFile { get; set; }
     public RdfFormat OutputFormat { get; set; } = RdfFormat.Unknown;
-    public string? StorePath { get; set; }
+    public StoreArguments Store { get; } = new(StoreOptions.Path | StoreOptions.Name);
+    public bool Create { get; set; }
     public bool Validate { get; set; }
     public bool Stats { get; set; }
     public bool Benchmark { get; set; }
@@ -185,7 +203,7 @@ internal class CliOptions
         InputFile = InputFile,
         OutputFile = OutputFile,
         OutputFormat = OutputFormat,
-        StorePath = StorePath,
+        StorePath = Store.ResolvePath(),
         Validate = Validate,
         Stats = Stats,
         Benchmark = Benchmark,

@@ -57,7 +57,7 @@ public enum ArgumentRead
 /// </summary>
 /// <remarks>
 /// A value that is missing is ignored, as is a port that is not a number; a profile that is not one is refused, and so
-/// is a connect timeout that is not a whole number of seconds, 1 or more.
+/// is a connect timeout that is not a whole number of seconds, 1 or more, and a path where a store's name goes.
 /// </remarks>
 public sealed class StoreArguments(StoreOptions takes)
 {
@@ -104,7 +104,16 @@ public sealed class StoreArguments(StoreOptions takes)
                 return ArgumentRead.Read;
             case "--store" when Takes(StoreOptions.Name):
                 if (i + 1 < args.Length)
-                    Name = args[++i];
+                {
+                    var name = args[++i];
+                    // A path under the stores' directory would be a store that --list does not show
+                    if (System.IO.Path.GetFileName(name) != name || name is "." or "..")
+                    {
+                        Error = $"--store takes a store's name, and '{name}' is a path. Give a path with -d.";
+                        return ArgumentRead.Refused;
+                    }
+                    Name = name;
+                }
                 return ArgumentRead.Read;
             case "-p" or "--port" when Takes(StoreOptions.Port):
                 if (i + 1 < args.Length && int.TryParse(args[++i], out var port))

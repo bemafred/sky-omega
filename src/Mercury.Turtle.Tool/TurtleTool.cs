@@ -5,6 +5,8 @@ using System.Diagnostics;
 using System.Text;
 using SkyOmega.Mercury;
 using SkyOmega.Mercury.Abstractions;
+using SkyOmega.Mercury.Runtime;
+using SkyOmega.Mercury.Serving;
 using SkyOmega.Mercury.NQuads;
 using SkyOmega.Mercury.NTriples;
 using SkyOmega.Mercury.Rdf;
@@ -259,9 +261,13 @@ public static class TurtleTool
         }
 
         await output.WriteLineAsync($"Loading: {inputFile}");
-        await output.WriteLineAsync($"Store: {storePath}");
 
-        using var store = new QuadStore(storePath);
+        // Opened as mercury opens it, made if it does not exist: the same store, held by one process at a time
+        using var session = StoreSession.Open(storePath, "mercury-turtle", ToolVersion.Of(typeof(TurtleTool).Assembly));
+        if (session.LogWarning is { } logWarning)
+            await error.WriteLineAsync(logWarning);
+        var store = session.Pool.Active;
+        await output.WriteLineAsync($"Store: {session.Path}");
         await using var stream = File.OpenRead(inputFile);
 
         // The store's one load of a document: its blank nodes are its own (BlankNodeScope)
@@ -272,7 +278,7 @@ public static class TurtleTool
         await output.WriteLineAsync();
         await output.WriteLineAsync($"Loaded {count:N0} triples in {sw.ElapsedMilliseconds:N0} ms");
         await output.WriteLineAsync($"Throughput: {count / sw.Elapsed.TotalSeconds:N0} triples/sec");
-        await output.WriteLineAsync($"Store ready at: {storePath}");
+        await output.WriteLineAsync($"Store ready at: {session.Path}");
 
         return ToolResult.Ok();
     }

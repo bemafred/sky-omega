@@ -6,7 +6,9 @@ using System.Threading.Tasks;
 using SkyOmega.Mercury;
 using SkyOmega.Mercury.Abstractions;
 using SkyOmega.Mercury.Runtime;
+using SkyOmega.Mercury.Serving;
 using SkyOmega.Mercury.Sparql.Tool;
+using SkyOmega.Mercury.Storage;
 
 namespace SkyOmega.Mercury.Cli.Sparql;
 
@@ -34,6 +36,13 @@ internal static class Program
             Console.Error.WriteLine("Use --help for usage information.");
             return 1;
         }
+
+        // A store given by its name is made only when that is asked for: a name mistyped would be a new, empty store.
+        if (options.Store is { Path: null, Name: { } name } && !options.Create &&
+            options.Store.ResolvePath() is { } path && !QuadStorePool.Exists(path) &&
+            !NewStore.IsWanted(name, path, StoreProfile.Cognitive, Console.IsInputRedirected ? null : Console.In,
+                Console.Error))
+            return 1;
 
         var result = await SparqlTool.RunAsync(options.ToToolOptions(), Console.Out, Console.Error);
         return result.ExitCode;
@@ -77,10 +86,15 @@ internal static class Program
                     options.QueryFile = args[++i];
                     break;
 
-                case "-s":
+                case "-d":
+                case "--data":
                 case "--store":
-                    if (i + 1 >= args.Length) { options.Error = "--store requires a directory path"; return options; }
-                    options.StorePath = args[++i];
+                    if (i + 1 >= args.Length) { options.Error = arg == "--store" ? "--store requires a store's name" : $"{arg} requires a directory path"; return options; }
+                    if (options.Store.Read(args, ref i) == ArgumentRead.Refused) { options.Error = options.Store.Error; return options; }
+                    break;
+
+                case "--create":
+                    options.Create = true;
                     break;
 
                 case "--format":
@@ -140,7 +154,10 @@ internal static class Program
                 -l, --load <FILE>       Load RDF file (Turtle, N-Triples, RDF/XML, N-Quads, TriG, JSON-LD)
                 -q, --query <SPARQL>    Execute SPARQL query
                 -f, --query-file <FILE> Execute SPARQL query from file
-                -s, --store <PATH>      Use persistent store at path (created if doesn't exist)
+                --store <NAME>          Use the persistent store of that name, the one mercury --store <NAME> uses.
+                                        Asks before it makes one that does not exist
+                --create                Make the store --store names, if it does not exist, without asking
+                -d, --data <PATH>       Use the persistent store at path (made if it does not exist)
                 -e, --explain <SPARQL>  Show query execution plan
                 -r, --repl              Start interactive REPL mode
                 --format <FORMAT>       Output format for SELECT: json (default), csv, tsv, xml
@@ -150,11 +167,11 @@ internal static class Program
                 # Load data and run query (temp store, auto-deleted)
                 mercury-sparql --load data.ttl --query "SELECT * WHERE { ?s ?p ?o } LIMIT 10"
 
-                # Use persistent named store
-                mercury-sparql --store ./mydb --load data.ttl
+                # Load into a persistent store
+                mercury-sparql -d ./mydb --load data.ttl
 
-                # Query existing store
-                mercury-sparql --store ./mydb --query "SELECT ?name WHERE { ?s <http://xmlns.com/foaf/0.1/name> ?name }"
+                # Query a store by its name
+                mercury-sparql --store shared --query "SELECT ?name WHERE { ?s <http://xmlns.com/foaf/0.1/name> ?name }"
 
                 # Output in CSV format
                 mercury-sparql --load data.ttl -q "SELECT * WHERE { ?s ?p ?o }" --format csv
@@ -166,10 +183,10 @@ internal static class Program
                 mercury-sparql --explain "SELECT * WHERE { ?s <http://ex.org/knows> ?o }"
 
                 # Read query from file
-                mercury-sparql --store ./mydb --query-file query.rq
+                mercury-sparql -d ./mydb --query-file query.rq
 
                 # Interactive REPL with persistent store
-                mercury-sparql --store ./mydb --repl
+                mercury-sparql -d ./mydb --repl
 
             SUPPORTED RDF FORMATS:
                 .ttl, .turtle    Turtle
@@ -187,7 +204,8 @@ internal class CliOptions
     public string? LoadFile { get; set; }
     public string? Query { get; set; }
     public string? QueryFile { get; set; }
-    public string? StorePath { get; set; }
+    public StoreArguments Store { get; } = new(StoreOptions.Path | StoreOptions.Name);
+    public bool Create { get; set; }
     public string? Explain { get; set; }
     public OutputFormat Format { get; set; } = OutputFormat.Json;
     public RdfFormat RdfOutputFormat { get; set; } = RdfFormat.NTriples;
@@ -201,7 +219,7 @@ internal class CliOptions
         LoadFile = LoadFile,
         Query = Query,
         QueryFile = QueryFile,
-        StorePath = StorePath,
+        StorePath = Store.ResolvePath(),
         Explain = Explain,
         Format = Format,
         RdfOutputFormat = RdfOutputFormat,

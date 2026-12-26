@@ -237,7 +237,7 @@ SkyOmega.sln
 │   │   └── Turtle/          # Streaming RDF Turtle parser
 │   ├── Mercury.Abstractions/ # Shared interfaces and types (RdfFormat, Results)
 │   ├── Mercury.Runtime/     # Runtime utilities (BTreeFile, CrossProcessStoreGate, DiskSpaceGuard, ProcessMemoryProbe, SparseFile, TempPath, ToolVersion; IO: MercuryPorts, PipeServer, PipeClient, ReplSession)
-│   ├── Mercury.Serving/     # What a process that holds one store does (ADR-065 D11), BCL only: StoreSession, StoreArguments, ReplSessions, AttachClient. Used by mercury, mercury-mcp, mercuryd
+│   ├── Mercury.Serving/     # What a process that holds one store does (ADR-065 D11), BCL only: StoreSession, StoreArguments, ReplSessions, AttachClient. Used by mercury, mercury-mcp, mercuryd, mercury-sparql, mercury-turtle
 │   ├── Mercury.Hosting/     # A store served until it is stopped, on the Generic Host (ADR-065 D11): StoreHost, the HTTP and attach-pipe hosted services, StopSignals. Used by mercury-mcp, mercuryd
 │   ├── Mercury.Daemon/      # mercuryd: one store served until it is stopped, as a service (ADR-065); a minimal host over Mercury.Hosting
 │   ├── Mercury.Cli/         # Mercury CLI tool (persistent store)

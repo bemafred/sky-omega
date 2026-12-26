@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-    <!-- What a process that holds one store does, for each Mercury tool that holds one: mercury, mercury-mcp and
-         mercuryd (ADR-065 D11). BCL only: the CLI runs no Generic Host, so the hosting package is in Mercury.Hosting. -->
+    <!-- What a process that holds one store does, for each Mercury tool that holds one: mercury, mercury-mcp,
+         mercuryd, mercury-sparql and mercury-turtle (ADR-065 D11). BCL only: the CLI runs no Generic Host, so the hosting package is in Mercury.Hosting. -->
 
     <PropertyGroup>
         <TargetFramework>net10.0</TargetFramework>

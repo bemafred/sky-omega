@@ -40,7 +40,9 @@ mercury-sparql --explain "SELECT * WHERE { ?s <http://ex.org/knows> ?o }"
 | `-l` | `--load` | `FILE` | Load an RDF file into the store |
 | `-q` | `--query` | `SPARQL` | Execute a SPARQL query |
 | `-f` | `--query-file` | `FILE` | Execute a SPARQL query read from a file |
-| `-s` | `--store` | `PATH` | Use a persistent store at the given directory |
+| | `--store` | `NAME` | Use the persistent store of that name, the one `mercury --store NAME` uses |
+| | `--create` | | Make the store `--store` names, if it does not exist, without asking |
+| `-d` | `--data` | `PATH` | Use the persistent store in the given directory |
 | `-e` | `--explain` | `SPARQL` | Show the query execution plan |
 | `-r` | `--repl` | | Start interactive REPL mode |
 | | `--format` | `FORMAT` | SELECT output format: `json` (default), `csv`, `tsv`, `xml` |
@@ -54,7 +56,7 @@ mercury-sparql --explain "SELECT * WHERE { ?s <http://ex.org/knows> ?o }"
 
 ### Temporary store (default)
 
-When you run `mercury-sparql` without `--store`, it creates a temporary store
+When you run `mercury-sparql` without `--store` or `-d`, it creates a temporary store
 in the system temp directory. The store is automatically deleted when the
 command finishes. This is the right choice for one-shot queries and pipelines
 where you don't need the data again.
@@ -65,19 +67,30 @@ mercury-sparql --load data.ttl --query "SELECT ?name WHERE { ?s foaf:name ?name 
 
 ### Persistent store
 
-Use `--store` to keep the data between invocations. The directory is created
-if it doesn't exist:
+Use `-d` with a directory to keep the data between invocations. The directory is
+created if it doesn't exist:
 
 ```bash
 # First run: load data
-mercury-sparql --store ./mydb --load data.ttl
+mercury-sparql -d ./mydb --load data.ttl
 
 # Later runs: query the same data
-mercury-sparql --store ./mydb --query "SELECT * WHERE { ?s ?p ?o } LIMIT 5"
+mercury-sparql -d ./mydb --query "SELECT * WHERE { ?s ?p ?o } LIMIT 5"
 ```
 
 This is useful when loading is expensive and you want to run multiple queries
 against the same dataset.
+
+`--store` takes a store's name instead, as in `mercury`, and `mercury --list` shows
+the names there are. A name that doesn't exist is asked about before a store is made;
+in a script, `--create` makes it:
+
+```bash
+mercury-sparql --store shared --query "SELECT * WHERE { ?s ?p ?o } LIMIT 5"
+```
+
+A store has one process at a time: while `mercury`, `mercury-mcp` or `mercuryd` holds
+it, `mercury-sparql` is refused.
 
 ---
 
@@ -202,7 +215,7 @@ REPL but without the persistent store, HTTP endpoint, or pre-registered
 prefixes:
 
 ```bash
-mercury-sparql --store ./mydb --repl
+mercury-sparql -d ./mydb --repl
 ```
 
 ```
@@ -251,7 +264,7 @@ mercury-sparql --load data.ttl \
 Write your query in a `.rq` file:
 
 ```bash
-mercury-sparql --store ./mydb --query-file complex-query.rq --format json
+mercury-sparql -d ./mydb --query-file complex-query.rq --format json
 ```
 
 ### Format conversion (RDF to RDF)
@@ -269,12 +282,12 @@ Load once, query many times:
 
 ```bash
 # Load data into persistent store
-mercury-sparql --store ./project-db --load large-dataset.ttl
+mercury-sparql -d ./project-db --load large-dataset.ttl
 
 # Run multiple queries without re-loading
-mercury-sparql --store ./project-db -q "SELECT (COUNT(*) AS ?n) WHERE { ?s ?p ?o }"
-mercury-sparql --store ./project-db -q "SELECT DISTINCT ?type WHERE { ?s a ?type }"
-mercury-sparql --store ./project-db -q "SELECT ?p (COUNT(*) AS ?c) WHERE { ?s ?p ?o } GROUP BY ?p ORDER BY DESC(?c)"
+mercury-sparql -d ./project-db -q "SELECT (COUNT(*) AS ?n) WHERE { ?s ?p ?o }"
+mercury-sparql -d ./project-db -q "SELECT DISTINCT ?type WHERE { ?s a ?type }"
+mercury-sparql -d ./project-db -q "SELECT ?p (COUNT(*) AS ?c) WHERE { ?s ?p ?o } GROUP BY ?p ORDER BY DESC(?c)"
 ```
 
 ### Inline query as positional argument

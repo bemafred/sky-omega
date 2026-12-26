@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Threading.Tasks;
 using SkyOmega.Mercury.Abstractions;
+using SkyOmega.Mercury.Serving;
 using SkyOmega.Mercury.Sparql.Tool;
 using Xunit;
 using SparqlToolLib = SkyOmega.Mercury.Sparql.Tool.SparqlTool;
@@ -331,5 +332,48 @@ public class SparqlToolTests : IDisposable
         // The output contains either the resource URI or the "Loaded" message (describing something returns relevant triples)
         Assert.True(stdout.Contains("<http://example.org/alice>") || stdout.Contains("Loaded"),
             $"Expected output to contain describe results or load message, got: {stdout}");
+    }
+
+    [Fact]
+    public async Task SparqlTool_ReadsAndWritesTheStoreMercuryHolds()
+    {
+        var storePath = Path.Combine(_tempDir, "mercurys");
+        // As mercury, mercury-mcp and mercuryd open it
+        using (var session = StoreSession.Open(storePath, "mercury", "test"))
+            session.Pool.Active.AddCurrent("<http://ex/s>", "<http://ex/p>", "\"by mercury\"");
+
+        var output = new StringWriter();
+        var error = new StringWriter();
+        var result = await SparqlToolLib.RunAsync(new SparqlToolOptions
+        {
+            StorePath = storePath,
+            LoadFile = _testTurtleFile,
+            Query = "SELECT ?o WHERE { <http://ex/s> <http://ex/p> ?o }"
+        }, output, error);
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Contains("by mercury", output.ToString());
+        using (var session = StoreSession.Open(storePath, "mercury", "test"))
+        {
+            var loaded = SparqlEngine.Query(session.Pool.Active, "ASK { ?s <http://xmlns.com/foaf/0.1/name> \"Alice\" }", TestContext.Current.CancellationToken);
+            Assert.True(loaded.AskResult);
+        }
+    }
+
+    [Fact]
+    public async Task SparqlTool_AStoreAnotherHolds_IsRefused()
+    {
+        var storePath = Path.Combine(_tempDir, "held");
+        using var session = StoreSession.Open(storePath, "mercury", "test");
+
+        var error = new StringWriter();
+        var result = await SparqlToolLib.RunAsync(new SparqlToolOptions
+        {
+            StorePath = storePath,
+            Query = "SELECT * WHERE { ?s ?p ?o }"
+        }, new StringWriter(), error);
+
+        Assert.NotEqual(0, result.ExitCode);
+        Assert.Contains("Store is in use by another process", error.ToString());
     }
 }

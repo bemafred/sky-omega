@@ -47,7 +47,9 @@ mercury-turtle --benchmark --count 100000
 | | `--stats` | | Show statistics (triple count, predicates) |
 | `-b` | `--benchmark` | | Run performance benchmark |
 | `-n` | `--count` | `N` | Number of triples for generated benchmark data (default: 10000) |
-| `-s` | `--store` | `PATH` | Load into a persistent QuadStore |
+| | `--store` | `NAME` | Load into the persistent store of that name, the one `mercury --store NAME` uses |
+| | `--create` | | Make the store `--store` names, if it does not exist, without asking |
+| `-d` | `--data` | `PATH` | Load into the persistent store in the given directory |
 | `-v` | `--version` | | Show version information |
 | `-h` | `--help` | | Show help message |
 
@@ -225,29 +227,29 @@ parser's zero-allocation design.
 
 ## Loading into a Store
 
-Use `--store` to parse a Turtle file and load it directly into a persistent
-QuadStore:
+Use `-d` with a directory, or `--store` with a store's name, to parse a Turtle file
+and load it directly into a persistent store:
 
 ```bash
-mercury-turtle --input data.ttl --store ./mydb
+mercury-turtle --input data.ttl -d ./mydb
 ```
 
 ```
 Loading: data.ttl
-Store: ./mydb
+Store: /home/you/mydb
   Loaded 100,000 triples...
   Loaded 200,000 triples...
 
 Loaded 234,567 triples in 2,345 ms
 Throughput: 100,028 triples/sec
-Store ready at: ./mydb
+Store ready at: /home/you/mydb
 ```
 
 Progress is reported every 100,000 triples. The store can then be queried with
 `mercury-sparql`:
 
 ```bash
-mercury-sparql --store ./mydb -q "SELECT (COUNT(*) AS ?n) WHERE { ?s ?p ?o }"
+mercury-sparql -d ./mydb -q "SELECT (COUNT(*) AS ?n) WHERE { ?s ?p ?o }"
 ```
 
 ---
