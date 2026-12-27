@@ -25,6 +25,9 @@
 //   threads    where the target's own threads began, within coreclr.dll. Only the attach message starts HelperCanary's.
 // Hypothesis: a breakpoint is missed when, and only when, an event is waiting before it is set; that comes only at-once; and with "late" it comes nearly every time.
 // Refuted by a miss with nothing waiting, a hit with an event waiting, or either in "answered" or "held".
+// Hypothesis since GitHub's runs of 2026-12-27, where 13 of 118 by-hand sessions hit with an event waiting: the debugger signals its request, and only then waits for "read or answered".
+// If the target answers before that wait, its signal and the one left over are one signal, and the answer read back is the right one. So by-hand also tells how many events are waiting
+// once the breakpoint is set. Refuted by a miss that leaves none waiting.
 // Found 2026-12-27 on omega-windows: every miss had an event waiting, and no hit did. The overwriting is common with "late" (193 of 420 sessions, 20 for each debugger), and the second
 // reading, which the miss needs, is rare (2 of them). By hand, 6 of 6 missed. Since DrHook sends no pause before the answer, "at-once" loses nothing: 0 of 780.
 //
@@ -148,6 +151,12 @@ try
         if (how == "by-hand") Native.SayRequestIsThere(target.Id);
         List<int> waiting = Native.SharedEvents(target.Id);
         session.SetBreakpointAtLine(source, beatLine);
+        string left = "";
+        if (how == "by-hand") // elsewhere the resume comes at once, as in the test
+        {
+            Thread.Sleep(50); // the target has answered by now, whether or not the debugger waited for it
+            left = $", {Native.SharedEvents(target.Id).Sum()} once the breakpoint is set";
+        }
         long before = BeatIn(beats);
         session.Resume();
         StopInfo? stop = session.WaitForStop(TimeSpan.FromSeconds(4));
@@ -156,12 +165,17 @@ try
         if (stop is null)
         {
             session.Pause();
-            after = $", a pause {session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason.ToString() ?? "has no answer"}, then waiting {Native.SharedEvents(target.Id).Sum()}";
-            int listed = session.ListBreakpoints().Count(b => b is LineBreakpointInfo { BoundLine: > 0 });
-            session.RemoveBreakpoint(1);
-            after += $", breakpoints bound {listed}, and once it is removed the target {(target.WaitForExit(3_000) ? $"ends with 0x{target.ExitCode:X8}" : "is there")}";
+            StopInfo? paused = session.WaitForStop(TimeSpan.FromSeconds(20));
+            after = $", a pause {paused?.Reason.ToString() ?? "has no answer"}, then waiting {Native.SharedEvents(target.Id).Sum()}";
+            if (paused is not null)
+            {
+                int listed = session.ListBreakpoints().Count(b => b is LineBreakpointInfo { BoundLine: > 0 });
+                session.RemoveBreakpoint(1);
+                after += $", breakpoints bound {listed}, and once it is removed the target {(target.WaitForExit(3_000) ? $"ends with 0x{target.ExitCode:X8}" : "is there")}";
+            }
+            else after += $", and the target {(target.HasExited ? $"has ended with 0x{target.ExitCode:X8}" : "is there")}";
         }
-        Console.WriteLine($"{(stop?.Reason == StopReason.Breakpoint ? "hit   " : "MISSED")}, waiting {waiting.Sum()} of {waiting.Count} shared events{after}"
+        Console.WriteLine($"{(stop?.Reason == StopReason.Breakpoint ? "hit   " : "MISSED")}, waiting {waiting.Sum()} of {waiting.Count} shared events{left}{after}"
             + $", {(number == 1 ? "the first session of its debugger" : "a later one")} # .NET {(rollForward == "Minor" ? "10" : "11")}, {stop?.ToString() ?? "no stop"}, target's rounds {before} to {BeatIn(beats)}, threads begun at {threads}, {sink.Anomalies}");
     }
     finally
