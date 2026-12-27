@@ -70,10 +70,10 @@ static class Finale
         Console.WriteLine($"<<< OK GetLocals(1): {locals.Count} locals");
         foreach (var l in locals) Console.WriteLine($"   {l.Name} : 0x{l.ElementType:X2} raw={l.RawValue?.ToString() ?? "(null)"}");
 
-        Console.WriteLine(">>> BEGIN ExpandArgument(0,[_stringBuffer]) — read this._stringBuffer.Length");
+        Console.WriteLine(">>> BEGIN Expand(arg0,[_stringBuffer]) — read this._stringBuffer.Length");
         Console.Out.Flush();
-        var sb = s.ExpandArgument(0, new[] { "_stringBuffer" });
-        Console.WriteLine($"<<< OK ExpandArgument: {sb.Count} children of this._stringBuffer");
+        var sb = s.Expand("arg0", new[] { "_stringBuffer" });
+        Console.WriteLine($"<<< OK Expand: {sb.Count} children of this._stringBuffer");
         foreach (var f in sb) Console.WriteLine($"   {f.Name} : 0x{f.ElementType:X2} raw={f.RawValue?.ToString() ?? "(null)"} hasChildren={f.HasChildren}");
 
         s.Resume();

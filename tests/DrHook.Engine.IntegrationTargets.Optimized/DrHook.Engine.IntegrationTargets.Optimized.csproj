@@ -16,8 +16,15 @@
     <Nullable>enable</Nullable>
     <Optimize>true</Optimize>
     <DebugType>portable</DebugType>
+    <!-- Not set, as in a Release build. The Debug configuration sets it, and the compiler then keeps a place to stop at every statement, which a
+         Release build does not (finding 173). -->
+    <DebugSymbols></DebugSymbols>
     <AssemblyName>DrHookOptimizedTarget</AssemblyName>
     <RootNamespace>DrHook.Engine.IntegrationTargets.Optimized</RootNamespace>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../DrHook.Engine.IntegrationTargets.Snapshot/Written.cs" Link="Written.cs" />
+  </ItemGroup>
 
 </Project>

@@ -36,33 +36,33 @@ public static class MethodMetadata
             MethodDefinition method = md.GetMethodDefinition(
                 MetadataTokens.MethodDefinitionHandle(methodToken & 0x00FFFFFF));
 
-            // HasThis lives in the signature's calling-convention header, NOT the Param table — a
-            // static method (every top-level-program local function, every static helper) has no
-            // receiver, so its argument 0 is the first declared parameter, not "this".
-            bool hasThis = md.GetBlobReader(method.Signature).ReadSignatureHeader().IsInstance;
-
-            // Parameter names by sequence number (1..N; sequence 0 is the return value). A parameter
-            // may have no Param row / no name — those slots stay absent and fall back positionally.
-            Dictionary<int, string> bySequence = new();
-            int maxSequence = 0;
+            var bySequence = new Dictionary<int, string>();
             foreach (ParameterHandle ph in method.GetParameters())
             {
                 Parameter p = md.GetParameter(ph);
-                if (p.SequenceNumber == 0) continue; // return value, not an argument
                 bySequence[p.SequenceNumber] = p.Name.IsNil ? "" : md.GetString(p.Name);
-                if (p.SequenceNumber > maxSequence) maxSequence = p.SequenceNumber;
             }
-
-            List<string> ordered = new();
-            if (hasThis) ordered.Add("this");
-            for (int sequence = 1; sequence <= maxSequence; sequence++)
-                ordered.Add(bySequence.TryGetValue(sequence, out string? name) ? name : "");
-            return ordered;
+            return ArgumentNames(md.GetBlobReader(method.Signature), bySequence);
         }
         catch (Exception ex) when (ex is BadImageFormatException or IOException or UnauthorizedAccessException)
         {
             return Array.Empty<string>();
         }
+    }
+
+    /// <summary>The argument names of a method with this <paramref name="signature"/>, whose parameters have the names <paramref name="bySequence"/>, from 1; 0 is the
+    /// return value. Whether there is a <c>this</c>, and how many parameters there are, only the signature says: a static method (every
+    /// top-level program's local function, every static helper) has no receiver, and a parameter need not be in the Param table. The closure that a
+    /// local function is given is not (finding 173).</summary>
+    internal static IReadOnlyList<string> ArgumentNames(BlobReader signature, IReadOnlyDictionary<int, string> bySequence)
+    {
+        SignatureHeader header = signature.ReadSignatureHeader();
+        if (header.IsGeneric) signature.ReadCompressedInteger(); // how many type parameters
+        int parameters = signature.ReadCompressedInteger();
+        List<string> ordered = new();
+        if (header.IsInstance) ordered.Add("this");
+        for (int sequence = 1; sequence <= parameters; sequence++) ordered.Add(bySequence.GetValueOrDefault(sequence, ""));
+        return ordered;
     }
 
     /// <summary>A method found by name: its <c>mdMethodDef</c> token, and its type, name and parameters' names as one would write

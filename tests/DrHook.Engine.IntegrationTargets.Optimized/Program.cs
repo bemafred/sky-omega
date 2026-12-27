@@ -4,6 +4,14 @@
 
 using System.Runtime.CompilerServices;
 using System.Threading;
+using DrHook.Engine.IntegrationTargets;
+
+// `as-written`: the AsWrittenTest mode, whose marked lines are in the snapshot target's Written.cs.
+if (args is ["as-written"])
+{
+    Written.RunAsync().GetAwaiter().GetResult();
+    return;
+}
 
 for (int beat = 1; beat <= 600; beat++)
 {

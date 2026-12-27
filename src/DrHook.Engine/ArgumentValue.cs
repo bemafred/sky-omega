@@ -11,7 +11,7 @@ namespace SkyOmega.DrHook.Engine;
 /// non-strings. <see cref="Fields"/> holds ONE level of children (immediate fields/elements) when
 /// the caller requested <c>depth &gt; 0</c> and this value is an object/array; null otherwise.
 /// <see cref="HasChildren"/> flags an object/array node as expandable — navigate deeper one bounded
-/// level at a time via <see cref="DebugSession.ExpandArgument"/> (lazy; the eager multi-level walk
+/// level at a time via <see cref="DebugSession.Expand"/> (lazy; the eager multi-level walk
 /// faulted in the runtime's unwinder at scale, ADR-007). <see cref="Name"/> is the argument's source
 /// name — the declared parameter name from the method's metadata <c>Param</c> table, or <c>this</c>
 /// for an instance method's receiver (via <see cref="MethodMetadata.ArgumentNames"/>); empty when the
@@ -60,7 +60,8 @@ public readonly record struct ArgumentValue(
 /// <see cref="StringValue"/> is null for non-strings; <see cref="Fields"/> holds ONE level of
 /// children when <see cref="DebugSession.GetLocals"/> was called with <c>depth &gt; 0</c> and the
 /// local is an object/array. <see cref="HasChildren"/> flags it as expandable — go deeper via
-/// <see cref="DebugSession.ExpandLocal"/> (lazy navigation, ADR-007).</summary>
+/// <see cref="DebugSession.Expand"/> (lazy navigation, ADR-007). <see cref="Captured"/>: it is a variable of the method around, which this
+/// lambda, local function or query clause uses (finding 173).</summary>
 public readonly record struct LocalValue(
     string Name,
     int ElementType,
@@ -73,7 +74,8 @@ public readonly record struct LocalValue(
     int? Count = null,
     string? Display = null,
     string? DisplayTemplate = null,
-    IReadOnlyList<(string Name, object Number)>? EnumMembers = null)
+    IReadOnlyList<(string Name, object Number)>? EnumMembers = null,
+    bool Captured = false)
 {
     /// <summary>False for a local the runtime cannot read at this point; see <see cref="ArgumentValue.IsAvailable"/>.</summary>
     public bool IsAvailable => ElementType != 0;
@@ -86,8 +88,7 @@ public readonly record struct LocalValue(
 /// name + CLR-typed boxed primitive + optional rendered string + a <see cref="HasChildren"/> flag.
 /// <see cref="RawValue"/>'s boxed type matches <see cref="ElementType"/>. <see cref="Fields"/> is
 /// null in the lazy model (one level per read); when <see cref="HasChildren"/> is set, expand this
-/// node on demand via <see cref="DebugSession.ExpandLocal"/> / <see cref="DebugSession.ExpandArgument"/>
-/// rather than walking eagerly (ADR-007). <see cref="Hidden"/>: its author marked it <c>[DebuggerBrowsable(Never)]</c>.</summary>
+/// node on demand via <see cref="DebugSession.Expand"/> rather than walking eagerly (ADR-007). <see cref="Hidden"/>: its author marked it <c>[DebuggerBrowsable(Never)]</c>.</summary>
 public readonly record struct FieldValue(
     string Name,
     int ElementType,

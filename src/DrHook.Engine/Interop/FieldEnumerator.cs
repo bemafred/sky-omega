@@ -1,17 +1,12 @@
-// Enumerate the instance fields of an object value, with optional recursive depth — the
-// engine half of drhook_locals. Chain: QI ICorDebugValue2 → GetExactType@3 → ICorDebugType
-// loop via GetBase@7. At each Type level: GetClass@4 → (module, mdTypeDef); enumerate fields
-// via IMetaDataImport.EnumFields@20 + GetFieldProps@57 (name only); read each field value via
-// ICorDebugObjectValue.GetFieldValue@8 with the level's class; render via Variables.ReadValue.
+// The instance fields of an object value, one level of them — the engine half of drhook_locals.
+// Chain: QI ICorDebugValue2 → GetExactType@3 → ICorDebugType loop via GetBase@7. At each Type
+// level: GetClass@4 → (module, mdTypeDef); the fields via IMetaDataImport.EnumFields@20 +
+// GetFieldProps@57 (name only); each field's value via ICorDebugObjectValue.GetFieldValue@8 with
+// the level's class; render via Variables.ReadShown.
 //
 // Inherited fields surface because GetBase walks the hierarchy — same primitive as
 // MemberResolver (probe 37) and ExceptionInspector (probe 38). System.Object's internal fields
 // (m_handle, etc.) ARE enumerated here; consumers can filter by name if they want a cleaner view.
-//
-// Recursion: when depth > 1 and a field is itself an object reference (ElementType = 0x12
-// CLASS or 0x1C OBJECT), the field's own Fields list is populated by recursing with depth - 1.
-// Strings (0x0E) and arrays (0x14 / 0x1D) are NOT recursed into here — strings are rendered via
-// StringValue (finding 44); arrays are a separate slice.
 //
 // Slots verified from cordebug.idl (ICorDebug*) and cor.h (IMetaDataImport — probe 39 cross-check).
 // PRECONDITION: process synchronized (called at a stop).
@@ -58,50 +53,40 @@ internal static unsafe class FieldEnumerator
         return ((delegate* unmanaged[Cdecl]<nint, nint*, int>)Slot(pUnk, slot))(pUnk, &outPtr) < 0 ? 0 : outPtr;
     }
 
-    /// <summary>Enumerate the instance fields of <paramref name="pValue"/> (a reference to an
-    /// object), walking inherited fields up the type chain via <c>GetBase</c>. Recurses into
-    /// object-typed fields when <paramref name="depth"/> &gt; 1. Returns an empty list if the
-    /// value is not an object (e.g. a string, an array, or a non-reference) — caller can rely
-    /// on this being safe to call on any value.</summary>
-    public static IReadOnlyList<FieldValue> GetFields(nint pValue, int depth)
+    // An instance field, while the walk stands at it: the pointers are the walk's, and released when it goes on.
+    private readonly record struct Field(nint Import, uint Type, uint Token, string Name, nint Object, nint Class, int Level);
+
+    // The instance fields of an object, or of a struct: its own type's, and then those of each type it derives from. None for a value of another
+    // kind, a string, an array or a null, so it is safe to ask of any.
+    private static IEnumerable<Field> InstanceFields(nint pValue)
     {
-        if (pValue == 0 || depth <= 0) return Array.Empty<FieldValue>();
-
-        nint value2 = QueryInterface(pValue, IID_ICorDebugValue2);
-        if (value2 == 0) return Array.Empty<FieldValue>();
-        nint type;
-        try { type = Out(value2, Value2GetExactType); }
-        finally { RuntimeNavigation.Release(value2); }
-        if (type == 0) return Array.Empty<FieldValue>();
-
-        // ICorDebugObjectValue lives on the dereferenced HEAP value, not on the reference.
-        // If pValue is a ReferenceValue (locals/args of an object type usually are), Dereference
-        // first; if pValue is already a heap value (e.g. a dereferenced field), the QI succeeds
-        // without the indirection.
-        nint objectValue = QueryInterface(pValue, IID_ICorDebugObjectValue);
-        nint dereferenced = 0;
-        if (objectValue == 0)
-        {
-            nint reference = QueryInterface(pValue, IID_ICorDebugReferenceValue);
-            if (reference == 0) { RuntimeNavigation.Release(type); return Array.Empty<FieldValue>(); }
-            try { dereferenced = Out(reference, ReferenceValueDereference); }
-            finally { RuntimeNavigation.Release(reference); }
-            if (dereferenced == 0) { RuntimeNavigation.Release(type); return Array.Empty<FieldValue>(); }
-            objectValue = QueryInterface(dereferenced, IID_ICorDebugObjectValue);
-            if (objectValue == 0)
-            {
-                RuntimeNavigation.Release(dereferenced);
-                RuntimeNavigation.Release(type);
-                return Array.Empty<FieldValue>();
-            }
-        }
-
-        List<FieldValue> fields = new();
+        nint type = ExactType(pValue), dereferenced = 0, objectValue = 0;
         try
         {
-            while (type != 0)
+            // The object is what a reference refers to; a struct, and an object already reached, is one itself.
+            objectValue = pValue == 0 ? 0 : QueryInterface(pValue, IID_ICorDebugObjectValue);
+            if (objectValue == 0 && type != 0 && QueryInterface(pValue, IID_ICorDebugReferenceValue) is var reference and not 0)
             {
-                AppendFieldsAtLevel(objectValue, type, depth, fields);
+                dereferenced = Out(reference, ReferenceValueDereference);
+                RuntimeNavigation.Release(reference);
+                if (dereferenced != 0) objectValue = QueryInterface(dereferenced, IID_ICorDebugObjectValue);
+            }
+            for (int level = 0; type != 0 && objectValue != 0; level++)
+            {
+                nint klass = Out(type, TypeGetClass), module = klass == 0 ? 0 : Out(klass, ClassGetModule), import = module == 0 ? 0 : GetMetaDataImport(module);
+                try
+                {
+                    uint declaring = import == 0 ? 0 : TypeToken(klass);
+                    foreach (uint token in declaring == 0 ? [] : FieldTokens(import, declaring))
+                        if (InstanceFieldName(import, token) is { Length: > 0 } name)
+                            yield return new Field(import, declaring, token, name, objectValue, klass, level);
+                }
+                finally
+                {
+                    if (import != 0) RuntimeNavigation.Release(import);
+                    if (module != 0) RuntimeNavigation.Release(module);
+                    if (klass != 0) RuntimeNavigation.Release(klass);
+                }
                 nint baseType = Out(type, TypeGetBase);
                 RuntimeNavigation.Release(type);
                 type = baseType;
@@ -110,83 +95,80 @@ internal static unsafe class FieldEnumerator
         finally
         {
             if (type != 0) RuntimeNavigation.Release(type);
-            RuntimeNavigation.Release(objectValue);
+            if (objectValue != 0) RuntimeNavigation.Release(objectValue);
             if (dereferenced != 0) RuntimeNavigation.Release(dereferenced);
         }
+    }
 
+    private static nint ExactType(nint pValue)
+    {
+        nint value2 = pValue == 0 ? 0 : QueryInterface(pValue, IID_ICorDebugValue2);
+        if (value2 == 0) return 0;
+        try { return Out(value2, Value2GetExactType); }
+        finally { RuntimeNavigation.Release(value2); }
+    }
+
+    private static uint TypeToken(nint klass)
+    {
+        uint token;
+        return ((delegate* unmanaged[Cdecl]<nint, uint*, int>)Slot(klass, ClassGetToken))(klass, &token) < 0 ? 0 : token;
+    }
+
+    private static List<uint> FieldTokens(nint pImport, uint typeToken)
+    {
+        var enumFields = (delegate* unmanaged[Cdecl]<nint, nint*, uint, uint*, uint, uint*, int>)Slot(pImport, EnumFields);
+        var all = new List<uint>();
+        uint* tokens = stackalloc uint[16];
+        nint hEnum = 0;
+        uint fetched;
+        try
+        {
+            while (enumFields(pImport, &hEnum, typeToken, tokens, 16, &fetched) >= 0 && fetched > 0)
+                for (int i = 0; i < fetched; i++) all.Add(tokens[i]);
+        }
+        finally { ((delegate* unmanaged[Cdecl]<nint, nint, void>)Slot(pImport, CloseEnum))(pImport, hEnum); }
+        return all;
+    }
+
+    // The field's value, OWNED by the caller, or 0 when it is not available on this object.
+    private static nint ValueOf(Field field)
+    {
+        nint value;
+        return ((delegate* unmanaged[Cdecl]<nint, nint, uint, nint*, int>)Slot(field.Object, ObjectValueGetFieldValue))(field.Object, field.Class, field.Token, &value) < 0 ? 0 : value;
+    }
+
+    /// <summary>The instance fields of <paramref name="pValue"/>, inherited ones too, by the names their author knows. Each is read ONE level only:
+    /// its <see cref="FieldValue.HasChildren"/> says that it can be expanded, and a caller goes deeper on demand. The eager walk of many levels
+    /// faulted in coreclr's unwinder at scale (ADR-007). Empty when the value is not an object, so it is safe to ask of any.</summary>
+    public static IReadOnlyList<FieldValue> GetFields(nint pValue, int depth)
+    {
+        if (depth <= 0) return Array.Empty<FieldValue>();
+        List<FieldValue> fields = new();
+        foreach (Field field in InstanceFields(pValue))
+        {
+            nint value = ValueOf(field);
+            if (value == 0) continue;
+            try { fields.Add(Variables.ReadShown(value).AsChild(PropertyOrFieldName(field.Name)) with { Hidden = IsHidden(field.Import, field.Type, field.Token, field.Name) }); }
+            finally { RuntimeNavigation.Release(value); }
+        }
         return fields;
     }
 
-    private static void AppendFieldsAtLevel(nint objectValue, nint type, int depth, List<FieldValue> output)
+    /// <summary>The value of one instance field, OWNED by the caller, or 0 when there is none of the name: the metadata's, or the one its author knows.
+    /// <paramref name="from"/> is how many of the nearest types to pass by, which may have another field of the name.</summary>
+    public static nint GetFieldValueByName(nint pValue, string name, int from = 0)
     {
-        nint klass = Out(type, TypeGetClass);
-        if (klass == 0) return;
-        try
-        {
-            nint module = Out(klass, ClassGetModule);
-            if (module == 0) return;
-            try
-            {
-                uint typeToken;
-                if (((delegate* unmanaged[Cdecl]<nint, uint*, int>)Slot(klass, ClassGetToken))(klass, &typeToken) < 0)
-                    return;
-
-                nint pImport = GetMetaDataImport(module);
-                if (pImport == 0) return;
-                try
-                {
-                    EnumAndReadFields(pImport, klass, typeToken, objectValue, depth, output);
-                }
-                finally { ReleaseImport(pImport); }
-            }
-            finally { RuntimeNavigation.Release(module); }
-        }
-        finally { RuntimeNavigation.Release(klass); }
+        if (string.IsNullOrEmpty(name)) return 0;
+        foreach (Field field in InstanceFields(pValue))
+            if (field.Level >= from && (field.Name == name || PropertyOrFieldName(field.Name) == name)) return ValueOf(field);
+        return 0;
     }
 
-    private static void EnumAndReadFields(nint pImport, nint klass, uint typeToken, nint objectValue, int depth, List<FieldValue> output)
+    /// <summary>The instance fields by their names in the metadata, each with its value, OWNED by the caller.</summary>
+    public static IEnumerable<(string Name, nint Value)> OwnedFields(nint pValue)
     {
-        var enumFields = (delegate* unmanaged[Cdecl]<nint, nint*, uint, uint*, uint, uint*, int>)Slot(pImport, EnumFields);
-        var closeEnum  = (delegate* unmanaged[Cdecl]<nint, nint, void>)Slot(pImport, CloseEnum);
-        var getFieldValue = (delegate* unmanaged[Cdecl]<nint, nint, uint, nint*, int>)Slot(objectValue, ObjectValueGetFieldValue);
-
-        nint hEnum = 0;
-        uint[] tokens = new uint[16];
-        try
-        {
-            while (true)
-            {
-                uint fetched = 0;
-                fixed (uint* pTokens = tokens)
-                {
-                    if (enumFields(pImport, &hEnum, typeToken, pTokens, (uint)tokens.Length, &fetched) < 0 || fetched == 0)
-                        break;
-                }
-
-                for (int i = 0; i < fetched; i++)
-                {
-                    uint fieldToken = tokens[i];
-                    string name = InstanceFieldName(pImport, fieldToken);
-                    if (name.Length == 0) continue; // a static field, or one without a name
-
-                    nint fieldValue;
-                    if (getFieldValue(objectValue, klass, fieldToken, &fieldValue) < 0 || fieldValue == 0)
-                        continue; // unavailable on this instance
-
-                    try
-                    {
-                        ArgumentValue v = Variables.ReadShown(fieldValue);
-                        // Lazy: read this field ONE level only — never recurse. HasChildren flags an
-                        // object/array field as expandable so a caller navigates deeper on demand
-                        // (DebugSession.ExpandLocal), instead of the eager multi-level walk that
-                        // faulted in coreclr's unwinder at scale (ADR-007 — inspection at scale).
-                        output.Add(v.AsChild(PropertyOrFieldName(name)) with { Hidden = IsHidden(pImport, typeToken, fieldToken, name) });
-                    }
-                    finally { RuntimeNavigation.Release(fieldValue); }
-                }
-            }
-        }
-        finally { closeEnum(pImport, hEnum); }
+        foreach (Field field in InstanceFields(pValue))
+            if (ValueOf(field) is var value and not 0) yield return (field.Name, value);
     }
 
     // The field's name, or "" for a static field, which is no part of the value. The metadata has to say so: for a static field of a struct
@@ -255,7 +237,7 @@ internal static unsafe class FieldEnumerator
     // A field that the compiler made for something the program has a name for goes by that name: an auto-property's, an anonymous type's
     // property's, and a primary constructor's parameter's.
     private static string PropertyOrFieldName(string field)
-        => field.StartsWith('<') && field.IndexOf('>') is > 1 and var end && field[end..] is ">k__BackingField" or ">i__Field" or ">P" ? field[1..end] : field;
+        => CompilerName.Parse(field) is { Kind: CompilerName.AutoProperty or CompilerName.AnonymousProperty or CompilerName.PrimaryParameter, Of: { Length: > 0 } property } ? property : field;
 
     /// <summary>The name of an enum's <paramref name="number"/>, as the enum's own <c>ToString</c> writes it: the member of that number, or
     /// for a <c>[Flags]</c> enum the members that make it up. Null when there is none. <paramref name="pValue"/> is the enum's value, and
@@ -303,30 +285,21 @@ internal static unsafe class FieldEnumerator
 
     private static List<(string Name, ulong Bits)> EnumMembers(nint pImport, uint typeToken)
     {
-        var enumFields = (delegate* unmanaged[Cdecl]<nint, nint*, uint, uint*, uint, uint*, int>)Slot(pImport, EnumFields);
         var getFieldProps = (delegate* unmanaged[Cdecl]<nint, uint, uint*, char*, uint, uint*, uint*, nint*, uint*, uint*, nint*, uint*, int>)Slot(pImport, GetFieldProps);
         var members = new List<(string, ulong)>();
         char* nameBuf = stackalloc char[256];
-        uint* tokens = stackalloc uint[16];
-        nint hEnum = 0;
-        uint fetched;
-        try
+        foreach (uint token in FieldTokens(pImport, typeToken))
         {
-            while (enumFields(pImport, &hEnum, typeToken, tokens, 16, &fetched) >= 0 && fetched > 0)
-                for (int i = 0; i < fetched; i++)
-                {
-                    uint declClass = 0, pchName = 0, attr = 0, cbSig = 0, constantType = 0, pcchValue = 0;
-                    nint sig = 0, constant = 0;
-                    if (getFieldProps(pImport, tokens[i], &declClass, nameBuf, 256, &pchName, &attr, &sig, &cbSig, &constantType, &constant, &pcchValue) < 0
-                        || (attr & FdLiteral) == 0 || constant == 0 || pchName < 2) continue;
-                    // The constant lies in the metadata unaligned, in as many bytes as its type has.
-                    int size = constantType switch { 0x02 or 0x04 or 0x05 => 1, 0x03 or 0x06 or 0x07 => 2, 0x08 or 0x09 => 4, 0x0A or 0x0B => 8, _ => 0 };
-                    ulong bits = 0;
-                    for (int b = size - 1; b >= 0; b--) bits = bits << 8 | ((byte*)constant)[b];
-                    if (size > 0) members.Add((new string(nameBuf, 0, (int)pchName - 1), bits));
-                }
+            uint declClass = 0, pchName = 0, attr = 0, cbSig = 0, constantType = 0, pcchValue = 0;
+            nint sig = 0, constant = 0;
+            if (getFieldProps(pImport, token, &declClass, nameBuf, 256, &pchName, &attr, &sig, &cbSig, &constantType, &constant, &pcchValue) < 0
+                || (attr & FdLiteral) == 0 || constant == 0 || pchName < 2) continue;
+            // The constant lies in the metadata unaligned, in as many bytes as its type has.
+            int size = constantType switch { 0x02 or 0x04 or 0x05 => 1, 0x03 or 0x06 or 0x07 => 2, 0x08 or 0x09 => 4, 0x0A or 0x0B => 8, _ => 0 };
+            ulong bits = 0;
+            for (int b = size - 1; b >= 0; b--) bits = bits << 8 | ((byte*)constant)[b];
+            if (size > 0) members.Add((new string(nameBuf, 0, (int)pchName - 1), bits));
         }
-        finally { ((delegate* unmanaged[Cdecl]<nint, nint, void>)Slot(pImport, CloseEnum))(pImport, hEnum); }
         return members;
     }
 
@@ -336,112 +309,5 @@ internal static unsafe class FieldEnumerator
         Guid iid = IID_IMetaDataImport;
         nint pImport;
         return getMetaData(pModule, &iid, &pImport) < 0 ? 0 : pImport;
-    }
-
-    private static void ReleaseImport(nint pUnk)
-        => ((delegate* unmanaged[Cdecl]<nint, uint>)Slot(pUnk, 2))(pUnk);
-
-    /// <summary>Navigate to a single instance field by name and return its value as an OWNED pointer
-    /// the caller releases — the lazy-expansion primitive (one named field, one level). Walks the
-    /// type chain like <see cref="GetFields"/> but stops at the first name match. 0 if the value is
-    /// not an object or the field is absent. <paramref name="from"/> is how many of the nearest types to pass by, which may have another field
-    /// of the name. PRECONDITION: process synchronized.</summary>
-    public static nint GetFieldValueByName(nint pValue, string name, int from = 0)
-    {
-        if (pValue == 0 || string.IsNullOrEmpty(name)) return 0;
-
-        nint value2 = QueryInterface(pValue, IID_ICorDebugValue2);
-        if (value2 == 0) return 0;
-        nint type;
-        try { type = Out(value2, Value2GetExactType); }
-        finally { RuntimeNavigation.Release(value2); }
-        if (type == 0) return 0;
-
-        nint objectValue = QueryInterface(pValue, IID_ICorDebugObjectValue);
-        nint dereferenced = 0;
-        if (objectValue == 0)
-        {
-            nint reference = QueryInterface(pValue, IID_ICorDebugReferenceValue);
-            if (reference == 0) { RuntimeNavigation.Release(type); return 0; }
-            try { dereferenced = Out(reference, ReferenceValueDereference); }
-            finally { RuntimeNavigation.Release(reference); }
-            if (dereferenced == 0) { RuntimeNavigation.Release(type); return 0; }
-            objectValue = QueryInterface(dereferenced, IID_ICorDebugObjectValue);
-            if (objectValue == 0) { RuntimeNavigation.Release(dereferenced); RuntimeNavigation.Release(type); return 0; }
-        }
-
-        nint found = 0;
-        try
-        {
-            while (type != 0 && found == 0)
-            {
-                if (from-- <= 0) found = FindFieldValueAtLevel(objectValue, type, name);
-                nint baseType = Out(type, TypeGetBase);
-                RuntimeNavigation.Release(type);
-                type = baseType;
-            }
-        }
-        finally
-        {
-            if (type != 0) RuntimeNavigation.Release(type);
-            RuntimeNavigation.Release(objectValue);
-            if (dereferenced != 0) RuntimeNavigation.Release(dereferenced);
-        }
-        return found;
-    }
-
-    private static nint FindFieldValueAtLevel(nint objectValue, nint type, string name)
-    {
-        nint klass = Out(type, TypeGetClass);
-        if (klass == 0) return 0;
-        try
-        {
-            nint module = Out(klass, ClassGetModule);
-            if (module == 0) return 0;
-            try
-            {
-                uint typeToken;
-                if (((delegate* unmanaged[Cdecl]<nint, uint*, int>)Slot(klass, ClassGetToken))(klass, &typeToken) < 0)
-                    return 0;
-                nint pImport = GetMetaDataImport(module);
-                if (pImport == 0) return 0;
-                try { return FindNamedFieldValue(pImport, klass, typeToken, objectValue, name); }
-                finally { ReleaseImport(pImport); }
-            }
-            finally { RuntimeNavigation.Release(module); }
-        }
-        finally { RuntimeNavigation.Release(klass); }
-    }
-
-    private static nint FindNamedFieldValue(nint pImport, nint klass, uint typeToken, nint objectValue, string name)
-    {
-        var enumFields = (delegate* unmanaged[Cdecl]<nint, nint*, uint, uint*, uint, uint*, int>)Slot(pImport, EnumFields);
-        var closeEnum  = (delegate* unmanaged[Cdecl]<nint, nint, void>)Slot(pImport, CloseEnum);
-        var getFieldValue = (delegate* unmanaged[Cdecl]<nint, nint, uint, nint*, int>)Slot(objectValue, ObjectValueGetFieldValue);
-
-        nint hEnum = 0;
-        uint[] tokens = new uint[16];
-        try
-        {
-            while (true)
-            {
-                uint fetched = 0;
-                fixed (uint* pTokens = tokens)
-                {
-                    if (enumFields(pImport, &hEnum, typeToken, pTokens, (uint)tokens.Length, &fetched) < 0 || fetched == 0)
-                        break;
-                }
-                for (int i = 0; i < fetched; i++)
-                {
-                    string found = InstanceFieldName(pImport, tokens[i]);
-                    if (found != name && PropertyOrFieldName(found) != name) continue;
-                    nint fieldValue;
-                    if (getFieldValue(objectValue, klass, tokens[i], &fieldValue) < 0) return 0;
-                    return fieldValue; // owned — caller releases
-                }
-            }
-        }
-        finally { closeEnum(pImport, hEnum); }
-        return 0;
     }
 }

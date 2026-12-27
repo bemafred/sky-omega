@@ -1518,8 +1518,7 @@ public sealed class EngineSteppingSession : IDisposable
     }
 
     /// <summary>Lazy-expand one level of a variable at the current stop (drhook_expand). <paramref name="target"/>
-    /// is a local name, "this", or an argument's real name (the declared parameter name drhook_locals
-    /// shows; "argN" still resolves for frames whose metadata didn't resolve); <paramref name="path"/>
+    /// is a variable's name as drhook_locals shows it, or a name of the compiler's own (<see cref="DebugSession.Expand"/>); <paramref name="path"/>
     /// is the child node names to walk into first (field names or "[i]"). Bounded per call — the
     /// navigable substitute for deep inspection.</summary>
     public Task<string> ExpandAsync(string target, IReadOnlyList<string> path, string? hypothesis, CancellationToken ct, int? thread = null, int frame = 0, bool evaluateDisplay = false)
@@ -1537,21 +1536,7 @@ public sealed class EngineSteppingSession : IDisposable
                 if (status is EvalStatus.Held or EvalStatus.TargetEnded)
                     return Task.FromResult(Error($"The display was not evaluated ({status}): {notEvaluated}{WaysOnFromAHeldEvaluation()}"));
             }
-            // Resolve the target to an argument by its real name ("this" or a declared parameter name,
-            // as drhook_locals now shows), then by the positional argN fallback (frames with no
-            // resolvable metadata), else treat it as a local. Keeps drhook_expand consistent with the
-            // displayed names: expanding by the shown name routes to the right argument index.
-            IReadOnlyList<ArgumentValue> args = _session.GetArguments(0, thread, frame);
-            int argIndex = -1;
-            for (int i = 0; i < args.Count; i++)
-                if (string.Equals(args[i].Name, target, StringComparison.Ordinal)) { argIndex = i; break; }
-            if (argIndex < 0 && target.StartsWith("arg", StringComparison.Ordinal)
-                && int.TryParse(target.AsSpan(3), out int parsed) && parsed >= 0 && parsed < args.Count)
-                argIndex = parsed;
-
-            IReadOnlyList<FieldValue> children = argIndex >= 0
-                ? _session.ExpandArgument(argIndex, path, thread, frame)
-                : _session.ExpandLocal(target, path, thread, frame);
+            IReadOnlyList<FieldValue> children = _session.Expand(target, path, thread, frame);
 
             JsonObject result = new()
             {
@@ -1574,7 +1559,7 @@ public sealed class EngineSteppingSession : IDisposable
             if (hypothesis is not null) result["hypothesis"] = hypothesis;
             if (children.Count == 0)
             {
-                (string said, bool found) = WhyNoChildren(target, path, args, _session.GetLocals(0, thread, frame), level => argIndex >= 0 ? _session.ExpandArgument(argIndex, level, thread, frame) : _session.ExpandLocal(target, level, thread, frame), thread, frame);
+                (string said, bool found) = WhyNoChildren(target, path, thread, frame);
                 if (!found) return Task.FromResult(Error(said));
                 result["prompt"] = said;
             }
@@ -1605,25 +1590,25 @@ public sealed class EngineSteppingSession : IDisposable
 
     /// <summary>What an expansion with no children found, and whether what it was asked for is there at all: the names are walked one by
     /// one, so that a wrong one is told with those there are.</summary>
-    private (string Said, bool Found) WhyNoChildren(string target, IReadOnlyList<string> path, IReadOnlyList<ArgumentValue> arguments, IReadOnlyList<LocalValue> locals, Func<IReadOnlyList<string>, IReadOnlyList<FieldValue>> expand, int? thread, int frame)
+    private (string Said, bool Found) WhyNoChildren(string target, IReadOnlyList<string> path, int? thread, int frame)
     {
-        bool isLocal = locals.Any(l => l.Name == target);
-        if (!isLocal && !arguments.Any(a => a.Name == target))
-            return ($"There is no variable '{target}' at this stop. There are: {string.Join(", ", locals.Select(l => l.Name).Concat(arguments.Select(a => a.Name)))}.", false);
+        string[] names = [.. _session!.GetLocals(0, thread, frame).Select(l => l.Name), .. _session.GetArguments(0, thread, frame).Select(a => a.Name)];
+        if (!names.Contains(target) && _session.ReadAt(target, [], thread, frame) is null)
+            return ($"There is no variable '{target}' at this stop. There are: {string.Join(", ", names)}.", false);
 
         // Asked by the names one by one: an element past those that are shown is there too.
         ArgumentValue v = default;
         string at = target;
         for (int i = 0; i <= path.Count; i++)
         {
-            if (_session!.ReadAt(target, path.Take(i).ToArray(), thread, frame) is { } found)
+            if (_session.ReadAt(target, path.Take(i).ToArray(), thread, frame) is { } found)
             {
                 v = found;
                 if (i > 0) at = $"{at}/{path[i - 1]}";
                 continue;
             }
             if (i == 0) break; // a variable that cannot be read here
-            IReadOnlyList<FieldValue> children = expand(path.Take(i - 1).ToArray());
+            IReadOnlyList<FieldValue> children = _session.Expand(target, path.Take(i - 1).ToArray(), thread, frame);
             string partly = v.Count > DebugSession.MaxEntriesSearched && !path[i - 1].StartsWith("[#", StringComparison.Ordinal) && children.Count > 0 ? $" Only its first {DebugSession.MaxEntriesSearched} entries were looked through." : "";
             return ($"'{at}' has no child '{path[i - 1]}'.{partly} {(children.Count == 0 ? "It has none." : $"It has: {string.Join(", ", children.Take(20).Select(c => c.Name))}{(children.Count > 20 ? $", and {(v.Count ?? children.Count) - 20} more" : "")}.")}", false);
         }
@@ -1962,7 +1947,7 @@ public sealed class EngineSteppingSession : IDisposable
 
     private static JsonNode LocalValueToJson(LocalValue l)
     {
-        JsonObject node = ValueToJson(new FieldValue(l.Name, l.ElementType, l.RawValue, l.StringValue, l.Fields, l.HasChildren, l.TypeName, l.EnumMember, l.Count, l.Display, l.DisplayTemplate), "local");
+        JsonObject node = ValueToJson(new FieldValue(l.Name, l.ElementType, l.RawValue, l.StringValue, l.Fields, l.HasChildren, l.TypeName, l.EnumMember, l.Count, l.Display, l.DisplayTemplate), l.Captured ? "captured" : "local");
         if (!l.IsAvailable) node["notAvailable"] = true;
         return node;
     }

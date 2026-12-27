@@ -1,13 +1,9 @@
-// Read a stack frame's argument values (ADR-006 Phase 2, inspection 5b). At a stop, QI the
-// active frame to ICorDebugILFrame, read each argument as an ICorDebugValue, get its
-// CorElementType, and — for a generic (primitive) value — copy its bits via
-// ICorDebugGenericValue.GetValue. Raw V-table on the slots; QI is used for the two derived
-// interfaces (ILFrame, GenericValue), which fails GRACEFULLY (null) if an IID is wrong — unlike
-// a raw slot call on the wrong vtable, so no crash risk. Validated by probe 15.
+// A value of the target, read through ICorDebug: a frame's argument or local by its number, what the value is and how it is shown, its children one level
+// at a time, and the way down to one of them. Which variables a frame has, and by what names, is DebugSession.Variables' matter. Raw V-table on the
+// slots; a derived interface is asked for with QI, which answers null for a value of another kind where a slot call on the wrong vtable
+// would crash (probe 15).
 //
-// PRECONDITION: process synchronized. v1 reads ARGUMENTS (live at method entry); locals need PDB
-// names (deferred). Object references report their element type with a null raw value (no
-// dereference yet).
+// PRECONDITION: process synchronized.
 
 namespace SkyOmega.DrHook.Engine.Interop;
 
@@ -36,97 +32,6 @@ internal static unsafe class Variables
         var qi = (delegate* unmanaged[Cdecl]<nint, Guid*, nint*, int>)Slot(pUnk, 0);
         nint result;
         return qi(pUnk, &iid, &result) < 0 ? 0 : result;
-    }
-
-    /// <summary>Read up to <paramref name="maxArgs"/> arguments of the stopped thread's frame at <paramref name="frameIndex"/>, by default its active one.
-    /// <paramref name="argNames"/> is the ordered source name per argument index (index 0 is
-    /// <c>this</c> for an instance method) from <see cref="MethodMetadata.ArgumentNames"/>; an index
-    /// past its end or with an empty name falls back to a positional <c>argN</c> so the value is never
-    /// nameless. A declared parameter that cannot be read here is given without a value
-    /// (<see cref="ArgumentValue.IsAvailable"/>). When <paramref name="depth"/> &gt; 0, object-typed args have their
-    /// <see cref="ArgumentValue.Fields"/> populated by walking instance fields (finding 48 / probe 39).</summary>
-    public static List<ArgumentValue> ReadActiveFrameArguments(nint pThread, IReadOnlyList<string> argNames, int maxArgs, int depth = 0, int frameIndex = 0)
-    {
-        List<ArgumentValue> args = new();
-        if (pThread == 0) return args;
-
-        nint frame = Frames.FrameAt(pThread, frameIndex);
-        if (frame == 0) return args;
-        try
-        {
-            nint ilFrame = QueryInterface(frame, IID_ICorDebugILFrame);
-            if (ilFrame == 0) return args; // not an IL frame
-            try
-            {
-                var getArgument = (delegate* unmanaged[Cdecl]<nint, uint, nint*, int>)Slot(ilFrame, ILFrameGetArgument);
-                for (uint i = 0; i < (uint)maxArgs; i++)
-                {
-                    nint value;
-                    if (getArgument(ilFrame, i, &value) < 0 || value == 0)
-                    {
-                        // Only the declared parameters tell an argument that cannot be read from the end of the list: in
-                        // optimized code both are CORDBG_E_IL_VAR_NOT_AVAILABLE (0x80131304). Taking the first for the end
-                        // left out every argument after it (dogfood, 2026-12-22).
-                        if (i >= (uint)argNames.Count) break;
-                        args.Add(new ArgumentValue(0, null, Name: argNames[(int)i].Length > 0 ? argNames[(int)i] : $"arg{i}"));
-                        continue;
-                    }
-                    try
-                    {
-                        ArgumentValue v = ReadShown(value);
-                        string name = ((int)i < argNames.Count && argNames[(int)i].Length > 0) ? argNames[(int)i] : $"arg{i}";
-                        args.Add(v with { Name = name, Fields = v.HasChildren ? GetChildren(value, v.ElementType, depth) : null });
-                    }
-                    finally { RuntimeNavigation.Release(value); }
-                }
-            }
-            finally { RuntimeNavigation.Release(ilFrame); }
-        }
-        finally { RuntimeNavigation.Release(frame); }
-        return args;
-    }
-
-    /// <summary>Read the named locals of the stopped thread's frame at <paramref name="frameIndex"/>, by default its active one. <paramref name="names"/>
-    /// (slot → name, from the PDB) drives which slots are read; each is fetched via
-    /// <c>ICorDebugILFrame.GetLocalVariable</c>@14 and its value decoded like an argument. A local
-    /// not available at the current IL offset surfaces with a null raw value. When
-    /// <paramref name="depth"/> &gt; 0, object-typed locals have their <see cref="LocalValue.Fields"/>
-    /// populated by walking instance fields (finding 48 / probe 39).</summary>
-    public static List<LocalValue> ReadActiveFrameLocals(nint pThread, IReadOnlyList<LocalName> names, int depth = 0, int frameIndex = 0)
-    {
-        List<LocalValue> locals = new();
-        if (pThread == 0 || names.Count == 0) return locals;
-
-        nint frame = Frames.FrameAt(pThread, frameIndex);
-        if (frame == 0) return locals;
-        try
-        {
-            nint ilFrame = QueryInterface(frame, IID_ICorDebugILFrame);
-            if (ilFrame == 0) return locals;
-            try
-            {
-                var getLocal = (delegate* unmanaged[Cdecl]<nint, uint, nint*, int>)Slot(ilFrame, ILFrameGetLocalVariable);
-                foreach (LocalName name in names)
-                {
-                    nint value;
-                    if (getLocal(ilFrame, (uint)name.Slot, &value) < 0 || value == 0)
-                    {
-                        locals.Add(new LocalValue(name.Name, 0, null)); // not available at this offset
-                        continue;
-                    }
-                    try
-                    {
-                        ArgumentValue v = ReadShown(value);
-                        IReadOnlyList<FieldValue>? children = v.HasChildren ? GetChildren(value, v.ElementType, depth) : null;
-                        locals.Add(new LocalValue(name.Name, v.ElementType, v.RawValue, v.StringValue, children, v.HasChildren, v.TypeName, v.EnumMember, v.Count, v.Display, v.DisplayTemplate, v.EnumMembers));
-                    }
-                    finally { RuntimeNavigation.Release(value); }
-                }
-            }
-            finally { RuntimeNavigation.Release(ilFrame); }
-        }
-        finally { RuntimeNavigation.Release(frame); }
-        return locals;
     }
 
     /// <summary>Dispatch by element type to the right child-rendering inspector:
@@ -205,29 +110,6 @@ internal static unsafe class Variables
         finally { RuntimeNavigation.Release(frame); }
     }
 
-    /// <summary>Lazy navigation: from the active frame's local <paramref name="slot"/>, walk down
-    /// <paramref name="path"/> (child node names — field names or "[i]" array indices) and return the
-    /// leaf's immediate children, ONE level. Bounded by path length + one level; never the multi-level
-    /// eager walk that faulted in coreclr's unwinder at scale (ADR-007). PRECONDITION: synchronized.</summary>
-    public static IReadOnlyList<FieldValue> ExpandLocalChildren(nint pThread, int slot, IReadOnlyList<string> path, int frameIndex = 0)
-        => ExpandFrom(GetActiveFrameLocalValue(pThread, slot, frameIndex), path);
-
-    /// <summary>Lazy navigation from argument <paramref name="argIndex"/> (0 = <c>this</c>); see
-    /// <see cref="ExpandLocalChildren"/>.</summary>
-    public static IReadOnlyList<FieldValue> ExpandArgumentChildren(nint pThread, int argIndex, IReadOnlyList<string> path, int frameIndex = 0)
-        => ExpandFrom(GetActiveFrameArgumentValue(pThread, argIndex, frameIndex), path);
-
-    // Walk an OWNED root value down a path of child names — releasing each parent as we descend — then
-    // read the leaf's immediate children. One node + one level per step: the lazy substitute for the
-    // eager recursion. The root and every intermediate are released here; the returned list is detached.
-    private static IReadOnlyList<FieldValue> ExpandFrom(nint value, IReadOnlyList<string> path)
-    {
-        value = Walk(value, path);
-        if (value == 0) return Array.Empty<FieldValue>();
-        try { return ImmediateChildren(value); }
-        finally { RuntimeNavigation.Release(value); }
-    }
-
     /// <summary>The value at the end of <paramref name="path"/> from an OWNED root, which is released here, OWNED too, or 0 when a name on the way
     /// is not there. By its name an element is found also past those that are shown.</summary>
     internal static nint Walk(nint value, IReadOnlyList<string> path)
@@ -288,6 +170,18 @@ internal static unsafe class Variables
             value = inner;
         }
         return value;
+    }
+
+    /// <summary>What a <c>ref</c> refers to, or what is in a box, OWNED by the caller, or 0 when the value is neither.</summary>
+    internal static nint ReferredTo(nint pValue) => ReferredTo(pValue, OutInt(pValue, ValueGetType));
+
+    /// <summary>The name of the value's own type, or of what a <c>ref</c> refers to; null for a null.</summary>
+    internal static string? TypeNameOf(nint pValue)
+    {
+        nint inner = ReferredTo(pValue);
+        if (inner == 0) return ValueTypeInspector.Read(pValue, OutInt(pValue, ValueGetType)).TypeName;
+        try { return ValueTypeInspector.Read(inner, OutInt(inner, ValueGetType)).TypeName; }
+        finally { RuntimeNavigation.Release(inner); }
     }
 
     private static nint ReferredTo(nint pValue, int elementType)
@@ -394,7 +288,7 @@ internal static unsafe class Variables
 
     // The immediate children (one level) of a value, dispatched by its element type. Reuses the
     // one-level GetChildren; null (a non-expandable leaf) collapses to an empty list.
-    private static IReadOnlyList<FieldValue> ImmediateChildren(nint pValue)
+    internal static IReadOnlyList<FieldValue> ImmediateChildren(nint pValue)
         => GetChildren(pValue, ReadValue(pValue).ElementType, 1) ?? Array.Empty<FieldValue>();
 
     /// <summary>A value to be shown: with what its type's <c>[DebuggerDisplay]</c> says of it, when it is no value of its own. A collection has
@@ -405,6 +299,13 @@ internal static unsafe class Variables
         if (!v.HasChildren || v.Count is not null) return v;
         (string? text, string? template) = DisplayOf(pValue);
         return v with { Display = text, DisplayTemplate = template };
+    }
+
+    /// <summary>As <see cref="ReadShown(nint)"/>, and with one level of its children when <paramref name="depth"/> &gt; 0.</summary>
+    internal static ArgumentValue ReadShown(nint pValue, int depth)
+    {
+        ArgumentValue v = ReadShown(pValue);
+        return v with { Fields = v.HasChildren ? GetChildren(pValue, v.ElementType, depth) : null };
     }
 
     private static (string? Text, string? Template) DisplayOf(nint pValue)

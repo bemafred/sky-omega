@@ -48,6 +48,34 @@ public sealed class MethodMetadataTests
         Assert.Equal(new[] { "this", "delta", "times" }, names);
     }
 
+    // Generic: its signature says how many type parameters it has before how many parameters.
+    private static T GenericFixture<T, U>(T first, U second) => second is T other ? other : first;
+
+    // `Add` uses a variable of the method around it, and the compiler hands it that method's closure after its own parameter.
+    private static int LocalFunctionFixture(int start)
+    {
+        int total = start;
+        return Add(2) + total;
+        int Add(int n) => total += n;
+    }
+
+    [Fact]
+    public void ArgumentNames_GenericMethod_AreItsParameters()
+    {
+        Assert.Equal(2, GenericFixture(1, 2));
+        Assert.Equal(new[] { "first", "second" }, MethodMetadata.ArgumentNames(typeof(MethodMetadataTests).Assembly.Location, TokenOf(nameof(GenericFixture), BindingFlags.NonPublic | BindingFlags.Static)));
+    }
+
+    // The closure has no row in the Param table, only a place in the signature (finding 173).
+    [Fact]
+    public void ArgumentNames_OfALocalFunctionThatUsesTheMethodsVariables_CountItsClosure_WhichHasNoName()
+    {
+        Assert.Equal(6, LocalFunctionFixture(1));
+        MethodInfo add = typeof(MethodMetadataTests).GetMethods(BindingFlags.NonPublic | BindingFlags.Static).Single(m => m.Name.Contains("g__Add|", StringComparison.Ordinal));
+
+        Assert.Equal(new[] { "n", "" }, MethodMetadata.ArgumentNames(typeof(MethodMetadataTests).Assembly.Location, add.MetadataToken));
+    }
+
     [Fact]
     public void ArgumentNames_NonMethodToken_ReturnsEmpty()
     {

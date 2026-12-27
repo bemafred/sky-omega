@@ -391,7 +391,8 @@ public sealed class DrHookTools
         "walked deep (deep recursion faulted in the runtime's unwinder at scale, ADR-007). To look " +
         "inside a node, call drhook_expand with its name — expansion is lazy and navigable. A decimal, a date, a Guid, an enum " +
         "('Friday (5)'), a T?, a boxed value and what a ref refers to read as the value; a null as value: null. A list, a dictionary and a set have their elements as children, and with an array a count. Only the locals " +
-        "in scope at the frame's position are listed. notAvailable marks a variable " +
+        "in scope at the frame's position are listed. An async method, an iterator and a lambda have the variables their author wrote; those of scope " +
+        "captured belong to the method around, and a lambda has the ones it uses. notAvailable marks a variable " +
         "the runtime cannot read at this point, as in optimized code (a Release build, the framework): not a null. By default " +
         "the stop's own thread and its newest frame; thread and frame choose others, as drhook_threads shows them.")]
     public async Task<string> Locals(
@@ -406,8 +407,8 @@ public sealed class DrHookTools
 
     [McpServerTool(Name = "drhook_expand"), Description(
         "Lazily expand ONE level of an object or array at the current stop — the navigable replacement " +
-        "for deep drhook_locals. Give the variable by the name drhook_locals shows — a local name, 'this', " +
-        "or an argument's parameter name (e.g. 'box'); 'argN' still resolves for metadata-less frames — and an " +
+        "for deep drhook_locals. Give the variable by the name drhook_locals shows — a local or captured name, 'this', " +
+        "or an argument's parameter name (e.g. 'box') — and an " +
         "optional '/'-separated path of child node names to walk into first (field names, '[i]' for an " +
         "index, '[\"tea\"]' for a dictionary's key — exactly as drhook_locals shows them; an element past the 64 shown too). Returns that node's immediate children, each " +
         "flagged hasChildren if it can be expanded further. Bounded per call, so an arbitrarily large or " +
@@ -415,7 +416,7 @@ public sealed class DrHookTools
         "An object may have a display, its author's text for a debugger; displayNotEvaluated is that text when filling it in takes running the program's " +
         "code, which evaluateDisplay asks for. thread and frame choose whose variable it is, as in drhook_locals.")]
     public async Task<string> Expand(
-        [Description("Variable to expand by the name drhook_locals shows: a local name, 'this', or an argument's parameter name (e.g. 'box'); 'argN' still resolves for metadata-less frames.")] string target,
+        [Description("Variable to expand by the name drhook_locals shows: a local or captured name, 'this', or an argument's parameter name (e.g. 'box'). 'argN' is the frame's Nth argument as it is: in an async method and a lambda 'arg0' is the compiler's own object.")] string target,
         [Description("REQUIRED: what you expect to find at this node — state it before you look (epistemic discipline).")] string hypothesis,
         [Description("Optional '/'-separated child path to walk before expanding, e.g. '_indexes/[0]/_root'. Empty expands the variable itself.")] string path = "",
         [Description("Whose variable: a thread's id from drhook_threads. Default: the thread that stopped.")] int? thread = null,

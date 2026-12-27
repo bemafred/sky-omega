@@ -8,8 +8,8 @@
 // is the culprit. Steps:
 //   args0       GetArguments(0)            bare ReadValue on this(byref)+additional(int), no field walk
 //   args1       GetArguments(1)            expand `this` one level — the real drhook_locals path
-//   expand_all  ExpandArgument(0, [])      read ALL fields of `this` at once
-//   f:<name>    ExpandArgument(0,[name])   read ONE field (e.g. f:_bindings, f:_stringBuffer, f:_n)
+//   expand_all  Expand("arg0", [])         read ALL fields of `this` at once
+//   f:<name>    Expand("arg0", [name])     read ONE field (e.g. f:_bindings, f:_stringBuffer, f:_n)
 //
 // Usage: dotnet --no-cache adr014-faultrepro-smoke.cs <target.cs> <type> <step>
 //   <type> = NormalBox | PlainRef | Mimic   (a function breakpoint on <type>.Touch)
@@ -88,7 +88,7 @@ static class Repro
             }
             case "expand_all":
             {
-                var fs = s.ExpandArgument(0, Array.Empty<string>());
+                var fs = s.Expand("arg0", Array.Empty<string>());
                 Ok(step, fs.Count + " fields of this");
                 foreach (var f in fs) PrintField(f);
                 break;
@@ -97,7 +97,7 @@ static class Repro
             {
                 if (!step.StartsWith("f:", StringComparison.Ordinal)) { Console.Error.WriteLine($"unknown step '{step}'"); return 9; }
                 string field = step.Substring(2);
-                var fs = s.ExpandArgument(0, new[] { field });
+                var fs = s.Expand("arg0", new[] { field });
                 Ok(step, fs.Count + $" children of this.{field}");
                 foreach (var f in fs) PrintField(f);
                 break;

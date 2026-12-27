@@ -92,7 +92,7 @@ static class EvalArgReceiver
         // Confirm the gate selected the right call: w must be the 10x20 widget (Area=200), not 5x5.
         IReadOnlyList<ArgumentValue> args = session.GetArguments(depth: 1);
         ArgumentValue w = args.FirstOrDefault(a => a.Name == "w");
-        IReadOnlyList<FieldValue> wFields = session.ExpandArgument(args.ToList().FindIndex(a => a.Name == "w"), Array.Empty<string>());
+        IReadOnlyList<FieldValue> wFields = session.Expand("w", Array.Empty<string>());
         int? width = wFields.Where(f => f.Name == "Width").Select(f => f.RawValue as int?).FirstOrDefault();
         int? height = wFields.Where(f => f.Name == "Height").Select(f => f.RawValue as int?).FirstOrDefault();
         Console.WriteLine($"receiver   : arg \"{w.Name}\" Widget {{ Width={width}, Height={height} }}  (Area={(width ?? 0) * (height ?? 0)})");

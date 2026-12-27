@@ -176,10 +176,10 @@ static class BraidView
     }
 
     static long? SpanLength(DebugSession s, string localName)
-        => ToLong(s.ExpandLocal(localName, Array.Empty<string>()).FirstOrDefault(f => f.Name == "_length").RawValue);
+        => ToLong(s.Expand(localName, Array.Empty<string>()).FirstOrDefault(f => f.Name == "_length").RawValue);
 
     static long? ThisField(DebugSession s, string fieldName)
-        => ToLong(s.ExpandArgument(0, Array.Empty<string>()).FirstOrDefault(f => f.Name == fieldName).RawValue);
+        => ToLong(s.Expand("this", Array.Empty<string>()).FirstOrDefault(f => f.Name == fieldName).RawValue);
 
     static long? ToLong(object? raw) => raw is null ? null : Convert.ToInt64(raw, CultureInfo.InvariantCulture);
     static string Fmt(long? v) => v?.ToString(CultureInfo.InvariantCulture) ?? "(null)";

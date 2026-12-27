@@ -76,12 +76,12 @@ public sealed partial class DebugSession
         bool certain = awaited.Address != 0;
         var variables = new List<string>();
         string? type = null;
-        List<(string Name, nint Value)> inHand = VariablesOf(thread, frames[frame], frame);
+        List<FrameVariable> inHand = VariablesOf(thread, frame).FindAll(v => v.Value != 0);
         try
         {
-            foreach ((string name, nint value) in inHand) Match(name, value);
+            foreach ((string name, _, nint value) in inHand) Match(name, value);
             if (variables.Count == 0)
-                foreach ((string name, nint value) in inHand)
+                foreach ((string name, _, nint value) in inHand)
                     foreach (FieldValue field in (Variables.GetChildren(value, Variables.ReadValue(value).ElementType, 1) ?? []).Take(MaxFieldsSearched))
                     {
                         nint fieldValue = field.HasChildren ? FieldEnumerator.GetFieldValueByName(value, field.Name) : 0;
@@ -90,7 +90,7 @@ public sealed partial class DebugSession
                         finally { RuntimeNavigation.Release(fieldValue); }
                     }
         }
-        finally { foreach ((_, nint value) in inHand) RuntimeNavigation.Release(value); }
+        finally { foreach ((_, _, nint value) in inHand) RuntimeNavigation.Release(value); }
         return new LockAwaited(kind, heldBy, frame, variables, type, certain && variables.Count > 0);
 
         void Match(string name, nint value)
@@ -100,19 +100,6 @@ public sealed partial class DebugSession
             variables.Add(name);
             type ??= Variables.ReadValue(value).TypeName;
         }
-    }
-
-    // The arguments and the named locals of a frame that can be read, each OWNED by the caller.
-    private List<(string Name, nint Value)> VariablesOf(nint thread, FrameInfo of, int frame)
-    {
-        var values = new List<(string, nint)>();
-        if (of.ModulePath.Length == 0 || (of.Token >> 24) != 0x06) return values;
-        IReadOnlyList<string> arguments = ArgumentNamesOf(of);
-        for (int i = 0; i < arguments.Count; i++)
-            if (Variables.GetActiveFrameArgumentValue(thread, i, frame) is var value and not 0) values.Add((arguments[i], value));
-        foreach (LocalName local in SymbolsFor(of.ModulePath)?.GetLocalNames(of.Token, of.IlOffset, frame > 0) ?? [])
-            if (Variables.GetActiveFrameLocalValue(thread, local.Slot, frame) is var value and not 0) values.Add((local.Name, value));
-        return values;
     }
 
     /// <summary>The circles among threads that each wait for a lock another holds. A thread waits for one lock at a time, so a walk from

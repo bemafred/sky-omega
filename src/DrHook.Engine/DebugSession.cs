@@ -1267,7 +1267,10 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     private PolicyVerdict EvaluatePolicy(BreakpointPolicy policy, Func<int> countMatch)
     {
         _evalEnd = null;
-        IEvalContext context = new EvalContext(GetLocals(), GetArguments());
+        List<LocalValue> locals = new();
+        List<ArgumentValue> arguments = new();
+        ReadVariables(nameof(EvaluatePolicy), locals, arguments, 0, null, 0);
+        IEvalContext context = new EvalContext(locals, arguments);
         if (policy.Condition is { } condition)
         {
             bool holds;
@@ -1519,144 +1522,8 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
         return reader;
     }
 
-    /// <summary>Argument values of the active (top) frame at the current stop. Arg 0 is
-    /// <c>this</c> for an instance method; <see cref="ArgumentValue.RawValue"/> holds the
-    /// primitive bits for generic values, null for object references. When <paramref name="depth"/>
-    /// &gt; 0, object args have their <see cref="ArgumentValue.Fields"/> populated with ONE level of
-    /// immediate fields/elements (finding 48); deeper levels are reached lazily via
-    /// <see cref="ExpandArgument"/>, not by recursion — the eager multi-level walk faulted in the
-    /// runtime's unwinder at scale (ADR-007). Valid only while stopped.</summary>
-    /// <remarks><paramref name="thread"/> and <paramref name="frame"/> choose another thread, by the operating system's id, and
-    /// another of its frames (ADR-018); by default the stop's own thread and its newest frame.</remarks>
-    public IReadOnlyList<ArgumentValue> GetArguments(int depth = 0, int? thread = null, int frame = 0)
-    {
-        RefuseUnlessStopped(nameof(GetArguments));
-        using ChosenThread chosen = Choose(thread);
-        if (depth > MaxInspectionDepth)
-        {
-            _sink.OnAnomaly(new EngineAnomaly(
-                DateTimeOffset.UtcNow, AnomalyKind.DepthClamped, "mcp-request", "GetArguments",
-                Observed: $"depth={depth} requested",
-                Expected: $"depth <= {MaxInspectionDepth}",
-                Context: new Dictionary<string, string> { ["requested"] = depth.ToString(System.Globalization.CultureInfo.InvariantCulture), ["clamped"] = MaxInspectionDepth.ToString(System.Globalization.CultureInfo.InvariantCulture) }));
-            depth = MaxInspectionDepth;
-        }
-        // Resolve the frame's argument names (this + declared parameters) from the method's PE
-        // metadata so arguments carry their real source names — mirrors how GetLocals resolves PDB
-        // local names. A static method correctly has no "this"; without a resolvable managed frame
-        // the list is empty and ReadActiveFrameArguments falls back to positional argN.
-        List<Interop.FrameInfo> frames = Frames.WalkManagedFrames(chosen.Pointer);
-        IReadOnlyList<string> argNames = frame >= 0 && frame < frames.Count ? ArgumentNamesOf(frames[frame]) : Array.Empty<string>();
-        return Variables.ReadActiveFrameArguments(chosen.Pointer, argNames, 16, depth, frame);
-    }
-
-    // A frame's argument names: `this` and the declared parameters, from the method's metadata. Empty for a frame of no such method.
-    private IReadOnlyList<string> ArgumentNamesOf(Interop.FrameInfo frame)
-    {
-        if (frame.ModulePath.Length == 0 || (frame.Token >> 24) != 0x06) return Array.Empty<string>();
-        IReadOnlyList<string> names = MethodMetadata.ArgumentNames(frame.ModulePath, frame.Token);
-        // Single-file/bundled module: the assembly has no on-disk PE for the file-based reader,
-        // so read the parameter names from the LOADED module's metadata (IMetaDataImport).
-        if (names.Count > 0 || File.Exists(frame.ModulePath)) return names;
-        nint pModule = RuntimeNavigation.FindModule(_pProcess, frame.ModulePath);
-        if (pModule == 0) return names;
-        try { return MetadataResolver.ArgumentNames(pModule, (uint)frame.Token); }
-        finally { RuntimeNavigation.Release(pModule); }
-    }
-
-    /// <summary>Named local variables of the active (top) frame at the current stop — PDB names
-    /// (via the module's Portable PDB) paired with values read from the frame. Empty if no PDB.
-    /// Those in scope at the frame's position (finding 161); one not assigned yet has its type's zero. When <paramref name="depth"/> &gt; 0, object locals have
-    /// their <see cref="LocalValue.Fields"/> populated with ONE level of immediate fields/elements
-    /// (finding 48); deeper levels are reached lazily via <see cref="ExpandLocal"/>, not by recursion
-    /// (the eager multi-level walk faulted in the runtime's unwinder at scale, ADR-007). Valid only
-    /// while stopped.</summary>
-    /// <remarks><paramref name="thread"/> and <paramref name="frame"/> choose as in <see cref="GetArguments"/>.</remarks>
-    public IReadOnlyList<LocalValue> GetLocals(int depth = 0, int? thread = null, int frame = 0)
-    {
-        RefuseUnlessStopped(nameof(GetLocals));
-        using ChosenThread chosen = Choose(thread);
-        if (depth > MaxInspectionDepth)
-        {
-            _sink.OnAnomaly(new EngineAnomaly(
-                DateTimeOffset.UtcNow, AnomalyKind.DepthClamped, "mcp-request", "GetLocals",
-                Observed: $"depth={depth} requested",
-                Expected: $"depth <= {MaxInspectionDepth}",
-                Context: new Dictionary<string, string> { ["requested"] = depth.ToString(System.Globalization.CultureInfo.InvariantCulture), ["clamped"] = MaxInspectionDepth.ToString(System.Globalization.CultureInfo.InvariantCulture) }));
-            depth = MaxInspectionDepth;
-        }
-        List<Interop.FrameInfo> frames = Frames.WalkManagedFrames(chosen.Pointer);
-        if (frame < 0 || frame >= frames.Count) return Array.Empty<LocalValue>();
-
-        Interop.FrameInfo top = frames[frame];
-        if (top.ModulePath.Length == 0 || (top.Token >> 24) != 0x06) return Array.Empty<LocalValue>();
-
-        IReadOnlyList<LocalName> names = SymbolsFor(top.ModulePath)?.GetLocalNames(top.Token, top.IlOffset, frame > 0) ?? Array.Empty<LocalName>();
-        return Variables.ReadActiveFrameLocals(chosen.Pointer, names, depth, frame);
-    }
-
-    /// <summary>Lazy expand: the immediate children (one level) of a named local at the current stop,
-    /// after walking down <paramref name="childPath"/> (child node names — field names or "[i]" array
-    /// indices). The navigable replacement for deep <see cref="GetLocals"/> recursion: each call reads
-    /// one bounded level, so an arbitrarily large/deep object graph stays fully observable without the
-    /// eager walk that faulted in coreclr's unwinder at scale (ADR-007 — inspection at scale). Empty if
-    /// not stopped, the local is absent, or the path doesn't resolve. Valid only while stopped.</summary>
-    /// <remarks><paramref name="thread"/> and <paramref name="frame"/> choose as in <see cref="GetArguments"/>.</remarks>
-    public IReadOnlyList<FieldValue> ExpandLocal(string localName, IReadOnlyList<string> childPath, int? thread = null, int frame = 0)
-    {
-        RefuseUnlessStopped(nameof(ExpandLocal));
-        using ChosenThread chosen = Choose(thread);
-        List<Interop.FrameInfo> frames = Frames.WalkManagedFrames(chosen.Pointer);
-        if (frame < 0 || frame >= frames.Count) return Array.Empty<FieldValue>();
-
-        Interop.FrameInfo top = frames[frame];
-        if (top.ModulePath.Length == 0 || (top.Token >> 24) != 0x06) return Array.Empty<FieldValue>();
-
-        IReadOnlyList<LocalName> names = SymbolsFor(top.ModulePath)?.GetLocalNames(top.Token, top.IlOffset, frame > 0) ?? Array.Empty<LocalName>();
-        foreach (LocalName n in names)
-            if (string.Equals(n.Name, localName, StringComparison.Ordinal))
-                return Variables.ExpandLocalChildren(chosen.Pointer, n.Slot, childPath, frame);
-        return Array.Empty<FieldValue>();
-    }
-
-    /// <summary>Lazy expand: the immediate children of argument <paramref name="argIndex"/> (0 =
-    /// <c>this</c>) at the current stop, after walking down <paramref name="childPath"/>. One bounded
-    /// level per call; see <see cref="ExpandLocal"/>. Valid only while stopped.</summary>
-    /// <remarks><paramref name="thread"/> and <paramref name="frame"/> choose as in <see cref="GetArguments"/>.</remarks>
-    public IReadOnlyList<FieldValue> ExpandArgument(int argIndex, IReadOnlyList<string> childPath, int? thread = null, int frame = 0)
-    {
-        RefuseUnlessStopped(nameof(ExpandArgument));
-        using ChosenThread chosen = Choose(thread);
-        return Variables.ExpandArgumentChildren(chosen.Pointer, argIndex, childPath, frame);
-    }
-
     /// <summary>How many of a dictionary's entries are looked through for a key.</summary>
     public const int MaxEntriesSearched = CollectionInspector.MaxSearched;
-
-    /// <summary>The value itself at the end of <paramref name="path"/> from the variable <paramref name="name"/>, a local or else an argument,
-    /// or null when there is none. Valid only while stopped.</summary>
-    /// <remarks><paramref name="thread"/> and <paramref name="frame"/> choose as in <see cref="GetArguments"/>.</remarks>
-    public ArgumentValue? ReadAt(string name, IReadOnlyList<string> path, int? thread = null, int frame = 0)
-    {
-        RefuseUnlessStopped(nameof(ReadAt));
-        nint value = OwnedValueAt(name, path, thread, frame);
-        if (value == 0) return null;
-        try { return Variables.ReadShown(value); }
-        finally { RuntimeNavigation.Release(value); }
-    }
-
-    private nint OwnedValueAt(string name, IReadOnlyList<string> path, int? thread, int frame)
-    {
-        using ChosenThread chosen = Choose(thread);
-        List<Interop.FrameInfo> frames = Frames.WalkManagedFrames(chosen.Pointer);
-        if (frame < 0 || frame >= frames.Count) return 0;
-        nint found = 0;
-        bool taken = false;
-        foreach ((string own, nint value) in VariablesOf(chosen.Pointer, frames[frame], frame))
-            if (!taken && own == name) { taken = true; found = Variables.Walk(value, path); }
-            else RuntimeNavigation.Release(value);
-        return found;
-    }
 
     /// <summary>Fill in the <c>[DebuggerDisplay]</c> of the value that <see cref="ReadAt"/> finds, and run the program's code for it where that
     /// takes a call (finding 163): on the stop's thread, within <paramref name="limit"/> in all. The members it names are called when they
@@ -1746,8 +1613,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// track it; WaitForStop returns the stop and forgets it, so threading state through CaptureState keeps
     /// the hot stepping path untouched). <c>null</c> ⇒ running (no position);
     /// <see cref="StopReason.ProcessExited"/>, or a target that has ended (<see cref="End"/>), ⇒ exited; otherwise stopped, and the position — call stack,
-    /// locals, arguments (depth 0; deeper levels stay on-demand via <see cref="ExpandLocal"/> /
-    /// <see cref="ExpandArgument"/>), and exception type at an <see cref="StopReason.Exception"/> stop — is
+    /// locals, arguments (depth 0; deeper levels stay on-demand via <see cref="Expand"/>), and exception type at an <see cref="StopReason.Exception"/> stop — is
     /// walked from the synchronized frame.</para>
     ///
     /// <para>The three stream tails are the host's bounded buffers read NON-destructively (their
@@ -1906,7 +1772,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
         result = default;
 
         // 1. Resolve the receiver (`this`) by name to its value — a named local or an argument.
-        nint thisValue = ResolveReceiverValue(thisLocalName);
+        nint thisValue = OwnedValueOf(_pump.StopThread, thisLocalName);
         if (thisValue == 0) return EvalStatus.SetupFailed;
         try
         {
@@ -2400,7 +2266,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     public EvalStatus TryEvalMemberCall(string thisLocalName, string memberName, TimeSpan timeout, out ArgumentValue result)
     {
         RefuseUnlessStopped(nameof(TryEvalMemberCall));
-        return FollowMembers(ResolveReceiverValue(thisLocalName), thisLocalName, memberName, timeout, out result);
+        return FollowMembers(OwnedValueOf(_pump.StopThread, thisLocalName), thisLocalName, memberName, timeout, out result);
     }
 
     // The chain `members` (IMemberResolver.TryEvalMemberCall says how it is written) from the value `at`, OWNED and released here. Each value
@@ -2494,42 +2360,6 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     {
         RefuseUnlessStopped(nameof(TryEvalCurrentExceptionMember));
         return FollowMembers(Interop.ExceptionInspector.CurrentExceptionValue(_pump.StopThread), "ex", memberName, timeout, out result);
-    }
-
-    /// <summary>PDB slot of the named local in the active (top) frame, or -1 if not found.</summary>
-    private int ResolveLocalSlot(string localName)
-    {
-        List<Interop.FrameInfo> frames = Frames.WalkManagedFrames(_pump.StopThread);
-        if (frames.Count == 0) return -1;
-
-        Interop.FrameInfo top = frames[0];
-        if (top.ModulePath.Length == 0 || (top.Token >> 24) != 0x06) return -1;
-
-        SymbolReader? symbols = SymbolsFor(top.ModulePath);
-        if (symbols is null) return -1;
-        foreach (LocalName local in symbols.GetLocalNames(top.Token, top.IlOffset))
-            if (local.Name == localName) return local.Slot;
-        return -1;
-    }
-
-    /// <summary>Resolve a member-eval receiver by name to an OWNED ICorDebugValue (the caller releases
-    /// it): a named local at the top frame (PDB slot), or — failing that — an argument by its metadata
-    /// name (<c>this</c> + declared parameters, via <see cref="MethodMetadata.ArgumentNames"/>). A local
-    /// shadows a same-named argument (locals are the inner scope), matching the condition evaluator's
-    /// identifier resolution. 0 if neither resolves or there is no managed top frame.</summary>
-    private nint ResolveReceiverValue(string name)
-    {
-        int slot = ResolveLocalSlot(name);
-        if (slot >= 0) return Variables.GetActiveFrameLocalValue(_pump.StopThread, slot);
-
-        List<Interop.FrameInfo> frames = Frames.WalkManagedFrames(_pump.StopThread);
-        if (frames.Count == 0) return 0;
-        Interop.FrameInfo top = frames[0];
-        if (top.ModulePath.Length == 0 || (top.Token >> 24) != 0x06) return 0;
-        IReadOnlyList<string> argNames = MethodMetadata.ArgumentNames(top.ModulePath, top.Token);
-        for (int i = 0; i < argNames.Count; i++)
-            if (argNames[i] == name) return Variables.GetActiveFrameArgumentValue(_pump.StopThread, i);
-        return 0;
     }
 
     /// <summary>Resolve <paramref name="typeName"/>.<paramref name="methodName"/> in the module

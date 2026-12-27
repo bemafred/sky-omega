@@ -2,7 +2,7 @@
 #:project ../../src/DrHook.Engine/DrHook.Engine.csproj
 //
 // ADR-013 validation driver: confirm VALUETYPE (struct/span) + BYREF (struct-method `this`) expansion.
-// Attaches to the target, breaks in Box.Inspect, and uses ExpandArgument to read the struct's fields
+// Attaches to the target, breaks in Box.Inspect, and uses Expand to read the struct's fields
 // (through the byref `this`) and the span's _length (the value the literal hunt couldn't reach).
 //
 // Usage: dotnet adr013-vt-smoke.cs <path-to-adr013-vt-target.cs>
@@ -60,12 +60,12 @@ static class Vt
             Console.WriteLine($"  arg[{i}] elementType=0x{a[i].ElementType:X2} hasChildren={a[i].HasChildren}");
 
         Console.WriteLine(">>> D2: expand arg0 (this — BYREF 0x10 → deref → Box struct):");
-        var thisFields = s.ExpandArgument(0, Array.Empty<string>());
+        var thisFields = s.Expand("arg0", Array.Empty<string>());
         foreach (var f in thisFields)
             Console.WriteLine($"     {f.Name} : 0x{f.ElementType:X2} raw={f.RawValue?.ToString() ?? "(null)"} str={f.StringValue ?? "(null)"} hasChildren={f.HasChildren}");
 
         Console.WriteLine(">>> D1: expand arg1 (s — ReadOnlySpan<char> VALUETYPE 0x11):");
-        var spanFields = s.ExpandArgument(1, Array.Empty<string>());
+        var spanFields = s.Expand("arg1", Array.Empty<string>());
         foreach (var f in spanFields)
             Console.WriteLine($"     {f.Name} : 0x{f.ElementType:X2} raw={f.RawValue?.ToString() ?? "(null)"} hasChildren={f.HasChildren}");
 

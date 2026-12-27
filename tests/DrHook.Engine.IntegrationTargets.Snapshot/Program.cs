@@ -6,6 +6,7 @@
 // token is kept OFF this header comment so the test's text search matches only the code line below
 // (lesson from probes 17/18). Bounded loop — the test disposes the Owned session long before it ends.
 
+using DrHook.Engine.IntegrationTargets;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -229,6 +230,13 @@ if (args is ["names-and-text"])
     return;
 
     static int Shout(string whom) => whom.Length;
+}
+
+// `as-written`: the AsWrittenTest mode, whose marked lines are in Written.cs.
+if (args is ["as-written"])
+{
+    Written.RunAsync().GetAwaiter().GetResult();
+    return;
 }
 
 // `steps`: the GuardedStepTest mode. One method after another to step through, each named for what a step meets there.

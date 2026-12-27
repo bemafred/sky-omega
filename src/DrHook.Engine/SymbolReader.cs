@@ -301,6 +301,38 @@ public sealed class SymbolReader : IDisposable
         return names;
     }
 
+    // "State Machine Hoisted Local Scopes" of the Portable PDB format: https://github.com/dotnet/runtime/blob/main/docs/design/specs/PortablePdb-Metadata.md
+    private static readonly Guid HoistedLocalScopes = new("6DA9A61E-F8C7-4874-BE62-68BC5630DF71");
+
+    /// <summary>Which locals of an async method or an iterator are in scope at <paramref name="ilOffset"/> of the method that runs it,
+    /// <paramref name="methodToken"/>. The compiler keeps them in fields, numbered from 1 (<see cref="CompilerName.Number"/>), and writes their scopes apart
+    /// from the other locals'. By number less one: true in scope, false not, null when the PDB has no scope for it. Empty when it has none at
+    /// all. <paramref name="caller"/> as in <see cref="GetLocalNames"/>.</summary>
+    internal IReadOnlyList<bool?> HoistedLocalsInScope(int methodToken, int ilOffset, bool caller = false)
+    {
+        List<bool?> inScope = new();
+        if ((methodToken >> 24) != 0x06 || ilOffset < 0) return inScope;
+        try
+        {
+            foreach (CustomDebugInformationHandle handle in _pdb.GetCustomDebugInformation(MetadataTokens.MethodDefinitionHandle(methodToken & 0x00FFFFFF)))
+            {
+                CustomDebugInformation information = _pdb.GetCustomDebugInformation(handle);
+                if (_pdb.GetGuid(information.Kind) != HoistedLocalScopes) continue;
+                BlobReader scopes = _pdb.GetBlobReader(information.Value);
+                while (scopes.RemainingBytes >= 2 * sizeof(uint))
+                {
+                    long start = scopes.ReadUInt32(), end = start + scopes.ReadUInt32();
+                    inScope.Add(end == start ? null : (start <= ilOffset && ilOffset < end) || (caller && start < ilOffset && ilOffset == end));
+                }
+            }
+        }
+        catch (BadImageFormatException)
+        {
+            // malformed debug information: what was read until there
+        }
+        return inScope;
+    }
+
     public void Dispose()
     {
         _provider.Dispose();

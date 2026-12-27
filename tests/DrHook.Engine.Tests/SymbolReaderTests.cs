@@ -119,6 +119,47 @@ public sealed class SymbolReaderTests
         Assert.Contains(locals, l => l.Name == "widened");
     }
 
+    // The locals of an async method are fields of its state machine, all there at once, and each has a scope as other locals have.
+    private static async Task<int> AsyncFixture(int seed)
+    {
+        int whole = seed;
+        await Task.Yield();
+        {
+            int first = 1;
+            await Task.Yield();
+            whole += first;   // IN_THE_FIRST_BLOCK
+        }
+        {
+            int second = 2;
+            await Task.Yield();
+            whole += second;   // IN_THE_SECOND_BLOCK
+        }
+        return whole;   // AFTER_THE_BLOCKS
+    }
+
+    [Theory]
+    [InlineData("IN_THE_FIRST_", "first whole")]
+    [InlineData("IN_THE_SECOND_", "second whole")]
+    [InlineData("AFTER_THE_BLO", "whole")]
+    public async Task HoistedLocalsInScope_AreThoseOfTheLine(string marker, string names)
+    {
+        Assert.Equal(10, await AsyncFixture(7));
+        Type machine = typeof(SymbolReaderTests).GetMethod(nameof(AsyncFixture), BindingFlags.NonPublic | BindingFlags.Static)!.GetCustomAttribute<System.Runtime.CompilerServices.AsyncStateMachineAttribute>()!.StateMachineType;
+        int moveNext = machine.GetMethod("MoveNext", BindingFlags.NonPublic | BindingFlags.Instance)!.MetadataToken;
+        using SymbolReader? sym = SymbolReader.TryOpen(typeof(SymbolReaderTests).Assembly.Location);
+        Assert.NotNull(sym);
+        string source = sym!.TryGetLine(FixtureToken, ilOffset: 0)!.Value.File;
+        int line = Array.FindIndex(File.ReadAllLines(source), l => l.Contains("// " + marker, StringComparison.Ordinal)) + 1;
+        Assert.True(sym.TryFindLine("SymbolReaderTests.cs", line, out int method, out int ilOffset, out _));
+        Assert.Equal(moveNext, method);
+
+        IReadOnlyList<bool?> inScope = sym.HoistedLocalsInScope(moveNext, ilOffset);
+
+        Assert.Equal(names, string.Join(" ", machine.GetFields(BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance)
+            .Select(f => CompilerName.Parse(f.Name)).Where(n => n is { Kind: CompilerName.Local } local && inScope[local.Number - 1] == true).Select(n => n!.Value.Of).Order(StringComparer.Ordinal)));
+        Assert.Empty(sym.HoistedLocalsInScope(FixtureToken, 0)); // a method that is not async has none
+    }
+
     [Fact]
     public void TryGetLine_MapsMethodEntryToSource()
     {

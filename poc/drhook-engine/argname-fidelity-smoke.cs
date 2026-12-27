@@ -9,8 +9,7 @@
 //      PE metadata (MethodMetadata.ArgumentNames): a STATIC method's argument 0 is its first declared
 //      parameter (NOT "this"); an instance method's argument 0 IS "this", then the parameters.
 //  (2) "this" and an object ARGUMENT are inspectable — their fields read at depth 1 and via the lazy
-//      ExpandArgument path (which backs drhook_expand). This is read by ARGUMENT INDEX in the engine;
-//      the value/field reads are unchanged by the naming fix (naming is additive).
+//      Expand path (which backs drhook_expand), each by the name it is shown with.
 //  Pre-fix the MCP layer named arguments positionally (index 0 => "this", else "argN"), so EVERY
 //  static method — every top-level-program local function and static helper — mislabelled argument 0
 //  as "this". This probe also PINS that source breakpoints BIND + HIT in a file-based-app target.
@@ -18,7 +17,7 @@
 // Construction: build the file-based target to a DLL (build-first — `dotnet run` delays the attach
 // window, DRHOOK.md), launch under DebugSession, take the Debugger.Break setup stop, arm source
 // breakpoints at STATIC_MARK + INSTANCE_MARK, and at each hit assert argument names; at the instance
-// stop also inspect this[Box]._base and d[Delta].{By,Times} via depth-1 GetArguments and ExpandArgument.
+// stop also inspect this[Box]._base and d[Delta].{By,Times} via depth-1 GetArguments and Expand.
 //
 // Falsification: 2 missing target / markers / build failure; 4 Launch threw; 5 no setup stop;
 //   6 a source breakpoint did not bind (id == 0); 7 wrong argument names / wrong stop;
@@ -100,23 +99,22 @@ static class ArgNameFidelity
         if (!a2.SequenceEqual(new[] { "this", "d" })) { Console.Error.WriteLine($"FALSIFIED: instance-method args expected [this, d], got [{string.Join(", ", a2)}]."); return 7; }
 
         // 'this' (Box) and its field _base, two ways: the depth-1 inline fields (what drhook_locals
-        // depth=1 shows) and the lazy ExpandArgument path (what drhook_expand uses).
+        // depth=1 shows) and the lazy Expand path (what drhook_expand uses).
         ArgumentValue self = args[0];
         bool thisInline = self.Fields is { } sf && sf.Any(f => f.Name == "_base" && f.RawValue is int b1 && b1 == 100);
-        IReadOnlyList<FieldValue> thisExpanded = session.ExpandArgument(0, Array.Empty<string>());
+        IReadOnlyList<FieldValue> thisExpanded = session.Expand("this", Array.Empty<string>());
         bool thisExpand = thisExpanded.Any(f => f.Name == "_base" && f.RawValue is int b2 && b2 == 100);
         Console.WriteLine($"this[Box]  : inline _base==100 {thisInline}; expand _base==100 {thisExpand}  (fields: {string.Join(", ", thisExpanded.Select(f => $"{f.Name}={f.RawValue}"))})");
         if (!thisInline || !thisExpand) { Console.Error.WriteLine("FALSIFIED: 'this' field _base=100 not inspectable (inline and/or expand)."); return 8; }
 
-        // The non-this OBJECT argument 'd' (Delta) and its fields By=5, Times=2 via ExpandArgument(1)
-        // (engine, by index — the path the MCP expand-by-real-name fix routes to).
-        IReadOnlyList<FieldValue> dExpanded = session.ExpandArgument(1, Array.Empty<string>());
+        // The non-this OBJECT argument 'd' (Delta) and its fields By=5, Times=2, by its own name.
+        IReadOnlyList<FieldValue> dExpanded = session.Expand("d", Array.Empty<string>());
         bool dOk = dExpanded.Any(f => f.Name == "By" && f.RawValue is int by && by == 5)
                 && dExpanded.Any(f => f.Name == "Times" && f.RawValue is int t && t == 2);
         Console.WriteLine($"d[Delta]   : {string.Join(", ", dExpanded.Select(f => $"{f.Name}={f.RawValue}"))}");
-        if (!dOk) { Console.Error.WriteLine("FALSIFIED: object argument 'd' fields By=5/Times=2 not inspectable via ExpandArgument(1)."); return 8; }
+        if (!dOk) { Console.Error.WriteLine("FALSIFIED: object argument 'd' fields By=5/Times=2 not inspectable via Expand."); return 8; }
 
-        Console.WriteLine("\nPROBE PASSED — file-based breakpoints bound+hit; real argument names (static [seed, factor] NO 'this'; instance [this, d]); 'this'[Box]._base=100 inspectable (depth-1 + expand); object argument 'd'[Delta] {By=5, Times=2} inspectable via ExpandArgument.");
+        Console.WriteLine("\nPROBE PASSED — file-based breakpoints bound+hit; real argument names (static [seed, factor] NO 'this'; instance [this, d]); 'this'[Box]._base=100 inspectable (depth-1 + expand); object argument 'd'[Delta] {By=5, Times=2} inspectable via Expand.");
         return 0;
     }
 

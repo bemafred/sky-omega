@@ -127,12 +127,12 @@ static class Repro
         // Lazy deep navigation: walk arg1 (the QuadStore) down many levels, ONE level per call.
         // This is the path that REPLACES the eager deep walk that SIGSEGV'd in coreclr's unwinder —
         // it must reach arbitrary depth WITHOUT faulting.
-        Console.WriteLine(">>> lazy deep navigation of arg1 (the QuadStore) via ExpandArgument — must NOT crash at any depth.");
+        Console.WriteLine(">>> lazy deep navigation of arg1 (the QuadStore) via Expand — must NOT crash at any depth.");
         Console.Out.Flush();
         var path = new List<string>();
         for (int lvl = 0; lvl < 8; lvl++)
         {
-            IReadOnlyList<FieldValue> kids = session.ExpandArgument(1, path);
+            IReadOnlyList<FieldValue> kids = session.Expand("arg1", path);
             Console.WriteLine($"      arg1/{string.Join("/", path)} -> {kids.Count} children");
             FieldValue next = default;
             foreach (FieldValue k in kids) { if (k.HasChildren) { next = k; break; } }
