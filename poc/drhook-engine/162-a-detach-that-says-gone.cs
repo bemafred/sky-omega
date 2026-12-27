@@ -9,7 +9,11 @@
 // Finding 102 had the same answer 4 times in November, once for a target known to have run on. In .NET's source (v10.0.16, v11.0.1) that
 // answer needs the target's process handle to be signaled, and that is done only when waitpid or kill says the process has gone.
 //
-// What: sessions, each with a new target, end in three states: a step that sleeps, a running target, a target at a breakpoint. When DrHook reports
+// The first run on GitHub (52072876273) had 0 in 14,763 sessions on Linux x64, in the first three states below. What the known cases had besides: in finding
+// 102 the target started threads all the time, and the CI test had breakpoints of the debugger's still set, on a machine busy with other tests.
+//
+// What: sessions, each with a new target, end in five states: a step that sleeps, a running target, a target at a breakpoint, a running one with
+// breakpoints set that it does not reach, a running one that starts threads. Beside them two threads of the probe use a core each. When DrHook reports
 // GoneTargetAlive the probe reads at once what /proc says of the target, and afterwards how the target ended.
 // Hypothesis: the answer comes on Linux x64 for a target that is alive and unharmed: it answers its exit request and ends with 0.
 // Falsified by: a target that is a zombie or gone at the report (DrHook's own check would be the wrong one), or one that does not end.
@@ -44,22 +48,25 @@ if (dll is null)
     }
     // Each a debugger process of its own.
     Process[] each = [.. Enumerable.Range(1, many).Select(i => Process.Start(new ProcessStartInfo(Environment.ProcessPath!, [args.Length > 0 ? args[0] : "45", "1", dll, i % 2 == 1 ? "Minor" : "LatestMajor"]) { UseShellExecute = false })!)];
+    for (int i = 0; i < 2; i++) new Thread(() => { while (true) Thread.SpinWait(1_000_000); }) { IsBackground = true }.Start();
     foreach (Process one in each) one.WaitForExit();
     Console.WriteLine($"exit codes: {string.Join(" ", each.Select(e => e.ExitCode))}");
     return each.Max(e => e.ExitCode);
 }
 new Thread(() => { Thread.Sleep(TimeSpan.FromSeconds(seconds + 120)); Console.WriteLine("RESULT(3): not done in time"); Console.Out.Flush(); Environment.Exit(3); }) { IsBackground = true, Name = "watchdog" }.Start();
 
-string[] states = ["in a step", "running", "at a breakpoint"];
-int[] sessions = new int[3], gone = new int[3], unharmed = new int[3];
+string[] states = ["in a step", "running", "at a breakpoint", "breakpoints set", "starting threads"];
+int[] sessions = new int[5], gone = new int[5], unharmed = new int[5];
+int[] unreached = [.. Enumerable.Range(1, File.ReadAllLines(source).Length).Where(i => File.ReadAllLines(source)[i - 1].EndsWith("// ENDS", StringComparison.Ordinal))];
 string told = Path.Combine(Path.GetTempPath(), $"probe-162-{Environment.ProcessId}");
 string? runtime = null;
+int launchedAgain = 0;
 var ran = Stopwatch.StartNew();
 for (int turn = 0; ran.Elapsed.TotalSeconds < seconds; turn++)
 {
-    int state = turn % 3;
+    int state = turn % 5;
     var sink = new AtReport();
-    DebugSession session = DebugSession.Launch(dotnetHost, ["exec", dll, told], Path.GetDirectoryName(dll), sink, entryModule: "162-detach-target", env: new Dictionary<string, string> { ["DOTNET_ROLL_FORWARD"] = args[3] });
+    DebugSession session = DebugSession.Launch(dotnetHost, ["exec", dll, told, state == 4 ? "threads" : "none"], Path.GetDirectoryName(dll), sink, entryModule: "162-detach-target", env: new Dictionary<string, string> { ["DOTNET_ROLL_FORWARD"] = args[3] });
     sink.Pid = session.ProcessId;
     try
     {
@@ -70,7 +77,8 @@ for (int turn = 0; ran.Elapsed.TotalSeconds < seconds; turn++)
         runtime ??= session.EnumerateModules().FirstOrDefault(m => m.Contains("System.Private.CoreLib", StringComparison.Ordinal));
         session.RemoveBreakpoint(sleep);
         if (state == 0) session.StepOver();
-        if (state == 1) session.Resume();
+        if (state == 3) foreach (int line in unreached) session.SetBreakpointAtLine(source, line);
+        if (state is 1 or 3 or 4) session.Resume();
         Thread.Sleep(Random.Shared.Next(0, 150)); // somewhere inside the target's sleep
     }
     finally { session.Dispose(); }
@@ -79,13 +87,14 @@ for (int turn = 0; ran.Elapsed.TotalSeconds < seconds; turn++)
     string last = File.Exists(told) ? File.ReadAllText(told) : "no file";
     foreach (string report in sink.Reports)
     {
+        if (report.StartsWith("LaunchRepeated", StringComparison.Ordinal)) { launchedAgain++; continue; }
         Console.WriteLine($"  session {turn}, {states[state]}, {ran.Elapsed.TotalSeconds:0} s: {report}\n    the target's end: {end?.ToString() ?? "none in 10 s"}; its last word: {last}");
         if (report.StartsWith("GoneTargetAlive", StringComparison.Ordinal)) { gone[state]++; if (last == "asked") unharmed[state]++; }
     }
     if (end is null) { Console.WriteLine($"  session {turn}, {states[state]}: the target did not end in 10 s"); try { using Process p = Process.GetProcessById(sink.Pid); p.Kill(); } catch (ArgumentException) { /* gone */ } }
 }
 File.Delete(told);
-Console.WriteLine($"RESULT on {runtime}: {string.Join("; ", Enumerable.Range(0, 3).Select(i => $"{states[i]} {sessions[i]} sessions, {gone[i]} said gone of a running target, {unharmed[i]} of those ended as asked"))}");
+Console.WriteLine($"RESULT on {runtime}: {string.Join("; ", Enumerable.Range(0, 5).Select(i => $"{states[i]} {sessions[i]} sessions, {gone[i]} said gone of a running target, {unharmed[i]} of those ended as asked"))}; {launchedAgain} launched again");
 return 0;
 
 // Reads the target at the report itself: the engine calls this inside Detach, before the exit request.
