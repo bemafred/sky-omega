@@ -60,10 +60,14 @@ was at the time, and that is most often the method the step began in.
    own, chosen when the session starts, not a flag inside the ordinary one.
 7. **Tested on every platform**, by losing a step on purpose: arm it, cancel .NET's stepper, and let the target run. The guard
    must catch it (`GuardedStepTest`).
-8. **A step runs on from 1,000 hits that are not its own, and then its guards are taken away** and .NET's step goes on alone. Added while
+8. **A step runs on from 10 hits that are not its own, and then its guards are taken away** and .NET's step goes on alone. Added while
    building: a step over a call that comes back to the same method, or a method other threads run, hits a guard at every statement, and
    each hit stops the whole target. Without a bound a step over a deep recursion would take minutes or hours where a plain one takes
-   milliseconds. A step lost after that is not caught. The number has not been measured on a machine that loses steps.
+   milliseconds. A step lost after that is not caught.
+   The number was 1,000 until 2026-12-27, not measured on a machine that loses steps. There it was: passing a guard uses the flag too, and a
+   thread that loses it then is stuck for ever, about once in 250,000 passes, an estimate from 3 to 4 events
+   ([finding 169](../../../poc/drhook-engine/findings/169-a-thread-stuck-passing-a-breakpoint.md)). At about 10 passes that is as likely as
+   a plain step's loss, 1 in 13,000 to 35,000. Approved by Martin 2026-12-27.
 
 ## An existing fault of the same kind, on every platform
 

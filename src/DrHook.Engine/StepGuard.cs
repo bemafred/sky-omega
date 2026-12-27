@@ -67,8 +67,10 @@ internal sealed class StatementGuard(Func<string, SymbolReader?> symbolsFor, Fun
 
     /// <summary>How many hits that are not the step's a step runs on from before its guards are taken away for good. A step over a call
     /// that comes back to the same method, or a method other threads run, hits a guard at every statement, and each hit is a stop of
-    /// the whole target. .NET's step goes on alone then, as it does on every other platform.</summary>
-    internal const int HitsRunOnFrom = 1000;
+    /// the whole target. .NET's step goes on alone then, as it does on every other platform. Passing a guard uses the flag too, and a
+    /// thread that loses it there is stuck for ever: at about 10 that is as likely as a plain step's loss (finding 169). Until
+    /// 2026-12-27 it was 1,000.</summary>
+    internal const int HitsRunOnFrom = 10;
 
     private readonly List<(nint Module, int Token, int Offset)> _places = [];
     private readonly HashSet<nint> _modules = [];             // held while _places names them

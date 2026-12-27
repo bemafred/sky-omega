@@ -1,6 +1,7 @@
 # Finding 169 — on Windows arm64 a thread can get stuck for ever while it passes over a breakpoint
 
-**Status:** cause seen 2026-12-27, below DrHook and .NET's debugger interface. DrHook's part, passing up to 1,000 guards in one step, is OPEN.
+**Status:** cause seen 2026-12-27, below DrHook and .NET's debugger interface. DrHook's part, passing up to 1,000 guards in one step, is
+lowered to 10 (ADR-021 rule 8); the runner has not been measured with it yet.
 Seen on GitHub's Windows arm64 runners alone.
 
 ## What was seen
@@ -35,8 +36,8 @@ as a guess. It holds here.
 
 ## DrHook's part
 
-A step over a recursion passes a guard at every hit, up to 1,000 (ADR-021 rule 8), and each uses the flag. So the guards, there to catch a
-lost step, bring this instead, and make the step take 5 s.
+A step over a recursion passed a guard at every hit, up to 1,000 until this finding (ADR-021 rule 8), and each uses the flag. So the guards, there to catch a
+lost step, brought this instead, and made the step take 5 s.
 
 Three to four stuck in 874 steps of some 1,000 passes is about 1 in 220,000 to 290,000 passes; so few events give only its size. A plain step was
 lost 1 in 13,000 to 35,000 (finding 154). A step that runs on from about 10 hits is then as likely to get stuck by its guards as a
