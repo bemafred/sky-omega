@@ -69,7 +69,7 @@ public sealed class HangTest
             StringAssert.Contains(await tools.Threads("it runs"), "The target is running", "Threads are read at a stop.");
             StringAssert.Contains(await tools.Detach("hangs on"), "\"status\": \"detached\"", "The session ends.");
             Assert.IsFalse(target.HasExited, "It hangs on, as it did.");
-            Assert.AreEqual(0, (int)JsonNode.Parse(supervisor.DrainAnomaliesAsJson())!["count"]!, "Nothing went wrong.");
+            Assert.AreEqual("", string.Join("; ", JsonNode.Parse(supervisor.DrainAnomaliesAsJson())!["anomalies"]!.AsArray().Select(a => a!.ToJsonString())), "Nothing went wrong.");
         }
         finally
         {

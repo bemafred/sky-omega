@@ -75,6 +75,7 @@ public sealed class SnapshotAnswerTest
         string journal = Path.Combine(Path.GetTempPath(), $"drhook-snapshot-held-{Guid.NewGuid():N}.ndjson");
         using var supervisor = new Supervisor(Path.Combine(AppContext.BaseDirectory, "worker"), journal);
         var tools = new DrHookTools(supervisor);
+        string stop = "";
         try
         {
             string launch = await tools.Launch(IntegrationTargetPaths.DotnetHost(), new[] { "exec", IntegrationTargetPaths.SnapshotTargetDll() }, source, marker, "stops at the beat");
@@ -94,11 +95,11 @@ public sealed class SnapshotAnswerTest
         }
         finally
         {
-            await tools.Stop("the session ends");
+            stop = await tools.Stop("the session ends");
             foreach (string file in new[] { journal, journal + ".1", journal + ".lock" })
                 try { File.Delete(file); } catch (IOException) { /* best effort */ }
         }
-        Assert.AreEqual(0, JsonDocument.Parse(supervisor.DrainAnomaliesAsJson()).RootElement.GetProperty("anomalies").EnumerateArray().Count(a => a.GetProperty("kind").GetString() != "LaunchRepeated"), "Nothing went wrong.");
+        Assert.AreEqual("", string.Join("; ", JsonDocument.Parse(supervisor.DrainAnomaliesAsJson()).RootElement.GetProperty("anomalies").EnumerateArray().Where(a => a.GetProperty("kind").GetString() != "LaunchRepeated").Select(a => a.GetRawText())), $"Nothing went wrong. stop: {stop}");
     }
 
     [TestMethod]
