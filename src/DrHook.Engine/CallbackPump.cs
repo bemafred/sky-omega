@@ -425,7 +425,7 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
     /// <summary>Request a caller-initiated synchronization (AsyncBreak). The worker calls the
     /// pause handler (<c>ICorDebugController.Stop</c>) and publishes a <see cref="StopReason.Pause"/>
     /// stop; the caller pulls it via <see cref="WaitForStop"/> and resumes via <see cref="Resume"/>
-    /// like any other stop.</summary>
+    /// like any other stop. Asked before the target has answered the attach, it holds the target at that answer.</summary>
     public void RequestPause()
     {
         try
@@ -489,6 +489,7 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
         // exception out of _resumeHandler / _pauseHandler doesn't kill the worker silently.
         // Worker still exits on unhandled exception (session is non-recoverable per finding 53)
         // but the substrate's signal goes out first.
+        int pauseBeforeTheAnswer = 0; // the number of a pause asked before the target had answered the attach
         try
         {
             foreach (CallbackEvent e in _events.GetConsumingEnumerable())
@@ -520,13 +521,13 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
                         if (Volatile.Read(ref _lostStop) is not null) break;
                         _resumeHandler!(ResumeKind.Continue, 0);
                     }
-                    else if (e.Name == "CreateProcess" && _holdAtCreateProcess && !Detaching)
+                    else if (e.Name == "CreateProcess" && !Detaching && (_holdAtCreateProcess || pauseBeforeTheAnswer > Volatile.Read(ref _pausesAnswered)))
                     {
                         // Finding 135: mscordbi tells an attach's events one by one, each after the Continue of the one
                         // before, with the target synchronized; it runs only after the last. Held at the first, it runs no
                         // code before the caller has set its breakpoints. A pause asked for after the attach came too late
                         // on a loaded machine: the target had done its only work and ended (CI 51172818917, Linux arm64).
-                        if (!HoldUntilResumed(StopReason.Attached, "Pump (attach hold)")) break;
+                        if (!HoldUntilResumed(_holdAtCreateProcess ? StopReason.Attached : StopReason.Pause, "Pump (attach hold)")) break;
                     }
                     else if (e.Name == "LoadModule")
                     {
@@ -568,6 +569,10 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
                     // A stop that reached the caller after this pause was asked has answered it (AnswerPauses): the
                     // target was stopped, and has been resumed since on purpose. Nothing to continue: a request.
                     if (e.Detail <= Volatile.Read(ref _pausesAnswered)) continue;
+                    // Finding 172: mscordbi sends its attach message without waiting until the target has read it, and on Windows the next request is written over it.
+                    // The target can then read the pause twice, and the session's first breakpoint is never hit. So no pause is sent before the attach is answered:
+                    // the answer halts the target, and the pause holds it there (CreateProcess, above).
+                    if (!_processCreated.IsSet) { pauseBeforeTheAnswer = e.Detail; continue; }
                     _pauseHandler!();
                     _stopThread = 0;
                     ResumeKind kind;

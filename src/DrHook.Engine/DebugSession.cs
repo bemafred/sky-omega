@@ -1221,7 +1221,8 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// <c>ICorDebugController.Stop</c>; the next <see cref="WaitForStop"/> returns a
     /// <see cref="StopReason.Pause"/> stop. Resume via <see cref="Resume"/> like any other stop.
     /// If a callback-driven stop is already in flight, that stop surfaces first and answers the pause: the target is
-    /// stopped. Asked while the caller is at a stop, the pause queues behind it and fires once the stop is resumed.</summary>
+    /// stopped. Asked while the caller is at a stop, the pause queues behind it and fires once the stop is resumed. Asked
+    /// before the target has answered an attach, it holds the target at that answer (finding 172).</summary>
     public void Pause()
     {
         RefuseIfOver(nameof(Pause));

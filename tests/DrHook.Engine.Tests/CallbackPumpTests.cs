@@ -133,17 +133,66 @@ public sealed class CallbackPumpTests
             (_, _) => { Interlocked.Increment(ref continues); return 0; },
             () => Interlocked.Increment(ref pauseCalls));
 
+        pump.OnCallback(CallbackKind.Informational, "CreateProcess", 0, 0, 0); // the attach is answered
         pump.RequestPause();
 
         StopInfo? stop = pump.WaitForStop(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
         Assert.NotNull(stop);
         Assert.Equal(StopReason.Pause, stop!.Reason);
         Assert.Equal(1, Volatile.Read(ref pauseCalls));       // pause handler fired
-        Assert.Equal(0, Volatile.Read(ref continues));        // not yet resumed
+        Assert.Equal(1, Volatile.Read(ref continues));        // CreateProcess's own; the pause is not yet resumed
 
         pump.Resume();
-        Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref continues) == 1, TimeSpan.FromSeconds(2)),
+        Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref continues) == 2, TimeSpan.FromSeconds(2)),
             "worker should Continue exactly once after Resume from the Pause stop");
+    }
+
+    // Finding 172: mscordbi sends the attach without waiting until the target has read it, and on Windows the next request is written over it. A pause sent then can be read twice,
+    // and the session's first breakpoint is never hit. The CreateProcess callback is the target's answer to the attach, and the target is halted at it: nothing need be sent.
+    [Fact]
+    public void APauseAskedBeforeTheAttachIsAnswered_HoldsTheTargetAtTheAnswer_AndSendsNothing()
+    {
+        using var pump = new CallbackPump(new RecordingSink());
+        int pauseCalls = 0, continues = 0;
+        pump.Start((_, _) => { Interlocked.Increment(ref continues); return 0; }, () => Interlocked.Increment(ref pauseCalls));
+
+        pump.RequestPause();
+        Assert.Null(pump.WaitForStop(TimeSpan.FromMilliseconds(300), TestContext.Current.CancellationToken));
+
+        pump.OnCallback(CallbackKind.Informational, "CreateProcess", 0, 0, 0);
+        Assert.Equal(StopReason.Pause, pump.WaitForStop(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken)?.Reason);
+        Assert.Equal(0, Volatile.Read(ref continues));
+
+        pump.Resume();
+        Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref continues) == 1, TimeSpan.FromSeconds(2)), "The Resume should continue the CreateProcess callback.");
+        Assert.Equal(0, Volatile.Read(ref pauseCalls));
+    }
+
+    [Fact]
+    public void ATargetThatEndsBeforeItAnswersTheAttach_IsToldAsExited_ThoughAPauseWasAsked()
+    {
+        using var pump = new CallbackPump(new RecordingSink());
+        pump.Start((_, _) => 0, () => { });
+
+        pump.RequestPause();
+        pump.OnCallback(CallbackKind.Informational, "ExitProcess", 0, 0, 0);
+
+        Assert.Equal(StopReason.ProcessExited, pump.WaitForStop(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken)?.Reason);
+    }
+
+    [Fact]
+    public void APauseAskedBeforeTheAttachIsAnswered_HoldsNothing_OnceTheSessionDetaches()
+    {
+        using var pump = new CallbackPump(new RecordingSink());
+        int continues = 0;
+        pump.Start((_, _) => { Interlocked.Increment(ref continues); return 0; }, () => { });
+
+        pump.RequestPause();
+        pump.ContinueUntilDetached();
+        pump.OnCallback(CallbackKind.Informational, "CreateProcess", 0, 0, 0);
+
+        Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref continues) == 1, TimeSpan.FromSeconds(2)), "The CreateProcess callback should be continued.");
+        Assert.Null(pump.WaitForStop(TimeSpan.FromMilliseconds(100), TestContext.Current.CancellationToken));
     }
 
     // A pause asked while the target runs can lose the race to a breakpoint: the breakpoint's stop reaches the caller,
@@ -160,6 +209,7 @@ public sealed class CallbackPumpTests
         int continues = 0;
         pump.Start((_, _) => { Interlocked.Increment(ref continues); return 0; }, () => Interlocked.Increment(ref pauseCalls));
 
+        pump.OnCallback(CallbackKind.Informational, "CreateProcess", 0, 0, 0); // the attach is answered
         pump.OnCallback(CallbackKind.BreakpointHit, "Breakpoint", 0, 0xABCD, 0);
         pump.RequestPause();
         StopInfo? stop = pump.WaitForStop(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
@@ -188,6 +238,7 @@ public sealed class CallbackPumpTests
         var resumed = new List<ResumeKind>();
         pump.Start((kind, _) => { lock (resumed) resumed.Add(kind); return 0; }, () => { });
 
+        pump.OnCallback(CallbackKind.Informational, "CreateProcess", 0, 0, 0); // the attach is answered
         pump.RequestPause();
         StopInfo? stop = pump.WaitForStop(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
         Assert.NotNull(stop);
@@ -199,9 +250,9 @@ public sealed class CallbackPumpTests
         Assert.True(pump.IsParked, "The refused steps leave the worker parked at the Pause stop.");
 
         pump.Resume();
-        Assert.True(SpinWait.SpinUntil(() => { lock (resumed) return resumed.Count == 1; }, TimeSpan.FromSeconds(2)),
+        Assert.True(SpinWait.SpinUntil(() => { lock (resumed) return resumed.Count == 2; }, TimeSpan.FromSeconds(2)),
             "The Resume should continue the Pause stop.");
-        lock (resumed) Assert.Equal(new[] { ResumeKind.Continue }, resumed.ToArray());
+        lock (resumed) Assert.Equal(new[] { ResumeKind.Continue, ResumeKind.Continue }, resumed.ToArray()); // CreateProcess's own, and the Pause stop's
         lock (sink.Anomalies) Assert.Empty(sink.Anomalies);
     }
 
@@ -218,7 +269,7 @@ public sealed class CallbackPumpTests
 
         Assert.False(pump.IsParked); // running: nothing published
 
-        pump.OnCallback(CallbackKind.Informational, "LoadModule", 0, 0, 0);
+        pump.OnCallback(CallbackKind.Informational, "CreateProcess", 0, 0, 0);
         Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref continues) == 1, TimeSpan.FromSeconds(2)));
         Assert.False(pump.IsParked); // an informational callback is continued, never held
 
@@ -303,17 +354,18 @@ public sealed class CallbackPumpTests
             moduleLoad: _ => Interlocked.Increment(ref binds));
 
         pump.ContinueUntilDetached();
+        pump.OnCallback(CallbackKind.Informational, "CreateProcess", 0, 0, 0); // the attach is answered
         pump.OnCallback(CallbackKind.Informational, "LoadModule", 0, 0, 0);
         pump.RequestPause();
         pump.OnCallback(CallbackKind.Informational, "ExitThread", 0, 0, 0);
 
-        Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref continues) == 2, TimeSpan.FromSeconds(2)),
-            "the module load and the thread's exit should each be continued");
+        Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref continues) == 3, TimeSpan.FromSeconds(2)),
+            "the process's creation, the module load and the thread's exit should each be continued");
         Assert.Null(pump.WaitForStop(TimeSpan.FromMilliseconds(200), TestContext.Current.CancellationToken));
         Assert.Equal(0, Volatile.Read(ref binds));
         Assert.Equal(0, Volatile.Read(ref holds));
         Assert.Equal(0, Volatile.Read(ref pauses));
-        Assert.Equal(2, Volatile.Read(ref continues));
+        Assert.Equal(3, Volatile.Read(ref continues));
     }
 
     // ADR-016 6.4: a CTRL+C or CTRL+BREAK that reaches a debugged Windows target is passed on to it (ControlCTrap is
@@ -507,6 +559,7 @@ public sealed class CallbackPumpTests
         int pauses = 0;
         pump.Start((_, _) => 0, () => Interlocked.Increment(ref pauses));
 
+        pump.OnCallback(CallbackKind.Informational, "CreateProcess", 0, 0, 0); // the attach is answered
         pump.OnCallback(CallbackKind.DebuggerError, "DebuggerError", 0, 0, unchecked((int)0x8013FFFF), 0, 42);
         StopInfo? lost = pump.WaitForStop(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
         pump.RequestPause();
@@ -773,6 +826,7 @@ public sealed class CallbackPumpTests
         bool ended = false;
         pump.Start((_, _) => 0, () => { }, targetEnded: () => Volatile.Read(ref ended));
 
+        pump.OnCallback(CallbackKind.Informational, "CreateProcess", 0, 0, 0); // the attach is answered
         pump.RequestPause();
         StopInfo? stop = pump.WaitForStop(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
         Volatile.Write(ref ended, true); // the target is killed while it is held at the Pause stop
