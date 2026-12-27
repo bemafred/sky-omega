@@ -1,6 +1,6 @@
 # Finding 174 — in a Release build a breakpoint could be "added" and never stop the program, with nothing said
 
-**Status:** mended 2026-12-27. In every release until then.
+**Status:** mended 2026-12-27. In every release from 1.8.1 to 1.12.0, and in 1.13.0's previews.
 
 ## What was seen
 
@@ -41,7 +41,7 @@ The first hypothesis was that the runtime says so in every case, so that passing
   ends and such a breakpoint was never hit, the reply says that this does not mean that the code did not run.
 - **The way to have every hit is told:** launch with `DOTNET_JITMinOpts=1` and `DOTNET_ReadyToRun=0` in `env`. A breakpoint in a program launched so has no such note.
 
-| Probe 167 on omega, .NET 10.0.16 and 11.0.1 | Cases | Hits missed | Missed and not told |
+| Probe 167, .NET 10.0.16 and 11.0.1 | Cases | Hits missed | Missed and not told |
 |---|---|---|---|
 | Debug build | 16 | in none | 0 |
 | Release build | 16 | in 12 | 0 |
@@ -50,7 +50,7 @@ The first hypothesis was that the runtime says so in every case, so that passing
 | Compiled ahead, the first setting alone | 16 | in 8 | 0 |
 | Compiled ahead, both settings | 16 | in 4 (`return y;`, told) | 0 |
 
-Each line that DrHook named got a breakpoint too, and was hit at every run that followed.
+The counts are the same on omega (macOS), omega-ubuntu (Linux) and omega-windows, all three arm64. Each line that DrHook named got a breakpoint too, and was hit at every run that followed.
 
 ## Three things that were nearly told wrong
 
