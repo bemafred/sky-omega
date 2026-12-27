@@ -531,29 +531,31 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// target is ended.</param>
     public static DebugSession Launch(string program, IReadOnlyList<string> args, string? workingDirectory, IDebugEventSink sink, TimeSpan? naturalExitTimeout = null, string? entryModule = null, IReadOnlyDictionary<string, string>? env = null, Action<int>? whileRuntimeHeld = null)
     {
-        // Two ways a launch is not answered, both before any of the program's code has run: the runtime does not run managed code until mscordbi has told of the
+        // Three ways a launch is not answered, all before any of the program's code has run: the runtime does not run managed code until mscordbi has told of the
         // process and is continued. So starting the program again repeats nothing. Once only: what the second launch does is the caller's to see.
         //   the attach gives up: mscordbi opens its connection to the runtime within 10 s or fails with CORDBG_E_TIMEOUT;
-        //   the attach succeeds, and the runtime's first message is lost (finding 125: about 1 in 1,200 launches in a process that debugs one session after another).
+        //   the attach succeeds, and the runtime's first message is lost (finding 125: about 1 in 1,200 launches in a process that debugs one session after another);
+        //   mscordbi tells of the process and its first thread, and of nothing more, no module either (finding 171).
         int unanswered = 0;
         DebugSession? session = null;
         try { session = LaunchOnce(program, args, workingDirectory, sink, naturalExitTimeout, entryModule, env, pid => { unanswered = pid; whileRuntimeHeld?.Invoke(pid); }); }
         catch (DebugEngineException ex) when (ex.HResult == CORDBG_E_TIMEOUT && unanswered != 0) { /* its target was ended with it */ }
         if (session is not null)
         {
-            if (session._pump.WaitForProcessCreated(LaunchAnswerBound) || session.TargetHasExited) return session;
+            if (session._pump.WaitForFirstModule(LaunchAnswerBound) || session.TargetHasExited) return session;
             // The debugger is as good as lost for that target, so nothing more is asked of it, and the target is ended through the operating system.
             session._pump.LoseUnheard();
             session.Dispose();
         }
+        bool told = session is not null && session._pump.WaitForProcessCreated(TimeSpan.Zero);
         sink.OnAnomaly(new EngineAnomaly(
             DateTimeOffset.UtcNow, AnomalyKind.LaunchRepeated, "mcp-request", "Launch",
-            Observed: $"the runtime of process {unanswered} did not answer the debugger {(session is null ? "when it attached" : $"within {LaunchAnswerBound.TotalSeconds:0} s of its start")}; it was ended before any of the program's code ran, and the program launched once more",
-            Expected: "the runtime answers, and mscordbi tells of the launched process at once",
+            Observed: $"the runtime of process {unanswered} {(session is null ? "did not answer the debugger when it attached" : told ? $"answered the debugger, and loaded no module within {LaunchAnswerBound.TotalSeconds:0} s" : $"did not answer the debugger within {LaunchAnswerBound.TotalSeconds:0} s of its start")}; it was ended before any of the program's code ran, and the program launched once more",
+            Expected: "the runtime answers, and mscordbi tells of the launched process and its first module at once",
             Context: new Dictionary<string, string>
             {
                 ["pid"] = unanswered.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                ["step"] = session is null ? "attach" : "first message",
+                ["step"] = session is null ? "attach" : told ? "first module" : "first message",
             }));
         DebugSession again = LaunchOnce(program, args, workingDirectory, sink, naturalExitTimeout, entryModule, env, whileRuntimeHeld);
         again.UnansweredLaunch = unanswered;

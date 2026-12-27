@@ -701,8 +701,8 @@ public sealed class EngineSteppingSession : IDisposable
                     : $"Launched, and stopped ({MapStopReason(stop)}) before the breakpoint at {sourceFile}:{line}, which is set: drhook_continue runs on towards it. Compare state with hypothesis: \"{hypothesis}\""
             };
             if (_session.UnansweredLaunch is { } first)
-                result["launchedAgain"] = $"The first launch, process {first}, never got under way: its .NET runtime did not answer the debugger, a rare fault of the runtime " +
-                                          "(finding 125). None of the program's code had run in it. It was ended, and this is the second launch.";
+                result["launchedAgain"] = $"The first launch, process {first}, never got under way: its .NET runtime stopped answering the debugger before it loaded anything, a rare fault " +
+                                          "(findings 125 and 171). None of the program's code had run in it. It was ended, and this is the second launch.";
             return Task.FromResult(Render(result));
         }
         catch (LaunchFailedException failed)

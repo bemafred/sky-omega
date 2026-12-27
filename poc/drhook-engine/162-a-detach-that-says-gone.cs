@@ -98,7 +98,7 @@ for (int turn = 0; ran.Elapsed.TotalSeconds < seconds; turn++)
     string last = File.Exists(told) ? File.ReadAllText(told) : "no file";
     foreach (string report in sink.Reports)
     {
-        if (report.StartsWith("LaunchRepeated", StringComparison.Ordinal)) { launchedAgain++; continue; }
+        if (report.StartsWith("LaunchRepeated", StringComparison.Ordinal)) { launchedAgain++; Console.WriteLine($"  session {turn}, {ran.Elapsed.TotalSeconds:0} s: {report}"); continue; }
         Console.WriteLine($"  session {turn}, {states[state]}, {ran.Elapsed.TotalSeconds:0} s: {report}\n    the target's end: {end?.ToString() ?? "none in 10 s"}; its last word: {last}");
         if (report.StartsWith("GoneTargetAlive", StringComparison.Ordinal)) { gone[state]++; if (last == "asked") unharmed[state]++; }
     }

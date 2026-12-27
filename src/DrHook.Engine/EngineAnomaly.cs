@@ -153,9 +153,9 @@ public enum AnomalyKind
     /// Actionable: the debugger process cannot debug again safely; drhook-mcp discards its worker.</summary>
     DetachNotAnswered,
 
-    /// <summary>A launched target's runtime started and did not answer the debugger, neither its attach nor within <see cref="DebugSession.LaunchAnswerBound"/> after it, a rare fault of the runtime's
-    /// at the start of a debugged process (finding 125). None of the program's code had run. The process was ended, and the program launched once more;
-    /// <see cref="DebugSession.UnansweredLaunch"/> names the first process. Context: <c>pid</c>, <c>step</c> (attach, or first message). Actionable: nothing, if the second launch went well.</summary>
+    /// <summary>A launched target's runtime started and did not answer the debugger, neither its attach nor with its first module within <see cref="DebugSession.LaunchAnswerBound"/> after it, a rare fault
+    /// at the start of a debugged process (findings 125 and 171). None of the program's code had run. The process was ended, and the program launched once more;
+    /// <see cref="DebugSession.UnansweredLaunch"/> names the first process. Context: <c>pid</c>, <c>step</c> (attach, first message, or first module). Actionable: nothing, if the second launch went well.</summary>
     LaunchRepeated,
 
     /// <summary>A guard stopped the target beside a step, and the step's own stop did not come (ADR-021, Windows arm64 only). The machine

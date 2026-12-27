@@ -957,7 +957,8 @@ measurement, that measurement comes first.
 - **A launch that is not answered is made once more** (added 2026-12-23; Martin: "Automatic second launch seems prudent."). The runtime starts, and either the
   attach times out or the first message never comes (10 s, `DebugSession.LaunchAnswerBound`; finding 125's hung launch). None of the program's code has run then, so
   starting it again repeats nothing. The first target is ended through the operating system. It is told: the `LaunchRepeated` anomaly, and `launchedAgain` in
-  `drhook_launch`'s reply. Once only.
+  `drhook_launch`'s reply. Once only. Since 2026-12-27 a launch counts as answered when its first module is told of, and not already at the first message: a launch can
+  stand still between the two ([finding 171](../../../poc/drhook-engine/findings/171-a-launch-that-stands-still-after-its-first-message.md)).
 - **A fresh worker for each session stays** (6.7). Martin, 2026-12-23: "Reusing the debugger for new sessions can possibly put some strain on the whole stack, regarding foolproof
   cleanup and lifecycle management." With one, 0 of 7,604 launches were not answered, against 3 of 3,878 in processes that debug one session after another
   (finding 146).

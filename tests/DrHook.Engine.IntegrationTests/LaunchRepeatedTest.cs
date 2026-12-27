@@ -53,4 +53,39 @@ public sealed class LaunchRepeatedTest
         EngineAnomaly told = anomalies.Drain().Anomalies.Single();
         Assert.AreEqual(AnomalyKind.LaunchRepeated, told.Kind, "It is told, and nothing else went wrong.");
     }
+
+    /// <summary>Freezes the first launch's target when mscordbi tells of its process, before the debugger lets it go on.</summary>
+    private sealed class FreezesAtTheProcess : IDebugEventSink
+    {
+        public readonly List<int> Launched = new();
+        public readonly List<EngineAnomaly> Anomalies = new();
+        public int Frozen;
+        public void OnAnomaly(EngineAnomaly anomaly) { lock (Anomalies) Anomalies.Add(anomaly); }
+        public void OnEvent(string name)
+        {
+            if (name != "CreateProcess" || Launched.Count != 1) return;
+            if (OperatingSystem.IsWindows()) { using Process target = Process.GetProcessById(Launched[0]); if (NtSuspendProcess(target.Handle) == 0) Frozen++; }
+            else if (PosixSignals.Kill(Launched[0], OperatingSystem.IsMacOS() ? 17 : 19) == 0) Frozen++; // SIGSTOP
+        }
+    }
+
+    // Finding 171: the first message came, and nothing after it. Until 2026-12-27 the first message was enough for a launch to count as answered.
+    [TestMethod]
+    public void ALaunchThatIsAnswered_AndLoadsNoModule_IsMadeOnceMore()
+    {
+        var sink = new FreezesAtTheProcess();
+        var clock = Stopwatch.StartNew();
+        using DebugSession session = DebugSession.Launch(IntegrationTargetPaths.DotnetHost(), new[] { IntegrationTargetPaths.SnapshotTargetDll() }, workingDirectory: null, sink: sink,
+            entryModule: "DrHookSnapshotTarget", whileRuntimeHeld: sink.Launched.Add);
+
+        Assert.AreEqual(2, sink.Launched.Count, $"The program is launched twice; it took {clock.Elapsed}.");
+        Assert.AreEqual(1, sink.Frozen, "The first target was frozen once, when mscordbi told of its process.");
+        Assert.AreEqual(sink.Launched[0], session.UnansweredLaunch, "It says which launch was not answered.");
+        Assert.IsTrue(clock.Elapsed < TimeSpan.FromSeconds(30), $"The first is given 10 s; it took {clock.Elapsed}.");
+        Assert.IsFalse(Process.GetProcesses().Any(p => p.Id == sink.Launched[0]), "The first target is ended.");
+        Assert.AreEqual(StopReason.EntryModuleLoaded, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The second launch works: its first stop is the entry-module hold.");
+        EngineAnomaly told = sink.Anomalies.Single();
+        Assert.AreEqual(AnomalyKind.LaunchRepeated, told.Kind, "It is told, and nothing else went wrong.");
+        Assert.AreEqual("first module", told.Context!["step"], "And at which step the first launch stood still.");
+    }
 }

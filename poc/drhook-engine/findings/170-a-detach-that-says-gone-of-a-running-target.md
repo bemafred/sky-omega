@@ -14,6 +14,7 @@ Probe 162 ends sessions again and again, reads `/proc` at the report, and asks t
 |---|---|---|---|
 | 52072876273, three states, no load beside | 0 of 14,763 | 0 of 14,173 | none |
 | 52077789157, five states, two busy threads beside | **1** of 14,319 | **2** of 13,858 | 0 of 6,445 |
+| 52092072111, the same again | 0 of 14,057 | 0 of 14,042 | 0 of 6,590 |
 
 In all three the target was alive at the report: sleeping, a child of the debugger, with all its threads. It then went on, answered its exit request
 and ended with code 0. So the detach had reached it. Two were on .NET 10 and one on .NET 11. All three sessions stood at a breakpoint
@@ -29,5 +30,5 @@ versions signal the handle only when `waitpid` or `kill` says that the process h
 
 - How the answer comes about. That load brings it is likely, not shown: the two runs were on different machines.
 - That such a target is always unharmed: 4 of 4 followed ones were.
-- In the second run 12 launches (5 on x64, 7 on arm64) gave no first stop within 20 s, and in the first none did. The probe did not say
-  what came instead; it does now.
+- In the second run 12 launches (5 on x64, 7 on arm64) gave no first stop within 20 s, and in the first none did. The third run
+  showed what such a launch is: [finding 171](171-a-launch-that-stands-still-after-its-first-message.md).

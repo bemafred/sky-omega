@@ -130,12 +130,19 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
     /// A launch gets a real CreateProcess at startup.</summary>
     public bool WaitForProcessCreated(TimeSpan timeout) => _processCreated.Wait(timeout);
 
+    private readonly ManualResetEventSlim _firstModule = new(false); // never disposed, as _processCreated
+
+    /// <summary>Waits until mscordbi has told of the target's first module, .NET's own library, up to <paramref name="timeout"/>; true once it has. None of the
+    /// program's code has run before that.</summary>
+    public bool WaitForFirstModule(TimeSpan timeout) => _firstModule.Wait(timeout);
+
     /// <summary>Enqueue side — invoked by the callback thunks on mscordbi's event thread.
     /// Returns immediately so the event thread is never blocked.</summary>
     public void OnCallback(CallbackKind kind, string name, nint appDomain, nint thread, int detail, nint breakpoint = 0, uint errorCode = 0, nint stepper = 0)
     {
         // First, before any disposed check: the teardown waits on this whether or not the pump still runs.
         if (name == "CreateProcess") _processCreated.Set();
+        else if (name == "LoadModule") _firstModule.Set();
 
         if (kind == CallbackKind.DebuggerError)
         {
