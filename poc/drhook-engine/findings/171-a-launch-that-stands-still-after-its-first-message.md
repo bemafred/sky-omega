@@ -28,6 +28,9 @@ repeats nothing, as before. The bound is the same 10 s.
 
 `LaunchRepeatedTest` freezes a target when its process is told of. With the old check the program is launched once; with the new one twice, and the second reaches its first stop.
 
+On Windows the frozen target holds up the `Continue` after that message. DrHook's callback thread came back from it only when the target was ended, after its queue had
+been let go, and raised a `WorkerException` that told of nothing new. It ends quietly then, since the loss is recorded.
+
 ## Not shown
 
 - Why the runtime stands still. Finding 125's lost `SYNC_COMPLETE` is the nearest thing known; there the first message was missing too.

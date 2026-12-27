@@ -647,6 +647,12 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
                 }
             }
         }
+        catch (ObjectDisposedException) when (Volatile.Read(ref _disposed) != 0 && Volatile.Read(ref _lostStop) is not null)
+        {
+            // The debugger was lost while this thread was inside a Continue that the target held up, so Dispose went on without it (its Join is bounded).
+            // The call came back when the target was ended. The loss is told already, and this is the loop's end as at the check above.
+            // Seen on Windows with a frozen target (finding 171).
+        }
         catch (Exception ex)
         {
             _userSink.OnAnomaly(new EngineAnomaly(
