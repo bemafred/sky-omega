@@ -430,6 +430,7 @@ The substrate is backed by a probe corpus in `poc/drhook-engine/` — `NN-name-s
 - **160**: whether a step over a deep recursion is lost on Windows arm64 once its guards are taken away (ADR-021 rule 8), or its thread stuck. The target says itself which turn it is in, and one that answers no pause is looked at from outside: its busy threads, the exceptions on their stacks, the bytes there.
 - **161**: which frame is on top at each kind of exception stop, on .NET 10 and on .NET 11 ([finding 168](poc/drhook-engine/findings/168-the-runtimes-frames-at-an-exception.md)).
 - **162**: whether a detach says that a running target has ended, on .NET 10 and on .NET 11, and what the kernel says of that target at that moment. macOS and Linux.
+- **163**: whether a breakpoint set after an attach and a pause is hit, in a loop that runs, and what the target and the breakpoint do when it is not. Windows.
 
 Probes call `DrHook.Engine.DebugSession` directly (not the MCP tool layer), so the ADR-010 Tier 1 rename does not affect them.
 
