@@ -12,8 +12,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using SkyOmega.DrHook.Engine;
-using SkyOmega.DrHook.Worker;
+using SkyOmega.DrHook.Mcp;
 
 namespace DrHook.Engine.IntegrationTests;
 
@@ -30,32 +29,31 @@ public sealed class BreakpointClearTest
         int marker = Array.FindIndex(File.ReadAllLines(source), l => l.Contains("SNAPSHOT_HERE", StringComparison.Ordinal)) + 1;
         Assert.IsTrue(marker > 0, $"'SNAPSHOT_HERE' marker not found in {source}.");
 
-        using var session = new EngineSteppingSession(new CompositeEventSink());
+        using var supervisor = new Supervisor(Path.Combine(AppContext.BaseDirectory, "worker"), Path.Combine(Path.GetTempPath(), $"drhook-test-{Guid.NewGuid():N}.ndjson"));
+        var tools = new DrHookTools(supervisor);
         int pid = 0;
         try
         {
-            string launch = await session.LaunchAsync(IntegrationTargetPaths.DotnetHost(), new[] { "exec", targetDll }, cwd: null,
-                source, marker, hypothesis: "stops in Worker.Compute", env: null, CancellationToken.None);
+            string launch = await tools.Launch(IntegrationTargetPaths.DotnetHost(), new[] { "exec", targetDll }, source, marker, "stops in Worker.Compute");
             using (JsonDocument doc = JsonDocument.Parse(launch))
             {
                 Assert.AreEqual("breakpoint", doc.RootElement.GetProperty("stoppedReason").GetString(), $"launch: {launch}");
                 pid = doc.RootElement.GetProperty("pid").GetInt32();
             }
-            string logpoint = await session.SetBreakpointAsync(source, marker, condition: null, hitCount: null,
-                logMessage: "n={n}", suspend: "none", CancellationToken.None);
+            string logpoint = await tools.BreakSource(source, marker, logMessage: "n={n}", suspend: "none");
             StringAssert.Contains(logpoint, "\"status\": \"added\"", $"logpoint: {logpoint}");
 
-            string cleared = await session.ClearBreakpointsAsync(category: null, CancellationToken.None);
+            string cleared = await tools.BreakClear();
             using (JsonDocument doc = JsonDocument.Parse(cleared))
                 Assert.AreEqual(2, doc.RootElement.GetProperty("sourceCleared").GetInt32(), $"Both breakpoints at line {marker} are cleared: {cleared}");
 
-            string listed = session.ListBreakpoints();
+            string listed = await tools.BreakList();
             using JsonDocument listDoc = JsonDocument.Parse(listed);
             Assert.AreEqual(0, listDoc.RootElement.GetProperty("count").GetInt32(), $"Nothing is left armed: {listed}");
         }
         finally
         {
-            try { session.Dispose(); } catch { /* idempotent */ }
+            supervisor.Dispose();
             if (pid != 0) { try { Process.GetProcessById(pid).Kill(entireProcessTree: true); } catch { /* already gone */ } }
         }
     }
@@ -69,31 +67,31 @@ public sealed class BreakpointClearTest
         int marker = Array.FindIndex(File.ReadAllLines(source), l => l.Contains("SNAPSHOT_HERE", StringComparison.Ordinal)) + 1;
         Assert.IsTrue(marker > 0, $"'SNAPSHOT_HERE' marker not found in {source}.");
 
-        using var session = new EngineSteppingSession(new CompositeEventSink());
+        using var supervisor = new Supervisor(Path.Combine(AppContext.BaseDirectory, "worker"), Path.Combine(Path.GetTempPath(), $"drhook-test-{Guid.NewGuid():N}.ndjson"));
+        var tools = new DrHookTools(supervisor);
         int pid = 0;
         try
         {
-            string launch = await session.LaunchAsync(IntegrationTargetPaths.DotnetHost(), new[] { "exec", targetDll }, cwd: null,
-                source, marker, hypothesis: "stops in Worker.Compute", env: null, CancellationToken.None);
+            string launch = await tools.Launch(IntegrationTargetPaths.DotnetHost(), new[] { "exec", targetDll }, source, marker, "stops in Worker.Compute");
             using (JsonDocument doc = JsonDocument.Parse(launch))
             {
                 Assert.AreEqual("breakpoint", doc.RootElement.GetProperty("stoppedReason").GetString(), $"launch: {launch}");
                 pid = doc.RootElement.GetProperty("pid").GetInt32();
             }
 
-            string refused = await session.ClearBreakpointsAsync("sources", CancellationToken.None);
+            string refused = await tools.BreakClear("sources");
             StringAssert.Contains(refused, "Unknown category", $"'sources' is no category: {refused}");
-            string listed = session.ListBreakpoints();
+            string listed = await tools.BreakList();
             using (JsonDocument doc = JsonDocument.Parse(listed))
                 Assert.AreEqual(1, doc.RootElement.GetProperty("count").GetInt32(), $"The launch's breakpoint is still armed: {listed}");
 
-            string cleared = await session.ClearBreakpointsAsync("Source", CancellationToken.None);
+            string cleared = await tools.BreakClear("Source");
             using (JsonDocument doc = JsonDocument.Parse(cleared))
                 Assert.AreEqual(1, doc.RootElement.GetProperty("sourceCleared").GetInt32(), $"'Source' is the source category: {cleared}");
         }
         finally
         {
-            try { session.Dispose(); } catch { /* idempotent */ }
+            supervisor.Dispose();
             if (pid != 0) { try { Process.GetProcessById(pid).Kill(entireProcessTree: true); } catch { /* already gone */ } }
         }
     }

@@ -13,7 +13,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using SkyOmega.DrHook.Engine;
-using SkyOmega.DrHook.Worker;
+using SkyOmega.DrHook.Mcp;
 
 namespace DrHook.Engine.IntegrationTests;
 
@@ -120,7 +120,7 @@ public sealed class UnfinishedStepTest
         finally { session.Dispose(); }
     }
 
-    // Through the session drhook-mcp's worker runs: the step's reply said "Step 1 complete" when a breakpoint had stopped it.
+    // Through drhook-mcp's tools: the step's reply said "Step 1 complete" when a breakpoint had stopped it.
     [TestMethod]
     public async Task AStepThatABreakpointInterrupts_IsNotSaidToBeComplete_AndTheSessionEnds()
     {
@@ -128,20 +128,20 @@ public sealed class UnfinishedStepTest
         string[] lines = File.ReadAllLines(source);
         int call = Array.FindIndex(lines, l => l.Contains("worker.Compute(beat, \"tick\");", StringComparison.Ordinal)) + 1;
         int inside = Array.FindIndex(lines, l => l.Contains("// SNAPSHOT_HERE", StringComparison.Ordinal)) + 1;
-        using var session = new EngineSteppingSession(new CompositeEventSink());
+        using var supervisor = new Supervisor(Path.Combine(AppContext.BaseDirectory, "worker"), Path.Combine(Path.GetTempPath(), $"drhook-test-{Guid.NewGuid():N}.ndjson"));
+        var tools = new DrHookTools(supervisor);
         int pid = 0;
         try
         {
-            string launch = await session.LaunchAsync(IntegrationTargetPaths.DotnetHost(), new[] { "exec", IntegrationTargetPaths.SnapshotTargetDll() },
-                cwd: null, source, call, hypothesis: "stops at the call", env: null, CancellationToken.None);
+            string launch = await tools.Launch(IntegrationTargetPaths.DotnetHost(), new[] { "exec", IntegrationTargetPaths.SnapshotTargetDll() }, source, call, "stops at the call");
             using (JsonDocument doc = JsonDocument.Parse(launch))
             {
                 Assert.AreEqual("breakpoint", doc.RootElement.GetProperty("stoppedReason").GetString(), $"launch: {launch}");
                 pid = doc.RootElement.GetProperty("pid").GetInt32();
             }
-            await session.SetBreakpointAsync(source, inside, condition: null, hitCount: null, logMessage: null, suspend: null, CancellationToken.None);
+            await tools.BreakSource(source, inside);
 
-            string step = await session.StepOverAsync(hypothesis: null, CancellationToken.None);
+            string step = await tools.StepOver();
 
             using (JsonDocument doc = JsonDocument.Parse(step))
             {
@@ -149,7 +149,7 @@ public sealed class UnfinishedStepTest
                 Assert.AreEqual("Step 1 (stepOver) did not complete: a breakpoint stop came first. The next continue or step gives up the unfinished one. Describe what you observe.",
                     doc.RootElement.GetProperty("prompt").GetString(), "The reply says the step did not complete.");
             }
-            string stop = await session.StopAsync(hypothesis: "ends", CancellationToken.None);
+            string stop = await tools.Stop("ends");
             using (JsonDocument doc = JsonDocument.Parse(stop))
                 Assert.AreEqual("stopped", doc.RootElement.GetProperty("status").GetString(), $"The session ends, and the detach is not refused: {stop}");
         }

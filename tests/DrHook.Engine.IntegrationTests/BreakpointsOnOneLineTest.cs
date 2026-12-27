@@ -1,8 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using SkyOmega.DrHook.Engine;
-using SkyOmega.DrHook.Worker;
+using SkyOmega.DrHook.Mcp;
 
 namespace DrHook.Engine.IntegrationTests;
 
@@ -23,30 +22,29 @@ public sealed class BreakpointsOnOneLineTest
         string[] lines = File.ReadAllLines(source);
         int each = Array.FindIndex(lines, l => l.Contains("// CHAINS_EACH", StringComparison.Ordinal)) + 1;
         int getter = Array.FindIndex(lines, l => l.Contains("public Order? Itself", StringComparison.Ordinal)) + 1;
-        var logs = new BoundedLogSink(64);
-        using var session = new EngineSteppingSession(logs);
-        string launch = await session.LaunchAsync(IntegrationTargetPaths.DotnetHost(), new[] { "exec", IntegrationTargetPaths.SnapshotTargetDll(), "chains" }, cwd: null,
-            source, each, hypothesis: "stops at the first order", env: null, CancellationToken.None);
+        using var supervisor = new Supervisor(Path.Combine(AppContext.BaseDirectory, "worker"), Path.Combine(Path.GetTempPath(), $"drhook-test-{Guid.NewGuid():N}.ndjson"));
+        var tools = new DrHookTools(supervisor);
+        string launch = await tools.Launch(IntegrationTargetPaths.DotnetHost(), new[] { "exec", IntegrationTargetPaths.SnapshotTargetDll(), "chains" }, source, each, "stops at the first order");
         StringAssert.Contains(launch, "\"stoppedReason\": \"breakpoint\"", $"launch: {launch}");
         int pid = JsonDocument.Parse(launch).RootElement.GetProperty("pid").GetInt32();
         try
         {
-            await session.ClearBreakpointsAsync("source", CancellationToken.None);
-            if (oneInTheGetter) StringAssert.Contains(await session.SetBreakpointAsync(source, getter, null, null, null, "all", CancellationToken.None), "\"status\": \"added\"");
-            StringAssert.Contains(await session.SetBreakpointAsync(source, each, null, null, "b {order.Id}", "none", CancellationToken.None), "\"status\": \"added\"");
-            StringAssert.Contains(await session.SetBreakpointAsync(source, each, null, null, "c {order.Id}", "none", CancellationToken.None), "\"status\": \"added\"");
-            StringAssert.Contains(await session.SetBreakpointAsync(source, each, condition, null, message, suspend, CancellationToken.None), "\"status\": \"added\"");
+            await tools.BreakClear("source");
+            if (oneInTheGetter) StringAssert.Contains(await tools.BreakSource(source, getter, suspend: "all"), "\"status\": \"added\"");
+            StringAssert.Contains(await tools.BreakSource(source, each, logMessage: "b {order.Id}", suspend: "none"), "\"status\": \"added\"");
+            StringAssert.Contains(await tools.BreakSource(source, each, logMessage: "c {order.Id}", suspend: "none"), "\"status\": \"added\"");
+            StringAssert.Contains(await tools.BreakSource(source, each, condition, logMessage: message, suspend: suspend), "\"status\": \"added\"");
 
             int stopped = 0;
             string reply;
-            while (!(reply = await session.ContinueAsync("each order in turn", waitForBreakpoint: true, CancellationToken.None)).Contains("\"processExited\"", StringComparison.Ordinal))
+            while (!(reply = await tools.Continue("each order in turn")).Contains("\"processExited\"", StringComparison.Ordinal))
                 Assert.IsTrue(++stopped <= stops, $"stop {stopped}: {reply}");
             Assert.AreEqual(stops, stopped);
-            Assert.AreEqual(logged, string.Join("|", logs.Peek().Records.Where(r => !r.IsFault).Select(r => r.Message)));
+            Assert.AreEqual(logged, string.Join("|", JsonDocument.Parse(tools.DrainLog()).RootElement.GetProperty("logs").EnumerateArray().Where(l => !l.GetProperty("isFault").GetBoolean()).Select(l => l.GetProperty("message").GetString())));
         }
         finally
         {
-            session.Dispose();
+            supervisor.Dispose();
             try { Process.GetProcessById(pid).Kill(entireProcessTree: true); } catch { /* already gone */ }
         }
     }

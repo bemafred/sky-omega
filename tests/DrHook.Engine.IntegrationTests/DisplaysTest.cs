@@ -9,8 +9,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using SkyOmega.DrHook.Engine;
-using SkyOmega.DrHook.Worker;
+using SkyOmega.DrHook.Mcp;
 
 namespace DrHook.Engine.IntegrationTests;
 
@@ -22,14 +21,14 @@ public sealed class DisplaysTest
     {
         string source = IntegrationTargetPaths.SnapshotTargetSource();
         int line = Array.FindIndex(File.ReadAllLines(source), l => l.Contains("// DISPLAYS_HERE", StringComparison.Ordinal)) + 1;
-        using var session = new EngineSteppingSession(new BoundedLogSink(64));
-        string launch = await session.LaunchAsync(IntegrationTargetPaths.DotnetHost(), new[] { "exec", IntegrationTargetPaths.SnapshotTargetDll(), "displays" }, cwd: null,
-            source, line, hypothesis: "stops with the values assigned", env: null, CancellationToken.None);
+        using var supervisor = new Supervisor(Path.Combine(AppContext.BaseDirectory, "worker"), Path.Combine(Path.GetTempPath(), $"drhook-test-{Guid.NewGuid():N}.ndjson"));
+        var tools = new DrHookTools(supervisor);
+        string launch = await tools.Launch(IntegrationTargetPaths.DotnetHost(), new[] { "exec", IntegrationTargetPaths.SnapshotTargetDll(), "displays" }, source, line, "stops with the values assigned");
         StringAssert.Contains(launch, "\"stoppedReason\": \"breakpoint\"", $"launch: {launch}");
         int pid = JsonDocument.Parse(launch).RootElement.GetProperty("pid").GetInt32();
         try
         {
-            string locals = await session.InspectVariablesAsync(1, "each as its type's author wrote it", CancellationToken.None);
+            string locals = await tools.Locals("each as its type's author wrote it");
             JsonElement[] variables = JsonDocument.Parse(locals).RootElement.GetProperty("variables").EnumerateArray().ToArray();
             (string Name, string Key, string? Text)[] expected =
             [
@@ -55,24 +54,24 @@ public sealed class DisplaysTest
             // The members that the author hides are named and not shown; those that only the compiler marks are shown.
             string[] members = variables.Single(v => v.GetProperty("name").GetString() == "secretive").GetProperty("fields").EnumerateArray().Select(f => f.GetProperty("name").GetString()!).Order(StringComparer.Ordinal).ToArray();
             Assert.AreEqual("Changed | Collapsed | Shown | […2 hidden by the type: _cache, Internal]", string.Join(" | ", members));
-            Assert.AreEqual(6, JsonDocument.Parse(await session.ExpandAsync("secretive", ["Internal"], "reached by its name", CancellationToken.None)).RootElement.GetProperty("value").GetInt32());
+            Assert.AreEqual(6, JsonDocument.Parse(await tools.Expand("secretive", "reached by its name", "Internal")).RootElement.GetProperty("value").GetInt32());
 
             // What the compiler made a field for goes by the name the program has for it.
             foreach ((string name, string fields) in new[] { ("anonymous", "X Y"), ("ada", "name _age"), ("pairOfInts", "second First") })
                 Assert.AreEqual(fields, string.Join(" ", variables.Single(v => v.GetProperty("name").GetString() == name).GetProperty("fields").EnumerateArray().Select(f => f.GetProperty("name").GetString())), name);
-            Assert.AreEqual("two", JsonDocument.Parse(await session.ExpandAsync("anonymous", ["Y"], "reached by it too", CancellationToken.None)).RootElement.GetProperty("string").GetString());
+            Assert.AreEqual("two", JsonDocument.Parse(await tools.Expand("anonymous", "reached by it too", "Y")).RootElement.GetProperty("string").GetString());
 
             // Nothing of the program's ran for all this: its own count of the two getters says so.
             int after = Array.FindIndex(File.ReadAllLines(source), l => l.Contains("// DISPLAYS_RAN", StringComparison.Ordinal)) + 1;
-            await session.SetBreakpointAsync(source, after, null, null, null, null, CancellationToken.None);
-            string there = await session.ContinueAsync("its count is read", waitForBreakpoint: true, CancellationToken.None);
+            await tools.BreakSource(source, after);
+            string there = await tools.Continue("its count is read");
             StringAssert.Contains(there, "breakpoint", there);
-            Assert.AreEqual(0, JsonDocument.Parse(await session.InspectVariablesAsync(0, "none ran", CancellationToken.None)).RootElement.GetProperty("variables").EnumerateArray()
+            Assert.AreEqual(0, JsonDocument.Parse(await tools.Locals("none ran", depth: 0)).RootElement.GetProperty("variables").EnumerateArray()
                 .Single(v => v.GetProperty("name").GetString() == "runs").GetProperty("value").GetInt32());
         }
         finally
         {
-            session.Dispose();
+            supervisor.Dispose();
             try { Process.GetProcessById(pid).Kill(entireProcessTree: true); } catch { /* already gone */ }
         }
     }
@@ -83,9 +82,9 @@ public sealed class DisplaysTest
     {
         string source = IntegrationTargetPaths.SnapshotTargetSource();
         int line = Array.FindIndex(File.ReadAllLines(source), l => l.Contains("// DISPLAYS_HERE", StringComparison.Ordinal)) + 1;
-        using var session = new EngineSteppingSession(new BoundedLogSink(64));
-        string launch = await session.LaunchAsync(IntegrationTargetPaths.DotnetHost(), new[] { "exec", IntegrationTargetPaths.SnapshotTargetDll(), "displays" }, cwd: null,
-            source, line, hypothesis: "stops with the values assigned", env: null, CancellationToken.None);
+        using var supervisor = new Supervisor(Path.Combine(AppContext.BaseDirectory, "worker"), Path.Combine(Path.GetTempPath(), $"drhook-test-{Guid.NewGuid():N}.ndjson"));
+        var tools = new DrHookTools(supervisor);
+        string launch = await tools.Launch(IntegrationTargetPaths.DotnetHost(), new[] { "exec", IntegrationTargetPaths.SnapshotTargetDll(), "displays" }, source, line, "stops with the values assigned");
         StringAssert.Contains(launch, "\"stoppedReason\": \"breakpoint\"", $"launch: {launch}");
         int pid = JsonDocument.Parse(launch).RootElement.GetProperty("pid").GetInt32();
         try
@@ -102,20 +101,20 @@ public sealed class DisplaysTest
                 ("ada", "display", "Ada (36)"),
             })
             {
-                JsonElement node = JsonDocument.Parse(await session.ExpandAsync(name, [], "its author's text", CancellationToken.None, evaluateDisplay: true)).RootElement;
+                JsonElement node = JsonDocument.Parse(await tools.Expand(name, "its author's text", evaluateDisplay: true)).RootElement;
                 Assert.IsTrue(node.TryGetProperty(key, out JsonElement said), $"{name}: {node}");
                 StringAssert.StartsWith(said.GetString(), text, name);
             }
 
             // A condition reaches a generic type's getter that takes a call, and a plain field.
             int after = Array.FindIndex(File.ReadAllLines(source), l => l.Contains("// DISPLAYS_RAN", StringComparison.Ordinal)) + 1;
-            await session.SetBreakpointAsync(source, after, "keyed.Twice == \"99\" && ada._age == 36 && boxedPair.First == \"a\"", null, null, null, CancellationToken.None);
-            string there = await session.ContinueAsync("the condition holds", waitForBreakpoint: true, CancellationToken.None);
+            await tools.BreakSource(source, after, "keyed.Twice == \"99\" && ada._age == 36 && boxedPair.First == \"a\"");
+            string there = await tools.Continue("the condition holds");
             StringAssert.Contains(there, "\"stoppedReason\": \"breakpoint\"", there);
         }
         finally
         {
-            session.Dispose();
+            supervisor.Dispose();
             try { Process.GetProcessById(pid).Kill(entireProcessTree: true); } catch { /* already gone */ }
         }
     }

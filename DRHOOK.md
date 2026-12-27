@@ -361,7 +361,12 @@ dotnet test --project tests/DrHook.Engine.IntegrationTests
 #   --output Detailed                                  # verbose
 ```
 
-The suite spawns its own debuggee targets and attaches via `DrHook.Engine`. `WorkerTest` drives drhook-mcp's supervisor instead, with the worker the suite's build carries in `worker/` (ADR-016 6.7): a session through a worker, records reaching the drains, drhook-mcp ending with a session open, and a target left running, then killed through its worker. The rest drive the engine, or the worker's session, in the test process itself, and CI runs them on all six platforms; a few are skipped where a platform has no such case, such as a deleted executable on Windows. Each has a 120 s limit (`testconfig.json`), so a hang fails with the test's name instead of stalling the run.
+The suite spawns its own debuggee targets, and drives DrHook in two ways:
+
+- **drhook-mcp's tools** (`Supervisor`, `DrHookTools`), as a user meets them, with the worker the suite's build carries in `worker/` (ADR-016 6.7). Each session has a fresh debugger process. `WorkerTest` is about the worker itself: records reaching the drains, drhook-mcp ending with a session open, and a target left running, then killed through its worker.
+- **the engine** (`DebugSession`), in the test process itself. These tests share one debugger process, on purpose: one session after another shows faults of ours, in clean-up and in timing, that a fresh debugger seldom shows (findings 110 and [172](poc/drhook-engine/findings/172-a-breakpoint-the-debugger-has-no-name-for.md)).
+
+CI runs them on all six platforms; a few are skipped where a platform has no such case, such as a deleted executable on Windows. Each has a 120 s limit (`testconfig.json`), so a hang fails with the test's name instead of stalling the run.
 
 Their *targets* are debuggees, not suites:
 

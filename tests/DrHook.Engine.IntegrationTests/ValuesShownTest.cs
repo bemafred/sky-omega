@@ -12,8 +12,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using SkyOmega.DrHook.Engine;
-using SkyOmega.DrHook.Worker;
+using SkyOmega.DrHook.Mcp;
 
 namespace DrHook.Engine.IntegrationTests;
 
@@ -25,27 +24,27 @@ public sealed class ValuesShownTest
     {
         string source = IntegrationTargetPaths.SnapshotTargetSource();
         int line = Array.FindIndex(File.ReadAllLines(source), l => l.Contains("// VALUES_HERE", StringComparison.Ordinal)) + 1;
-        using var session = new EngineSteppingSession(new BoundedLogSink(64));
-        string launch = await session.LaunchAsync(IntegrationTargetPaths.DotnetHost(), new[] { "exec", IntegrationTargetPaths.SnapshotTargetDll(), "values" }, cwd: null,
-            source, line, hypothesis: "stops with the values assigned", env: null, CancellationToken.None);
+        using var supervisor = new Supervisor(Path.Combine(AppContext.BaseDirectory, "worker"), Path.Combine(Path.GetTempPath(), $"drhook-test-{Guid.NewGuid():N}.ndjson"));
+        var tools = new DrHookTools(supervisor);
+        string launch = await tools.Launch(IntegrationTargetPaths.DotnetHost(), new[] { "exec", IntegrationTargetPaths.SnapshotTargetDll(), "values" }, source, line, "stops with the values assigned");
         StringAssert.Contains(launch, "\"stoppedReason\": \"breakpoint\"", $"launch: {launch}");
         int pid = JsonDocument.Parse(launch).RootElement.GetProperty("pid").GetInt32();
         try
         {
-            JsonElement[] utc = JsonDocument.Parse(await session.ExpandAsync("utc", [], "its one field", CancellationToken.None)).RootElement.GetProperty("children").EnumerateArray().ToArray();
-            JsonElement[] span = JsonDocument.Parse(await session.ExpandAsync("span", [], "its one field", CancellationToken.None)).RootElement.GetProperty("children").EnumerateArray().ToArray();
+            JsonElement[] utc = JsonDocument.Parse(await tools.Expand("utc", "its one field")).RootElement.GetProperty("children").EnumerateArray().ToArray();
+            JsonElement[] span = JsonDocument.Parse(await tools.Expand("span", "its one field")).RootElement.GetProperty("children").EnumerateArray().ToArray();
 
             Assert.AreEqual("_dateData", string.Join(", ", utc.Select(f => f.GetProperty("name").GetString())), "A DateTime has one field of its own.");
             Assert.AreEqual("_ticks", string.Join(", ", span.Select(f => f.GetProperty("name").GetString())), "A TimeSpan has one field of its own.");
             Assert.AreEqual(TimeSpan.FromMinutes(90.5).Ticks, span[0].GetProperty("value").GetInt64(), "It is the variable's.");
 
             // By name too: the way drhook_expand and a condition reach a field.
-            string zero = await session.ExpandAsync("span", ["Zero"], "a static field is not the variable's", CancellationToken.None);
+            string zero = await tools.Expand("span", "a static field is not the variable's", "Zero");
             Assert.IsFalse(zero.Contains(TimeSpan.FromMinutes(90.5).Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal), $"span/Zero is not span: {zero}");
         }
         finally
         {
-            session.Dispose();
+            supervisor.Dispose();
             try { Process.GetProcessById(pid).Kill(entireProcessTree: true); } catch { /* already gone */ }
         }
     }
@@ -57,14 +56,14 @@ public sealed class ValuesShownTest
     {
         string source = IntegrationTargetPaths.SnapshotTargetSource();
         int line = Array.FindIndex(File.ReadAllLines(source), l => l.Contains("// VALUES_HERE", StringComparison.Ordinal)) + 1;
-        using var session = new EngineSteppingSession(new BoundedLogSink(64));
-        string launch = await session.LaunchAsync(IntegrationTargetPaths.DotnetHost(), new[] { "exec", IntegrationTargetPaths.SnapshotTargetDll(), "values" }, cwd: null,
-            source, line, hypothesis: "stops with the values assigned", env: null, CancellationToken.None);
+        using var supervisor = new Supervisor(Path.Combine(AppContext.BaseDirectory, "worker"), Path.Combine(Path.GetTempPath(), $"drhook-test-{Guid.NewGuid():N}.ndjson"));
+        var tools = new DrHookTools(supervisor);
+        string launch = await tools.Launch(IntegrationTargetPaths.DotnetHost(), new[] { "exec", IntegrationTargetPaths.SnapshotTargetDll(), "values" }, source, line, "stops with the values assigned");
         StringAssert.Contains(launch, "\"stoppedReason\": \"breakpoint\"", $"launch: {launch}");
         int pid = JsonDocument.Parse(launch).RootElement.GetProperty("pid").GetInt32();
         try
         {
-            string locals = await session.InspectVariablesAsync(1, "each value as its type writes it", CancellationToken.None);
+            string locals = await tools.Locals("each value as its type writes it");
             JsonElement[] variables = JsonDocument.Parse(locals).RootElement.GetProperty("variables").EnumerateArray().ToArray();
 
             (string Name, string Value, string? Type)[] expected =
@@ -113,11 +112,11 @@ public sealed class ValuesShownTest
             Assert.IsFalse(variables.Any(v => v.GetProperty("name").GetString() == "collected"), "a local of another block");
 
             // The path's names are the shown ones.
-            StringAssert.Contains(await session.ExpandAsync("order", ["Total"], "the decimal's parts", CancellationToken.None), "_lo64");
+            StringAssert.Contains(await tools.Expand("order", "the decimal's parts", "Total"), "_lo64");
         }
         finally
         {
-            session.Dispose();
+            supervisor.Dispose();
             try { Process.GetProcessById(pid).Kill(entireProcessTree: true); } catch { /* already gone */ }
         }
     }
@@ -128,14 +127,14 @@ public sealed class ValuesShownTest
     {
         string source = IntegrationTargetPaths.SnapshotTargetSource();
         int line = Array.FindIndex(File.ReadAllLines(source), l => l.Contains("// VALUES_HERE", StringComparison.Ordinal)) + 1;
-        using var session = new EngineSteppingSession(new BoundedLogSink(64));
-        string launch = await session.LaunchAsync(IntegrationTargetPaths.DotnetHost(), new[] { "exec", IntegrationTargetPaths.SnapshotTargetDll(), "values" }, cwd: null,
-            source, line, hypothesis: "stops with the collections filled", env: null, CancellationToken.None);
+        using var supervisor = new Supervisor(Path.Combine(AppContext.BaseDirectory, "worker"), Path.Combine(Path.GetTempPath(), $"drhook-test-{Guid.NewGuid():N}.ndjson"));
+        var tools = new DrHookTools(supervisor);
+        string launch = await tools.Launch(IntegrationTargetPaths.DotnetHost(), new[] { "exec", IntegrationTargetPaths.SnapshotTargetDll(), "values" }, source, line, "stops with the collections filled");
         StringAssert.Contains(launch, "\"stoppedReason\": \"breakpoint\"", $"launch: {launch}");
         int pid = JsonDocument.Parse(launch).RootElement.GetProperty("pid").GetInt32();
         try
         {
-            JsonElement[] variables = JsonDocument.Parse(await session.InspectVariablesAsync(1, "elements, not internals", CancellationToken.None)).RootElement.GetProperty("variables").EnumerateArray().ToArray();
+            JsonElement[] variables = JsonDocument.Parse(await tools.Locals("elements, not internals")).RootElement.GetProperty("variables").EnumerateArray().ToArray();
             foreach ((string name, int count, string children) in new[]
             {
                 ("list", 3, "[0]=1 [1]=2 [2]=3"),
@@ -156,20 +155,20 @@ public sealed class ValuesShownTest
                 JsonElement variable = variables.Single(v => v.GetProperty("name").GetString() == name);
                 Assert.AreEqual(200, variable.GetProperty("count").GetInt32(), name);
                 Assert.AreEqual("[…136 more]", variable.GetProperty("fields").EnumerateArray().Last().GetProperty("name").GetString(), name);
-                JsonElement past = JsonDocument.Parse(await session.ExpandAsync(name, ["[150]"], "an element past those shown", CancellationToken.None)).RootElement;
+                JsonElement past = JsonDocument.Parse(await tools.Expand(name, "an element past those shown", "[150]")).RootElement;
                 Assert.AreEqual(150, past.GetProperty("value").GetInt32(), $"{name}: {past}");
-                StringAssert.Contains(await session.ExpandAsync(name, ["[200]"], "none there", CancellationToken.None), "has no child '[200]'", name);
+                StringAssert.Contains(await tools.Expand(name, "none there", "[200]"), "has no child '[200]'", name);
             }
 
-            Assert.AreEqual(9m, JsonDocument.Parse(await session.ExpandAsync("prices", ["[\"a/\\\"b\\\"\"]"], "by its key", CancellationToken.None)).RootElement.GetProperty("value").GetDecimal());
-            Assert.AreEqual(2, JsonDocument.Parse(await session.ExpandAsync("byDay", ["[Friday (5)]", "[1]"], "a list within", CancellationToken.None)).RootElement.GetProperty("value").GetInt32());
-            StringAssert.Contains(await session.ExpandAsync("byPoint", ["[#0]", "key"], "the key that is no single value", CancellationToken.None), "\"X\"");
-            StringAssert.Contains(await session.ExpandAsync("prices", ["[\"gone\"]"], "removed", CancellationToken.None), "has no child");
-            StringAssert.Contains(await session.ExpandAsync("list", ["_items"], "the internals by name", CancellationToken.None), "Int32[]");
+            Assert.AreEqual(9m, JsonDocument.Parse(await tools.Expand("prices", "by its key", "[\"a/\\\"b\\\"\"]")).RootElement.GetProperty("value").GetDecimal());
+            Assert.AreEqual(2, JsonDocument.Parse(await tools.Expand("byDay", "a list within", "[Friday (5)]/[1]")).RootElement.GetProperty("value").GetInt32());
+            StringAssert.Contains(await tools.Expand("byPoint", "the key that is no single value", "[#0]/key"), "\"X\"");
+            StringAssert.Contains(await tools.Expand("prices", "removed", "[\"gone\"]"), "has no child");
+            StringAssert.Contains(await tools.Expand("list", "the internals by name", "_items"), "Int32[]");
         }
         finally
         {
-            session.Dispose();
+            supervisor.Dispose();
             try { Process.GetProcessById(pid).Kill(entireProcessTree: true); } catch { /* already gone */ }
         }
     }
@@ -179,14 +178,14 @@ public sealed class ValuesShownTest
     {
         string source = IntegrationTargetPaths.SnapshotTargetSource();
         int line = Array.FindIndex(File.ReadAllLines(source), l => l.Contains("// VALUES_BYREF", StringComparison.Ordinal)) + 1;
-        using var session = new EngineSteppingSession(new BoundedLogSink(64));
-        string launch = await session.LaunchAsync(IntegrationTargetPaths.DotnetHost(), new[] { "exec", IntegrationTargetPaths.SnapshotTargetDll(), "values" }, cwd: null,
-            source, line, hypothesis: "stops in the method with two refs", env: null, CancellationToken.None);
+        using var supervisor = new Supervisor(Path.Combine(AppContext.BaseDirectory, "worker"), Path.Combine(Path.GetTempPath(), $"drhook-test-{Guid.NewGuid():N}.ndjson"));
+        var tools = new DrHookTools(supervisor);
+        string launch = await tools.Launch(IntegrationTargetPaths.DotnetHost(), new[] { "exec", IntegrationTargetPaths.SnapshotTargetDll(), "values" }, source, line, "stops in the method with two refs");
         StringAssert.Contains(launch, "\"stoppedReason\": \"breakpoint\"", $"launch: {launch}");
         int pid = JsonDocument.Parse(launch).RootElement.GetProperty("pid").GetInt32();
         try
         {
-            string locals = await session.InspectVariablesAsync(1, "the caller's price and point", CancellationToken.None);
+            string locals = await tools.Locals("the caller's price and point");
             JsonElement[] variables = JsonDocument.Parse(locals).RootElement.GetProperty("variables").EnumerateArray().ToArray();
             Assert.AreEqual("1234.50", variables.Single(v => v.GetProperty("name").GetString() == "price").GetProperty("value").GetRawText(), locals);
             Assert.AreEqual("X=3 Y=4", string.Join(" ", variables.Single(v => v.GetProperty("name").GetString() == "point").GetProperty("fields").EnumerateArray()
@@ -194,7 +193,7 @@ public sealed class ValuesShownTest
         }
         finally
         {
-            session.Dispose();
+            supervisor.Dispose();
             try { Process.GetProcessById(pid).Kill(entireProcessTree: true); } catch { /* already gone */ }
         }
     }
@@ -206,23 +205,22 @@ public sealed class ValuesShownTest
         string[] lines = File.ReadAllLines(source);
         int here = Array.FindIndex(lines, l => l.Contains("// VALUES_HERE", StringComparison.Ordinal)) + 1;
         int each = Array.FindIndex(lines, l => l.Contains("// VALUES_EACH", StringComparison.Ordinal)) + 1;
-        var logs = new BoundedLogSink(64);
-        using var session = new EngineSteppingSession(logs);
-        string launch = await session.LaunchAsync(IntegrationTargetPaths.DotnetHost(), new[] { "exec", IntegrationTargetPaths.SnapshotTargetDll(), "values" }, cwd: null,
-            source, here, hypothesis: "stops before the orders", env: null, CancellationToken.None);
+        using var supervisor = new Supervisor(Path.Combine(AppContext.BaseDirectory, "worker"), Path.Combine(Path.GetTempPath(), $"drhook-test-{Guid.NewGuid():N}.ndjson"));
+        var tools = new DrHookTools(supervisor);
+        string launch = await tools.Launch(IntegrationTargetPaths.DotnetHost(), new[] { "exec", IntegrationTargetPaths.SnapshotTargetDll(), "values" }, source, here, "stops before the orders");
         StringAssert.Contains(launch, "\"stoppedReason\": \"breakpoint\"", $"launch: {launch}");
         int pid = JsonDocument.Parse(launch).RootElement.GetProperty("pid").GetInt32();
         try
         {
             // The totals are 98.6, 99 and 99.4: as whole numbers all three are 99.
-            await session.SetBreakpointAsync(source, each, "each.Total == 99 && list.Count == 3 && prices.Count == 2 && manyInArray.Length > 199 && guidText.Length == 36", null, "{each.Id} {each.Total} {utc} {none}", "none", CancellationToken.None);
-            string end = await session.ContinueAsync("only the second order is logged", waitForBreakpoint: true, CancellationToken.None);
+            await tools.BreakSource(source, each, "each.Total == 99 && list.Count == 3 && prices.Count == 2 && manyInArray.Length > 199 && guidText.Length == 36", logMessage: "{each.Id} {each.Total} {utc} {none}", suspend: "none");
+            string end = await tools.Continue("only the second order is logged");
             StringAssert.Contains(end, "processExited", end);
-            Assert.AreEqual("2 99 2026-12-26T01:02:03Z null", string.Join("|", logs.Drain().Records.Select(l => l.Message)));
+            Assert.AreEqual("2 99 2026-12-26T01:02:03Z null", string.Join("|", JsonDocument.Parse(tools.DrainLog()).RootElement.GetProperty("logs").EnumerateArray().Select(l => l.GetProperty("message").GetString())));
         }
         finally
         {
-            session.Dispose();
+            supervisor.Dispose();
             try { Process.GetProcessById(pid).Kill(entireProcessTree: true); } catch { /* already gone */ }
         }
     }
@@ -234,29 +232,27 @@ public sealed class ValuesShownTest
         string[] lines = File.ReadAllLines(source);
         int here = Array.FindIndex(lines, l => l.Contains("// VALUES_HERE", StringComparison.Ordinal)) + 1;
         int each = Array.FindIndex(lines, l => l.Contains("// VALUES_EACH", StringComparison.Ordinal)) + 1;
-        var logs = new BoundedLogSink(64);
-        using var session = new EngineSteppingSession(logs);
-        string launch = await session.LaunchAsync(IntegrationTargetPaths.DotnetHost(), new[] { "exec", IntegrationTargetPaths.SnapshotTargetDll(), "values" }, cwd: null,
-            source, here, hypothesis: "stops before the loop", env: null, CancellationToken.None);
+        using var supervisor = new Supervisor(Path.Combine(AppContext.BaseDirectory, "worker"), Path.Combine(Path.GetTempPath(), $"drhook-test-{Guid.NewGuid():N}.ndjson"));
+        var tools = new DrHookTools(supervisor);
+        string launch = await tools.Launch(IntegrationTargetPaths.DotnetHost(), new[] { "exec", IntegrationTargetPaths.SnapshotTargetDll(), "values" }, source, here, "stops before the loop");
         StringAssert.Contains(launch, "\"stoppedReason\": \"breakpoint\"", $"launch: {launch}");
         int pid = JsonDocument.Parse(launch).RootElement.GetProperty("pid").GetInt32();
         try
         {
-            await session.SetBreakpointAsync(source, each,
-                "each.Id == 1 && dow == DayOfWeek.Friday && dow != System.DayOfWeek.Monday && DayOfWeek.Monday < dow && dow == 5 && noDay > DayOfWeek.Saturday"
+            await tools.BreakSource(source, each, "each.Id == 1 && dow == DayOfWeek.Friday && dow != System.DayOfWeek.Monday && DayOfWeek.Monday < dow && dow == 5 && noDay > DayOfWeek.Saturday"
                 + " && small == Small.Least && small < Values.Small.One && maybeDay == DayOfWeek.Friday && noDayAtAll != DayOfWeek.Friday && noDayAtAll == null"
-                + " && visit.Day == DayOfWeek.Sunday && visit.Length == Visit.Kind.Long && visit.Computed == Kind.Short && maybeDay == dow",
-                null, "{dow} {noDay} {share} {visit.Length} {maybeDay} {noDayAtAll}", "none", CancellationToken.None);
-            await session.SetBreakpointAsync(source, each, "each.Id == 2 && dow == Small.One", null, null, null, CancellationToken.None);
+                + " && visit.Day == DayOfWeek.Sunday && visit.Length == Visit.Kind.Long && visit.Computed == Kind.Short && maybeDay == dow", logMessage: "{dow} {noDay} {share} {visit.Length} {maybeDay} {noDayAtAll}", suspend: "none");
+            await tools.BreakSource(source, each, "each.Id == 2 && dow == Small.One");
 
-            string wrong = await session.ContinueAsync("the wrong enum is told", waitForBreakpoint: true, CancellationToken.None);
+            string wrong = await tools.Continue("the wrong enum is told");
             StringAssert.Contains(wrong, "conditionError", wrong);
-            Assert.AreEqual("Friday (5) 9 Read, Delete (5) Long (200) Friday (5) null", logs.Peek().Records.First().Message);
-            StringAssert.Contains(string.Join("|", logs.Peek().Records.Select(l => l.Message)), "'dow' is a System.DayOfWeek, not a Small");
+            string[] logged = JsonDocument.Parse(tools.DrainLog()).RootElement.GetProperty("logs").EnumerateArray().Select(l => l.GetProperty("message").GetString()!).ToArray();
+            Assert.AreEqual("Friday (5) 9 Read, Delete (5) Long (200) Friday (5) null", logged[0]);
+            StringAssert.Contains(string.Join("|", logged), "'dow' is a System.DayOfWeek, not a Small");
         }
         finally
         {
-            session.Dispose();
+            supervisor.Dispose();
             try { Process.GetProcessById(pid).Kill(entireProcessTree: true); } catch { /* already gone */ }
         }
     }

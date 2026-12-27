@@ -12,7 +12,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using SkyOmega.DrHook.Engine;
-using SkyOmega.DrHook.Worker;
+using SkyOmega.DrHook.Mcp;
 
 namespace DrHook.Engine.IntegrationTests;
 
@@ -44,12 +44,13 @@ public sealed class AttachFirstStopTest
             pid = int.Parse(started.StandardOutput.ReadLine()!, CultureInfo.InvariantCulture);
             started.WaitForExit();
         }
-        using var session = new EngineSteppingSession(new CompositeEventSink());
+        using var supervisor = new Supervisor(Path.Combine(AppContext.BaseDirectory, "worker"), Path.Combine(Path.GetTempPath(), $"drhook-test-{Guid.NewGuid():N}.ndjson"));
+        var tools = new DrHookTools(supervisor);
         try
         {
             Assert.IsTrue(SpinWait.SpinUntil(() => File.Exists(report) && new FileInfo(report).Length > 0, TimeSpan.FromSeconds(30)), "the target did not start within 30 s");
 
-            string attached = await session.AttachAsync(pid, source, marker, "stops at the target's only work", CancellationToken.None);
+            string attached = await tools.Attach(pid, "stops at the target's only work", source, marker);
 
             using JsonDocument doc = JsonDocument.Parse(attached);
             Assert.AreEqual("attached", doc.RootElement.GetProperty("status").GetString(), $"attached: {attached}");
@@ -57,7 +58,7 @@ public sealed class AttachFirstStopTest
         }
         finally
         {
-            try { session.Dispose(); } catch { /* idempotent */ }
+            supervisor.Dispose();
             try { Process.GetProcessById(pid).Kill(entireProcessTree: true); } catch { /* already gone */ }
             try { File.Delete(report); } catch (IOException) { }
         }
@@ -135,25 +136,26 @@ public sealed class AttachFirstStopTest
             pid = int.Parse(started.StandardOutput.ReadLine()!, CultureInfo.InvariantCulture);
             started.WaitForExit();
         }
-        using var session = new EngineSteppingSession(new CompositeEventSink());
+        using var supervisor = new Supervisor(Path.Combine(AppContext.BaseDirectory, "worker"), Path.Combine(Path.GetTempPath(), $"drhook-test-{Guid.NewGuid():N}.ndjson"));
+        var tools = new DrHookTools(supervisor);
         try
         {
             Assert.IsTrue(SpinWait.SpinUntil(() => File.Exists(report) && new FileInfo(report).Length > 0, TimeSpan.FromSeconds(30)), "the target did not start within 30 s");
 
-            string attached = await session.AttachAsync(pid, source, marker, "stops first at the target's own Break", CancellationToken.None);
+            string attached = await tools.Attach(pid, "stops first at the target's own Break", source, marker);
 
             using JsonDocument first = JsonDocument.Parse(attached);
             Assert.AreEqual("debuggerBreak", first.RootElement.GetProperty("stoppedReason").GetString(), $"attached: {attached}");
             StringAssert.Contains(first.RootElement.GetProperty("prompt").GetString(), "drhook_continue", $"attached: {attached}");
 
-            string continued = await session.ContinueAsync("the work after the Break", true, CancellationToken.None);
+            string continued = await tools.Continue("the work after the Break");
 
             using JsonDocument second = JsonDocument.Parse(continued);
             Assert.AreEqual("breakpoint", second.RootElement.GetProperty("stoppedReason").GetString(), $"continued: {continued}");
         }
         finally
         {
-            try { session.Dispose(); } catch { /* idempotent */ }
+            supervisor.Dispose();
             try { Process.GetProcessById(pid).Kill(entireProcessTree: true); } catch { /* already gone */ }
             try { File.Delete(report); } catch (IOException) { }
         }

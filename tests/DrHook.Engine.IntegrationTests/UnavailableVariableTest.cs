@@ -12,8 +12,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using SkyOmega.DrHook.Engine;
-using SkyOmega.DrHook.Worker;
+using SkyOmega.DrHook.Mcp;
 
 namespace DrHook.Engine.IntegrationTests;
 
@@ -26,13 +25,13 @@ public sealed class UnavailableVariableTest
         string source = IntegrationTargetPaths.OptimizedTargetSource();
         int marker = Array.FindIndex(File.ReadAllLines(source), l => l.Contains("// UNUSED_IS_GONE_HERE", StringComparison.Ordinal)) + 1;
         Assert.IsTrue(marker > 0, $"The marker was not found in {source}.");
-        using var session = new EngineSteppingSession(new CompositeEventSink());
-        string launch = await session.LaunchAsync(IntegrationTargetPaths.DotnetHost(), new[] { "exec", IntegrationTargetPaths.OptimizedTargetDll() }, cwd: null,
-            source, marker, "stops where `unused` is no longer kept", env: null, CancellationToken.None);
+        using var supervisor = new Supervisor(Path.Combine(AppContext.BaseDirectory, "worker"), Path.Combine(Path.GetTempPath(), $"drhook-test-{Guid.NewGuid():N}.ndjson"));
+        var tools = new DrHookTools(supervisor);
+        string launch = await tools.Launch(IntegrationTargetPaths.DotnetHost(), new[] { "exec", IntegrationTargetPaths.OptimizedTargetDll() }, source, marker, "stops where `unused` is no longer kept");
         using (JsonDocument doc = JsonDocument.Parse(launch))
             Assert.AreEqual("breakpoint", doc.RootElement.GetProperty("stoppedReason").GetString(), $"launch: {launch}");
 
-        string locals = await session.InspectVariablesAsync(1, "both parameters: unused, not available, and used, 101", CancellationToken.None);
+        string locals = await tools.Locals("both parameters: unused, not available, and used, 101");
         using (JsonDocument doc = JsonDocument.Parse(locals))
         {
             JsonElement[] parameters = doc.RootElement.GetProperty("variables").EnumerateArray().Where(v => v.GetProperty("scope").GetString() == "argument").ToArray();
@@ -42,7 +41,7 @@ public sealed class UnavailableVariableTest
             Assert.IsFalse(parameters[0].TryGetProperty("value", out _), $"It has no value to tell. locals: {locals}");
         }
 
-        string stopped = await session.StopAsync("ends as any launched target", CancellationToken.None);
+        string stopped = await tools.Stop("ends as any launched target");
         using (JsonDocument doc = JsonDocument.Parse(stopped))
             Assert.AreEqual("stopped", doc.RootElement.GetProperty("status").GetString(), $"stop: {stopped}");
     }

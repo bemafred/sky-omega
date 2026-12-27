@@ -13,8 +13,9 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using ModelContextProtocol.Protocol;
 using SkyOmega.DrHook.Engine;
-using SkyOmega.DrHook.Worker;
+using SkyOmega.DrHook.Mcp;
 
 namespace DrHook.Engine.IntegrationTests;
 
@@ -59,31 +60,30 @@ public sealed class EvalAtAPauseStopTest
         int marker = Array.FindIndex(File.ReadAllLines(source), l => l.Contains("SNAPSHOT_HERE", StringComparison.Ordinal)) + 1;
         Assert.IsTrue(marker > 0, $"'SNAPSHOT_HERE' marker not found in {source}.");
 
-        using var session = new EngineSteppingSession(new CompositeEventSink());
+        using var supervisor = new Supervisor(Path.Combine(AppContext.BaseDirectory, "worker"), Path.Combine(Path.GetTempPath(), $"drhook-test-{Guid.NewGuid():N}.ndjson"));
+        var tools = new DrHookTools(supervisor);
         int pid = 0;
         try
         {
-            string launch = await session.LaunchAsync(IntegrationTargetPaths.DotnetHost(), new[] { "exec", targetDll }, cwd: null,
-                source, marker, hypothesis: "stops in Worker.Compute", env: null, CancellationToken.None);
+            string launch = await tools.Launch(IntegrationTargetPaths.DotnetHost(), new[] { "exec", targetDll }, source, marker, "stops in Worker.Compute");
             StringAssert.Contains(launch, "\"stoppedReason\": \"breakpoint\"", $"launch: {launch}");
             using (JsonDocument doc = JsonDocument.Parse(launch))
                 pid = doc.RootElement.GetProperty("pid").GetInt32();
-            await session.ClearBreakpointsAsync(category: null, CancellationToken.None);
-            await session.ContinueAsync("runs", waitForBreakpoint: false, CancellationToken.None);
+            await tools.BreakClear();
+            await tools.Continue("runs", waitForBreakpoint: false);
             Thread.Sleep(200);
-            string paused = await session.PauseAsync("halts", CancellationToken.None);
+            string paused = await tools.Pause("halts");
             StringAssert.Contains(paused, "\"stoppedReason\": \"pause\"", $"pause: {paused}");
 
-            (byte[]? png, string caption) = session.CaptureVisual("refused", 100, 100,
-                "Avalonia.Base", "Avalonia.Application", "get_Current", "ApplicationLifetime/MainWindow",
-                "Avalonia.Base", "Avalonia.PixelSize", "Avalonia.Media.Imaging.RenderTargetBitmap", "Render", "Save");
+            ContentBlock[] captured = (await tools.CaptureVisual("refused", 100, 100, appModule: "Avalonia.Base")).ToArray();
 
-            Assert.IsNull(png, $"caption: {caption}");
+            Assert.IsFalse(captured.Any(c => c is ImageContentBlock), "Nothing is captured.");
+            string caption = string.Join(" ", captured.OfType<TextContentBlock>().Select(c => c.Text));
             StringAssert.Contains(caption, "Pause stop names no thread", $"The refusal says why: {caption}");
         }
         finally
         {
-            try { session.Dispose(); } catch { /* idempotent */ }
+            supervisor.Dispose();
             if (pid != 0) { try { Process.GetProcessById(pid).Kill(entireProcessTree: true); } catch { /* already gone */ } }
         }
     }

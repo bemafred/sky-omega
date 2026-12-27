@@ -15,8 +15,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using SkyOmega.DrHook.Engine;
-using SkyOmega.DrHook.Worker;
+using SkyOmega.DrHook.Mcp;
 
 namespace DrHook.Engine.IntegrationTests;
 
@@ -32,12 +31,12 @@ public sealed class GcMonitorTest
         int marker = Array.FindIndex(File.ReadAllLines(source), l => l.Contains("// COLLECTED_HERE", StringComparison.Ordinal)) + 1;
         Assert.IsTrue(marker > 0, $"'COLLECTED_HERE' marker not found in {source}.");
 
-        using var session = new EngineSteppingSession(new CompositeEventSink());
+        using var supervisor = new Supervisor(Path.Combine(AppContext.BaseDirectory, "worker"), Path.Combine(Path.GetTempPath(), $"drhook-test-{Guid.NewGuid():N}.ndjson"));
+        var tools = new DrHookTools(supervisor);
         int pid = 0;
         try
         {
-            string launch = await session.LaunchAsync(IntegrationTargetPaths.DotnetHost(), new[] { "exec", targetDll, "collect" }, cwd: null,
-                source, marker, hypothesis: "stops after three collections", env: null, CancellationToken.None);
+            string launch = await tools.Launch(IntegrationTargetPaths.DotnetHost(), new[] { "exec", targetDll, "collect" }, source, marker, "stops after three collections");
             using (JsonDocument doc = JsonDocument.Parse(launch))
             {
                 Assert.AreEqual("breakpoint", doc.RootElement.GetProperty("stoppedReason").GetString(), $"launch: {launch}");
@@ -52,7 +51,7 @@ public sealed class GcMonitorTest
                 Assert.IsTrue(gc.GetProperty("heapMB").GetDouble() > 0, $"launch: {launch}");
             }
 
-            string stepped = await session.StepOverAsync("no collection on this line", CancellationToken.None);
+            string stepped = await tools.StepOver("no collection on this line");
             using (JsonDocument doc = JsonDocument.Parse(stepped))
             {
                 JsonElement gc = doc.RootElement.GetProperty("metrics").GetProperty("gc");
@@ -61,7 +60,7 @@ public sealed class GcMonitorTest
                 Assert.IsFalse(gc.TryGetProperty("waitedOnDebugger", out _), $"stepped: {stepped}");
             }
 
-            string ended = await session.ContinueAsync("one more collection, and the end", waitForBreakpoint: true, CancellationToken.None);
+            string ended = await tools.Continue("one more collection, and the end");
             using (JsonDocument doc = JsonDocument.Parse(ended))
             {
                 Assert.AreEqual("processExited", doc.RootElement.GetProperty("stoppedReason").GetString(), $"ended: {ended}");
@@ -73,7 +72,7 @@ public sealed class GcMonitorTest
         }
         finally
         {
-            try { session.Dispose(); } catch { /* idempotent */ }
+            supervisor.Dispose();
             if (pid != 0) { try { Process.GetProcessById(pid).Kill(entireProcessTree: true); } catch { /* already gone */ } }
         }
     }
@@ -88,12 +87,12 @@ public sealed class GcMonitorTest
         int over = Array.FindIndex(lines, l => l.Contains("// BACKGROUND_ENDED_HERE", StringComparison.Ordinal)) + 1;
         Assert.IsTrue(running > 0 && over > 0, $"The markers were not found in {source}.");
 
-        using var session = new EngineSteppingSession(new CompositeEventSink());
+        using var supervisor = new Supervisor(Path.Combine(AppContext.BaseDirectory, "worker"), Path.Combine(Path.GetTempPath(), $"drhook-test-{Guid.NewGuid():N}.ndjson"));
+        var tools = new DrHookTools(supervisor);
         int pid = 0;
         try
         {
-            string launch = await session.LaunchAsync(IntegrationTargetPaths.DotnetHost(), new[] { "exec", targetDll, "collect-in-background" }, cwd: null,
-                source, running, hypothesis: "a background collection has just begun", env: null, CancellationToken.None);
+            string launch = await tools.Launch(IntegrationTargetPaths.DotnetHost(), new[] { "exec", targetDll, "collect-in-background" }, source, running, "a background collection has just begun");
             using (JsonDocument doc = JsonDocument.Parse(launch))
             {
                 Assert.AreEqual("breakpoint", doc.RootElement.GetProperty("stoppedReason").GetString(), $"launch: {launch}");
@@ -103,8 +102,8 @@ public sealed class GcMonitorTest
                 Assert.IsTrue(gc.TryGetProperty("backgroundRunning", out _), $"Its thread is held at the stop, so it has not ended: {launch}");
             }
 
-            await session.SetBreakpointAsync(source, over, condition: null, hitCount: null, logMessage: null, suspend: null, CancellationToken.None);
-            string ended = await session.ContinueAsync("the background collection has ended", waitForBreakpoint: true, CancellationToken.None);
+            await tools.BreakSource(source, over);
+            string ended = await tools.Continue("the background collection has ended");
             using (JsonDocument doc = JsonDocument.Parse(ended))
             {
                 JsonElement gc = doc.RootElement.GetProperty("metrics").GetProperty("gc");
@@ -114,7 +113,7 @@ public sealed class GcMonitorTest
         }
         finally
         {
-            try { session.Dispose(); } catch { /* idempotent */ }
+            supervisor.Dispose();
             if (pid != 0) { try { Process.GetProcessById(pid).Kill(entireProcessTree: true); } catch { /* already gone */ } }
         }
     }
@@ -127,18 +126,18 @@ public sealed class GcMonitorTest
         int marker = Array.FindIndex(File.ReadAllLines(source), l => l.Contains("// THREADS_FROM_HERE", StringComparison.Ordinal)) + 1;
         Assert.IsTrue(marker > 0, $"'THREADS_FROM_HERE' marker not found in {source}.");
 
-        using var session = new EngineSteppingSession(new CompositeEventSink());
+        using var supervisor = new Supervisor(Path.Combine(AppContext.BaseDirectory, "worker"), Path.Combine(Path.GetTempPath(), $"drhook-test-{Guid.NewGuid():N}.ndjson"));
+        var tools = new DrHookTools(supervisor);
         int pid = 0;
         try
         {
-            string launch = await session.LaunchAsync(IntegrationTargetPaths.DotnetHost(), new[] { "exec", targetDll, "collect-beside-new-threads" }, cwd: null,
-                source, marker, hypothesis: "stops before any thread is started", env: null, CancellationToken.None);
+            string launch = await tools.Launch(IntegrationTargetPaths.DotnetHost(), new[] { "exec", targetDll, "collect-beside-new-threads" }, source, marker, "stops before any thread is started");
             StringAssert.Contains(launch, "\"stoppedReason\": \"breakpoint\"", $"launch: {launch}");
             using (JsonDocument doc = JsonDocument.Parse(launch))
                 pid = doc.RootElement.GetProperty("pid").GetInt32();
-            await session.ClearBreakpointsAsync(category: null, CancellationToken.None);
+            await tools.BreakClear();
 
-            string ended = await session.ContinueAsync("20 collections, each beside a thread that starts", waitForBreakpoint: true, CancellationToken.None);
+            string ended = await tools.Continue("20 collections, each beside a thread that starts");
 
             using (JsonDocument doc = JsonDocument.Parse(ended))
             {
@@ -155,7 +154,7 @@ public sealed class GcMonitorTest
         }
         finally
         {
-            try { session.Dispose(); } catch { /* idempotent */ }
+            supervisor.Dispose();
             if (pid != 0) { try { Process.GetProcessById(pid).Kill(entireProcessTree: true); } catch { /* already gone */ } }
         }
     }
@@ -167,13 +166,12 @@ public sealed class GcMonitorTest
         string source = IntegrationTargetPaths.SnapshotTargetSource();
         int marker = Array.FindIndex(File.ReadAllLines(source), l => l.Contains("// COLLECTED_HERE", StringComparison.Ordinal)) + 1;
 
-        var anomalies = new BoundedAnomalySink(64);
-        using var session = new EngineSteppingSession(anomalies);
+        using var supervisor = new Supervisor(Path.Combine(AppContext.BaseDirectory, "worker"), Path.Combine(Path.GetTempPath(), $"drhook-test-{Guid.NewGuid():N}.ndjson"));
+        var tools = new DrHookTools(supervisor);
         int pid = 0;
         try
         {
-            string launch = await session.LaunchAsync(IntegrationTargetPaths.DotnetHost(), new[] { "exec", targetDll, "collect" }, cwd: null,
-                source, marker, hypothesis: "stops as with the monitor", env: new() { ["DOTNET_EnableDiagnostics_IPC"] = "0" }, CancellationToken.None);
+            string launch = await tools.Launch(IntegrationTargetPaths.DotnetHost(), new[] { "exec", targetDll, "collect" }, source, marker, "stops as with the monitor", env: ["DOTNET_EnableDiagnostics_IPC=0"]);
 
             using JsonDocument doc = JsonDocument.Parse(launch);
             Assert.AreEqual("breakpoint", doc.RootElement.GetProperty("stoppedReason").GetString(), $"The debug session does not need the monitor: {launch}");
@@ -182,11 +180,11 @@ public sealed class GcMonitorTest
             JsonElement gc = doc.RootElement.GetProperty("metrics").GetProperty("gc");
             Assert.IsTrue(gc.TryGetProperty("notMeasured", out _), $"Not measured is not the same as none: {launch}");
             Assert.IsFalse(gc.TryGetProperty("gen0", out _), $"launch: {launch}");
-            Assert.IsTrue(anomalies.Drain().Anomalies.Any(a => a.Kind == AnomalyKind.MonitorNotRunning), "The missing monitor is an anomaly.");
+            Assert.IsTrue(JsonDocument.Parse(tools.DrainAnomalies()).RootElement.GetProperty("anomalies").EnumerateArray().Any(a => a.GetProperty("kind").GetString() == "MonitorNotRunning"), "The missing monitor is an anomaly.");
         }
         finally
         {
-            try { session.Dispose(); } catch { /* idempotent */ }
+            supervisor.Dispose();
             if (pid != 0) { try { Process.GetProcessById(pid).Kill(entireProcessTree: true); } catch { /* already gone */ } }
         }
     }
@@ -199,20 +197,20 @@ public sealed class GcMonitorTest
         int marker = Array.FindIndex(File.ReadAllLines(source), l => l.Contains("// SNAPSHOT_HERE", StringComparison.Ordinal)) + 1;
         Assert.IsTrue(marker > 0, $"'SNAPSHOT_HERE' marker not found in {source}.");
 
-        using var session = new EngineSteppingSession(new CompositeEventSink());
+        using var supervisor = new Supervisor(Path.Combine(AppContext.BaseDirectory, "worker"), Path.Combine(Path.GetTempPath(), $"drhook-test-{Guid.NewGuid():N}.ndjson"));
+        var tools = new DrHookTools(supervisor);
         int pid = 0;
         try
         {
-            string launch = await session.LaunchAsync(IntegrationTargetPaths.DotnetHost(), new[] { "exec", targetDll }, cwd: null,
-                source, marker, hypothesis: "stops in a loop that does not end by itself", env: null, CancellationToken.None);
+            string launch = await tools.Launch(IntegrationTargetPaths.DotnetHost(), new[] { "exec", targetDll }, source, marker, "stops in a loop that does not end by itself");
             using (JsonDocument doc = JsonDocument.Parse(launch))
             {
                 Assert.AreEqual("breakpoint", doc.RootElement.GetProperty("stoppedReason").GetString(), $"launch: {launch}");
                 pid = doc.RootElement.GetProperty("pid").GetInt32();
                 Assert.IsFalse(doc.RootElement.GetProperty("metrics").GetProperty("gc").TryGetProperty("incomplete", out _), $"Nothing is missing at a stop: {launch}");
             }
-            await session.ClearBreakpointsAsync(category: null, CancellationToken.None);
-            Task<string> continuing = Task.Run(() => session.ContinueAsync("runs until something outside ends it", waitForBreakpoint: true, CancellationToken.None));
+            await tools.BreakClear();
+            Task<string> continuing = Task.Run(() => tools.Continue("runs until something outside ends it"));
             await Task.Delay(500);
             using (Process target = Process.GetProcessById(pid)) target.Kill();
 
@@ -226,7 +224,7 @@ public sealed class GcMonitorTest
         }
         finally
         {
-            try { session.Dispose(); } catch { /* idempotent */ }
+            supervisor.Dispose();
             if (pid != 0) { try { Process.GetProcessById(pid).Kill(entireProcessTree: true); } catch { /* already gone */ } }
         }
     }
@@ -256,12 +254,13 @@ public sealed class GcMonitorTest
             pid = int.Parse(started.StandardOutput.ReadLine()!, CultureInfo.InvariantCulture);
             started.WaitForExit();
         }
-        using var session = new EngineSteppingSession(new CompositeEventSink());
+        using var supervisor = new Supervisor(Path.Combine(AppContext.BaseDirectory, "worker"), Path.Combine(Path.GetTempPath(), $"drhook-test-{Guid.NewGuid():N}.ndjson"));
+        var tools = new DrHookTools(supervisor);
         try
         {
             Thread.Sleep(1000); // the target's runtime is up and its loop runs
 
-            string attached = await session.AttachAsync(pid, source, marker, "stops in Worker.Compute", CancellationToken.None);
+            string attached = await tools.Attach(pid, "stops in Worker.Compute", source, marker);
 
             using JsonDocument doc = JsonDocument.Parse(attached);
             Assert.AreEqual("attached", doc.RootElement.GetProperty("status").GetString(), $"attached: {attached}");
@@ -270,7 +269,7 @@ public sealed class GcMonitorTest
         }
         finally
         {
-            try { session.Dispose(); } catch { /* idempotent */ }
+            supervisor.Dispose();
             try { Process.GetProcessById(pid).Kill(entireProcessTree: true); } catch { /* already gone */ }
         }
     }

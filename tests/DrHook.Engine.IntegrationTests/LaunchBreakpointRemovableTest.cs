@@ -9,9 +9,9 @@
 // listed source breakpoint is always removable by id. Since the DrHook audit's item 10 (2026-12-15) the session keeps
 // no such maps: drhook_break_remove and drhook_break_clear read the engine's lists, so they cannot drift from them.
 //
-// This drives the real MCP-layer session (EngineSteppingSession) — launch the snapshot target, read
-// the initial breakpoint's id from ListBreakpoints (engine truth), then RemoveByIdAsync it. Pre-fix
-// the remove returns the "not tracked" error; post-fix it returns status "removed". macOS/arm64 today.
+// This drives drhook-mcp's tools: launch the snapshot target, read the initial breakpoint's id from
+// drhook_break_list (engine truth), then drhook_break_remove it. Pre-fix the remove returned the
+// "not tracked" error; post-fix it returns status "removed".
 
 using System;
 using System.Diagnostics;
@@ -21,8 +21,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using SkyOmega.DrHook.Engine;
-using SkyOmega.DrHook.Worker;
+using SkyOmega.DrHook.Mcp;
 
 namespace DrHook.Engine.IntegrationTests;
 
@@ -40,14 +39,12 @@ public sealed class LaunchBreakpointRemovableTest
         int markerLine = FindMarker(source, MarkerToken);
         Assert.IsTrue(markerLine > 0, $"'{MarkerToken}' marker not found in the snapshot target source.");
 
-        using var session = new EngineSteppingSession(new CompositeEventSink());
+        using var supervisor = new Supervisor(Path.Combine(AppContext.BaseDirectory, "worker"), Path.Combine(Path.GetTempPath(), $"drhook-test-{Guid.NewGuid():N}.ndjson"));
+        var tools = new DrHookTools(supervisor);
         int pid = 0;
         try
         {
-            string launch = await session.LaunchAsync(
-                IntegrationTargetPaths.DotnetHost(), new[] { "exec", targetDll }, cwd: null,
-                source, markerLine, hypothesis: "launch sets an initial source breakpoint that must be removable by id",
-                env: null, CancellationToken.None);
+            string launch = await tools.Launch(IntegrationTargetPaths.DotnetHost(), new[] { "exec", targetDll }, source, markerLine, "launch sets an initial source breakpoint that must be removable by id");
             using (JsonDocument launchDoc = JsonDocument.Parse(launch))
             {
                 JsonElement root = launchDoc.RootElement;
@@ -56,12 +53,12 @@ public sealed class LaunchBreakpointRemovableTest
             }
 
             // The engine is authoritative for what is armed — discover the initial breakpoint's id from the list.
-            int id = FirstSourceBreakpointId(session.ListBreakpoints());
-            Assert.AreNotEqual(0, id, "ListBreakpoints showed no source breakpoint after launch.");
+            int id = FirstSourceBreakpointId(await tools.BreakList());
+            Assert.AreNotEqual(0, id, "drhook_break_list showed no source breakpoint after the launch.");
 
             // THE REGRESSION: the launch-created breakpoint must be removable by that id. Pre-fix this
             // returned "No breakpoint with id=N is tracked at the MCP layer"; post-fix, status "removed".
-            string removed = await session.RemoveByIdAsync(id, CancellationToken.None);
+            string removed = await tools.BreakRemove(id);
             Assert.IsFalse(removed.Contains("tracked at the MCP layer", StringComparison.Ordinal),
                 $"launch breakpoint id={id} was listed but not removable by id — the MCP tracking maps drifted. Result: {removed}");
             using JsonDocument removeDoc = JsonDocument.Parse(removed);
@@ -70,11 +67,11 @@ public sealed class LaunchBreakpointRemovableTest
             Assert.AreEqual("removed", status.GetString(), $"launch breakpoint id={id} should remove cleanly; got: {removed}");
 
             // ...and it is genuinely gone from the engine's list.
-            Assert.AreEqual(0, FirstSourceBreakpointId(session.ListBreakpoints()), "the source breakpoint should be gone after removal.");
+            Assert.AreEqual(0, FirstSourceBreakpointId(await tools.BreakList()), "the source breakpoint should be gone after removal.");
         }
         finally
         {
-            try { session.Dispose(); } catch { /* idempotent */ }
+            supervisor.Dispose();
             if (pid != 0) { try { Process.GetProcessById(pid).Kill(entireProcessTree: true); } catch { /* already gone */ } }
         }
     }
@@ -92,35 +89,33 @@ public sealed class LaunchBreakpointRemovableTest
         int markerLine = FindMarker(source, MarkerToken);
         Assert.IsTrue(markerLine > 0, $"'{MarkerToken}' marker not found in the snapshot target source.");
 
-        using var session = new EngineSteppingSession(new CompositeEventSink());
+        using var supervisor = new Supervisor(Path.Combine(AppContext.BaseDirectory, "worker"), Path.Combine(Path.GetTempPath(), $"drhook-test-{Guid.NewGuid():N}.ndjson"));
+        var tools = new DrHookTools(supervisor);
         int pid = 0;
         try
         {
-            string launch = await session.LaunchAsync(
-                IntegrationTargetPaths.DotnetHost(), new[] { "exec", targetDll }, cwd: null,
-                source, markerLine, hypothesis: "launch sets the initial breakpoint",
-                env: null, CancellationToken.None);
+            string launch = await tools.Launch(IntegrationTargetPaths.DotnetHost(), new[] { "exec", targetDll }, source, markerLine, "launch sets the initial breakpoint");
             using (JsonDocument launchDoc = JsonDocument.Parse(launch))
                 if (launchDoc.RootElement.TryGetProperty("pid", out JsonElement p)) pid = p.GetInt32();
-            int sourceId = FirstSourceBreakpointId(session.ListBreakpoints());
-            Assert.AreNotEqual(0, sourceId, "ListBreakpoints showed no source breakpoint after launch.");
+            int sourceId = FirstSourceBreakpointId(await tools.BreakList());
+            Assert.AreNotEqual(0, sourceId, "drhook_break_list showed no source breakpoint after the launch.");
 
-            string armed = await session.SetExceptionBreakpointAsync("*", phase: null, condition: null, hitCount: null, logMessage: null, suspend: null, CancellationToken.None);
+            string armed = await tools.BreakException("*");
             int exceptionId;
             using (JsonDocument armedDoc = JsonDocument.Parse(armed))
                 exceptionId = armedDoc.RootElement.GetProperty("id").GetInt32();
             Assert.AreNotEqual(sourceId, exceptionId, $"The exception breakpoint has an id of its own: {armed}");
 
-            string removed = await session.RemoveByIdAsync(sourceId, CancellationToken.None);
+            string removed = await tools.BreakRemove(sourceId);
             StringAssert.Contains(removed, "\"removed\"", $"The launch's breakpoint is removed by its id: {removed}");
-            string listed = session.ListBreakpoints();
+            string listed = await tools.BreakList();
             using JsonDocument listDoc = JsonDocument.Parse(listed);
             Assert.AreEqual(0, listDoc.RootElement.GetProperty("source").GetArrayLength(), $"The source breakpoint is gone: {listed}");
             Assert.AreEqual(1, listDoc.RootElement.GetProperty("exception").GetArrayLength(), $"The exception breakpoint stays: {listed}");
         }
         finally
         {
-            try { session.Dispose(); } catch { /* idempotent */ }
+            supervisor.Dispose();
             if (pid != 0) { try { Process.GetProcessById(pid).Kill(entireProcessTree: true); } catch { /* already gone */ } }
         }
     }

@@ -17,8 +17,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using SkyOmega.DrHook.Engine;
-using SkyOmega.DrHook.Worker;
+using SkyOmega.DrHook.Mcp;
 
 namespace DrHook.Engine.IntegrationTests;
 
@@ -38,23 +37,23 @@ public sealed class TeardownOrderTest
             OperatingSystem.IsWindows() ? "dotnet.exe" : "dotnet");
         string report = Path.Combine(Path.GetTempPath(), $"drhook-teardown-order-{Guid.NewGuid():N}.txt");
 
-        using var session = new EngineSteppingSession(new CompositeEventSink());
+        using var supervisor = new Supervisor(Path.Combine(AppContext.BaseDirectory, "worker"), Path.Combine(Path.GetTempPath(), $"drhook-test-{Guid.NewGuid():N}.ndjson"));
+        var tools = new DrHookTools(supervisor);
         int pid = 0;
         try
         {
             // The breakpoint is on a line the target passes every 50 ms: the case in which the old order let the
             // released target hit it again while it was being ended.
-            string launch = await session.LaunchAsync(dotnet, new[] { "exec", targetDll, "report-attached-on-exit-request", report },
-                cwd: null, source, markerLine, hypothesis: "stops in Worker.Compute", env: null, CancellationToken.None);
+            string launch = await tools.Launch(dotnet, new[] { "exec", targetDll, "report-attached-on-exit-request", report }, source, markerLine, "stops in Worker.Compute");
             using (JsonDocument launchDoc = JsonDocument.Parse(launch))
             {
                 Assert.AreEqual("breakpoint", launchDoc.RootElement.GetProperty("stoppedReason").GetString(), $"launch: {launch}");
                 pid = launchDoc.RootElement.GetProperty("pid").GetInt32();
             }
 
-            string stopped = await session.StopAsync("the debugger detaches, then the running target is asked to exit", CancellationToken.None);
+            string stopped = await tools.Stop("the debugger detaches, then the running target is asked to exit");
 
-            // StopAsync returns after the target has ended, and the handler writes before the target ends.
+            // drhook_stop returns after the target has ended, and the handler writes before the target ends.
             Assert.IsTrue(File.Exists(report),
                 $"The target's handler for its exit request wrote nothing: the target was not running when it was asked to exit, or it was killed. stop: {stopped}");
             Assert.AreEqual("attached=False", File.ReadAllText(report).Trim(),
@@ -62,7 +61,7 @@ public sealed class TeardownOrderTest
         }
         finally
         {
-            try { session.Dispose(); } catch { /* idempotent */ }
+            supervisor.Dispose();
             if (pid != 0) { try { Process.GetProcessById(pid).Kill(entireProcessTree: true); } catch { /* already gone */ } }
             try { File.Delete(report); } catch { /* best effort */ }
         }

@@ -4,7 +4,7 @@
 // ended the target: an exit code of 3 and a SIGKILL read the same. drhook_stop of an owned target said "target
 // gracefully terminated" without knowing. The engine had the status and discarded it (waitpid(pid, out int _, 0)).
 //
-// Each test drives the real MCP-layer session (EngineSteppingSession) against the snapshot target: launch to a marker
+// Each test drives drhook-mcp's tools against the snapshot target: launch to a marker
 // line, then end the session the way the test names, and read "targetExit" from the result.
 
 using System;
@@ -15,8 +15,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using SkyOmega.DrHook.Engine;
-using SkyOmega.DrHook.Worker;
+using SkyOmega.DrHook.Mcp;
 
 namespace DrHook.Engine.IntegrationTests;
 
@@ -35,19 +34,19 @@ public sealed class TargetExitTest
         string dotnet = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(runtimeDir)))!,
             OperatingSystem.IsWindows() ? "dotnet.exe" : "dotnet");
 
-        using var session = new EngineSteppingSession(new CompositeEventSink());
+        using var supervisor = new Supervisor(Path.Combine(AppContext.BaseDirectory, "worker"), Path.Combine(Path.GetTempPath(), $"drhook-test-{Guid.NewGuid():N}.ndjson"));
+        var tools = new DrHookTools(supervisor);
         int pid = 0;
         try
         {
-            string launch = await session.LaunchAsync(dotnet, new[] { "exec", targetDll, "exit-with", "3" }, cwd: null,
-                source, markerLine, hypothesis: "stops at Environment.Exit(3)", env: null, CancellationToken.None);
+            string launch = await tools.Launch(dotnet, new[] { "exec", targetDll, "exit-with", "3" }, source, markerLine, "stops at Environment.Exit(3)");
             using (JsonDocument launchDoc = JsonDocument.Parse(launch))
             {
                 Assert.AreEqual("breakpoint", launchDoc.RootElement.GetProperty("stoppedReason").GetString(), $"launch: {launch}");
                 pid = launchDoc.RootElement.GetProperty("pid").GetInt32();
             }
 
-            string ended = await session.ContinueAsync("the target exits with code 3", waitForBreakpoint: true, CancellationToken.None);
+            string ended = await tools.Continue("the target exits with code 3");
 
             using JsonDocument endedDoc = JsonDocument.Parse(ended);
             JsonElement root = endedDoc.RootElement;
@@ -61,7 +60,7 @@ public sealed class TargetExitTest
         }
         finally
         {
-            try { session.Dispose(); } catch { /* idempotent */ }
+            supervisor.Dispose();
             if (pid != 0) { try { Process.GetProcessById(pid).Kill(entireProcessTree: true); } catch { /* already gone */ } }
         }
     }
@@ -78,19 +77,19 @@ public sealed class TargetExitTest
         string dotnet = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(runtimeDir)))!,
             OperatingSystem.IsWindows() ? "dotnet.exe" : "dotnet");
 
-        using var session = new EngineSteppingSession(new CompositeEventSink());
+        using var supervisor = new Supervisor(Path.Combine(AppContext.BaseDirectory, "worker"), Path.Combine(Path.GetTempPath(), $"drhook-test-{Guid.NewGuid():N}.ndjson"));
+        var tools = new DrHookTools(supervisor);
         int pid = 0;
         try
         {
-            string launch = await session.LaunchAsync(dotnet, new[] { "exec", targetDll, "kill-self" }, cwd: null,
-                source, markerLine, hypothesis: "stops at Process.Kill()", env: null, CancellationToken.None);
+            string launch = await tools.Launch(dotnet, new[] { "exec", targetDll, "kill-self" }, source, markerLine, "stops at Process.Kill()");
             using (JsonDocument launchDoc = JsonDocument.Parse(launch))
             {
                 Assert.AreEqual("breakpoint", launchDoc.RootElement.GetProperty("stoppedReason").GetString(), $"launch: {launch}");
                 pid = launchDoc.RootElement.GetProperty("pid").GetInt32();
             }
 
-            string ended = await session.ContinueAsync("the target kills itself", waitForBreakpoint: true, CancellationToken.None);
+            string ended = await tools.Continue("the target kills itself");
 
             using JsonDocument endedDoc = JsonDocument.Parse(ended);
             JsonElement root = endedDoc.RootElement;
@@ -114,7 +113,7 @@ public sealed class TargetExitTest
         }
         finally
         {
-            try { session.Dispose(); } catch { /* idempotent */ }
+            supervisor.Dispose();
             if (pid != 0) { try { Process.GetProcessById(pid).Kill(entireProcessTree: true); } catch { /* already gone */ } }
         }
     }
@@ -131,19 +130,19 @@ public sealed class TargetExitTest
         string dotnet = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(runtimeDir)))!,
             OperatingSystem.IsWindows() ? "dotnet.exe" : "dotnet");
 
-        using var session = new EngineSteppingSession(new CompositeEventSink());
+        using var supervisor = new Supervisor(Path.Combine(AppContext.BaseDirectory, "worker"), Path.Combine(Path.GetTempPath(), $"drhook-test-{Guid.NewGuid():N}.ndjson"));
+        var tools = new DrHookTools(supervisor);
         int pid = 0;
         try
         {
-            string launch = await session.LaunchAsync(dotnet, new[] { "exec", targetDll }, cwd: null,
-                source, markerLine, hypothesis: "stops in Worker.Compute", env: null, CancellationToken.None);
+            string launch = await tools.Launch(dotnet, new[] { "exec", targetDll }, source, markerLine, "stops in Worker.Compute");
             using (JsonDocument launchDoc = JsonDocument.Parse(launch))
             {
                 Assert.AreEqual("breakpoint", launchDoc.RootElement.GetProperty("stoppedReason").GetString(), $"launch: {launch}");
                 pid = launchDoc.RootElement.GetProperty("pid").GetInt32();
             }
 
-            string stopped = await session.StopAsync("the owned target is asked to exit and does", CancellationToken.None);
+            string stopped = await tools.Stop("the owned target is asked to exit and does");
 
             using JsonDocument stoppedDoc = JsonDocument.Parse(stopped);
             JsonElement root = stoppedDoc.RootElement;
@@ -156,7 +155,7 @@ public sealed class TargetExitTest
         }
         finally
         {
-            try { session.Dispose(); } catch { /* idempotent */ }
+            supervisor.Dispose();
             if (pid != 0) { try { Process.GetProcessById(pid).Kill(entireProcessTree: true); } catch { /* already gone */ } }
         }
     }

@@ -19,7 +19,7 @@ using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using SkyOmega.DrHook.Engine;
 using SkyOmega.DrHook.Engine.Interop;
-using SkyOmega.DrHook.Worker;
+using SkyOmega.DrHook.Mcp;
 
 namespace DrHook.Engine.IntegrationTests;
 
@@ -41,16 +41,17 @@ public sealed class SessionEndTest
         // A target whose handler for its exit request (SIGTERM, on Windows CTRL+BREAK) cancels it.
         string[] args = { "exec", targetDll, "ignore-exit-request", report };
 
-        using var session = new EngineSteppingSession(new CompositeEventSink());
+        string journal = Path.Combine(Path.GetTempPath(), $"drhook-session-end-{Guid.NewGuid():N}.ndjson");
+        using var supervisor = new Supervisor(Path.Combine(AppContext.BaseDirectory, "worker"), journal);
+        var tools = new DrHookTools(supervisor);
         int pid = 0;
         try
         {
-            string launch = await session.LaunchAsync(Dotnet(), args, cwd: null, source, markerLine,
-                hypothesis: "stops in Worker.Compute", env: null, CancellationToken.None);
+            string launch = await tools.Launch(Dotnet(), args, source, markerLine, "stops in Worker.Compute");
             pid = LaunchedPid(launch);
             long? start = ProcessLifetime.StartOf(pid);   // read while it runs; null on Windows
 
-            string stopped = await session.StopAsync("the target refuses its exit request and is left running", CancellationToken.None);
+            string stopped = await tools.Stop("the target refuses its exit request and is left running");
             using (JsonDocument doc = JsonDocument.Parse(stopped))
             {
                 JsonElement root = doc.RootElement;
@@ -65,7 +66,7 @@ public sealed class SessionEndTest
             Assert.IsTrue(File.Exists(report), "The target's handler for its exit request wrote nothing: the request never reached it.");
             Assert.AreEqual("attached=False", File.ReadAllText(report).Trim(), "The exit request reached the target while the debugger was attached.");
 
-            string killed = await session.KillAsync("the target refused to exit; end it", leftRunningPid: null, CancellationToken.None);
+            string killed = await tools.Kill("the target refused to exit; end it");
             using (JsonDocument doc = JsonDocument.Parse(killed))
             {
                 JsonElement root = doc.RootElement;
@@ -78,12 +79,14 @@ public sealed class SessionEndTest
             Assert.IsTrue(Reaped(pid), $"Target {pid} was left a zombie of this process after drhook_kill.");
 
             // Nothing is left to end, so a second kill without a session says so.
-            string again = await session.KillAsync("nothing is left", leftRunningPid: null, CancellationToken.None);
+            string again = await tools.Kill("nothing is left");
             StringAssert.Contains(again, "no target that drhook_stop left running", $"second kill: {again}");
         }
         finally
         {
-            try { session.Dispose(); } catch { /* idempotent */ }
+            supervisor.Dispose();
+            foreach (string file in new[] { journal, journal + ".1", journal + ".lock" })
+                try { File.Delete(file); } catch (IOException) { /* best effort */ }
             if (pid != 0) { try { Process.GetProcessById(pid).Kill(entireProcessTree: true); } catch { /* already gone */ } }
             try { File.Delete(report); } catch { /* best effort */ }
         }
@@ -100,15 +103,15 @@ public sealed class SessionEndTest
         Assert.IsTrue(File.Exists(targetDll), $"Snapshot target DLL not found at {targetDll} — build dependency missing?");
         string source = IntegrationTargetPaths.SnapshotTargetSource();
 
-        using var session = new EngineSteppingSession(new CompositeEventSink());
+        using var supervisor = new Supervisor(Path.Combine(AppContext.BaseDirectory, "worker"), Path.Combine(Path.GetTempPath(), $"drhook-test-{Guid.NewGuid():N}.ndjson"));
+        var tools = new DrHookTools(supervisor);
         int pid = 0;
         try
         {
-            string launch = await session.LaunchAsync(Dotnet(), new[] { "exec", targetDll }, cwd: null, source,
-                MarkerLine(source, "SNAPSHOT_HERE"), hypothesis: "stops in Worker.Compute", env: null, CancellationToken.None);
+            string launch = await tools.Launch(Dotnet(), new[] { "exec", targetDll }, source, MarkerLine(source, "SNAPSHOT_HERE"), "stops in Worker.Compute");
             pid = LaunchedPid(launch);
 
-            string stopped = await session.StopAsync("the target has no handler for its exit request, so it ends on it", CancellationToken.None);
+            string stopped = await tools.Stop("the target has no handler for its exit request, so it ends on it");
             using JsonDocument doc = JsonDocument.Parse(stopped);
             JsonElement exit = doc.RootElement.GetProperty("targetExit");
             if (OperatingSystem.IsWindows())
@@ -126,7 +129,7 @@ public sealed class SessionEndTest
         }
         finally
         {
-            try { session.Dispose(); } catch { /* idempotent */ }
+            supervisor.Dispose();
             if (pid != 0) { try { Process.GetProcessById(pid).Kill(entireProcessTree: true); } catch { /* already gone */ } }
         }
     }
@@ -138,16 +141,17 @@ public sealed class SessionEndTest
         Assert.IsTrue(File.Exists(targetDll), $"Snapshot target DLL not found at {targetDll} — build dependency missing?");
         string source = IntegrationTargetPaths.SnapshotTargetSource();
 
-        using var session = new EngineSteppingSession(new CompositeEventSink());
+        string journal = Path.Combine(Path.GetTempPath(), $"drhook-session-end-{Guid.NewGuid():N}.ndjson");
+        using var supervisor = new Supervisor(Path.Combine(AppContext.BaseDirectory, "worker"), journal);
+        var tools = new DrHookTools(supervisor);
         int pid = 0;
         try
         {
-            string launch = await session.LaunchAsync(Dotnet(), new[] { "exec", targetDll }, cwd: null, source,
-                MarkerLine(source, "SNAPSHOT_HERE"), hypothesis: "stops in Worker.Compute", env: null, CancellationToken.None);
+            string launch = await tools.Launch(Dotnet(), new[] { "exec", targetDll }, source, MarkerLine(source, "SNAPSHOT_HERE"), "stops in Worker.Compute");
             pid = LaunchedPid(launch);
             long? start = ProcessLifetime.StartOf(pid);   // read while it is held at the breakpoint; null on Windows
 
-            string killed = await session.KillAsync("held at a breakpoint: killed while stopped", leftRunningPid: null, CancellationToken.None);
+            string killed = await tools.Kill("held at a breakpoint: killed while stopped");
             using JsonDocument doc = JsonDocument.Parse(killed);
             JsonElement root = doc.RootElement;
             Assert.AreEqual("killed", root.GetProperty("status").GetString(), $"kill: {killed}");
@@ -157,7 +161,9 @@ public sealed class SessionEndTest
         }
         finally
         {
-            try { session.Dispose(); } catch { /* idempotent */ }
+            supervisor.Dispose();
+            foreach (string file in new[] { journal, journal + ".1", journal + ".lock" })
+                try { File.Delete(file); } catch (IOException) { /* best effort */ }
             if (pid != 0) { try { Process.GetProcessById(pid).Kill(entireProcessTree: true); } catch { /* already gone */ } }
         }
     }

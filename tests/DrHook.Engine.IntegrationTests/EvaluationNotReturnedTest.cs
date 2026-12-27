@@ -25,7 +25,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using SkyOmega.DrHook.Engine;
-using SkyOmega.DrHook.Worker;
+using SkyOmega.DrHook.Mcp;
 
 namespace DrHook.Engine.IntegrationTests;
 
@@ -282,18 +282,20 @@ public sealed class EvaluationNotReturnedTest
             pid = int.Parse(started.StandardOutput.ReadLine()!, CultureInfo.InvariantCulture);
             started.WaitForExit();
         }
+        string journal = Path.Combine(Path.GetTempPath(), $"drhook-held-evaluation-{Guid.NewGuid():N}.ndjson");
         try
         {
             Thread.Sleep(1000); // the target's runtime is up and its loop runs
-            using var session = new EngineSteppingSession(new CompositeEventSink());
-            string attach = await session.AttachAsync(pid, source, use, "stops at USE_HERE", CancellationToken.None);
+            using var supervisor = new Supervisor(Path.Combine(AppContext.BaseDirectory, "worker"), journal);
+            var tools = new DrHookTools(supervisor);
+            string attach = await tools.Attach(pid, "stops at USE_HERE", source, use);
             using (JsonDocument doc = JsonDocument.Parse(attach))
                 Assert.AreEqual("breakpoint", doc.RootElement.GetProperty("stoppedReason").GetString(), $"attach: {attach}");
-            await session.ClearBreakpointsAsync(null, CancellationToken.None);
-            await session.SetBreakpointAsync(source, use, condition: "holder.SpinsInFinally == 1", hitCount: null, logMessage: null, suspend: null, CancellationToken.None);
+            await tools.BreakClear();
+            await tools.BreakSource(source, use, "holder.SpinsInFinally == 1");
 
             // The condition's getter spins in a finally block, which an abort waits for: 10 s, the abort, 2 s, then held.
-            string continued = await session.ContinueAsync("the condition's getter never returns", waitForBreakpoint: true, CancellationToken.None);
+            string continued = await tools.Continue("the condition's getter never returns");
             using (JsonDocument doc = JsonDocument.Parse(continued))
             {
                 Assert.AreEqual("conditionError", doc.RootElement.GetProperty("stoppedReason").GetString(), $"continue: {continued}");
@@ -307,34 +309,36 @@ public sealed class EvaluationNotReturnedTest
                 StringAssert.EndsWith(stack[2], $"Program.cs:{use}", $"The breakpoint's line is below the evaluation. continue: {continued}");
             }
 
-            string variables = await session.InspectVariablesAsync(1, "the held getter's: this, a Holder", CancellationToken.None);
+            string variables = await tools.Locals("the held getter's: this, a Holder");
             using (JsonDocument doc = JsonDocument.Parse(variables))
             {
                 Assert.AreEqual(1, doc.RootElement.GetProperty("variableCount").GetInt32(), $"locals: {variables}");
                 StringAssert.StartsWith(doc.RootElement.GetProperty("frame").GetString(), "Holder.get_SpinsInFinally @ Program.cs:", "The reply says whose variables they are.");
             }
 
-            string step = await session.StepOverAsync("refused: the held evaluation's thread is in the getter", CancellationToken.None);
+            string step = await tools.StepOver("refused: the held evaluation's thread is in the getter");
             StringAssert.Contains(step, "A step is refused while the evaluation is held", $"step: {step}");
 
-            string stopped = await session.StopAsync("refused: an evaluation is held, and the target is not DrHook's to end", CancellationToken.None);
+            string stopped = await tools.Stop("refused: an evaluation is held, and the target is not DrHook's to end");
             using (JsonDocument doc = JsonDocument.Parse(stopped))
                 Assert.AreEqual("refused", doc.RootElement.GetProperty("status").GetString(), $"stop: {stopped}");
-            Assert.IsTrue(session.IsActive, "The refused stop leaves the session open.");
+            Assert.IsNotNull(supervisor.SessionWorkerPid, "The refused stop leaves the session open.");
 
-            string detached = await session.DetachAsync("refused: ICorDebug cannot detach while an evaluation is held", CancellationToken.None);
+            string detached = await tools.Detach("refused: ICorDebug cannot detach while an evaluation is held");
             using (JsonDocument doc = JsonDocument.Parse(detached))
                 Assert.AreEqual("refused", doc.RootElement.GetProperty("status").GetString(), $"detach: {detached}");
-            Assert.IsTrue(session.IsActive, "The refused detach leaves the session open.");
+            Assert.IsNotNull(supervisor.SessionWorkerPid, "The refused detach leaves the session open.");
 
-            string killed = await session.KillAsync("the way on: end the target", leftRunningPid: null, CancellationToken.None);
+            string killed = await tools.Kill("the way on: end the target");
             using (JsonDocument doc = JsonDocument.Parse(killed))
                 Assert.AreEqual("killed", doc.RootElement.GetProperty("status").GetString(), $"kill: {killed}");
-            Assert.IsFalse(session.IsActive, "The kill ends the session.");
+            Assert.IsNull(supervisor.SessionWorkerPid, "The kill ends the session.");
         }
         finally
         {
             try { Process.GetProcessById(pid).Kill(entireProcessTree: true); } catch { /* already gone */ }
+            foreach (string file in new[] { journal, journal + ".1", journal + ".lock" })
+                try { File.Delete(file); } catch (IOException) { /* best effort */ }
         }
     }
 }

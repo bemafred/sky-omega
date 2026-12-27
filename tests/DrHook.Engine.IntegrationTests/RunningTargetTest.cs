@@ -15,7 +15,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using SkyOmega.DrHook.Engine;
-using SkyOmega.DrHook.Worker;
+using SkyOmega.DrHook.Mcp;
 
 namespace DrHook.Engine.IntegrationTests;
 
@@ -57,43 +57,41 @@ public sealed class RunningTargetTest
         string[] lines = File.ReadAllLines(source);
         int first = Array.FindIndex(lines, l => l.Contains("SPAN_HERE", StringComparison.Ordinal)) + 1;
         int beat = Array.FindIndex(lines, l => l.Contains("SNAPSHOT_HERE", StringComparison.Ordinal)) + 1;
-        var logs = new BoundedLogSink(1024);
-        using var session = new EngineSteppingSession(logs);
-        string launch = await session.LaunchAsync(IntegrationTargetPaths.DotnetHost(), new[] { "exec", IntegrationTargetPaths.SnapshotTargetDll() }, cwd: null,
-            source, first, hypothesis: "stops before the beats", env: null, CancellationToken.None);
+        using var supervisor = new Supervisor(Path.Combine(AppContext.BaseDirectory, "worker"), Path.Combine(Path.GetTempPath(), $"drhook-test-{Guid.NewGuid():N}.ndjson"));
+        var tools = new DrHookTools(supervisor);
+        string launch = await tools.Launch(IntegrationTargetPaths.DotnetHost(), new[] { "exec", IntegrationTargetPaths.SnapshotTargetDll() }, source, first, "stops before the beats");
         StringAssert.Contains(launch, "\"stoppedReason\": \"breakpoint\"", $"launch: {launch}");
         int pid = JsonDocument.Parse(launch).RootElement.GetProperty("pid").GetInt32();
         try
         {
-            await session.ClearBreakpointsAsync(category: null, CancellationToken.None);
-            await session.ContinueAsync("runs watched", waitForBreakpoint: false, CancellationToken.None);
+            await tools.BreakClear();
+            await tools.Continue("runs watched", waitForBreakpoint: false);
 
-            StringAssert.Contains(await session.InspectVariablesAsync(depth: 0, "asked of a running target", CancellationToken.None), "The target is running", "drhook_locals says that the target runs.");
-            StringAssert.Contains(await session.ExpandAsync("n", Array.Empty<string>(), "asked of a running target", CancellationToken.None), "The target is running", "drhook_expand says that the target runs.");
+            StringAssert.Contains(await tools.Locals("asked of a running target", depth: 0), "The target is running", "drhook_locals says that the target runs.");
+            StringAssert.Contains(await tools.Expand("n", "asked of a running target"), "The target is running", "drhook_expand says that the target runs.");
 
-            string set = await session.SetBreakpointAsync(source, beat, condition: null, hitCount: null, logMessage: "n={n}", suspend: "none", CancellationToken.None);
+            string set = await tools.BreakSource(source, beat, logMessage: "n={n}", suspend: "none");
             StringAssert.Contains(set, "\"status\": \"added\"", $"The logpoint is set in the running target: {set}");
-            Assert.IsTrue(session.Watching, "The target runs on, watched.");
             int logged = 0;
             var waited = Stopwatch.StartNew();
             while (logged == 0 && waited.Elapsed < TimeSpan.FromSeconds(20))
             {
-                session.WatchWhileRunning(TimeSpan.FromMilliseconds(100));
-                logged += logs.Drain().Records.Count;
+                await Task.Delay(100);
+                logged += JsonDocument.Parse(tools.DrainLog()).RootElement.GetProperty("count").GetInt32();
             }
             Assert.IsTrue(logged > 0, "The target ran on into the logpoint.");
 
             int id = JsonDocument.Parse(set).RootElement.GetProperty("id").GetInt32();
-            StringAssert.Contains(await session.RemoveByIdAsync(id, CancellationToken.None), "\"status\": \"removed\"", "The logpoint is removed from the running target.");
-            Assert.IsTrue(session.Watching, "The target still runs, watched.");
-            Assert.AreEqual(0, JsonDocument.Parse(session.ListBreakpoints()).RootElement.GetProperty("count").GetInt32(), "No breakpoint is left.");
+            StringAssert.Contains(await tools.BreakRemove(id), "\"status\": \"removed\"", "The logpoint is removed from the running target.");
+            StringAssert.Contains(await tools.Locals("asked again"), "The target is running", "The target still runs.");
+            Assert.AreEqual(0, JsonDocument.Parse(await tools.BreakList()).RootElement.GetProperty("count").GetInt32(), "No breakpoint is left.");
 
-            string paused = await session.PauseAsync("halts", CancellationToken.None);
+            string paused = await tools.Pause("halts");
             StringAssert.Contains(paused, "\"stoppedReason\": \"pause\"", $"The operator's own pause still halts it: {paused}");
         }
         finally
         {
-            session.Dispose();
+            supervisor.Dispose();
             try { Process.GetProcessById(pid).Kill(entireProcessTree: true); } catch { /* already gone */ }
         }
     }

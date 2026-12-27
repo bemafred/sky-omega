@@ -20,8 +20,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using SkyOmega.DrHook.Engine;
-using SkyOmega.DrHook.Worker;
+using SkyOmega.DrHook.Mcp;
 
 namespace DrHook.Engine.IntegrationTests;
 
@@ -37,9 +36,9 @@ public sealed class LaunchFailureTest
         string dotnet = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(runtimeDir)))!,
             OperatingSystem.IsWindows() ? "dotnet.exe" : "dotnet");
 
-        using var session = new EngineSteppingSession(new CompositeEventSink());
-        string launch = await session.LaunchAsync(dotnet, new[] { "exec", missingDll }, cwd: null,
-            source, line: 1, hypothesis: "the muxer exits at once: the DLL does not exist", env: null, CancellationToken.None);
+        using var supervisor = new Supervisor(Path.Combine(AppContext.BaseDirectory, "worker"), Path.Combine(Path.GetTempPath(), $"drhook-test-{Guid.NewGuid():N}.ndjson"));
+        var tools = new DrHookTools(supervisor);
+        string launch = await tools.Launch(dotnet, new[] { "exec", missingDll }, source, 1, "the muxer exits at once: the DLL does not exist");
 
         using JsonDocument doc = JsonDocument.Parse(launch);
         JsonElement root = doc.RootElement;
@@ -62,9 +61,9 @@ public sealed class LaunchFailureTest
         string source = IntegrationTargetPaths.SnapshotTargetSource();
         string missingProgram = Path.Combine(Path.GetTempPath(), $"drhook-missing-{Guid.NewGuid():N}", "program");
 
-        using var session = new EngineSteppingSession(new CompositeEventSink());
-        string launch = await session.LaunchAsync(missingProgram, Array.Empty<string>(), cwd: null,
-            source, line: 1, hypothesis: "the spawn fails: the program does not exist", env: null, CancellationToken.None);
+        using var supervisor = new Supervisor(Path.Combine(AppContext.BaseDirectory, "worker"), Path.Combine(Path.GetTempPath(), $"drhook-test-{Guid.NewGuid():N}.ndjson"));
+        var tools = new DrHookTools(supervisor);
+        string launch = await tools.Launch(missingProgram, Array.Empty<string>(), source, 1, "the spawn fails: the program does not exist");
 
         using JsonDocument doc = JsonDocument.Parse(launch);
         JsonElement root = doc.RootElement;

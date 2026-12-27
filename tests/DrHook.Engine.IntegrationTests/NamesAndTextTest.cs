@@ -12,8 +12,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using SkyOmega.DrHook.Engine;
-using SkyOmega.DrHook.Worker;
+using SkyOmega.DrHook.Mcp;
 
 namespace DrHook.Engine.IntegrationTests;
 
@@ -25,25 +24,23 @@ public sealed class NamesAndTextTest
     {
         string source = IntegrationTargetPaths.SnapshotTargetSource();
         int from = Array.FindIndex(File.ReadAllLines(source), l => l.Contains("// NAMES_FROM_HERE", StringComparison.Ordinal)) + 1;
-        var logs = new BoundedLogSink(64);
-        using var session = new EngineSteppingSession(logs);
-        string launch = await session.LaunchAsync(IntegrationTargetPaths.DotnetHost(), new[] { "exec", IntegrationTargetPaths.SnapshotTargetDll(), "names-and-text" }, cwd: null,
-            source, from, hypothesis: "stops before the first name", env: null, CancellationToken.None);
+        using var supervisor = new Supervisor(Path.Combine(AppContext.BaseDirectory, "worker"), Path.Combine(Path.GetTempPath(), $"drhook-test-{Guid.NewGuid():N}.ndjson"));
+        var tools = new DrHookTools(supervisor);
+        string launch = await tools.Launch(IntegrationTargetPaths.DotnetHost(), new[] { "exec", IntegrationTargetPaths.SnapshotTargetDll(), "names-and-text" }, source, from, "stops before the first name");
         StringAssert.Contains(launch, "\"stoppedReason\": \"breakpoint\"", $"launch: {launch}");
         int pid = JsonDocument.Parse(launch).RootElement.GetProperty("pid").GetInt32();
         try
         {
-            await session.SetExceptionBreakpointAsync("System.InvalidOperationException", "first-chance", condition: "ex.Message == \"no greeting for Ed\"",
-                hitCount: null, logMessage: "threw: {ex.Message}", suspend: "all", CancellationToken.None);
+            await tools.BreakException("System.InvalidOperationException", "first-chance", "ex.Message == \"no greeting for Ed\"", logMessage: "threw: {ex.Message}", suspend: "all");
 
-            string stop = await session.ContinueAsync("stops at the throw", waitForBreakpoint: true, CancellationToken.None);
+            string stop = await tools.Continue("stops at the throw");
 
             StringAssert.Contains(stop, "\"stoppedReason\": \"exception:FirstChance\"", $"The condition on ex.Message holds: {stop}");
-            Assert.AreEqual("threw: no greeting for Ed", string.Join(" | ", logs.Drain().Records.Select(r => r.Message)), "The log message has the exception's text.");
+            Assert.AreEqual("threw: no greeting for Ed", string.Join(" | ", JsonDocument.Parse(tools.DrainLog()).RootElement.GetProperty("logs").EnumerateArray().Select(l => l.GetProperty("message").GetString())), "The log message has the exception's text.");
         }
         finally
         {
-            session.Dispose();
+            supervisor.Dispose();
             try { Process.GetProcessById(pid).Kill(entireProcessTree: true); } catch { /* already gone */ }
         }
     }
@@ -53,49 +50,47 @@ public sealed class NamesAndTextTest
     {
         string source = IntegrationTargetPaths.SnapshotTargetSource();
         int from = Array.FindIndex(File.ReadAllLines(source), l => l.Contains("// NAMES_FROM_HERE", StringComparison.Ordinal)) + 1;
-        var logs = new BoundedLogSink(64);
-        var anomalies = new BoundedAnomalySink(64);
-        using var session = new EngineSteppingSession(new CompositeEventSink(logs, anomalies));
-        string launch = await session.LaunchAsync(IntegrationTargetPaths.DotnetHost(), new[] { "exec", IntegrationTargetPaths.SnapshotTargetDll(), "names-and-text" }, cwd: null,
-            source, from, hypothesis: "stops before the first name", env: null, CancellationToken.None);
+        using var supervisor = new Supervisor(Path.Combine(AppContext.BaseDirectory, "worker"), Path.Combine(Path.GetTempPath(), $"drhook-test-{Guid.NewGuid():N}.ndjson"));
+        var tools = new DrHookTools(supervisor);
+        string launch = await tools.Launch(IntegrationTargetPaths.DotnetHost(), new[] { "exec", IntegrationTargetPaths.SnapshotTargetDll(), "names-and-text" }, source, from, "stops before the first name");
         StringAssert.Contains(launch, "\"stoppedReason\": \"breakpoint\"", $"launch: {launch}");
         int pid = JsonDocument.Parse(launch).RootElement.GetProperty("pid").GetInt32();
         try
         {
             // A bare name: two overloads on one type, and one on another. A local function goes by its own name.
-            string greet = await session.SetFunctionBreakpointAsync("Greet", null, null, null, null, CancellationToken.None);
+            string greet = await tools.BreakFunction("Greet");
             CollectionAssert.AreEquivalent(new[] { "Names.Greeter.Greet(whom, instead)", "Names.Greeter.Greet(times)", "Names.Other.Greet(whom)" },
                 JsonDocument.Parse(greet).RootElement.GetProperty("methods").EnumerateArray().Select(m => m.GetString()).ToArray(), $"greet: {greet}");
-            string one = await session.SetFunctionBreakpointAsync("Other.Greet", condition: "whom == \"Cy\"", hitCount: null, logMessage: "other greets {whom}", suspend: "none", CancellationToken.None);
+            string one = await tools.BreakFunction("Other.Greet", "whom == \"Cy\"", logMessage: "other greets {whom}", suspend: "none");
             Assert.AreEqual(1, JsonDocument.Parse(one).RootElement.GetProperty("methods").GetArrayLength(), $"Other.Greet: {one}");
-            StringAssert.Contains(await session.SetFunctionBreakpointAsync("Shout", null, null, "shouts {whom}", "none", CancellationToken.None), "Shout(whom)", "The local function is found.");
+            StringAssert.Contains(await tools.BreakFunction("Shout", logMessage: "shouts {whom}", suspend: "none"), "Shout(whom)", "The local function is found.");
 
-            StringAssert.Contains(await session.SetFunctionBreakpointAsync("NoSuchMethod", null, null, null, null, CancellationToken.None), "no loaded module with a PDB has a method called NoSuchMethod", "An unknown name is refused, saying where it was looked for.");
-            StringAssert.Contains(await session.SetFunctionBreakpointAsync("Object.ToString", null, null, null, null, CancellationToken.None), "\"status\": \"added\"", "With its type, the framework's method is found.");
-            int toString = JsonDocument.Parse(session.ListBreakpoints()).RootElement.GetProperty("function").EnumerateArray().Single(f => f.GetProperty("function").GetString() == "Object.ToString").GetProperty("id").GetInt32();
-            await session.RemoveByIdAsync(toString, CancellationToken.None);
+            StringAssert.Contains(await tools.BreakFunction("NoSuchMethod"), "no loaded module with a PDB has a method called NoSuchMethod", "An unknown name is refused, saying where it was looked for.");
+            StringAssert.Contains(await tools.BreakFunction("Object.ToString"), "\"status\": \"added\"", "With its type, the framework's method is found.");
+            int toString = JsonDocument.Parse(await tools.BreakList()).RootElement.GetProperty("function").EnumerateArray().Single(f => f.GetProperty("function").GetString() == "Object.ToString").GetProperty("id").GetInt32();
+            await tools.BreakRemove(toString);
 
-            string first = await session.ContinueAsync("Greet(whom, instead)", waitForBreakpoint: true, CancellationToken.None);
+            string first = await tools.Continue("Greet(whom, instead)");
             StringAssert.Contains(first, "Names.Greeter.Greet @", $"The first stop: {first}");
-            StringAssert.Contains(await session.InspectVariablesAsync(0, "whom is Bo", CancellationToken.None), "\"string\": \"Bo\"", "It is the overload with a text.");
-            string second = await session.ContinueAsync("Greet(times)", waitForBreakpoint: true, CancellationToken.None);
+            StringAssert.Contains(await tools.Locals("whom is Bo", depth: 0), "\"string\": \"Bo\"", "It is the overload with a text.");
+            string second = await tools.Continue("Greet(times)");
             StringAssert.Contains(second, "Names.Greeter.Greet @", $"The second stop: {second}");
-            StringAssert.Contains(await session.InspectVariablesAsync(0, "times is 3", CancellationToken.None), "\"value\": 3", "It is the other overload.");
-            string third = await session.ContinueAsync("Other.Greet", waitForBreakpoint: true, CancellationToken.None);
+            StringAssert.Contains(await tools.Locals("times is 3", depth: 0), "\"value\": 3", "It is the other overload.");
+            string third = await tools.Continue("Other.Greet");
             StringAssert.Contains(third, "Names.Other.Greet @", $"The third stop: {third}");
 
             // Removed by its one id, it stops at none of its places, and the target runs to its end.
             int id = JsonDocument.Parse(greet).RootElement.GetProperty("id").GetInt32();
-            StringAssert.Contains(await session.RemoveByIdAsync(id, CancellationToken.None), "\"function\": \"Greet\"", "The breakpoint is removed.");
-            string end = await session.ContinueAsync("ends", waitForBreakpoint: true, CancellationToken.None);
+            StringAssert.Contains(await tools.BreakRemove(id), "\"function\": \"Greet\"", "The breakpoint is removed.");
+            string end = await tools.Continue("ends");
             StringAssert.Contains(end, "\"stoppedReason\": \"processExited\"", $"end: {end}");
-            string logged = string.Join(" | ", logs.Drain().Records.Select(r => r.Message));
+            string logged = string.Join(" | ", JsonDocument.Parse(tools.DrainLog()).RootElement.GetProperty("logs").EnumerateArray().Select(l => l.GetProperty("message").GetString()));
             StringAssert.Contains(logged, "shouts Di", $"The local function's logpoint logged: {logged}");
-            Assert.AreEqual("", string.Join("; ", anomalies.Drain().Anomalies.Where(a => a.Kind != AnomalyKind.LaunchRepeated).Select(a => $"{a.Kind} {a.Operation}: {a.Observed}")), "Nothing went wrong.");
+            Assert.AreEqual("", string.Join("; ", JsonDocument.Parse(tools.DrainAnomalies()).RootElement.GetProperty("anomalies").EnumerateArray().Where(a => a.GetProperty("kind").GetString() != "LaunchRepeated").Select(a => a.GetRawText())), "Nothing went wrong.");
         }
         finally
         {
-            session.Dispose();
+            supervisor.Dispose();
             try { Process.GetProcessById(pid).Kill(entireProcessTree: true); } catch { /* already gone */ }
         }
     }
