@@ -78,7 +78,7 @@
 #   158-requests-in-turn   Windows only: do DrHook's own requests, from two processes at once, leave a target reachable (finding 157)? Beside
 #                       the same without turns, 3 minutes.
 #   159-collections-without-a-start   Which collections right after a session's open lack their start event (finding 158)? 4 minutes.
-#   160-a-step-over-a-deep-recursion   Windows only: is a step over a deep recursion lost once its guards are taken away (ADR-021 rule 8)? 20 minutes.
+#   160-a-step-over-a-deep-recursion   Windows only: is a step over a deep recursion lost once its guards are taken away (ADR-021 rule 8), or its thread stuck? Three at a time, 20 minutes.
 #   pause-flood-loop    Not a probe, Linux only: DrHook's integration test
 #                       AttachAndOwn_MtpTarget_PauseDuringStoppingFlood_PauseStopSurfaces, which hung in its session's
 #                       Dispose on the Linux x64 test runner (CI runs 45120151564 and 46346200592, 2 of about 29) and not
@@ -463,7 +463,7 @@ jobs:
         working-directory: poc/drhook-engine
         run: |
           status=0
-          dotnet run --no-cache 160-a-step-over-a-deep-recursion.cs -- 1200 2>&1 | tee "probe-$PROBE-$FILE.txt" || status=$?
+          dotnet run --no-cache 160-a-step-over-a-deep-recursion.cs -- 1200 3 2>&1 | tee "probe-$PROBE-$FILE.txt" || status=$?
           exit $status
 
       - name: Probe 154, build the program
