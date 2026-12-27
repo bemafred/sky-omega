@@ -114,6 +114,7 @@ first never got past its checkout, so the runner is the likely cause; it is not 
 - Whether the runner's hypervisor or its processor loses the flag. Its Windows is unlikely to, see above.
 - That the target which answers no pause does so because of the lost flag. It fits: while a thread passes over a patched
   instruction "other threads" cannot suspend it (`DebuggerPatchSkip`, `controller.cpp`), and that ends with the single step.
+  Seen 2026-12-27 for a thread that passes over a guard ([finding 169](169-a-thread-stuck-passing-a-breakpoint.md)); not looked at for a loop.
 - That the breakpoint run past in probe 150 (once on the runner, and a session that looks the same on omega-windows, which
   loses no flag) has this cause. Probe 153 lost no breakpoint in 525,057 on the runner.
 
