@@ -737,17 +737,17 @@ dotnet run --project src/Mercury.Cli.Sparql -- \
 ```bash
 # Create/open named store and load data
 dotnet run --project src/Mercury.Cli.Sparql -- \
-    --store ./mydb \
+    -d ./mydb \
     --load data.ttl
 
 # Query existing store (no reload needed)
 dotnet run --project src/Mercury.Cli.Sparql -- \
-    --store ./mydb \
+    -d ./mydb \
     --query "SELECT ?name WHERE { ?s <http://xmlns.com/foaf/0.1/name> ?name }"
 
 # Add more data incrementally
 dotnet run --project src/Mercury.Cli.Sparql -- \
-    --store ./mydb \
+    -d ./mydb \
     --load more-data.nt
 ```
 
@@ -796,7 +796,7 @@ dotnet run --project src/Mercury.Cli.Sparql -- \
 ```bash
 # Execute query from .rq file
 dotnet run --project src/Mercury.Cli.Sparql -- \
-    --store ./mydb \
+    -d ./mydb \
     --query-file query.rq
 ```
 
@@ -804,7 +804,7 @@ dotnet run --project src/Mercury.Cli.Sparql -- \
 ```bash
 # Start REPL with persistent store
 dotnet run --project src/Mercury.Cli.Sparql -- \
-    --store ./mydb \
+    -d ./mydb \
     --repl
 
 # REPL commands:
@@ -900,11 +900,11 @@ dotnet run --project src/Mercury.Cli.Turtle -- \
 # Load Turtle into persistent store
 dotnet run --project src/Mercury.Cli.Turtle -- \
     --input data.ttl \
-    --store ./mydb
+    -d ./mydb
 
 # The store can then be queried with Mercury.Cli.Sparql
 dotnet run --project src/Mercury.Cli.Sparql -- \
-    --store ./mydb \
+    -d ./mydb \
     --query "SELECT * WHERE { ?s ?p ?o } LIMIT 10"
 ```
 

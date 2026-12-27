@@ -29,25 +29,26 @@ All five are installed as .NET global tools via `dotnet tool install -g`.
 ## Installing a Release
 
 This needs the [.NET SDK](https://dotnet.microsoft.com/download), version 10 or later, and nothing else: no code, no
-build. Take the install script from the release, and give it the version. The versions are on
-[the releases page](https://github.com/bemafred/sky-omega/releases); a prerelease, as `1.13.0-preview.2`, installs the
-same way.
+build. Take the install script from the newest release, and ask it for `latest`:
 
 ```bash
 # macOS / Linux
-curl -sSfLO https://github.com/bemafred/sky-omega/releases/download/v1.13.0/install-tools.sh
-bash install-tools.sh 1.13.0
+curl -sSfLO https://github.com/bemafred/sky-omega/releases/latest/download/install-tools.sh
+bash install-tools.sh latest
 ```
 
 ```powershell
 # Windows
-curl.exe -sSfLO https://github.com/bemafred/sky-omega/releases/download/v1.13.0/install-tools.ps1
-powershell -ExecutionPolicy Bypass -File install-tools.ps1 1.13.0
+curl.exe -sSfLO https://github.com/bemafred/sky-omega/releases/latest/download/install-tools.ps1
+powershell -ExecutionPolicy Bypass -File install-tools.ps1 latest
 ```
 
-The script downloads that version's packages, checks each against the release's `SHA256SUMS`, and installs or updates
+For a certain version, give its number instead, as `1.13.0`. A prerelease is installed that way only. The versions are
+on [the releases page](https://github.com/bemafred/sky-omega/releases).
+
+The script downloads the version's packages, checks each against the release's `SHA256SUMS`, and installs or updates
 all the tools. It refuses without the SDK and while a tool runs, as below, and does not go back to a lower version:
-uninstall first for that. Update with the new version's number, in the same way.
+uninstall first for that. To update, run the same two commands again.
 
 ---
 
@@ -98,7 +99,7 @@ Replace `SkyOmega.Mercury.Cli` with any of the package IDs listed above.
 
 ## Updating Tools
 
-To update to a release or prerelease, stop the tools, then run its install script with its version, as in
+To update to a release, stop the tools, then run its install script with `latest` or a version, as in
 [the README](../../README.md#get-started).
 
 To update from the code, stop the tools, pull, then re-run the install script:

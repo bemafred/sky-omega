@@ -43,22 +43,22 @@ install Microsoft's .NET, as your distribution's can crash, and set `PATH` and `
 **1. Install the tools.** On macOS or Linux:
 
 ```bash
-curl -sSfLO https://github.com/bemafred/sky-omega/releases/download/v1.13.0-preview.2/install-tools.sh
-bash install-tools.sh 1.13.0-preview.2
+curl -sSfLO https://github.com/bemafred/sky-omega/releases/latest/download/install-tools.sh
+bash install-tools.sh latest
 ```
 
 On Windows:
 
 ```powershell
-curl.exe -sSfLO https://github.com/bemafred/sky-omega/releases/download/v1.13.0-preview.2/install-tools.ps1
-powershell -ExecutionPolicy Bypass -File install-tools.ps1 1.13.0-preview.2
+curl.exe -sSfLO https://github.com/bemafred/sky-omega/releases/latest/download/install-tools.ps1
+powershell -ExecutionPolicy Bypass -File install-tools.ps1 latest
 ```
 
-This is a prerelease; there is no full release here yet. Newer versions are on the
+That installs the newest release. What each one brought is on the
 [releases page](https://github.com/bemafred/sky-omega/releases).
 
-To update later, run the same two commands with the new version. The tools must not be running then. If any is, the
-script installs nothing, and tells you which one and how to stop it.
+To update later, run the same two commands again. The tools must not be running then. If any is, the script installs
+nothing, and tells you which one and how to stop it.
 
 **2. Let your terminal find them.** .NET puts its tools in a folder of its own, `.dotnet/tools` in your home folder.
 
