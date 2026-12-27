@@ -53,14 +53,14 @@ if (dll is null)
     Console.WriteLine($"exit codes: {string.Join(" ", each.Select(e => e.ExitCode))}");
     return each.Max(e => e.ExitCode);
 }
-new Thread(() => { Thread.Sleep(TimeSpan.FromSeconds(seconds + 120)); Console.WriteLine("RESULT(3): not done in time"); Console.Out.Flush(); Environment.Exit(3); }) { IsBackground = true, Name = "watchdog" }.Start();
+new Thread(() => { Thread.Sleep(TimeSpan.FromSeconds(seconds + 180)); Console.WriteLine("RESULT(3): not done in time"); Console.Out.Flush(); Environment.Exit(3); }) { IsBackground = true, Name = "watchdog" }.Start();
 
 string[] states = ["in a step", "running", "at a breakpoint", "breakpoints set", "starting threads"];
 int[] sessions = new int[5], gone = new int[5], unharmed = new int[5];
 int[] unreached = [.. Enumerable.Range(1, File.ReadAllLines(source).Length).Where(i => File.ReadAllLines(source)[i - 1].EndsWith("// ENDS", StringComparison.Ordinal))];
 string told = Path.Combine(Path.GetTempPath(), $"probe-162-{Environment.ProcessId}");
 string? runtime = null;
-int launchedAgain = 0;
+int launchedAgain = 0, noFirst = 0;
 var ran = Stopwatch.StartNew();
 for (int turn = 0; ran.Elapsed.TotalSeconds < seconds; turn++)
 {
@@ -70,7 +70,18 @@ for (int turn = 0; ran.Elapsed.TotalSeconds < seconds; turn++)
     sink.Pid = session.ProcessId;
     try
     {
-        if (session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason != StopReason.EntryModuleLoaded) { Console.WriteLine($"  session {turn}: no first stop"); continue; }
+        long launched = Stopwatch.GetTimestamp();
+        StopInfo? first = session.WaitForStop(TimeSpan.FromSeconds(20));
+        if (first?.Reason != StopReason.EntryModuleLoaded)
+        {
+            // What came instead, what DrHook has reported, the target's threads as the kernel has them, and whether the stop only comes late.
+            string threads = OperatingSystem.IsLinux() && Directory.Exists($"/proc/{sink.Pid}/task")
+                ? string.Join(", ", Directory.GetDirectories($"/proc/{sink.Pid}/task").Select(t => File.ReadAllText(t + "/comm").Trim() + " " + File.ReadAllText(t + "/stat").Split(") ")[^1][0])) : "none read";
+            StopInfo? late = first is null ? session.WaitForStop(TimeSpan.FromSeconds(40)) : null;
+            noFirst++;
+            Console.WriteLine($"  session {turn}, {ran.Elapsed.TotalSeconds:0} s: no first stop: {first?.ToString() ?? "nothing in 20 s"}; then {late?.Reason.ToString() ?? "nothing"} after {Stopwatch.GetElapsedTime(launched).TotalSeconds:0} s; ended: {session.TargetExitWithin(TimeSpan.Zero)?.ToString() ?? "no"}; the first launch unanswered: {session.UnansweredLaunch?.ToString() ?? "no"}; events {sink.Events}, last {sink.Last}; reports: {string.Join(" | ", sink.Reports)}; threads: {threads}");
+            continue;
+        }
         int sleep = session.SetBreakpointAtLine(source, sleepLine);
         session.Resume();
         if (session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason != StopReason.Breakpoint) { Console.WriteLine($"  session {turn}: no breakpoint"); continue; }
@@ -94,7 +105,7 @@ for (int turn = 0; ran.Elapsed.TotalSeconds < seconds; turn++)
     if (end is null) { Console.WriteLine($"  session {turn}, {states[state]}: the target did not end in 10 s"); try { using Process p = Process.GetProcessById(sink.Pid); p.Kill(); } catch (ArgumentException) { /* gone */ } }
 }
 File.Delete(told);
-Console.WriteLine($"RESULT on {runtime}: {string.Join("; ", Enumerable.Range(0, 5).Select(i => $"{states[i]} {sessions[i]} sessions, {gone[i]} said gone of a running target, {unharmed[i]} of those ended as asked"))}; {launchedAgain} launched again");
+Console.WriteLine($"RESULT on {runtime}: {string.Join("; ", Enumerable.Range(0, 5).Select(i => $"{states[i]} {sessions[i]} sessions, {gone[i]} said gone of a running target, {unharmed[i]} of those ended as asked"))}; {launchedAgain} launched again, {noFirst} with no first stop");
 return 0;
 
 // Reads the target at the report itself: the engine calls this inside Detach, before the exit request.
@@ -102,7 +113,9 @@ sealed class AtReport : IDebugEventSink
 {
     public int Pid;
     public readonly System.Collections.Concurrent.ConcurrentQueue<string> Reports = new();
-    public void OnEvent(string name) { }
+    public int Events;
+    public volatile string Last = "";
+    public void OnEvent(string name) { Interlocked.Increment(ref Events); Last = name; }
     public void OnAnomaly(EngineAnomaly anomaly)
     {
         string kernel = "";
