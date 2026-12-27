@@ -49,7 +49,16 @@ before the breakpoint. omega-windows, both runtimes:
 | the same, held at the attach as `drhook_attach` does | 70 | 0 | 0 |
 | a second reading of the pause made by hand, a fresh debugger process each | 6 | | **6**, all with an event left over beforehand |
 
-In every session that hit, no event was left over. The misses were as probe 163's: bound, never hit, and most of the programs crashed when the breakpoint was taken away (0xC0000005).
+In every session of these that hit, no event was left over. The misses were as probe 163's: bound, never hit, and most of the programs crashed when the breakpoint was taken away
+(0xC0000005).
+
+**An event left over does not always cost the breakpoint.** The library signals its request and only then waits for "read, or answered". A program that has answered by then sets an event that
+is set already: two signals are one, and the answer read back is the right one. The second reading made by hand, omega-windows, 20 sessions for each debugger process:
+
+| | Sessions | An event left over once the breakpoint was set |
+|---|---|---|
+| not hit | 100 | 1, in every one |
+| hit | 20 | none, in every one |
 
 **A debugger process that has had sessions before loses the message more easily, and is not the cause.** A fresh one lost it only when the program's thread was held off. Likely DrHook's own
 code is compiled by the second session, so its pause comes sooner; that is not measured.
@@ -66,10 +75,20 @@ The same runs with it, omega-windows, 20 sessions for each debugger process:
 | no forced delay | 420 | 0 | 0 |
 | the program's debugger thread held off in pulses | 360 | 0 | 0 |
 
+GitHub's Windows machines with it, the program's debugger thread held off in pulses, 20 sessions for each debugger process (run 52113582492). Nothing was lost and nothing missed; the second
+reading made by hand shows that x64 has the same weak spot:
+
+| | Windows x64 | Windows arm64 |
+|---|---|---|
+| a pause at once | 0 of 420 not hit | 0 of 420 not hit |
+| a pause after the answer | 0 of 420 | 0 of 480 |
+| held at the attach | 0 of 420 | 0 of 480 |
+| a second reading made by hand | 54 of 60 | 53 of 60 |
+
 DrHook's suites on omega, omega-ubuntu and omega-windows, with the debugged programs on .NET 10 and on .NET 11: none failed.
 
 ## Not shown
 
-- Whether Windows x64 has it. The code is the same there.
+- Why the pause after a miss had no answer in 20 s in one forced session on each of GitHub's machines. In 120 on omega-windows there was none.
 - That the CI failure is this one, and probe 150's breakpoint that was run past (finding 154). Both were the first breakpoint after an attach and a pause, on the same platform.
 - What makes the program read the pause twice in the rare natural case: read from the source as the moment between waking and reading, not timed.

@@ -25,9 +25,9 @@
 //   threads    where the target's own threads began, within coreclr.dll. Only the attach message starts HelperCanary's.
 // Hypothesis: a breakpoint is missed when, and only when, an event is waiting before it is set; that comes only at-once; and with "late" it comes nearly every time.
 // Refuted by a miss with nothing waiting, a hit with an event waiting, or either in "answered" or "held".
-// Hypothesis since GitHub's runs of 2026-12-27, where 13 of 118 by-hand sessions hit with an event waiting: the debugger signals its request, and only then waits for "read or answered".
+// Hypothesis since GitHub's runs of 2026-12-27, where 13 of 120 by-hand sessions hit with an event waiting: the debugger signals its request, and only then waits for "read or answered".
 // If the target answers before that wait, its signal and the one left over are one signal, and the answer read back is the right one. So by-hand also tells how many events are waiting
-// once the breakpoint is set. Refuted by a miss that leaves none waiting.
+// once the breakpoint is set. Refuted by a miss that leaves none waiting. Found the same day on omega-windows, 120 sessions: 100 missed, each with one left, and 20 hit, each with none.
 // Found 2026-12-27 on omega-windows: every miss had an event waiting, and no hit did. The overwriting is common with "late" (193 of 420 sessions, 20 for each debugger), and the second
 // reading, which the miss needs, is rare (2 of them). By hand, 6 of 6 missed. Since DrHook sends no pause before the answer, "at-once" loses nothing: 0 of 780.
 //
