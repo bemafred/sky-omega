@@ -431,6 +431,7 @@ The substrate is backed by a probe corpus in `poc/drhook-engine/` — `NN-name-s
 - **161**: which frame is on top at each kind of exception stop, on .NET 10 and on .NET 11 ([finding 168](poc/drhook-engine/findings/168-the-runtimes-frames-at-an-exception.md)).
 - **162**: whether a detach says that a running target has ended, on .NET 10 and on .NET 11, and what the kernel says of that target at that moment. macOS and Linux.
 - **163**: whether a breakpoint set after an attach and a pause is hit, in a loop that runs, and what the target and the breakpoint do when it is not. Windows.
+- **164**: whether a pause asked right after an attach overwrites the attach message, and whether the target's reading it twice is enough for a breakpoint that is never hit ([finding 172](poc/drhook-engine/findings/172-a-breakpoint-the-debugger-has-no-name-for.md)). One session or many for each debugger process. Windows.
 
 Probes call `DrHook.Engine.DebugSession` directly (not the MCP tool layer), so the ADR-010 Tier 1 rename does not affect them.
 

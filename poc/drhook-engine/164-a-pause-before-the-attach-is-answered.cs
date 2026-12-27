@@ -25,6 +25,8 @@
 //   threads    where the target's own threads began, within coreclr.dll. Only the attach message starts HelperCanary's.
 // Hypothesis: a breakpoint is missed when, and only when, an event is waiting before it is set; that comes only at-once; and with "late" it comes nearly every time.
 // Refuted by a miss with nothing waiting, a hit with an event waiting, or either in "answered" or "held".
+// Found 2026-12-27 on omega-windows: every miss had an event waiting, and no hit did. The overwriting is common with "late" (193 of 420 sessions, 20 for each debugger), and the second
+// reading, which the miss needs, is rare (2 of them). By hand, 6 of 6 missed. Since DrHook sends no pause before the answer, "at-once" loses nothing: 0 of 780.
 //
 // A debugger process has one session (the default) or many, one after another. In the first, DrHook's code is compiled as it runs, and the pause comes later than in the next.
 //
