@@ -114,7 +114,7 @@ on one laptop in [24 hours](docs/validations/cycle10-phase3-r4-21b-2026-05-12.md
 
 **The rest is a plan.** Sky Omega is meant to become an assistant of its own, with Mercury as its memory: one part to
 reason, one to coordinate, one to meet you, and one to run language models locally. None of those is built yet. The
-[roadmap](docs/roadmap/cognitive-layers.md) describes them.
+[roadmap](docs/roadmap/roadmap.md) says what comes next.
 
 Every change is tested on macOS, Linux and Windows, on both arm64 and x64. The numbers, with how they were measured,
 are in [STATISTICS.md](STATISTICS.md); what each version brought is in [CHANGELOG.md](CHANGELOG.md); and why things

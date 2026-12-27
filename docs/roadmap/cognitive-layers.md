@@ -1,5 +1,7 @@
 # Cognitive Layers Roadmap — Sky Omega 1.8.x and beyond
 
+> **History.** This plan is kept as it was written. The current one is the [roadmap](roadmap.md).
+
 **Status:** Drafted 2026-05-17 alongside the [1.8.0 release](../releases/1.8.0.md). Entry point: 1.8.0 = substrate-complete / cognitive-layers-begin boundary. This roadmap sequences the four cognitive layers (Lucy → James → Mira → Sky) atop the three substrates (Mercury, Minerva, DrHook). It is the successor to [`production-hardening-1.8.md`](production-hardening-1.8.md), which closed at the 1.8.0 boundary.
 
 ## Version-line model (forward)

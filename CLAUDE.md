@@ -214,7 +214,7 @@ SkyOmega.sln
 │   ├── limits/              # Limits register — characterized-but-deferred items
 │   ├── memos/               # Long-form analysis (comparison-plane memo, etc.)
 │   ├── releases/            # Release notes
-│   ├── roadmap/             # Version-line model + production hardening roadmap
+│   ├── roadmap/             # The roadmap (roadmap.md), and earlier plans kept as history
 │   ├── specs/               # External format specifications
 │   │   ├── rdf/             # RDF specs (future: SPARQL, Turtle, etc.)
 │   │   └── llm/             # LLM specs (GGUF, SafeTensors, Tokenizers)

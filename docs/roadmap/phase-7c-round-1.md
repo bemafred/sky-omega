@@ -1,5 +1,7 @@
 # Phase 7c Round 1 — SortedAtomStore + Parallel BZip2
 
+> **History.** This plan is kept as it was written. The current one is the [roadmap](roadmap.md).
+
 **Status:** Planned — 2026-04-30. Round 1 of the Phase 7c performance-rounds sequence. Combines the in-flight ADR-034 close-out with parallel bz2 decompression in a single ingest-side round, validated end-to-end at 21.3 B Wikidata.
 
 **Inputs:**
