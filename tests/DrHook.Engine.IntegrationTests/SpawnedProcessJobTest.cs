@@ -11,7 +11,6 @@
 using System;
 using System.Diagnostics;
 using System.Linq;
-using System.Threading;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace DrHook.Engine.IntegrationTests;
@@ -28,18 +27,19 @@ public sealed class SpawnedProcessJobTest
             Assert.Inconclusive("SpawnedProcessJob is the Windows harness; POSIX uses process groups (SpawnedProcessGroups).");
 
         SpawnedProcessJob.EnsureHostInJob();
-        using Process cmd = Process.Start(new ProcessStartInfo("cmd.exe", "/c ping -n 600 127.0.0.1 > nul") { UseShellExecute = false })!;
+        using Process cmd = Process.Start(new ProcessStartInfo("cmd.exe", "/c ping -n 600 127.0.0.1") { UseShellExecute = false, RedirectStandardOutput = true })!;
 
-        // Sync on the target: wait until ping exists, not for a fixed time. It is the one in this host's job: any new PING on
-        // the machine was taken until 2026-12-23, so another program's could be. In CI run 51182817927 the ping found had ended
-        // as soon as cmd was killed, which that would explain.
-        Process? ping = null;
-        while (ping is null)
-        {
-            TestContext.CancellationToken.ThrowIfCancellationRequested();
-            ping = Process.GetProcessesByName("PING").FirstOrDefault(p => SpawnedProcessJob.Members().Contains(p.Id));
-            if (ping is null) Thread.Sleep(50);
-        }
+        // Sync on the target: ping has written a line, so it runs. A ping that can only be seen may still be in the making, and then it ends with
+        // cmd (0xC000010A, STATUS_PROCESS_IS_TERMINATING): on omega-windows always when cmd was killed within 2 ms of ping being seen (240 rounds),
+        // and never from 10 ms on, nor after ping's first line (320). Until 2026-12-27 this test took ping as soon as it could be seen, which fits
+        // its failures in CI runs 51182817927 and 52130317683.
+        // Read here, not by events: then WaitForExit below would wait for the end of the output too, and ping holds it open.
+        string? line;
+        do line = cmd.StandardOutput.ReadLine();
+        while (line is not null && !line.Contains("127.0.0.1"));
+
+        // The ping in this host's job: another program may run one too.
+        Process ping = Process.GetProcessesByName("PING").Single(p => SpawnedProcessJob.Members().Contains(p.Id));
         using (ping)
         {
             cmd.Kill(entireProcessTree: false);
