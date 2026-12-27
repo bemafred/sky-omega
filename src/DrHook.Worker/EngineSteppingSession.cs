@@ -377,8 +377,8 @@ public sealed class EngineSteppingSession : IDisposable
         if (_lastStop is null) return (null, "Not stopped — drhook_capture_visual needs an active stop on the UI thread (break at a UI-thread site, continue to it, then call this).");
         if (_session.HeldEvaluation is { } held)
             return (null, $"{held.Describe()} A capture is refused while the evaluation is held: its thread is in the evaluated code, and the session is at the halt, which names no thread to run the capture on.{WaysOnFromAHeldEvaluation()}");
-        if (_lastStop.Reason == StopReason.Pause)
-            return (null, "A Pause stop names no thread to run the capture on: every thread is halted, and none stopped the process. " +
+        if (_session.StoppedThreadId is null)
+            return (null, "This stop names no thread to run the capture on: every thread is halted, and none of the program's own stopped it. " +
                           "Break at a UI-thread site (a timer tick, an event handler), continue to it, then call this.");
         if (width <= 0 || height <= 0) return (null, $"Invalid capture size {width}x{height} — width and height must be positive.");
         EmitHypothesis(hypothesis, HypothesisLens.Inspection);
@@ -469,8 +469,8 @@ public sealed class EngineSteppingSession : IDisposable
             if (sourceFile is null || line is not { } at) return Task.FromResult(HaltTheAttached(pid, hypothesis));
 
             // Set the initial breakpoint and run to it.
-            int id = TrackSourceBreakpoint(sourceFile, at);
-            if (id == 0) return Task.FromResult(Error($"Could not set breakpoint at {sourceFile}:{line}."));
+            int id = TrackSourceBreakpoint(sourceFile, at, out string whyNot);
+            if (id == 0) return Task.FromResult(Error($"Could not set a breakpoint at {sourceFile}:{line}: {whyNot} The process is attached, and held: set another breakpoint with drhook_break_source and go on with drhook_continue, or let the process go with drhook_detach."));
 
             // The next stop is the attach's: the breakpoint, or one of the target's own before it, such as its Debugger.Break().
             _lastStop = null; // released — no current stop until the next one arrives
@@ -482,7 +482,7 @@ public sealed class EngineSteppingSession : IDisposable
                 string unbound = _session.ListBreakpoints().Any(b => b.Id == id && b is PendingLineBreakpointInfo)
                     ? $" The breakpoint has not bound: no module loaded so far has code at or after line {line} of {sourceFile} in its PDB; check the path.{SayIfSymbolsAreOfAnotherBuild()}"
                     : "";
-                return Task.FromResult(Error($"Timed out waiting for the breakpoint to hit.{unbound} The target runs on, watched: drhook_continue waits for its next stop, drhook_pause halts it.{SayIfWaitingOnDebugger()}"));
+                return Task.FromResult(Error($"Timed out waiting for the breakpoint to hit.{unbound}{SayWhatOptimizingHid()} The target runs on, watched: drhook_continue waits for its next stop, drhook_pause halts it.{SayIfWaitingOnDebugger()}"));
             }
             if (stop.EndsSession)
                 return Task.FromResult(RenderSessionEnd("attach", stop,
@@ -505,6 +505,8 @@ public sealed class EngineSteppingSession : IDisposable
                 ["monitor"] = DescribeMonitor(),
                 ["prompt"] = stop.Reason == StopReason.Breakpoint
                     ? $"Attached and stopped at breakpoint. Compare state with hypothesis: \"{hypothesis}\""
+                    : stop.Reason == StopReason.BreakpointWithoutPlace
+                    ? $"Attached, and stopped ({MapStopReason(stop)}). {stop.Detail} Compare state with hypothesis: \"{hypothesis}\""
                     : $"Attached, and stopped ({MapStopReason(stop)}) before the breakpoint at {sourceFile}:{line}, which is set: drhook_continue runs on towards it. Compare state with hypothesis: \"{hypothesis}\""
             };
             return Task.FromResult(Render(result));
@@ -660,8 +662,8 @@ public sealed class EngineSteppingSession : IDisposable
                     end => $"{end} during launch setup (the 10 s setup window), before the breakpoint at {sourceFile}:{line} could be armed. Drain drhook_drain_log / drhook_drain_console for any output; start the next session with drhook_launch or drhook_attach.",
                     hypothesis));
 
-            int id = TrackSourceBreakpoint(sourceFile, line);
-            if (id == 0) { CleanupSession(); return Task.FromResult(Error($"Could not set breakpoint at {sourceFile}:{line}.")); }
+            int id = TrackSourceBreakpoint(sourceFile, line, out string whyNot);
+            if (id == 0) { CleanupSession(); return Task.FromResult(Error($"Could not set a breakpoint at {sourceFile}:{line}: {whyNot} The program was ended before its code ran.")); }
 
             _lastStop = null; // released — no current stop until the next one arrives
             _session.Resume();
@@ -671,9 +673,9 @@ public sealed class EngineSteppingSession : IDisposable
                 string unbound = _session.ListBreakpoints().Any(b => b.Id == id && b is PendingLineBreakpointInfo)
                     ? $" The breakpoint never bound: no module the target loaded has code at or after line {line} of {sourceFile} in its PDB; check the path.{SayIfSymbolsAreOfAnotherBuild()}"
                     : "";
-                string waiting = SayIfWaitingOnDebugger();
+                string hidden = SayWhatOptimizingHid(), waiting = SayIfWaitingOnDebugger();
                 CleanupSession();
-                return Task.FromResult(Error($"Timed out waiting for the breakpoint to hit.{unbound}{waiting}"));
+                return Task.FromResult(Error($"Timed out waiting for the breakpoint to hit.{unbound}{hidden}{waiting}"));
             }
             if (stop.EndsSession)
                 return Task.FromResult(RenderSessionEnd("launch", stop,
@@ -698,6 +700,8 @@ public sealed class EngineSteppingSession : IDisposable
                 ["monitor"] = DescribeMonitor(),
                 ["prompt"] = stop.Reason == StopReason.Breakpoint
                     ? $"Launched and stopped at breakpoint. Compare state with hypothesis: \"{hypothesis}\""
+                    : stop.Reason == StopReason.BreakpointWithoutPlace
+                    ? $"Launched, and stopped ({MapStopReason(stop)}). {stop.Detail} Compare state with hypothesis: \"{hypothesis}\""
                     : $"Launched, and stopped ({MapStopReason(stop)}) before the breakpoint at {sourceFile}:{line}, which is set: drhook_continue runs on towards it. Compare state with hypothesis: \"{hypothesis}\""
             };
             if (_session.UnansweredLaunch is { } first)
@@ -1000,7 +1004,7 @@ public sealed class EngineSteppingSession : IDisposable
             if (stop is null)
             {
                 _watching = true;
-                return Task.FromResult(Error($"Timed out waiting for a stop, after 2 minutes. The target runs on, watched: drhook_continue waits again, drhook_pause halts it.{SayIfWaitingOnDebugger()}" +
+                return Task.FromResult(Error($"Timed out waiting for a stop, after 2 minutes. The target runs on, watched: drhook_continue waits again, drhook_pause halts it.{SayWhatOptimizingHid()}{SayIfWaitingOnDebugger()}" +
                     (_session.HeldEvaluation is { } still ? $" The evaluation of {still.Expression} has not ended: thread {still.ThreadId} is still in its code, and while it is drhook_detach is refused." : "")));
             }
 
@@ -1076,7 +1080,7 @@ public sealed class EngineSteppingSession : IDisposable
             // and nothing to step. A stop that came before the Pause is that stop, with its thread.
             result["prompt"] = stop.Reason == StopReason.Pause
                 ? "Execution halted: every thread stopped where it was, and no one thread stopped it, so this stop has no location, stack or locals, and cannot be stepped. drhook_continue resumes; drhook_threads shows each thread, its stack and what it waits for; to stop on a thread, set a breakpoint and continue to it."
-                : $"A {MapStopReason(stop)} stop came before the pause. Inspect it with drhook_locals or step from it.";
+                : $"A {MapStopReason(stop)} stop came before the pause. {(stop.Detail is { } detail ? detail + " " : "")}Inspect it with drhook_locals or step from it.";
             return Task.FromResult(Render(result));
         }
         catch (Exception ex) { return Task.FromResult(Error($"Pause failed: {ex.Message}")); }
@@ -1148,8 +1152,8 @@ public sealed class EngineSteppingSession : IDisposable
         if (ReadPolicy(condition, hitCount, hitMode, logMessage, suspend, _session.Compile, out BreakpointPolicySpec? spec, out BreakpointPolicy? policy) is { } wrong)
             return Task.FromResult(Error(wrong));
 
-        int id = TrackSourceBreakpoint(sourceFile, line, policy, spec);
-        if (id == 0) return Task.FromResult(Error($"Could not set a breakpoint at {sourceFile}:{line}: a loaded module's PDB names that file, and no statement starts at or after that line (or the runtime would not create the breakpoint there)."));
+        int id = TrackSourceBreakpoint(sourceFile, line, out string whyNot, policy, spec);
+        if (id == 0) return Task.FromResult(Error($"Could not set a breakpoint at {sourceFile}:{line}: {whyNot}"));
 
         // Set where a statement starts, maybe a later line than asked; or pending, when no loaded module's PDB names the
         // file. Until 2026-12-15 both were reported "added" at the line asked for (DrHook audit, item 9).
@@ -1163,6 +1167,7 @@ public sealed class EngineSteppingSession : IDisposable
             ["id"] = id,
         };
         if (set is LineBreakpointInfo moved && moved.BoundLine != line) result["boundLine"] = moved.BoundLine;
+        if (set.MayBeOptimized) result["mayBeOptimized"] = true;
         if (spec is not null && RenderPolicy(spec) is { } policyJson) result["policy"] = policyJson;
         string attached = policy is not null ? ", policy attached" : "";
         result["prompt"] = set switch
@@ -1174,7 +1179,7 @@ public sealed class EngineSteppingSession : IDisposable
                 $"No statement starts at line {line}, so the breakpoint is at line {bound} of {sourceFile}, where the next one does " +
                 $"(id={id}{attached}). Use drhook_continue to run to it.",
             _ => $"Breakpoint added at {sourceFile}:{line} (id={id}{attached}). Use drhook_continue to run to it.",
-        };
+        } + SayIfMayBeOptimized(set);
         return Task.FromResult(Render(result));
     }
 
@@ -1189,7 +1194,8 @@ public sealed class EngineSteppingSession : IDisposable
         int id = _session.SetFunctionBreakpoint(functionName, out string whyNot, policy);
         if (id == 0) return Task.FromResult(Error($"No breakpoint was set at {functionName}: {whyNot}"));
         if (spec is not null) _policySpecs[id] = spec;
-        string[] methods = _session.ListBreakpoints().OfType<FunctionBreakpointInfo>().First(b => b.Id == id).Methods.ToArray();
+        FunctionBreakpointInfo set = _session.ListBreakpoints().OfType<FunctionBreakpointInfo>().First(b => b.Id == id);
+        string[] methods = set.Methods.ToArray();
 
         JsonObject result = new()
         {
@@ -1199,8 +1205,9 @@ public sealed class EngineSteppingSession : IDisposable
             ["methods"] = new JsonArray(methods.Select(m => (JsonNode)m).ToArray()),
             ["id"] = id,
         };
+        if (set.MayBeOptimized) result["mayBeOptimized"] = true;
         if (spec is not null && RenderPolicy(spec) is { } policyJson) result["policy"] = policyJson;
-        result["prompt"] = $"Function breakpoint set at the entry of {(methods.Length == 1 ? methods[0] : $"{methods.Length} methods")} (id={id}{(policy is not null ? ", policy attached" : "")}). Use drhook_continue to run to it.";
+        result["prompt"] = $"Function breakpoint set at the entry of {(methods.Length == 1 ? methods[0] : $"{methods.Length} methods")} (id={id}{(policy is not null ? ", policy attached" : "")}). Use drhook_continue to run to it.{SayIfMayBeOptimized(set)}";
         return Task.FromResult(Render(result));
     }
 
@@ -1347,6 +1354,8 @@ public sealed class EngineSteppingSession : IDisposable
                         ["hits"] = hits,
                     };
                     if (line.BoundLine != line.Line) sourceEntry["boundLine"] = line.BoundLine;
+                    if (line.MayBeOptimized) sourceEntry["mayBeOptimized"] = true;
+                    if (line.WithoutPlace) sourceEntry["withoutPlace"] = true;
                     if (policyJson is not null) sourceEntry["policy"] = policyJson;
                     source.Add(sourceEntry);
                     break;
@@ -1369,6 +1378,8 @@ public sealed class EngineSteppingSession : IDisposable
                         ["methods"] = new JsonArray(func.Methods.Select(m => (JsonNode)m).ToArray()),
                         ["hits"] = hits,
                     };
+                    if (func.MayBeOptimized) funcEntry["mayBeOptimized"] = true;
+                    if (func.WithoutPlace) funcEntry["withoutPlace"] = true;
                     if (policyJson is not null) funcEntry["policy"] = policyJson;
                     function.Add(funcEntry);
                     break;
@@ -1576,8 +1587,8 @@ public sealed class EngineSteppingSession : IDisposable
     {
         if (_watching)
             return "The target is running: variables are read at a stop. drhook_continue waits for its next stop; to stop on a thread, set a breakpoint first.";
-        if (thread is null && _lastStop is { Reason: StopReason.Pause } && _session!.HeldEvaluation is null)
-            return "A Pause stop names no thread, so say whose variables to read: drhook_threads shows every thread and its stack, and thread and frame choose among them.";
+        if (thread is null && _session!.StoppedThreadId is null)
+            return "This stop names no thread, so say whose variables to read: drhook_threads shows every thread and its stack, and thread and frame choose among them.";
         if (thread is null && frame == 0) return null;
         // Asked of a thread or a frame that is not there, the engine gives no variables: that is told as what it is.
         IReadOnlyList<string> frames;
@@ -1668,7 +1679,7 @@ public sealed class EngineSteppingSession : IDisposable
         // A breakpoint still pending at the end never bound. Until 2026-12-15 a launch at a misspelled path ran the target to its
         // end and said only that it ended (DrHook audit, item 9).
         PendingLineBreakpointInfo[] neverBound = _session?.ListBreakpoints().OfType<PendingLineBreakpointInfo>().ToArray() ?? [];
-        string ofAnotherBuild = SayIfSymbolsAreOfAnotherBuild();
+        string ofAnotherBuild = SayIfSymbolsAreOfAnotherBuild(), hidden = SayWhatOptimizingHid();
         // The session's last picture: exited, with how (the record was waited for just above), or debugger lost.
         // Published before the teardown, which stops the transport; the transport sends it before it closes the views.
         PublishTransportSnapshot(stop);
@@ -1730,8 +1741,23 @@ public sealed class EngineSteppingSession : IDisposable
                 ". No module the target loaded in this session has code at or after that line of that file in its PDB; check the path." +
                 ofAnotherBuild;
         }
+        ended["prompt"] += hidden;
         if (hypothesis is not null) ended["hypothesis"] = hypothesis;
         return Render(ended);
+    }
+
+    // Finding 174. The runtime says of no method that it was built into a caller, and of no breakpoint that it stands in code that is not used any more.
+    private const string WhatOptimizingDoes =
+        "The code may be optimized, as a Release build's: a hot method is then built into its callers, and a breakpoint in the method is not hit there. " +
+        "No hit, or fewer than expected, does not say that the code did not run. It does not happen in a Debug build, nor in a program launched with " + DebugSession.Unoptimized + " in env.";
+
+    private static string SayIfMayBeOptimized(BreakpointInfo set) => set.MayBeOptimized ? $" {WhatOptimizingDoes}" : "";
+
+    /// <summary>Where a wait ended without a hit: that a breakpoint in optimized code was not hit does not say that its code did not run.</summary>
+    private string SayWhatOptimizingHid()
+    {
+        string[] notHit = _session?.ListBreakpoints().Where(b => b is { MayBeOptimized: true, WithoutPlace: false } && _session.GetBreakpointHits(b.Id) == 0).Select(b => b.Id.ToString(CultureInfo.InvariantCulture)).ToArray() ?? [];
+        return notHit.Length == 0 ? "" : $" Not hit: breakpoint {string.Join(", ", notHit)}. {WhatOptimizingDoes}";
     }
 
     /// <summary>Why a breakpoint on a right path does not bind: the module's .pdb is another build's, and not used (finding 151).</summary>
@@ -1838,6 +1864,7 @@ public sealed class EngineSteppingSession : IDisposable
         StopReason.Pause => "pause",
         StopReason.Attached => "attached",
         StopReason.ConditionError => "conditionError",
+        StopReason.BreakpointWithoutPlace => "breakpointWithoutPlace",
         StopReason.ProcessExited => "processExited",
         StopReason.DebuggerLost => "debuggerLost",
         _ => stop.Reason.ToString().ToLowerInvariant(),
@@ -2014,11 +2041,10 @@ public sealed class EngineSteppingSession : IDisposable
 
     /// <summary>Set a source-line breakpoint, and keep its policy's string form for drhook_break_list: the one
     /// registration point every source breakpoint goes through (the launch and attach initial breakpoint, and
-    /// drhook_break_source). Returns the substrate id, or 0 if the breakpoint could not be set (the caller renders its
-    /// own 0 message).</summary>
-    private int TrackSourceBreakpoint(string sourceFile, int line, BreakpointPolicy? policy = null, BreakpointPolicySpec? spec = null)
+    /// drhook_break_source). Returns the substrate id, or 0 if the breakpoint could not be set, and why not.</summary>
+    private int TrackSourceBreakpoint(string sourceFile, int line, out string whyNot, BreakpointPolicy? policy = null, BreakpointPolicySpec? spec = null)
     {
-        int id = _session!.SetBreakpointAtLine(sourceFile, line, policy);
+        int id = _session!.SetBreakpointAtLine(sourceFile, line, out whyNot, policy);
         if (id != 0 && spec is not null) _policySpecs[id] = spec;
         return id;
     }

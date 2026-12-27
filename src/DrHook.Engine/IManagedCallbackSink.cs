@@ -17,6 +17,9 @@ internal enum CallbackKind
     /// ICorDebug. The pump worker calls <c>ICorDebugController.Stop</c> to synchronize the process,
     /// then publishes a <see cref="StopReason.Pause"/> stop and parks like any other stop.</summary>
     PauseRequest,
+    /// <summary><c>ICorDebugManagedCallback.BreakpointSetError</c>: the runtime has compiled a method, and its code has no place for a
+    /// breakpoint that is set in it, <see cref="CallbackEvent.Breakpoint"/>. That code has not run yet (finding 174).</summary>
+    BreakpointWithoutPlace,
     /// <summary><c>ICorDebugManagedCallback.DebuggerError</c>: mscordbi has disabled debugging services for the
     /// process. Documented: only <c>ICorDebugProcess::GetID</c> may be called afterwards, "all other methods,
     /// including ICorDebug::Terminate, should not be called", and the process is ended with operating-system
@@ -41,8 +44,8 @@ internal interface IManagedCallbackSink
 /// <c>CorDebugExceptionCallbackType</c> for <see cref="CallbackKind.Exception"/>, the <c>errorHR</c> for
 /// <see cref="CallbackKind.DebuggerError"/>, else 0.
 /// <paramref name="Breakpoint"/> is the raw <c>ICorDebugBreakpoint</c> pointer for
-/// <see cref="CallbackKind.BreakpointHit"/> (the specific breakpoint that fired); <c>0</c>
-/// for all other callback kinds. Captured so the substrate can resolve hits back to their
+/// <see cref="CallbackKind.BreakpointHit"/> (the specific breakpoint that fired) and
+/// <see cref="CallbackKind.BreakpointWithoutPlace"/>; <c>0</c> for all other callback kinds. Captured so the substrate can resolve hits back to their
 /// stored <see cref="BreakpointPolicy"/> for evaluation (finding 34 + ADR-010 Increment 2).
 /// <paramref name="ErrorCode"/> is <c>DebuggerError</c>'s <c>errorCode</c> (the CLR error), else 0.
 /// <paramref name="Stepper"/> is the raw <c>ICorDebugStepper</c> pointer for <see cref="CallbackKind.StepComplete"/>, else 0:

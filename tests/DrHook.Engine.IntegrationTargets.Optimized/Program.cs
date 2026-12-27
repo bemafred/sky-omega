@@ -2,6 +2,8 @@
 // steps over is a call that is not inlined, so the JIT keeps its line. The last call may be made a tail call, so no test
 // steps from it.
 
+using System;
+using System.IO;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using DrHook.Engine.IntegrationTargets;
@@ -11,6 +13,25 @@ if (args is ["as-written"])
 {
     Written.RunAsync().GetAwaiter().GetResult();
     return;
+}
+
+// The WithoutPlaceTest modes (finding 174): statements that the compiled code has no place for a breakpoint at, each for a reason of its own.
+switch (args)
+{
+    case ["return"]:
+        for (int call = 1; call <= 3; call++) WithoutPlace.Return(call);
+        return;
+    case ["return-on", string report]: // until the test ends it
+        WithoutPlace.Return(0);
+        File.WriteAllText(report, "running");
+        for (long started = Environment.TickCount64; Environment.TickCount64 - started < 60_000; Thread.Sleep(20)) WithoutPlace.Return(1);
+        return;
+    case ["compiled-again"]: // until the test ends it
+        for (long started = Environment.TickCount64; Environment.TickCount64 - started < 30_000; Thread.Sleep(1)) WithoutPlace.Halve(7);
+        return;
+    case ["built-in"]:
+        WithoutPlace.CallSmall(3);
+        return;
 }
 
 for (int beat = 1; beat <= 600; beat++)
@@ -47,4 +68,39 @@ static class Optimized
     {
         _total += n;   // IN_ADD_HERE
     }
+}
+
+static class WithoutPlace
+{
+    private static int _calls;
+
+    // The value to return is on the evaluation stack where `return` begins, and the compiler keeps a place only where that is empty.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    public static int Return(int x)
+    {
+        _calls++;
+        int y = x + _calls;   // BEFORE_THE_RETURN
+        return y;   // THE_RETURN
+    }
+
+    // Hot, and compiled again. Nobody uses the half: the first code computes it, and the optimized code does not.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    public static void Halve(int x)
+    {
+        _calls++;
+        int half = Half(x);   // THE_HALF
+        _calls++;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static int Half(int x) => x / 2;
+
+    // Optimized from its first call, and Small is built into it.
+    [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
+    public static void CallSmall(int times)
+    {
+        for (int i = 0; i < times; i++) Small();   // CALLS_SMALL
+    }
+
+    private static void Small() => _calls++;   // IN_SMALL
 }

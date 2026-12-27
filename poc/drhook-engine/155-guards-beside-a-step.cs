@@ -225,7 +225,7 @@ internal static unsafe class Engine
             foreach (SequencePoint point in Statements(frame))
             {
                 if (frame.Token == frames[0].Token && point.Offset == frames[0].IlOffset) continue;
-                if (!Breakpoints.TryCreateAtOffset(module, (uint)frame.Token, (uint)point.Offset, out nint function, out nint breakpoint)) { Console.WriteLine($"  no guard at line {point.StartLine} IL {point.Offset}"); continue; }
+                if (Breakpoints.Create(module, (uint)frame.Token, (uint)point.Offset, out nint function, out nint breakpoint) < 0) { Console.WriteLine($"  no guard at line {point.StartLine} IL {point.Offset}"); continue; }
                 Type placeType = typeof(DebugSession).GetNestedType("Place", Any)!, entryType = typeof(DebugSession).GetNestedType("BreakpointEntry", Any)!;
                 System.Runtime.InteropServices.Marshal.AddRef(module);
                 Array places = Array.CreateInstance(placeType, 1);

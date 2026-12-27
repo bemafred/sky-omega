@@ -59,6 +59,6 @@ things make that harder:
 ## Seen on the way
 
 - In a Release build 7 of the test program's 39 lines are never reached (8 of the probe's), and DrHook does not say so. The runtime does: it calls `BreakpointSetError` when it compiles a method in which a
-  breakpoint has no place, and DrHook drops the call. Not mended here.
+  breakpoint has no place, and DrHook dropped the call. Mended as [finding 174](174-a-breakpoint-without-a-place.md).
 - The test project's optimized program was built in the Debug configuration, where the compiler keeps a place to stop at every statement. All 39 lines were reached, and the test said nothing of a
   real Release build. It is built as one now.

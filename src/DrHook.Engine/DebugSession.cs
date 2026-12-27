@@ -47,6 +47,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     private int _detached;  // 0 = attached, 1 = detached; atomic via Interlocked.Exchange (ENG-DS-1)
     private int _disposed;  // 0 = live, 1 = disposed; atomic via Interlocked.Exchange (ENG-DS-1)
     private readonly bool _ownsTarget;  // true = Owned (substrate kills target on Dispose); false = Borrowed (detach-leave-running). Probe 44 + finding 64.
+    private bool _unoptimized;         // Launched with the environment of Unoptimized (finding 174).
     private readonly long? _targetStart;       // Unix: the target's start time (ProcessLifetime), with its PID its identity; null on Windows or when unreadable.
     private readonly bool _targetIsProcessGroupRoot;  // Windows: Launch made the target the root of a process group of its own (CREATE_NEW_PROCESS_GROUP), which its exit request needs (ADR-016 6.4). Not known for an attached target.
     private readonly Process? _targetProcess;  // Owned: the handle the substrate kills through on Dispose (closes MCH-RE-2, finding 63). Borrowed (Attach): death detection only, never killed. Null only for an owned launch whose target was already gone.
@@ -141,6 +142,9 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
 
         /// <summary>The hits at which the policy's condition held: what its hit count gate counts.</summary>
         public int Matches { get; set; }
+
+        /// <summary>The caller has been told that compiled code has no place for it (<see cref="JudgeStop"/>).</summary>
+        public bool WithoutPlace { get; set; }
     }
     private readonly List<BreakpointEntry> _breakpoints = new();
     // One id sequence for every breakpoint the session arms: line, function, pending, and exception filter. Until
@@ -537,11 +541,14 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
         //   the attach succeeds, and the runtime's first message is lost (finding 125: about 1 in 1,200 launches in a process that debugs one session after another);
         //   mscordbi tells of the process and its first thread, and of nothing more, no module either (finding 171).
         int unanswered = 0;
+        bool unoptimized = (env?.GetValueOrDefault("DOTNET_JITMinOpts") ?? Environment.GetEnvironmentVariable("DOTNET_JITMinOpts")) == "1"
+            && (env?.GetValueOrDefault("DOTNET_ReadyToRun") ?? Environment.GetEnvironmentVariable("DOTNET_ReadyToRun")) == "0";
         DebugSession? session = null;
         try { session = LaunchOnce(program, args, workingDirectory, sink, naturalExitTimeout, entryModule, env, pid => { unanswered = pid; whileRuntimeHeld?.Invoke(pid); }); }
         catch (DebugEngineException ex) when (ex.HResult == CORDBG_E_TIMEOUT && unanswered != 0) { /* its target was ended with it */ }
         if (session is not null)
         {
+            session._unoptimized = unoptimized;
             if (session._pump.WaitForFirstModule(LaunchAnswerBound) || session.TargetHasExited) return session;
             // The debugger is as good as lost for that target, so nothing more is asked of it, and the target is ended through the operating system.
             session._pump.LoseUnheard();
@@ -558,6 +565,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                 ["step"] = session is null ? "attach" : told ? "first module" : "first message",
             }));
         DebugSession again = LaunchOnce(program, args, workingDirectory, sink, naturalExitTimeout, entryModule, env, whileRuntimeHeld);
+        again._unoptimized = unoptimized;
         again.UnansweredLaunch = unanswered;
         return again;
     }
@@ -986,6 +994,15 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                 if (StepEndedHere() is { } ended) return ended;
                 _pump.RunOn();
                 continue;
+            }
+
+            if (stop.Reason == StopReason.BreakpointWithoutPlace)
+            {
+                if (FindBreakpointEntry(_pump.LastBreakpointPointer) is not { } without) { _pump.RunOn(); continue; } // removed since, as above
+                // A hot method is compiled again on a thread of the runtime's own, which runs none of the program's code: such a stop names no thread.
+                bool ownThread = Frames.WalkManagedFrames(_pump.StopThread).All(f => f.Token == 0);
+                if (ownThread) _pump.StopAt(0);
+                return stop with { Detail = SayWithoutPlace(without) + (ownThread ? " The runtime compiled it on a thread of its own, so this stop has no location, stack or locals, and cannot be stepped." : "") };
             }
 
             // Exception stops: type filter + per-filter policy. Same structure as the breakpoint path
@@ -1452,6 +1469,13 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
 
     private StopInfo? JudgeStop(CallbackEvent e, StopInfo stop)
     {
+        // Told once for each of the user's breakpoints, not at every version the runtime compiles of the method; and never for a guard of a step.
+        if (e.Kind == CallbackKind.BreakpointWithoutPlace)
+            lock (_listsGate)
+            {
+                if (FindBreakpointEntry(e.Breakpoint) is not { WithoutPlace: false } entry) return null;
+                entry.WithoutPlace = true;
+            }
         lock (_stepGate) return _stepGuard.Judge(e, stop);
     }
 
@@ -2434,12 +2458,10 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
         {
             uint token = MetadataResolver.ResolveMethodToken(pModule, typeName, methodName);
             if (token == 0) return 0;
-            if (!Breakpoints.TryCreate(pModule, token, out nint function, out nint breakpoint)) return 0;
+            if (Breakpoints.Create(pModule, token, 0, out nint function, out nint breakpoint) < 0) return 0;
 
             int id = ++_nextBreakpointId;
-            _breakpoints.Add(new BreakpointEntry(
-                new FunctionBreakpointInfo(id, moduleNameSubstring, typeName, methodName),
-                [new Place(pModule, function, breakpoint)], policy));
+            Keep(new FunctionBreakpointInfo(id, moduleNameSubstring, typeName, methodName), [new Place(pModule, function, breakpoint)], policy);
             pModule = 0; // ownership moved into _breakpoints — don't release below
             return id;
         }
@@ -2495,7 +2517,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
         {
             nint pModule = RuntimeNavigation.FindModule(_pProcess, moduleName);
             if (pModule == 0) continue;
-            if (!Breakpoints.TryCreate(pModule, (uint)method.Token, out nint function, out nint breakpoint)) { RuntimeNavigation.Release(pModule); continue; }
+            if (Breakpoints.Create(pModule, (uint)method.Token, 0, out nint function, out nint breakpoint) < 0) { RuntimeNavigation.Release(pModule); continue; }
             places.Add(new Place(pModule, function, breakpoint));
             standsAt.Add(method.Display);
         }
@@ -2507,9 +2529,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
 
         int split = functionName.LastIndexOf('.');
         int id = ++_nextBreakpointId;
-        _breakpoints.Add(new BreakpointEntry(
-            new FunctionBreakpointInfo(id, "", split > 0 ? functionName[..split] : "", functionName[(split + 1)..]) { Methods = standsAt },
-            places, policy));
+        Keep(new FunctionBreakpointInfo(id, "", split > 0 ? functionName[..split] : "", functionName[(split + 1)..]) { Methods = standsAt }, places, policy);
         whyNot = "";
         return id;
     }
@@ -2532,13 +2552,11 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
             SymbolReader? symbols = SymbolsFor(RuntimeNavigation.ModuleName(pModule));
             if (symbols is null || !symbols.TryFindLine(fileHint, line, out int token, out int ilOffset, out int boundLine))
                 return 0;
-            if (!Breakpoints.TryCreateAtOffset(pModule, (uint)token, (uint)ilOffset, out nint function, out nint breakpoint))
+            if (Breakpoints.Create(pModule, (uint)token, (uint)ilOffset, out nint function, out nint breakpoint) < 0)
                 return 0;
 
             int id = ++_nextBreakpointId;
-            _breakpoints.Add(new BreakpointEntry(
-                new LineBreakpointInfo(id, moduleNameSubstring, fileHint, line, boundLine),
-                [new Place(pModule, function, breakpoint)], policy));
+            Keep(new LineBreakpointInfo(id, moduleNameSubstring, fileHint, line, boundLine), [new Place(pModule, function, breakpoint)], policy);
             pModule = 0; // ownership moved into _breakpoints
             return id;
         }
@@ -2554,11 +2572,11 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// sequence point at or after the line. When no loaded module's PDB names the file, the breakpoint is pending
     /// (<see cref="PendingLineBreakpointInfo"/>) and the id is returned all the same: it binds when a module built from the
     /// file loads. <c>0</c> when a loaded module was built from the file but has no code at or after the line, or the
-    /// runtime would not create the breakpoint there: then it has nowhere to bind.</summary>
-    public int SetBreakpointAtLine(string fileHint, int line, BreakpointPolicy? policy = null)
+    /// runtime would not create the breakpoint there: then it has nowhere to bind, and <paramref name="whyNot"/> says why.</summary>
+    public int SetBreakpointAtLine(string fileHint, int line, out string whyNot, BreakpointPolicy? policy = null)
     {
         RefuseUnlessStopped(nameof(SetBreakpointAtLine));
-        bool builtFromFile = false;
+        whyNot = "";
         foreach (string moduleName in EnumerateModules())
         {
             nint pModule = RuntimeNavigation.FindModule(_pProcess, moduleName);
@@ -2567,26 +2585,28 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
             SymbolReader? symbols = SymbolsFor(RuntimeNavigation.ModuleName(pModule));
             if (symbols is null || !symbols.TryFindLine(fileHint, line, out int token, out int ilOffset, out int boundLine))
             {
-                builtFromFile |= symbols?.HasDocument(fileHint) == true;
+                if (whyNot.Length == 0 && symbols?.HasDocument(fileHint) == true) whyNot = "a loaded module's PDB names that file, and no statement starts at or after that line.";
                 RuntimeNavigation.Release(pModule);
                 continue;
             }
-            if (!Breakpoints.TryCreateAtOffset(pModule, (uint)token, (uint)ilOffset, out nint function, out nint breakpoint))
+            int hr = Breakpoints.Create(pModule, (uint)token, (uint)ilOffset, out nint function, out nint breakpoint);
+            if (hr < 0)
             {
-                builtFromFile = true;
+                whyNot = hr == Breakpoints.NoPlace
+                    ? $"the runtime has compiled the method already, and its code has no place for the statement at line {boundLine}. {NotEachStatement}{SayLines(" Lines near it that have one in code compiled so far:", LinesWithPlace(pModule, symbols, fileHint, token, ilOffset))}"
+                    : $"the runtime refused it, with 0x{hr:X8}.";
                 RuntimeNavigation.Release(pModule);
                 continue;
             }
 
             int id = ++_nextBreakpointId;
-            _breakpoints.Add(new BreakpointEntry(
-                new LineBreakpointInfo(id, moduleName, fileHint, line, boundLine),
-                [new Place(pModule, function, breakpoint)], policy));
+            Keep(new LineBreakpointInfo(id, moduleName, fileHint, line, boundLine), [new Place(pModule, function, breakpoint)], policy);
+            whyNot = ""; // what an earlier module of the file had to say
             return id; // ownership of pModule moved into _breakpoints
         }
         // A loaded module built from the file has no code at or after the line: refused, not left pending. Until
         // 2026-12-15 it went pending, never bound, and was reported set (DrHook audit, item 9).
-        if (builtFromFile) return 0;
+        if (whyNot.Length > 0) return 0;
         // No loaded module references this file yet — register the breakpoint as PENDING. It binds
         // when its module loads (TryBindPending, called from the pump on each LoadModule). Returning a
         // real id lets the caller run to it; the launch hold-gate guarantees this registration happens
@@ -2595,6 +2615,66 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
         int pendingId = ++_nextBreakpointId;
         _pending.Add((pendingId, fileHint, line, policy));
         return pendingId;
+    }
+
+    /// <summary>As the overload that says why when it returns <c>0</c>.</summary>
+    public int SetBreakpointAtLine(string fileHint, int line, BreakpointPolicy? policy = null) => SetBreakpointAtLine(fileHint, line, out _, policy);
+
+    // Every breakpoint this session sets is kept here until it is removed. Its places are owned from now on.
+    private void Keep(BreakpointInfo info, IReadOnlyList<Place> places, BreakpointPolicy? policy)
+        => _breakpoints.Add(new BreakpointEntry(info with { MayBeOptimized = !_unoptimized && places.Any(p => Breakpoints.MayBeOptimized(p.Module)) }, places, policy));
+
+    /// <summary>What a program is launched with, in its environment, so that a breakpoint in a Release build is hit at each run: the runtime then compiles without
+    /// optimizing, and uses no code that was compiled when the program was built (ReadyToRun), which is optimized too. Of 2,400 runs of a small method in such a program
+    /// the first setting alone gave no hit, and both gave 2,400 (finding 174).</summary>
+    public const string Unoptimized = "DOTNET_JITMinOpts=1 and DOTNET_ReadyToRun=0";
+
+    private const string NotEachStatement = "In a Release build not every statement has one.";
+
+    // What the caller is told at a BreakpointWithoutPlace stop.
+    private string SayWithoutPlace(BreakpointEntry entry)
+    {
+        (string at, string wayOn) = (entry.Info is FunctionBreakpointInfo f ? f.Function : "", "");
+        if (entry.Info is LineBreakpointInfo line)
+        {
+            at = $"{Path.GetFileName(line.FilePath)}:{line.BoundLine}";
+            nint pModule = entry.Places[0].Module;
+            if (SymbolsFor(RuntimeNavigation.ModuleName(pModule)) is { } symbols && symbols.TryFindLine(line.FilePath, line.BoundLine, out int token, out int ilOffset, out _))
+                wayOn = HasPlace(pModule, token, ilOffset)
+                    // In older code. Then the new code's lines cannot be told: the runtime takes a breakpoint that any version has a place for.
+                    ? $" The method's older code has one, and it was hit there {entry.HitCount} times: launched with {Unoptimized} in env, a program keeps to such code."
+                    : SayLines(" Lines near it that have one:", LinesWithPlace(pModule, symbols, line.FilePath, token, ilOffset));
+        }
+        return $"The runtime has just compiled the method with breakpoint {entry.Info.Id}, at {at}, and the new code has no place for it: it is not hit there. {NotEachStatement} The new code has not run yet.{wayOn}";
+    }
+
+    private static string SayLines(string what, IReadOnlyCollection<int> lines) => lines.Count == 0 ? "" : $"{what} {string.Join(", ", lines)}.";
+
+    /// <summary>How many lines around a statement without a place are tried, and how many that have one are named.</summary>
+    private const int PlacesTried = 16, PlacesNamed = 3;
+
+    // The lines nearest to a statement where a breakpoint has a place, each in some version of the method's compiled code. A line can have several statements, and
+    // it is asked where a breakpoint at that line stands.
+    private static SortedSet<int> LinesWithPlace(nint pModule, SymbolReader symbols, string file, int token, int ilOffset)
+    {
+        var lines = new SortedSet<int>();
+        foreach (int line in symbols.Statements(token).OrderBy(o => Math.Abs(o - ilOffset)).Select(o => symbols.TryGetLine(token, o)?.Line ?? 0).Distinct().Take(PlacesTried))
+        {
+            if (lines.Count == PlacesNamed) break;
+            if (symbols.TryFindLine(file, line, out int at, out int offset, out int bound) && at == token && bound == line && HasPlace(pModule, token, offset)) lines.Add(line);
+        }
+        return lines;
+    }
+
+    // Whether any version of the method's compiled code has a place at the offset. The runtime is asked, by setting a breakpoint there and taking it away: the
+    // target is synchronized, so it is not hit.
+    private static bool HasPlace(nint pModule, int token, int offset)
+    {
+        if (Breakpoints.Create(pModule, (uint)token, (uint)offset, out nint function, out nint breakpoint) < 0) return false;
+        Breakpoints.Deactivate(breakpoint);
+        RuntimeNavigation.Release(breakpoint);
+        RuntimeNavigation.Release(function);
+        return true;
     }
 
     /// <summary>Just My Code: a module with a PDB is the user's code, and a step over or into from such a module stops only
@@ -2632,16 +2712,14 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
             if (!symbols.TryFindLine(fileHint, line, out int token, out int ilOffset, out int boundLine)) continue;
             nint owned = RuntimeNavigation.FindModule(_pProcess, moduleName);
             if (owned == 0) continue;
-            if (!Breakpoints.TryCreateAtOffset(owned, (uint)token, (uint)ilOffset, out nint function, out nint breakpoint))
+            if (Breakpoints.Create(owned, (uint)token, (uint)ilOffset, out nint function, out nint breakpoint) < 0)
             {
                 RuntimeNavigation.Release(owned);
                 continue;
             }
             lock (_listsGate)
             {
-                _breakpoints.Add(new BreakpointEntry(
-                    new LineBreakpointInfo(id, moduleName, fileHint, line, boundLine),
-                    [new Place(owned, function, breakpoint)], policy));
+                Keep(new LineBreakpointInfo(id, moduleName, fileHint, line, boundLine), [new Place(owned, function, breakpoint)], policy);
                 _pending.RemoveAt(i);
             }
         }
@@ -2655,7 +2733,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     public IReadOnlyList<BreakpointInfo> ListBreakpoints()
     {
         lock (_listsGate)
-            return _breakpoints.Select(e => e.Info)
+            return _breakpoints.Select(e => e.Info with { WithoutPlace = e.WithoutPlace })
                 .Concat(_pending.Select(p => (BreakpointInfo)new PendingLineBreakpointInfo(p.Id, p.FileHint, p.Line)))
                 .OrderBy(b => b.Id)
                 .ToArray();

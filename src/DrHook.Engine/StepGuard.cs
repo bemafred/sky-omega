@@ -112,7 +112,7 @@ internal sealed class StatementGuard(Func<string, SymbolReader?> symbolsFor, Fun
         foreach ((nint module, int token, int offset) in _places)
         {
             if (isLost()) return;
-            if (Breakpoints.TryCreateAtOffset(module, (uint)token, (uint)offset, out nint function, out nint breakpoint))
+            if (Breakpoints.Create(module, (uint)token, (uint)offset, out nint function, out nint breakpoint) >= 0)
                 _set[breakpoint] = function;
         }
     }

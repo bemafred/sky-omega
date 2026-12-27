@@ -5,7 +5,15 @@ namespace SkyOmega.DrHook.Engine;
 /// <see cref="DebugSession.RemoveBreakpoint"/> takes one. Subtyped by what the breakpoint binds to
 /// (a source line, a function entry, or nothing yet) rather than carrying optional fields, so MCP-layer list /
 /// remove-by-key flows pattern-match on the concrete kind.</summary>
-public abstract record BreakpointInfo(int Id);
+public abstract record BreakpointInfo(int Id)
+{
+    /// <summary>The runtime may optimize the code it stands in, as it does a Release build's. A hot method can then be built into its callers, and a breakpoint
+    /// in it is not hit there: fewer hits than expected, or none, do not say that the code did not run (finding 174).</summary>
+    public bool MayBeOptimized { get; init; }
+
+    /// <summary>The runtime has compiled its method, once at least, with no place for it (<see cref="StopReason.BreakpointWithoutPlace"/>).</summary>
+    public bool WithoutPlace { get; init; }
+}
 
 /// <summary>A breakpoint armed at a source <c>(<see cref="FilePath"/>, <see cref="Line"/>)</c> via
 /// <see cref="DebugSession.SetBreakpointAtLine"/>. <see cref="ModuleSubstring"/> is the substring the

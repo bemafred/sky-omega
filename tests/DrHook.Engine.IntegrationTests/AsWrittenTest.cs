@@ -57,6 +57,12 @@ public sealed class AsWrittenTest
             string stop = await tools.Continue("the next marked line that is reached for the first time");
             JsonElement reply = JsonDocument.Parse(stop).RootElement;
             if (reply.GetProperty("stoppedReason").GetString() == "processExited") break;
+            // Optimized code has no place for some of the lines, and says so as it is compiled (finding 174).
+            if (optimized && reply.GetProperty("stoppedReason").GetString() == "breakpointWithoutPlace")
+            {
+                Assert.IsTrue(says.Remove(int.Parse(Regex.Match(reply.GetProperty("prompt").GetString()!, @"at Written\.cs:(\d+),").Groups[1].Value)), stop);
+                continue;
+            }
             int line = int.Parse(Regex.Match(reply.GetProperty("currentState").GetProperty("topFrame").GetString()!, @":(\d+)$").Groups[1].Value);
             Assert.AreEqual("breakpoint", reply.GetProperty("stoppedReason").GetString(), $"line {line}, {text[line - 1].Trim()}: {stop} {tools.DrainLog()}");
             Assert.IsTrue(says.Remove(line, out var expected), $"A second stop at line {line}: {stop}");
@@ -82,7 +88,7 @@ public sealed class AsWrittenTest
         }
 
         Assert.AreEqual("", string.Join("; ", wrong));
-        if (!optimized) Assert.AreEqual("", string.Join(", ", says.Keys), "The marked lines that were never reached with the values they say.");
+        Assert.AreEqual("", string.Join(", ", says.Keys), "The marked lines that were never reached with the values they say, and of which nothing was said.");
         Assert.IsTrue(told > (optimized ? 60 : 120), $"{told} variables were told: the test has seen what it is for.");
     }
 

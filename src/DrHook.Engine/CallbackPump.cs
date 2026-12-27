@@ -397,7 +397,8 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
     public void RunOn() => Enqueue(ResumeKind.RunOn);
 
     /// <summary>Make <paramref name="thread"/> the thread of the current stop: a stop of its own came while an evaluation ran, and is
-    /// told now. Only while the worker is parked at a stop.</summary>
+    /// told now. 0 for a stop that came on a thread of the runtime's own, which runs none of the program's code. Only while the worker is
+    /// parked at a stop.</summary>
     public void StopAt(nint thread) => _stopThread = thread;
 
     /// <summary>Step into calls; completion surfaces as a <see cref="StopReason.Step"/> stop.</summary>
@@ -409,15 +410,15 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
     /// <summary>Step out of the current frame; completion surfaces as a <see cref="StopReason.Step"/> stop.</summary>
     public void StepOut() => EnqueueStep(ResumeKind.StepOut);
 
-    /// <summary>A step runs on one thread, the one the stop names. A Pause stop and the entry-module hold name none:
-    /// every thread is halted, and no thread stopped the process. A step there is refused, and the target stays at the
+    /// <summary>A step runs on one thread, the one the stop names. A Pause stop, the entry-module hold and a stop on a thread of the runtime's
+    /// own (finding 174) name none: every thread is halted, and none of the program's stopped the process. A step there is refused, and the target stays at the
     /// stop. Until 2026-12-15 it went on to the resume handler, which asked thread 0 for a stepper: a
     /// <see cref="NullReferenceException"/> on this worker, which ended it.</summary>
     private void EnqueueStep(ResumeKind kind)
     {
         if (_stopThread == 0)
             throw new InvalidOperationException(
-                "This stop names no thread to step: a Pause halts every thread, and no thread stopped the process. "
+                "This stop names no thread to step: every thread is halted, and none of the program's own stopped it. "
                 + "Continue, or set a breakpoint and continue to it, to stop on a thread.");
         Enqueue(kind);
     }
@@ -628,7 +629,7 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
                         continue;
                     }
                     _stopThread = e.Thread;
-                    _lastBreakpointPointer = toPublish.Reason == StopReason.Breakpoint ? e.Breakpoint : 0;
+                    _lastBreakpointPointer = toPublish.Reason is StopReason.Breakpoint or StopReason.BreakpointWithoutPlace ? e.Breakpoint : 0;
 
                     ResumeKind kind;
                     try { kind = ParkAt(toPublish); }
@@ -676,6 +677,7 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
         CallbackKind.Break => StopReason.Break,
         CallbackKind.EvalComplete => StopReason.EvalComplete,
         CallbackKind.EvalException => StopReason.EvalException,
+        CallbackKind.BreakpointWithoutPlace => StopReason.BreakpointWithoutPlace,
         _ => StopReason.Break,
     };
 

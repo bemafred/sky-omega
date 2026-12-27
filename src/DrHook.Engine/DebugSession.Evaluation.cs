@@ -213,6 +213,7 @@ public sealed partial class DebugSession
             string kind = stop.Reason switch
             {
                 StopReason.Breakpoint => FindBreakpointEntry(_pump.LastBreakpointPointer) is { } entry ? $"breakpoint {entry.Info.Id}" : "a breakpoint since removed",
+                StopReason.BreakpointWithoutPlace => FindBreakpointEntry(_pump.LastBreakpointPointer) is { } without ? $"breakpoint {without.Info.Id}, which has no place in code just compiled," : "a breakpoint since removed",
                 StopReason.Step => "a step's end",
                 StopReason.Break => "Debugger.Break()",
                 StopReason.Exception => $"an exception ({stop.ExceptionKind})",

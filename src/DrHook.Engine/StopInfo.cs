@@ -23,6 +23,11 @@ public enum StopReason
     /// never silently behave like a never-true condition. The diagnostic is emitted to the sink as a
     /// <see cref="LogRecord"/> with <see cref="LogRecord.IsFault"/> = <c>true</c>.</summary>
     ConditionError,
+    /// <summary>The runtime has compiled a method, and its code has no place for a breakpoint that is set in it
+    /// (<c>ICorDebugManagedCallback.BreakpointSetError</c>): it will not be hit there. In a Debug build each statement has a place, in a Release
+    /// build not all. The code just compiled has not run yet, so a breakpoint set now is in time; <see cref="StopInfo.Detail"/> names lines
+    /// that have a place. Once for each breakpoint. Until 2026-12-27 nothing was told, and the target ran past (finding 174).</summary>
+    BreakpointWithoutPlace,
     /// <summary>The caller invoked <see cref="DebugSession.Pause"/> — an async-break that
     /// synchronized the running debuggee. There is no specific thread associated with the stop.</summary>
     Pause,
@@ -85,7 +90,7 @@ public enum ExceptionStopKind
 /// <see cref="StopReason.ConditionError"/> why the condition could not be evaluated or the log message not rendered, such as a getter that did not return
 /// and where it was; at an <see cref="StopReason.EvalComplete"/> or <see cref="StopReason.EvalException"/> that a held
 /// evaluation has ended; at a <see cref="StopReason.ProcessExited"/> that the target ended while a condition was
-/// evaluated; at a <see cref="StopReason.Step"/> that a guard ended the step (<see cref="StepEndedByGuard"/>, ADR-021).</summary>
+/// evaluated; at a <see cref="StopReason.BreakpointWithoutPlace"/> which breakpoint, and the lines near it that have a place; at a <see cref="StopReason.Step"/> that a guard ended the step (<see cref="StepEndedByGuard"/>, ADR-021).</summary>
 public sealed record StopInfo(StopReason Reason, ExceptionStopKind ExceptionKind = ExceptionStopKind.None, DebuggerErrorInfo? DebuggerError = null, bool ExitNotDelivered = false, string? Detail = null, bool DetachNotAnswered = false, bool StepEndedByGuard = false)
 {
     /// <summary>True when no further stop can come and the session is over: the debuggee exited

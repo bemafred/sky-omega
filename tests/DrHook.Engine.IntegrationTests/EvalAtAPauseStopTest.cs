@@ -79,7 +79,7 @@ public sealed class EvalAtAPauseStopTest
 
             Assert.IsFalse(captured.Any(c => c is ImageContentBlock), "Nothing is captured.");
             string caption = string.Join(" ", captured.OfType<TextContentBlock>().Select(c => c.Text));
-            StringAssert.Contains(caption, "Pause stop names no thread", $"The refusal says why: {caption}");
+            StringAssert.Contains(caption, "This stop names no thread", $"The refusal says why: {caption}");
         }
         finally
         {

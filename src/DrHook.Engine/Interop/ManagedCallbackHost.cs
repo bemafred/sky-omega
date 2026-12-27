@@ -220,7 +220,7 @@ internal sealed unsafe class ManagedCallbackHost : IDisposable
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })] private static int NameChange(nint p, nint a, nint t) => Fire(p, "NameChange");
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })] private static int UpdateModuleSymbols(nint p, nint a, nint m, nint s) => Fire(p, "UpdateModuleSymbols");
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })] private static int EditAndContinueRemap(nint p, nint a, nint t, nint f, int acc) => Fire(p, "EditAndContinueRemap");
-    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })] private static int BreakpointSetError(nint p, nint a, nint t, nint b, uint err) => Fire(p, "BreakpointSetError");
+    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })] private static int BreakpointSetError(nint p, nint a, nint t, nint b, uint err) => Fire(p, CallbackKind.BreakpointWithoutPlace, "BreakpointSetError", a, t, detail: 0, breakpoint: b);
 
     // ============================ ICorDebugManagedCallback2 (8) ============================
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })] private static int FunctionRemapOpportunity(nint p, nint a, nint t, nint oF, nint nF, uint off) => Fire(p, "FunctionRemapOpportunity");

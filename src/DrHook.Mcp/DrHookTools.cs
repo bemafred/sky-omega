@@ -125,7 +125,7 @@ public sealed class DrHookTools
         [Description("Line number for the initial breakpoint")] int line,
         [Description("What you expect to observe at this breakpoint")] string hypothesis,
         [Description("Working directory (optional, defaults to current)")] string? cwd = null,
-        [Description("Environment variables as KEY=VALUE strings, merged onto the inherited environment (e.g. [\"DOTNET_TieredCompilation=0\"]). Launch/Owned only — an attached target's environment is fixed at its own start.")] string[]? env = null,
+        [Description("Environment variables as KEY=VALUE strings, merged onto the inherited environment (e.g. [\"DOTNET_JITMinOpts=1\", \"DOTNET_ReadyToRun=0\"], with which no code of a Release build is optimized). Launch/Owned only — an attached target's environment is fixed at its own start.")] string[]? env = null,
         CancellationToken ct = default)
     {
         JsonObject? envObject = null;
@@ -252,6 +252,11 @@ public sealed class DrHookTools
         "module's PDB names the file, the status is 'pending': the breakpoint binds when a module built from that file " +
         "loads, and a wrong path never binds. A file a loaded module was built from, with no statement at or after the " +
         "line, is refused. " +
+        "Debug a Debug build where you can. In a Release build some statements have no place in the compiled code, and a breakpoint at one " +
+        "is not hit. The target then stops when the runtime has compiled the method, before that code runs, as breakpointWithoutPlace, and the " +
+        "reply names lines near it that have a place; of a method compiled already, the breakpoint is refused. mayBeOptimized: true in the reply " +
+        "says that hits can also be missing in silence: a hot method is built into its callers, and a breakpoint in it is not hit there. Launch " +
+        "with " + DebugSession.Unoptimized + " in env against that. " +
         "Optional policy parameters: 'condition' is a C# expression evaluated each hit (the breakpoint " +
         "only surfaces when it evaluates true); 'hitCount' fires only on the Nth matching hit; " +
         "'logMessage' is a template like 'v={value}' rendered per hit and emitted as a structured " +
@@ -285,6 +290,7 @@ public sealed class DrHookTools
         "One breakpoint stands at every method the name fits, all overloads; the reply's methods say which. " +
         "A bare name is looked for in the modules with a PDB, your code; for a library's or the framework's method give its type too. " +
         "Only loaded modules are looked in, and a module loads when its code is first used. " +
+        "mayBeOptimized: true in the reply says, as for drhook_break_source, that calls of a hot method can go by without a hit. " +
         "Multiple function breakpoints are supported — each call adds to the set. " +
         "Optional policy parameters mirror drhook_break_source: 'condition' (C# expression with " +
         "access to method arguments + locals at entry), 'hitCount' (fire on Nth matching call), " +
@@ -352,7 +358,8 @@ public sealed class DrHookTools
         "no loaded module has bound yet). " +
         "Each entry includes: id (use with drhook_break_remove), location (file:line, with boundLine when the breakpoint " +
         "is at a later line than asked / Type.Method / typeName+phase), " +
-        "hits (running count of times the breakpoint's policy evaluator has been entered), and " +
+        "hits (how many times it was hit, those its policy declined too), mayBeOptimized and withoutPlace when so (a Release build: " +
+        "hits can be missing, and code was compiled that has no place for it; see drhook_break_source), and " +
         "policy (when one is attached — condition / hitCount / logMessage / suspend, as the agent originally supplied). " +
         "Use this to discover IDs and to verify what's armed before stepping.")]
     public async Task<string> BreakList(CancellationToken ct = default)

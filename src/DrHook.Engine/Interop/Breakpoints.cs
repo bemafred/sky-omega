@@ -1,11 +1,13 @@
-// Create + activate a function-entry breakpoint from a module + method token. Raw V-table
-// (slots from cordebug.idl order), validated by probe 12. A hit later arrives as the
-// ICorDebugManagedCallback::Breakpoint callback, which the pump classifies as a stopping event
-// (StopReason.Breakpoint) — so this composes with the probe-09 stopping model with no new
-// callback wiring.
+// Set a breakpoint at an IL offset of a method, by module and method token. Raw V-table (slots from cordebug.idl order), validated by probe 12. A hit later
+// arrives as the ICorDebugManagedCallback::Breakpoint callback, which the pump classifies as a stopping event (StopReason.Breakpoint).
 //
-// PRECONDITION: process synchronized (set at a stop). The breakpoint binds when the function is
-// JIT-compiled, so it can be set before the method is ever called.
+// The runtime binds a breakpoint when it compiles the method, so one can be set before the method is ever called. It binds only where the compiled code has a
+// place at that very offset. In a Debug build every statement has one; in a Release build some have none. The runtime says so when it compiles
+// (ICorDebugManagedCallback::BreakpointSetError), or refuses the breakpoint when the method has been compiled already (NoPlace). See finding 174.
+//
+// PRECONDITION: process synchronized (set at a stop).
+
+using System.Runtime.InteropServices;
 
 namespace SkyOmega.DrHook.Engine.Interop;
 
@@ -13,94 +15,57 @@ internal static unsafe class Breakpoints
 {
     private const int ModuleGetFunctionFromToken = 9; // ICorDebugModule (IUnknown 0-2, own 3-)
     private const int FunctionGetILCode = 6;          // ICorDebugFunction (GetModule3, GetClass4, GetToken5, GetILCode6, GetNativeCode7, CreateBreakpoint8)
-    private const int FunctionCreateBreakpoint = 8;
-    private const int CodeCreateBreakpoint = 7;        // ICorDebugCode (IsIL3, GetFunction4, GetAddress5, GetSize6, CreateBreakpoint7)
-    private const int BreakpointActivate = 3;          // ICorDebugBreakpoint (Activate3, IsActive4)
+    private const int CodeCreateBreakpoint = 7;       // ICorDebugCode (IsIL3, GetFunction4, GetAddress5, GetSize6, CreateBreakpoint7)
+    private const int BreakpointActivate = 3;         // ICorDebugBreakpoint (Activate3, IsActive4)
+    private const int Module2GetJITCompilerFlags = 6; // ICorDebugModule2 (SetJMCStatus3, ApplyChanges4, SetJITCompilerFlags5, GetJITCompilerFlags6)
+    private const uint JitDisableOptimization = 0x2;  // the bit CORDEBUG_JIT_DISABLE_OPTIMIZATION (0x3) and CORDEBUG_JIT_ENABLE_ENC (0x7) have, and CORDEBUG_JIT_DEFAULT (0x1) has not
+
+    /// <summary><c>CORDBG_E_UNABLE_TO_SET_BREAKPOINT</c>: the runtime has compiled the method, and no version of its code has a place at the offset.</summary>
+    public const int NoPlace = unchecked((int)0x80131345);
+
+    private static readonly Guid IID_ICorDebugModule2 = new("7FCC5FB5-49C0-41DE-9938-3B88B5B9ADD7");
 
     private static nint Slot(nint pUnk, int index) => ((nint*)*(nint*)pUnk)[index];
 
-    /// <summary>Resolve the function for <paramref name="methodToken"/> in
-    /// <paramref name="pModule"/>, create a breakpoint at its entry, and activate it. On success
-    /// returns owned <paramref name="pFunction"/> + <paramref name="pBreakpoint"/> references the
-    /// caller must keep alive while the breakpoint is set (and Release to clear).</summary>
-    public static bool TryCreate(nint pModule, uint methodToken, out nint pFunction, out nint pBreakpoint)
+    /// <summary>Set a breakpoint in the method <paramref name="methodToken"/> of <paramref name="pModule"/>, at <paramref name="ilOffset"/>; 0 is the
+    /// method's entry, after its prolog. Returns the HRESULT. On success the caller owns both references: they are kept while the breakpoint is set, and then released.</summary>
+    public static int Create(nint pModule, uint methodToken, uint ilOffset, out nint pFunction, out nint pBreakpoint)
     {
-        pFunction = 0;
-        pBreakpoint = 0;
-
+        nint function = 0, code = 0, breakpoint = 0;
         // ICorDebugModule.GetFunctionFromToken(mdMethodDef, ICorDebugFunction**)
-        var getFunction = (delegate* unmanaged[Cdecl]<nint, uint, nint*, int>)Slot(pModule, ModuleGetFunctionFromToken);
-        nint function;
-        if (getFunction(pModule, methodToken, &function) < 0 || function == 0) return false;
-
-        // ICorDebugFunction.CreateBreakpoint(ICorDebugFunctionBreakpoint**) — at function entry.
-        var createBreakpoint = (delegate* unmanaged[Cdecl]<nint, nint*, int>)Slot(function, FunctionCreateBreakpoint);
-        nint breakpoint;
-        if (createBreakpoint(function, &breakpoint) < 0 || breakpoint == 0)
-        {
-            RuntimeNavigation.Release(function);
-            return false;
-        }
-
+        int hr = ((delegate* unmanaged[Cdecl]<nint, uint, nint*, int>)Slot(pModule, ModuleGetFunctionFromToken))(pModule, methodToken, &function);
+        // ICorDebugFunction.GetILCode(ICorDebugCode**): the IL code, which offsets address into.
+        if (hr >= 0) hr = ((delegate* unmanaged[Cdecl]<nint, nint*, int>)Slot(function, FunctionGetILCode))(function, &code);
+        // ICorDebugCode.CreateBreakpoint(ULONG32 offset, ICorDebugFunctionBreakpoint**)
+        if (hr >= 0) hr = ((delegate* unmanaged[Cdecl]<nint, uint, nint*, int>)Slot(code, CodeCreateBreakpoint))(code, ilOffset, &breakpoint);
         // ICorDebugBreakpoint.Activate(BOOL)
-        var activate = (delegate* unmanaged[Cdecl]<nint, int, int>)Slot(breakpoint, BreakpointActivate);
-        if (activate(breakpoint, 1) < 0)
+        if (hr >= 0) hr = ((delegate* unmanaged[Cdecl]<nint, int, int>)Slot(breakpoint, BreakpointActivate))(breakpoint, 1);
+        if (code != 0) RuntimeNavigation.Release(code);
+        if (hr < 0)
         {
-            RuntimeNavigation.Release(breakpoint);
-            RuntimeNavigation.Release(function);
-            return false;
+            if (breakpoint != 0) RuntimeNavigation.Release(breakpoint);
+            if (function != 0) RuntimeNavigation.Release(function);
+            function = breakpoint = 0;
         }
-
         pFunction = function;
         pBreakpoint = breakpoint;
-        return true;
+        return hr;
     }
 
     /// <summary>Deactivate an active breakpoint via <c>ICorDebugBreakpoint.Activate(FALSE)</c>, and return its
     /// HRESULT. Caller still owns the reference and must <c>Release</c> after.</summary>
     public static int Deactivate(nint pBreakpoint)
+        => ((delegate* unmanaged[Cdecl]<nint, int, int>)Slot(pBreakpoint, BreakpointActivate))(pBreakpoint, 0);
+
+    /// <summary>Whether the runtime may optimize the module's code, as it may a Release build's (<c>ICorDebugModule2::GetJITCompilerFlags</c>).</summary>
+    public static bool MayBeOptimized(nint pModule)
     {
-        var activate = (delegate* unmanaged[Cdecl]<nint, int, int>)Slot(pBreakpoint, BreakpointActivate);
-        return activate(pBreakpoint, 0);
-    }
-
-    /// <summary>Like <see cref="TryCreate"/> but bind at a specific IL <paramref name="ilOffset"/>
-    /// (for source-line breakpoints) via <c>ICorDebugCode.CreateBreakpoint(offset)</c> instead of
-    /// the function-entry overload.</summary>
-    public static bool TryCreateAtOffset(nint pModule, uint methodToken, uint ilOffset, out nint pFunction, out nint pBreakpoint)
-    {
-        pFunction = 0;
-        pBreakpoint = 0;
-
-        var getFunction = (delegate* unmanaged[Cdecl]<nint, uint, nint*, int>)Slot(pModule, ModuleGetFunctionFromToken);
-        nint function;
-        if (getFunction(pModule, methodToken, &function) < 0 || function == 0) return false;
-
-        // ICorDebugFunction.GetILCode(ICorDebugCode**) → the IL code object that offsets address into.
-        var getILCode = (delegate* unmanaged[Cdecl]<nint, nint*, int>)Slot(function, FunctionGetILCode);
-        nint code;
-        if (getILCode(function, &code) < 0 || code == 0) { RuntimeNavigation.Release(function); return false; }
-
-        bool ok = false;
-        try
-        {
-            // ICorDebugCode.CreateBreakpoint(ULONG32 offset, ICorDebugFunctionBreakpoint**)
-            var createBreakpoint = (delegate* unmanaged[Cdecl]<nint, uint, nint*, int>)Slot(code, CodeCreateBreakpoint);
-            nint breakpoint;
-            if (createBreakpoint(code, ilOffset, &breakpoint) < 0 || breakpoint == 0) return false;
-
-            var activate = (delegate* unmanaged[Cdecl]<nint, int, int>)Slot(breakpoint, BreakpointActivate);
-            if (activate(breakpoint, 1) < 0) { RuntimeNavigation.Release(breakpoint); return false; }
-
-            pFunction = function;
-            pBreakpoint = breakpoint;
-            ok = true;
-            return true;
-        }
-        finally
-        {
-            RuntimeNavigation.Release(code);
-            if (!ok) RuntimeNavigation.Release(function);
-        }
+        Guid iid = IID_ICorDebugModule2;
+        nint module2;
+        if (((delegate* unmanaged[Cdecl]<nint, Guid*, nint*, int>)Slot(pModule, 0))(pModule, &iid, &module2) < 0 || module2 == 0) return false;
+        uint flags;
+        int hr = ((delegate* unmanaged[Cdecl]<nint, uint*, int>)Slot(module2, Module2GetJITCompilerFlags))(module2, &flags);
+        RuntimeNavigation.Release(module2);
+        return hr >= 0 && (flags & JitDisableOptimization) == 0;
     }
 }

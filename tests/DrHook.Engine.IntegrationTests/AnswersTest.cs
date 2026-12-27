@@ -58,8 +58,8 @@ public sealed class AnswersTest
             await tools.Continue("tells the stop", waitForBreakpoint: true);
             await tools.Continue("runs", waitForBreakpoint: false);
             await tools.Pause("halts");
-            StringAssert.Contains(await tools.Locals("nothing to read"), "A Pause stop names no thread", "No variables, and why.");
-            StringAssert.Contains(await tools.Expand("n", "nothing to read"), "A Pause stop names no thread", "Nothing to expand, and why.");
+            StringAssert.Contains(await tools.Locals("nothing to read"), "This stop names no thread", "No variables, and why.");
+            StringAssert.Contains(await tools.Expand("n", "nothing to read"), "This stop names no thread", "Nothing to expand, and why.");
 
             // Killed where it stood: it is gone, not held.
             using (Process target = Process.GetProcessById(pid)) target.Kill();
