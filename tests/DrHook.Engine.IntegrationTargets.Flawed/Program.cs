@@ -4,12 +4,13 @@
 //   Sleeps          sleeps for ever in a finally block, which an abort waits for, so its evaluation is held. A plain sleep is
 //                   not enough: .NET 11 aborts it on macOS and Windows, where its Thread.Sleep is managed code.
 //   Spins           spins for ever with no call in its loop: an abort ends it within about 0.5 s.
-//   Late            sleeps for 8 s in a finally block, then returns: the abort takes effect when it returns.
-//   Slow            sleeps for 1 s, then returns: the side thread runs meanwhile.
+//   Late            waits in a finally block until the file named by DRHOOK_LATE_RETURNS exists, then returns: the abort takes effect
+//                   when it returns. It slept for 8 s, and on a busy machine it returned before DrHook had given up (CI run 52142460824).
+//   Slow            returns when the side thread has called Side three times more.
 //   SpinsInFinally  spins for ever in a finally block, which an abort waits for: held.
 //   Ends            ends the process with exit code 5: there is no return.
 // Started with `transfers`, it hangs instead: two threads each hold one account's lock and wait for the other's, as two transfers in opposite
-// directions do. With `transfers lock-type` the accounts are locked with System.Threading.Lock instead of the object itself.
+// directions do. It says so in a line once each has its first lock. With `transfers lock-type` the accounts are locked with System.Threading.Lock instead of the object itself.
 // The lines are found by their markers; keep each marker on its line.
 
 if (args is ["transfers", ..])
@@ -27,7 +28,7 @@ if (args is ["transfers", ..])
 }
 
 var holder = new Holder();
-new Thread(() => { for (int i = 1; ; i++) { Side(i); Thread.Sleep(50); } }) { IsBackground = true, Name = "side" }.Start();
+new Thread(() => { for (int i = 1; ; i++) { Side(i); Holder.SideCalls = i; Thread.Sleep(50); } }) { IsBackground = true, Name = "side" }.Start();
 for (int n = 1; ; n++)
 {
     n = Use(holder, n);
@@ -47,11 +48,12 @@ static int Side(int i)
 sealed class Holder
 {
     private static volatile bool _never = false;   // never set: the loops below never end
+    public static volatile int SideCalls;
     public int Fast => 1;
     public int Sleeps { get { try { } finally { Thread.Sleep(Timeout.Infinite); } return 1; } }   // SLEEPS_HERE
     public int Spins { get { while (!_never) { } return 1; } }   // SPINS_HERE
-    public int Late { get { try { } finally { Thread.Sleep(8000); } return 1; } }
-    public int Slow { get { Thread.Sleep(1000); return 1; } }
+    public int Late { get { try { } finally { while (!File.Exists(Environment.GetEnvironmentVariable("DRHOOK_LATE_RETURNS"))) Thread.Sleep(20); } return 1; } }
+    public int Slow { get { for (int before = SideCalls; SideCalls < before + 3;) Thread.Sleep(10); return 1; } }
     public int Ends { get { Environment.Exit(5); return 1; } }
     public int SpinsInFinally { get { try { } finally { while (!_never) { } } return 1; } }
 }
@@ -65,13 +67,15 @@ sealed class Account(string name, int balance)
 
 static class Bank
 {
+    private static readonly Barrier _eachHoldsOne = new(2, _ => Console.WriteLine("each holds one lock"));
+
     public static void Transfer(Account from, Account to, int amount, bool lockType)
     {
         if (lockType)
         {
             lock (from.Gate)
             {
-                Thread.Sleep(200);
+                _eachHoldsOne.SignalAndWait();
                 lock (to.Gate) Move(from, to, amount);   // WAITS_FOR_GATE
             }
         }
@@ -79,7 +83,7 @@ static class Bank
         {
             lock (from)
             {
-                Thread.Sleep(200);
+                _eachHoldsOne.SignalAndWait();
                 lock (to) Move(from, to, amount);   // WAITS_FOR_ACCOUNT
             }
         }

@@ -145,8 +145,10 @@ public sealed class EvaluationNotReturnedTest
         string source = IntegrationTargetPaths.FlawedTargetSource();
         string[] lines = File.ReadAllLines(source);
         int use = Array.FindIndex(lines, l => l.Contains("// USE_HERE", StringComparison.Ordinal)) + 1;
+        string returns = Path.Combine(Path.GetTempPath(), $"drhook-late-returns-{Guid.NewGuid():N}");
         DebugSession session = DebugSession.Launch(IntegrationTargetPaths.DotnetHost(), new[] { IntegrationTargetPaths.FlawedTargetDll() },
-            workingDirectory: null, sink: new BoundedAnomalySink(256), entryModule: "DrHookFlawedTarget");
+            workingDirectory: null, sink: new BoundedAnomalySink(256), entryModule: "DrHookFlawedTarget",
+            env: new Dictionary<string, string> { ["DRHOOK_LATE_RETURNS"] = returns });
         try
         {
             Assert.AreEqual(StopReason.EntryModuleLoaded, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The first stop is the entry-module hold.");
@@ -155,8 +157,9 @@ public sealed class EvaluationNotReturnedTest
             Assert.AreEqual(StopReason.Breakpoint, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The breakpoint at USE_HERE is hit.");
             session.ClearBreakpoints();
 
-            // The getter returns after 8 s; the evaluation is held after about 4 s (2 s, the abort, 2 s followed).
+            // The getter returns once the file is there, and that is after the evaluation is held (2 s, the abort, 2 s followed).
             Assert.AreEqual(EvalStatus.Held, session.TryEvalMemberCall("holder", "Late", TimeSpan.FromSeconds(2), out _), session.EvaluationFinding);
+            File.WriteAllText(returns, "");
             session.Resume();
             StopInfo? ended = session.WaitForStop(TimeSpan.FromSeconds(20));
             Assert.IsTrue(ended?.Reason is StopReason.EvalComplete or StopReason.EvalException, $"The held evaluation ends when its getter returns; got {ended?.Reason}.");
@@ -164,7 +167,11 @@ public sealed class EvaluationNotReturnedTest
             Assert.IsNull(session.HeldEvaluation, "Nothing is held now.");
             StringAssert.Contains(session.GetStackFrames()[0], $"Program.cs:{use}", "The thread is back where the evaluation began.");
         }
-        finally { session.Dispose(); }
+        finally
+        {
+            session.Dispose();
+            File.Delete(returns);
+        }
         Assert.IsNull(session.DetachRefused, "The session's end detaches: the evaluation is no longer outstanding.");
     }
 
@@ -186,12 +193,12 @@ public sealed class EvaluationNotReturnedTest
             session.ClearBreakpoints();
             session.SetBreakpointAtLine(source, side);
 
-            // The getter sleeps for 1 s, and the side thread reaches SIDE_HERE every 50 ms meanwhile.
-            EvalStatus status = session.TryEvalMemberCall("holder", "Slow", TimeSpan.FromSeconds(10), out ArgumentValue slow);
+            // The getter returns when the side thread has passed SIDE_HERE three times more.
+            EvalStatus status = session.TryEvalMemberCall("holder", "Slow", TimeSpan.FromSeconds(60), out ArgumentValue slow);
             Assert.AreEqual(EvalStatus.Completed, status, $"Another thread's stop does not end the evaluation. {session.EvaluationFinding}");
             Assert.IsTrue(Equals(slow.RawValue, 1), $"holder.Slow is 1; got {slow.RawValue ?? "(null)"}.");
             IReadOnlyList<string> passedOver = session.TakePassedOverStops();
-            Assert.AreEqual(1, passedOver.Count, $"The side thread's breakpoint came while the getter slept, and one place is one entry: {string.Join(" | ", passedOver)}");
+            Assert.AreEqual(1, passedOver.Count, $"The side thread's breakpoint came while the getter waited, and one place is one entry: {string.Join(" | ", passedOver)}");
             StringAssert.Contains(passedOver[0], $"Program.cs:{side}", "It is told where it was.");
             StringAssert.Matches(passedOver[0], new Regex(@", passed over \d+ times while an evaluation ran$"), "It is told that it was passed over, and how many times.");
             Assert.AreEqual(0, session.TakePassedOverStops().Count, "Each is told once.");
