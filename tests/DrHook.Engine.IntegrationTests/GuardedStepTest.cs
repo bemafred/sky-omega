@@ -23,15 +23,22 @@ public sealed class GuardedStepTest
     private sealed class LosingMachine(IStepGuard guard) : IStepGuard
     {
         public bool Loses { get; set; } = true;
+        public int RunOnFrom { get; private set; } // hits of this step that were no stop
 
         public void Set(ArmedStep step)
         {
             guard.Set(step);
+            RunOnFrom = 0;
             if (Loses) Stepping.Deactivate(step.Stepper);
         }
 
         public void SetAgain() => guard.SetAgain();
-        public StopInfo? Judge(in CallbackEvent e, StopInfo stop) => guard.Judge(e, stop);
+        public StopInfo? Judge(in CallbackEvent e, StopInfo stop)
+        {
+            StopInfo? judged = guard.Judge(e, stop);
+            if (judged is null) RunOnFrom++;
+            return judged;
+        }
         public StopInfo? AfterDecline(nint thread) => guard.AfterDecline(thread);
         public void TakeAway() => guard.TakeAway();
         public void GiveUp() => guard.GiveUp();
@@ -189,7 +196,8 @@ public sealed class GuardedStepTest
             workingDirectory: null, sink: new BoundedAnomalySink(256), entryModule: "DrHookSnapshotTarget");
         try
         {
-            session.GuardSteps(guard => new LosingMachine(guard) { Loses = loses });
+            LosingMachine machine = null!;
+            session.GuardSteps(guard => machine = new LosingMachine(guard) { Loses = loses });
             Assert.AreEqual(StopReason.EntryModuleLoaded, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The first stop is the entry-module hold.");
             int call = session.SetBreakpointAtLine(source, Line("CALLS_BRANCHES_HERE"));
             session.Resume();
@@ -205,7 +213,8 @@ public sealed class GuardedStepTest
             for (int step = 0; step < 20; step++)
             {
                 session.StepOver();
-                Assert.AreEqual(StopReason.Step, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, $"Step {step} ends.");
+                StopInfo? stop = session.WaitForStop(TimeSpan.FromSeconds(20));
+                Assert.AreEqual(StopReason.Step, stop?.Reason, $"Step {step} ends; {machine.RunOnFrom} hits were run on from.");
                 Assert.AreEqual(main, session.StoppedThreadId, $"Step {step} ends on the thread it began on.");
                 lines.Add(session.GetStackFrameLocations()[0].Line ?? 0);
             }
