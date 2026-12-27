@@ -90,8 +90,8 @@ public sealed class LaunchRepeatedTest
         if (sink.Started is long start) Assert.AreEqual(true, ProcessLifetime.HasEnded(sink.Launched[0], start), "The first target is ended."); // on Linux it can still be listed, ended
         else Assert.IsFalse(Process.GetProcesses().Any(p => p.Id == sink.Launched[0]), "The first target is ended.");
         Assert.AreEqual(StopReason.EntryModuleLoaded, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The second launch works: its first stop is the entry-module hold.");
+        Assert.AreEqual("LaunchRepeated", string.Join("; ", sink.Anomalies.Select(a => a.Kind == AnomalyKind.LaunchRepeated ? $"{a.Kind}" : $"{a.Kind} {a.Operation}: {a.Observed}")), "It is told, and nothing else went wrong.");
         EngineAnomaly told = sink.Anomalies.Single();
-        Assert.AreEqual(AnomalyKind.LaunchRepeated, told.Kind, "It is told, and nothing else went wrong.");
         Assert.AreEqual("first module", told.Context!["step"], "And at which step the first launch stood still.");
     }
 }
