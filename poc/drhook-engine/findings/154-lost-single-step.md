@@ -1,6 +1,7 @@
 # Finding 154 — a step is lost where the machine loses the processor's single-step flag
 
-**Status:** cause found 2026-12-24, below DrHook and .NET. DrHook does not yet tell of a lost step, nor make up for it: OPEN.
+**Status:** cause found 2026-12-24, below DrHook and .NET. Since 2026-12-25 DrHook sets breakpoints of its own beside a step on Windows arm64 and
+says when one of them ended it ([ADR-021](../../../docs/adrs/drhook/ADR-021-a-step-the-machine-loses.md)). A step can still be lost or stuck where they do not reach ([finding 169](169-a-thread-stuck-passing-a-breakpoint.md)).
 Seen on GitHub's Windows arm64 runner (Windows 10.0.26200, 4 cores, target on .NET 10.0.16) and on no other machine.
 
 ## What was seen
@@ -118,7 +119,7 @@ first never got past its checkout, so the runner is the likely cause; it is not 
 - That the breakpoint run past in probe 150 (once on the runner, and a session that looks the same on omega-windows, which
   loses no flag) has this cause. Probe 153 lost no breakpoint in 525,057 on the runner.
 
-## For DrHook
+## For DrHook, as written before ADR-021
 
 A step that does not come is not told apart from one that takes long: `drhook_step_over` waits, and the target runs. The flag
 is not DrHook's to keep; that its user learns of it is. How, is for a design: a breakpoint beside the step, on this platform,
