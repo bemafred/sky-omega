@@ -67,7 +67,8 @@ was at the time, and that is most often the method the step began in.
    The number was 1,000 until 2026-12-27, not measured on a machine that loses steps. There it was: passing a guard uses the flag too, and a
    thread that loses it then is stuck for ever, about once in 250,000 passes, an estimate from 3 to 4 events
    ([finding 169](../../../poc/drhook-engine/findings/169-a-thread-stuck-passing-a-breakpoint.md)). At about 10 passes that is as likely as
-   a plain step's loss, 1 in 13,000 to 35,000. Approved by Martin 2026-12-27.
+   a plain step's loss, 1 in 13,000 to 35,000. Approved by Martin 2026-12-27. Measured afterwards on GitHub's runner: a step over a recursion
+   400 deep had no stop 1 time in 3,100 instead of 1 in 220, and took 36 ms instead of 5 s. What is left is .NET's own step, as far as was seen.
 
 ## An existing fault of the same kind, on every platform
 

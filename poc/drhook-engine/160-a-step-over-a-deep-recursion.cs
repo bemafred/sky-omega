@@ -109,10 +109,15 @@ while (ran.Elapsed.TotalSeconds < seconds)
             (long turnB, TimeSpan cpuB, int eventsB) = (TurnIn(told), target.TotalProcessorTime, sink.Events);
             if (turnA > stepped) lost++; else slow++;
             Console.WriteLine($"  step {took.Count}, {ran.Elapsed.TotalSeconds:0} s: {stop?.Reason.ToString() ?? "no stop"} in 20 s. Stepped in turn {stepped}, then turn {turnA} and 2 s later {turnB}; processor {(cpuB - cpuA).TotalMilliseconds:0} ms of the 2 s; events that are no stop {eventsA}, then {eventsB}, last {sink.Last}");
+            if (stop is { Reason: StopReason.Exception })
+            {
+                Console.WriteLine($"    the exception: {session.GetCurrentExceptionTypeName() ?? "no name"}, {stop}, at {string.Join(" < ", session.GetStackFrames().Take(3))}");
+                break;
+            }
             at = Stopwatch.GetTimestamp();
             session.Pause();
             StopInfo? pause = session.WaitForStop(TimeSpan.FromSeconds(30));
-            Console.WriteLine($"    a pause: {pause?.Reason.ToString() ?? "no stop"} after {Stopwatch.GetElapsedTime(at).TotalMilliseconds:0} ms, turn {TurnIn(told)}, events {sink.Events}, last {sink.Last}{(pause is { EndsSession: false } ? ", at " + session.GetStackFrameLocations()[0].Display + ", " + (session.GetStackFrames().Count - depth) + " frames deeper" : "")}");
+            Console.WriteLine($"    a pause: {pause?.Reason.ToString() ?? "no stop"} after {Stopwatch.GetElapsedTime(at).TotalMilliseconds:0} ms, turn {TurnIn(told)}, events {sink.Events}, last {sink.Last}{(pause is { EndsSession: false } ? ", at " + (session.GetStackFrameLocations().FirstOrDefault()?.Display ?? "no managed frame") + ", " + (session.GetStackFrames().Count - depth) + " frames deeper" : "")}");
             if (pause is null && OperatingSystem.IsWindows() && RuntimeInformation.OSArchitecture == Architecture.Arm64) Stuck.Tell(target);
             foreach (string a in sink.Anomalies) Console.WriteLine($"    anomaly: {a}");
             break;
