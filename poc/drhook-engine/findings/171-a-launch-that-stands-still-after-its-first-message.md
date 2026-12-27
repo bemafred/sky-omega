@@ -31,8 +31,19 @@ repeats nothing, as before. The bound is the same 10 s.
 On Windows the frozen target holds up the `Continue` after that message. DrHook's callback thread came back from it only when the target was ended, after its queue had
 been let go, and raised a `WorkerException` that told of nothing new. It ends quietly then, since the loss is recorded.
 
+## With the new check, where it happens
+
+Probe 162 again at `80ae6a3a`, run 52099409659, the same runners and load:
+
+| | Sessions | Launched again: no first message | Launched again: a first message, no module | No first stop |
+|---|---|---|---|---|
+| Linux x64 | 14,820 | 6 | **4** | 0 |
+| Linux arm64 | 14,316 | 3 | **4** | 0 |
+| macOS arm64 and x64 | 6,252 | 0 | 0 | 0 |
+
+The 8 in bold are launches that the old check would have left waiting. Each second launch reached its first stop and its breakpoint, as did the 9 of the kind known before.
+
 ## Not shown
 
 - Why the runtime stands still. Finding 125's lost `SYNC_COMPLETE` is the nearest thing known; there the first message was missing too.
-- That the new check catches these launches where they happen: the test brings the standstill about in another way.
 - Whether drhook-mcp meets it. These debugger processes run one session after another, and it starts a fresh one for each.
