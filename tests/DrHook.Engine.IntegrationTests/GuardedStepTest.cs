@@ -186,6 +186,8 @@ public sealed class GuardedStepTest
 
     // The second thread runs the stepped method all the time, so its hits of the guards queue beside the step's, also after the guards
     // are taken away. None may be a stop, and none may be taken for the user's breakpoint.
+    // A step that is lost needs its guards until they catch it, and on a busy machine the second thread can use up the 10 hits first, after which rule 8 lets the
+    // step be lost (CI 52092073753). So those guards are given 1,000 here; the steps that are not lost run with the 10.
     [TestMethod]
     [DataRow(true)]
     [DataRow(false)]
@@ -197,7 +199,11 @@ public sealed class GuardedStepTest
         try
         {
             LosingMachine machine = null!;
-            session.GuardSteps(guard => machine = new LosingMachine(guard) { Loses = loses });
+            session.GuardSteps(guard =>
+            {
+                if (loses) ((StatementGuard)guard).RunsOnFrom = 1000;
+                return machine = new LosingMachine(guard) { Loses = loses };
+            });
             Assert.AreEqual(StopReason.EntryModuleLoaded, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The first stop is the entry-module hold.");
             int call = session.SetBreakpointAtLine(source, Line("CALLS_BRANCHES_HERE"));
             session.Resume();

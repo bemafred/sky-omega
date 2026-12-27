@@ -69,6 +69,9 @@ was at the time, and that is most often the method the step began in.
    ([finding 169](../../../poc/drhook-engine/findings/169-a-thread-stuck-passing-a-breakpoint.md)). At about 10 passes that is as likely as
    a plain step's loss, 1 in 13,000 to 35,000. Approved by Martin 2026-12-27. Measured afterwards on GitHub's runner: a step over a recursion
    400 deep had no stop 1 time in 3,100 instead of 1 in 220, and took 36 ms instead of 5 s. What is left is .NET's own step, as far as was seen.
+   The price is paid beside a busy thread. Where another thread runs the stepped method, its hits can use up the 10 before the stepped thread comes to a guard, and
+   a step that is lost then is not caught. `GuardedStepTest`, which loses every step on purpose, met it in CI (run 52092073753, Linux x64), and in 10 of 36 runs on
+   omega-ubuntu with six at once on four cores, each time after exactly 10 hits. That test's guards are given 1,000.
 
 ## An existing fault of the same kind, on every platform
 

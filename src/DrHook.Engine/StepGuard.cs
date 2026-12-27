@@ -72,6 +72,9 @@ internal sealed class StatementGuard(Func<string, SymbolReader?> symbolsFor, Fun
     /// 2026-12-27 it was 1,000.</summary>
     internal const int HitsRunOnFrom = 10;
 
+    /// <summary><see cref="HitsRunOnFrom"/>, unless a test needs its guards to outlast another thread's hits.</summary>
+    internal int RunsOnFrom { get; set; } = HitsRunOnFrom;
+
     private readonly List<(nint Module, int Token, int Offset)> _places = [];
     private readonly HashSet<nint> _modules = [];             // held while _places names them
     private readonly Dictionary<nint, nint> _set = [];        // the breakpoints in the target, each with the function it holds
@@ -126,7 +129,7 @@ internal sealed class StatementGuard(Func<string, SymbolReader?> symbolsFor, Fun
         // Another thread's hit, or a deeper frame's: a recursion, or an exception filter, which runs above its own method.
         if (RuntimeNavigation.ThreadId(e.Thread) != _threadId || Frames.Depth(e.Thread) > _depth)
         {
-            if (++_runOnFrom >= HitsRunOnFrom)
+            if (++_runOnFrom >= RunsOnFrom)
             {
                 TakeAway();
                 GiveUp();
