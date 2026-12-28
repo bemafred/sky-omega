@@ -20,7 +20,7 @@
 // "Fatal error. Internal CLR error. (0x80131506)" from the program, all three on .NET 11.0.1.
 // Hypothesis: all three ways are right in every run. If `unguarded` goes wrong, .NET's step among threads is enough for the fault; if `breakpoints` does, many declined hits are.
 //
-// Run from poc/drhook-engine: dotnet run 173-does-the-program-survive.cs [rounds] [folder for dumps]
+// Run from poc/drhook-engine: dotnet run 173-does-the-program-survive.cs [rounds] [folder for dumps] [one way only]
 
 using System.Diagnostics;
 using System.Runtime.InteropServices;
@@ -28,7 +28,7 @@ using System.Text.RegularExpressions;
 using SkyOmega.DrHook.Engine;
 
 string source = Path.GetFullPath("173-threads-target.cs");
-string[] ways = ["steps", "unguarded", "breakpoints"];
+string[] ways = args.Length == 3 ? [args[2]] : ["steps", "unguarded", "breakpoints"];
 if (args.Length < 4)
 {
     using Process build = Process.Start(new ProcessStartInfo("dotnet", ["build", source, "-c", "Debug", "-v:m"]) { RedirectStandardOutput = true, UseShellExecute = false })!;
@@ -85,15 +85,19 @@ if (what == "breakpoints")
 var met = new List<string>();
 string Dump(string why)
 {
-    if (Directory.GetFiles(dumpFolder, "*.dmp").Length >= 4) return "no dump: four are kept already";
+    if (!OperatingSystem.IsWindows()) return "no dump: only on Windows";
+    if (Directory.GetFiles(dumpFolder, "*.dmp").Length >= 3) return "no dump: three are kept already";
     string file = Path.Combine(dumpFolder, $"173-{why}-{what}-{version}-{pid}.dmp");
-    using Process dump = Process.Start(new ProcessStartInfo(Path.Combine(Path.GetDirectoryName(typeof(object).Assembly.Location)!, OperatingSystem.IsWindows() ? "createdump.exe" : "createdump"),
-        ["--withheap", "-d", "-f", file, pid.ToString()]) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false })!;
-    Task<string> told = dump.StandardOutput.ReadToEndAsync(), errors = dump.StandardError.ReadToEndAsync();
-    // A limit: createdump that is not done in a minute is ended, and that is told.
-    if (!dump.WaitForExit(TimeSpan.FromMinutes(1))) { dump.Kill(); return "no dump: createdump was not done in a minute"; }
-    string saidOfIt = Regex.Replace(told.Result + " " + errors.Result, @"\s+", " ").Trim();
-    return File.Exists(file) ? $"dump {file}" : $"no dump: createdump exit {dump.ExitCode}, it said: {saidOfIt[..Math.Min(saidOfIt.Length, 400)]}";
+    // createdump takes no process id on Windows any more ("The pid argument is no longer supported", .NET 11.0.1), and .NET wrote no dump of its own at the fatal error.
+    try
+    {
+        using Process p = Process.GetProcessById(pid);
+        using FileStream to = File.Create(file);
+        const uint WithFullMemory = 0x2, WithHandleData = 0x4, WithUnloadedModules = 0x20, WithThreadInfo = 0x1000;
+        return Dbghelp.MiniDumpWriteDump(p.Handle, (uint)pid, to.SafeFileHandle, WithFullMemory | WithHandleData | WithUnloadedModules | WithThreadInfo, 0, 0, 0)
+            ? $"dump {file}" : $"no dump: MiniDumpWriteDump error 0x{Marshal.GetLastWin32Error():X}";
+    }
+    catch (Exception e) { return $"no dump: {e.GetType().Name} {e.Message}"; }
 }
 // What the program is doing, seen from outside: whether it lives, and the processor time it used in a second.
 string Alive()
@@ -173,4 +177,10 @@ sealed class Quiet : IDebugEventSink
     public void OnEvent(string name) { }
     public void OnConsoleOutput(ConsoleOutputRecord record) => Output.Enqueue(record.Text);
     public void OnAnomaly(EngineAnomaly anomaly) => Anomalies.Enqueue($"{anomaly.Kind} {anomaly.Operation} {anomaly.Observed}");
+}
+
+static class Dbghelp
+{
+    [DllImport("dbghelp.dll", SetLastError = true)]
+    public static extern bool MiniDumpWriteDump(nint process, uint processId, Microsoft.Win32.SafeHandles.SafeFileHandle file, uint dumpType, nint exception, nint userStream, nint callback);
 }
