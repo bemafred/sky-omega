@@ -14,7 +14,8 @@
 // What: the target is this program itself, probe 155's with two methods more, walked from a statement to its last, one session per kind:
 //   steps    .NET's steps, as DrHook steps today: where each one ends is the right answer
 //   made     no step at all. Breakpoints at every statement of the method but the one the thread stands at, and at the address the nearest caller
-//            with source stands at; a step into has one more at the first statement of every method with source. Then the target runs
+//            with source stands at; a step into has one more at the first statement of every method with source, and at every statement of
+//            an iterator's or an async method's body, which is entered again where it left off. Then the target runs
 //   current  as made, with a breakpoint at the statement the thread stands at too
 // When the runtime tells that it has found the handler of an exception on the stepped thread, breakpoints are added at every statement of every
 // caller with source of the method the step began in: the handler may be in one of them, and their finally blocks run on the way (the third of
@@ -45,6 +46,9 @@ foreach ((string first, bool into) in new[] { ("CASES", false), ("ONE", false), 
 {
     Task<List<string>>[] walks = [.. new[] { "steps", "made", "current" }.Select(kind => Task.Run(() => Walk(kind, first, into)))];
     if (first is "ONELINE" or "BLOCK") foreach ((string kind, Task<List<string>> walk) in new[] { "steps", "made", "current" }.Zip(walks)) Console.WriteLine($"  {first}, {kind}:\n    {string.Join("\n    ", walk.Result.Take(9))}");
+    // The places a walk of .NET's steps stops at and the made one never does, and the other way round.
+    foreach ((string name, int one, int other) in new[] { (".NET's steps alone", 0, 1), ("made steps alone", 1, 0) })
+        if (walks[one].Result.Except(walks[other].Result).ToList() is { Count: > 0 } alone) Console.WriteLine($"  {first} {(into ? "into" : "over")}, places of {name}:\n    {string.Join("\n    ", alone)}");
     differences[0] += Compare($"{first} {(into ? "into" : "over")}, made", walks[0].Result, walks[1].Result);
     differences[1] += Compare($"{first} {(into ? "into" : "over")}, current", walks[0].Result, walks[2].Result);
 }
@@ -202,10 +206,14 @@ internal static unsafe class Engine
             {
                 MethodDebugInformation info = reader.GetMethodDebugInformation(handle);
                 if (info.SequencePointsBlob.IsNil) continue;
-                SequencePoint entry = info.GetSequencePoints().FirstOrDefault(p => !p.IsHidden);
                 int token = 0x06000000 | MetadataTokens.GetRowNumber(handle);
-                if (entry.Document.IsNil || (token == frames[0].Token && entry.Offset == at && !current)) continue;
-                places[(token, entry.Offset)] = true;
+                // An iterator's or an async method's body (MoveNext) is entered again where it left off, so every statement of it is a way in.
+                bool entered = !info.GetStateMachineKickoffMethod().IsNil;
+                foreach (SequencePoint point in info.GetSequencePoints().Where(p => !p.IsHidden).Take(entered ? int.MaxValue : 1))
+                {
+                    if ((token == frames[0].Token && point.Offset == at && !current)) continue;
+                    places[(token, point.Offset)] = true;
+                }
             }
         }
         foreach (((int token, int offset), bool entry) in places)

@@ -224,10 +224,14 @@ internal static unsafe class Engine
             {
                 MethodDebugInformation info = reader.GetMethodDebugInformation(handle);
                 if (info.SequencePointsBlob.IsNil) continue;
-                SequencePoint entry = info.GetSequencePoints().FirstOrDefault(p => !p.IsHidden);
                 int token = 0x06000000 | MetadataTokens.GetRowNumber(handle);
-                if (entry.Document.IsNil || (token == frames[0].Token && entry.Offset == at && !current) || places.Count >= Entries) continue;
-                places[(token, entry.Offset)] = true;
+                // An iterator's or an async method's body (MoveNext) is entered again where it left off, so every statement of it is a way in.
+                bool entered = !info.GetStateMachineKickoffMethod().IsNil;
+                foreach (SequencePoint point in info.GetSequencePoints().Where(p => !p.IsHidden).Take(entered ? int.MaxValue : 1))
+                {
+                    if ((token == frames[0].Token && point.Offset == at && !current) || places.Count >= Entries) continue;
+                    places[(token, point.Offset)] = true;
+                }
             }
         }
         foreach (((int token, int offset), bool entry) in places)
