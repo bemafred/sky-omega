@@ -189,10 +189,10 @@ if (second.Contains(what))
         if (stop?.Reason != StopReason.Breakpoint) { Examine(stop, $"after step {steps}"); break; }
         if (what == "into") session.StepInto(); else session.StepOut();
         stop = session.WaitForStop(TimeSpan.FromSeconds(20));
+        if (stop?.Reason != StopReason.Step) { Examine(stop, $"at step {steps + 1}"); break; }
         string at = session.GetStackFrames().FirstOrDefault() ?? "";
-        if (stop?.Reason == StopReason.Step && at.Contains(what == "into" ? "Rest" : "OnAThread", StringComparison.Ordinal)) { steps++; continue; }
-        if (stop?.Reason == StopReason.Step) { met.Add($"step {steps + 1} ended at {at}"); break; }
-        Examine(stop, $"at step {steps + 1}");
+        if (at.Contains(what == "into" ? "Rest" : "OnAThread", StringComparison.Ordinal)) { steps++; continue; }
+        met.Add($"step {steps + 1} ended at {at}");
         break;
     }
 }
