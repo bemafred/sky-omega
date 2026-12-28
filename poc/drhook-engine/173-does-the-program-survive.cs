@@ -9,14 +9,16 @@
 // event any more after another thread's stop at a step's guard was declined, and the step never ended; (2) the session stopped for an unhandled exception on a thread with no frame,
 // and the program did not come to its end. Neither came on omega or omega-ubuntu.
 //
-// What: 30 threads run one method 4 laps each. Four ways, each run in a debugger of its own:
-//   plain      a breakpoint at the method's first line, hit once and cleared; then the program runs
-//   condition  the same, and a breakpoint at the fifth line whose condition, `which == 1000`, reads an argument and is never true; no step
-//   steps      the same as plain, and the thread that stopped is stepped over until it leaves the method; no other breakpoint
-//   both       the condition and the steps
+// What: 30 threads run one method 4 laps each. A breakpoint at the method's first line is hit once and cleared. Then, each way in a debugger of its own:
+//   steps        the thread that stopped is stepped over until it leaves the method, as DrHook steps on Windows arm64: with its guards beside each step
+//   unguarded    the same steps with no guard: the probe puts the engine's NoStepGuard in the session, so that only .NET's own step is left
+//   breakpoints  no step: a breakpoint at every line of the method whose condition, `which == 1000`, reads an argument and is never true
 // A run is right when the program says "30 done" and its end is seen. Otherwise the probe tells what it met: at an exception stop the exception's type and the thread's frames;
-// when no stop comes in 20 s, whether the program lives and works, and what a pause shows of its threads. A dump of the program is written first (up to 4 in the folder given).
-// Hypothesis: all four ways are right in every run. If only `steps` and `both` go wrong, the step's guards are needed for the fault; if `condition` too, they are not.
+// when no stop comes in 20 s, whether the program lives and works, and what a pause shows of its threads. A dump of the program is asked for first (up to 4 in the folder given),
+// and the program is started so that .NET writes one itself at a fatal error.
+// First run, 2026-12-28 on omega-windows, develop 16b08f16, with the ways plain, condition (one such breakpoint), steps, both: wrong in 0, 0, 2 and 1 of 24 runs, each time
+// "Fatal error. Internal CLR error. (0x80131506)" from the program, all three on .NET 11.0.1.
+// Hypothesis: all three ways are right in every run. If `unguarded` goes wrong, .NET's step among threads is enough for the fault; if `breakpoints` does, many declined hits are.
 //
 // Run from poc/drhook-engine: dotnet run 173-does-the-program-survive.cs [rounds] [folder for dumps]
 
@@ -26,7 +28,7 @@ using System.Text.RegularExpressions;
 using SkyOmega.DrHook.Engine;
 
 string source = Path.GetFullPath("173-threads-target.cs");
-string[] ways = ["plain", "condition", "steps", "both"];
+string[] ways = ["steps", "unguarded", "breakpoints"];
 if (args.Length < 4)
 {
     using Process build = Process.Start(new ProcessStartInfo("dotnet", ["build", source, "-c", "Debug", "-v:m"]) { RedirectStandardOutput = true, UseShellExecute = false })!;
@@ -60,7 +62,14 @@ string[] text = File.ReadAllLines(source);
 int LineOf(string place) => Array.FindIndex(text, l => l.EndsWith($"// {place}", StringComparison.Ordinal)) + 1;
 var quiet = new Quiet();
 DebugSession session = DebugSession.Launch(dotnetHost, ["exec", target, "30", "4"], Path.GetDirectoryName(target), quiet, entryModule: "173-threads-target",
-    env: new Dictionary<string, string> { ["DOTNET_ROLL_FORWARD"] = rollForward });
+    env: new Dictionary<string, string>
+    {
+        ["DOTNET_ROLL_FORWARD"] = rollForward, ["DOTNET_DbgEnableMiniDump"] = "1", ["DOTNET_DbgMiniDumpType"] = "2",
+        ["DOTNET_DbgMiniDumpName"] = Path.Combine(dumpFolder, $"173-fatal-{what}-{rollForward}-%p.dmp"), ["DOTNET_CreateDumpDiagnostics"] = "1",
+    });
+if (what == "unguarded")
+    typeof(DebugSession).GetField("_stepGuard", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+        .SetValue(session, Activator.CreateInstance(typeof(DebugSession).Assembly.GetType("SkyOmega.DrHook.Engine.NoStepGuard")!));
 if (session.WaitForStop(TimeSpan.FromSeconds(30))?.Reason != StopReason.EntryModuleLoaded) { Console.WriteLine($"  RESULT(2): {what}, no first stop"); return 2; }
 string version = Regex.Match(session.EnumerateModules().First(m => m.Contains("System.Private.CoreLib", StringComparison.Ordinal)), @"\d+\.\d+\.\d+").Value;
 int pid = session.ProcessId;
@@ -68,7 +77,10 @@ session.SetBreakpointAtLine(source, LineOf("first"));
 session.Resume();
 if (session.WaitForStop(TimeSpan.FromSeconds(30))?.Reason != StopReason.Breakpoint) { Console.WriteLine($"  RESULT(2): {what}, the first line was not reached"); return 2; }
 session.ClearBreakpoints();
-if (what is "condition" or "both") session.SetBreakpointAtLine(source, LineOf("fifth"), session.Compile(new BreakpointPolicySpec(Condition: "which == 1000")));
+int never = 0;
+if (what == "breakpoints")
+    for (int line = LineOf("first"); line <= LineOf("last"); line++)
+        if (session.SetBreakpointAtLine(source, line, session.Compile(new BreakpointPolicySpec(Condition: "which == 1000"))) > 0) never++;
 
 var met = new List<string>();
 string Dump(string why)
@@ -76,10 +88,12 @@ string Dump(string why)
     if (Directory.GetFiles(dumpFolder, "*.dmp").Length >= 4) return "no dump: four are kept already";
     string file = Path.Combine(dumpFolder, $"173-{why}-{what}-{version}-{pid}.dmp");
     using Process dump = Process.Start(new ProcessStartInfo(Path.Combine(Path.GetDirectoryName(typeof(object).Assembly.Location)!, OperatingSystem.IsWindows() ? "createdump.exe" : "createdump"),
-        ["--withheap", "-f", file, pid.ToString()]) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false })!;
+        ["--withheap", "-d", "-f", file, pid.ToString()]) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false })!;
+    Task<string> told = dump.StandardOutput.ReadToEndAsync(), errors = dump.StandardError.ReadToEndAsync();
     // A limit: createdump that is not done in a minute is ended, and that is told.
     if (!dump.WaitForExit(TimeSpan.FromMinutes(1))) { dump.Kill(); return "no dump: createdump was not done in a minute"; }
-    return File.Exists(file) ? $"dump {file}" : $"no dump: createdump exit {dump.ExitCode}";
+    string saidOfIt = Regex.Replace(told.Result + " " + errors.Result, @"\s+", " ").Trim();
+    return File.Exists(file) ? $"dump {file}" : $"no dump: createdump exit {dump.ExitCode}, it said: {saidOfIt[..Math.Min(saidOfIt.Length, 400)]}";
 }
 // What the program is doing, seen from outside: whether it lives, and the processor time it used in a second.
 string Alive()
@@ -127,7 +141,7 @@ void Examine(StopInfo? stop, string during)
 }
 
 int steps = 0;
-if (what is "steps" or "both")
+if (what is "steps" or "unguarded")
     for (; steps < 40 && !ended; steps++)
     {
         session.StepOver();
@@ -147,7 +161,7 @@ if (!said.Contains("30 done", StringComparison.Ordinal)) met.Add($"the program s
 if (session.End is null) met.Add("its end was not seen");
 if (!quiet.Anomalies.IsEmpty) met.Add($"anomalies: {string.Join("; ", quiet.Anomalies.Distinct())}");
 bool right = met.Count == 0;
-Console.WriteLine($"  .NET {version,-7} {(right ? "right" : "WRONG")}  {what,-9} {steps} steps{(right ? "" : ": " + string.Join("; ", met))}");
+Console.WriteLine($"  .NET {version,-7} {(right ? "right" : "WRONG")}  {what,-11} {steps} steps, {never} breakpoints{(right ? "" : ": " + string.Join("; ", met))}");
 Console.Out.Flush();
 session.Dispose();
 return right ? 0 : 1;
