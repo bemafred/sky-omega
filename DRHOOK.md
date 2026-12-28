@@ -449,6 +449,7 @@ The substrate is backed by a probe corpus in `poc/drhook-engine/` — `NN-name-s
 - **166**: which anomaly a session leaves whose every reply was as it should be, once on GitHub's macOS x64 machine (CI 52113578212), and how long a target outlives its stop.
 - **167**: whether a breakpoint is hit each time its statement runs, in a Release build and in one compiled ahead too, and whether DrHook says so when it is not ([finding 174](poc/drhook-engine/findings/174-a-breakpoint-without-a-place.md)).
 - **168**: where a step ends in async methods, iterators and lambdas, and when its line throws ([finding 175](poc/drhook-engine/findings/175-a-step-at-an-await.md)).
+- **173**: whether a program of 30 threads comes to its end when one of them is stepped through the method they all run: with DrHook's step, with .NET's alone, with breakpoints alone, into a call and out of one. It writes a dump of a program that does not ([finding 177](poc/drhook-engine/findings/177-a-step-among-threads-ends-the-program.md)). Windows arm64.
 
 Most probes call `DrHook.Engine.DebugSession` directly (not the MCP tool layer), so the ADR-010 Tier 1 rename does not affect them.
 
