@@ -450,6 +450,9 @@ The substrate is backed by a probe corpus in `poc/drhook-engine/` — `NN-name-s
 - **167**: whether a breakpoint is hit each time its statement runs, in a Release build and in one compiled ahead too, and whether DrHook says so when it is not ([finding 174](poc/drhook-engine/findings/174-a-breakpoint-without-a-place.md)).
 - **168**: where a step ends in async methods, iterators and lambdas, and when its line throws ([finding 175](poc/drhook-engine/findings/175-a-step-at-an-await.md)).
 - **173**: whether a program of 30 threads comes to its end when one of them is stepped through the method they all run: with DrHook's step, with .NET's alone, with breakpoints alone, into a call and out of one. It writes a dump of a program that does not ([finding 177](poc/drhook-engine/findings/177-a-step-among-threads-ends-the-program.md)). Windows arm64.
+- **174**: whether .NET takes a breakpoint at the place a method returns to, in the caller's compiled code, and whether it ends where a step out ends ([ADR-024](docs/adrs/drhook/ADR-024-a-step-made-of-breakpoints.md)).
+- **175**: whether a step made of breakpoints alone ends where .NET's step ends, in 14 walks of a program, and at an exception's handler (ADR-024).
+- **176**: what a step into made of breakpoints costs in a program of 5,000 methods, and what it does to the other threads (ADR-024).
 
 Most probes call `DrHook.Engine.DebugSession` directly (not the MCP tool layer), so the ADR-010 Tier 1 rename does not affect them.
 
