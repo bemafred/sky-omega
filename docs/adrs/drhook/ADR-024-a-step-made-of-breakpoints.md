@@ -1,7 +1,8 @@
 # ADR-024: A Step Made of Breakpoints — on Windows arm64 DrHook Steps Without .NET's Step
 
-**Status:** Proposed — 2026-12-28. Martin asked for it the same day ("Let's make it work"), after
-[finding 177](../../../poc/drhook-engine/findings/177-a-step-among-threads-ends-the-program.md). Nothing of it is built.
+**Status:** Accepted — 2026-12-28. Martin asked for it the same day ("Let's make it work"), after
+[finding 177](../../../poc/drhook-engine/findings/177-a-step-among-threads-ends-the-program.md), and approved it that evening. Nothing of it is
+built; what is listed under "To be shown before it is built" comes first.
 The numbers 022 and 023 are held by two drafts that are not in the repository yet (a step at an `await`, and an evaluation that runs alone).
 
 ## The question
@@ -89,7 +90,8 @@ No setting of .NET turns the APC off.
   breakpoints that every thread hits and none stops at), and the reading of finding 177 says why, but it is not shown that it cannot.
 - **A garbage collection** suspends threads with the same APC. Not seen, not excluded.
 - **A method with no source**, where a step is one instruction of .NET's step, as today.
-- **The fault itself** stays in .NET. Martin has said that it is to be reported to Microsoft; the report is drafted and not yet posted.
+- **The fault itself** stays in .NET. It is reported to Microsoft as
+  [dotnet/runtime issue 139968](https://github.com/dotnet/runtime/issues/139968) (2026-12-28).
 
 ## Other ways considered
 

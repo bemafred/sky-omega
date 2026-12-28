@@ -2,6 +2,7 @@
 
 **Status:** cause found 2026-12-28, in .NET's runtime; the same lines are in v10.0.16, v11.0.1 and `main` (`9dc8f5c9`, 2026-12-28). DrHook's steps there can
 meet it, in every released version. What DrHook does about it is [ADR-024](../../../docs/adrs/drhook/ADR-024-a-step-made-of-breakpoints.md)'s.
+Reported to Microsoft on 2026-12-28 as [dotnet/runtime issue 139968](https://github.com/dotnet/runtime/issues/139968), after Martin read its text.
 
 ## What was seen
 
