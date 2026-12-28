@@ -51,18 +51,22 @@ if (args.Length < 4)
     string dumps = Path.GetFullPath(args.Length > 1 ? args[1] : Path.Combine(Path.GetTempPath(), "probe-173-dumps"));
     Directory.CreateDirectory(dumps);
     var wrong = new Dictionary<string, int>();
+    var took = ways.ToDictionary(w => w, _ => new List<long>()); // of the right runs, in ms
     int rounds = args.Length > 0 ? int.Parse(args[0]) : 10;
     for (int round = 0; round < rounds; round++)
         foreach (string runtime in (string[])["Minor", "LatestMajor"])
             foreach (string way in ways)
             {
+                var watch = Stopwatch.StartNew();
                 using Process run = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, [built[Source(way)], runtime, way, dumps]) { RedirectStandardOutput = true, UseShellExecute = false })!;
                 string answer = run.StandardOutput.ReadToEnd();
                 run.WaitForExit();
+                if (run.ExitCode == 0) took[way].Add(watch.ElapsedMilliseconds);
                 if (run.ExitCode != 0 || round == 0) Console.Write(answer); // the first round is shown whole: how many steps a run takes
                 if (run.ExitCode != 0) wrong[way] = wrong.GetValueOrDefault(way) + 1;
             }
     Console.WriteLine($"RESULT({(wrong.Count == 0 ? 0 : 1)}): of {rounds * 2} runs each, wrong: {string.Join(", ", ways.Select(w => $"{w} {wrong.GetValueOrDefault(w)}"))}");
+    Console.WriteLine($"a right run took, median: {string.Join(", ", ways.Where(w => took[w].Count > 0).Select(w => $"{w} {took[w].Order().ElementAt(took[w].Count / 2)} ms"))}");
     return wrong.Count == 0 ? 0 : 1;
 }
 
