@@ -1,6 +1,6 @@
 # ADR-012: Releases on GitHub — One Version, One Build
 
-**Status:** Accepted — 2026-12-23
+**Status:** Completed — 2026-12-28
 
 **Revised 2026-12-24,** proposed and accepted by Martin the same day: the work goes to `develop`, main holds releases
 only, and a prerelease can be made from `develop` (decisions 2, 3, 4 and 6). Later that day Martin made `develop` the
@@ -85,6 +85,8 @@ What stands in the way today:
    one.*
 4. The first release, on Martin's word. From then on `install-tools latest` finds it (Martin, 2026-12-26), and the
    README names `latest` instead of a version.
+   *Done 2026-12-28: 1.13.0, published by run 52217994225 from `009705eb`. On zbook the README's commands installed it
+   in a home directory of its own.*
 
 The rest comes after ADR-011's revision, so the first release runs on .NET 11. C# 15 comes after elite has installed
 a release.
