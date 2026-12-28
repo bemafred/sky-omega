@@ -3,7 +3,7 @@
 # these runners add Windows x64 and macOS x64, and a second Linux distribution version. Linux x64 runs with /tmp in
 # memory, as a personal Linux machine does.
 # Two more on Linux x64 have one .NET alone, 10 or 11 (ADR-011). A separate job checks that SkyOmega.sln lists every ADR
-# in docs/adrs.
+# in docs/adrs, and that every fixed sleep in DrHook's tests says what its time stands for.
 name: Build and test
 
 # On develop, where the work is done, and on main, which a release moves forward (ADR-012).
@@ -43,6 +43,11 @@ jobs:
 
       - name: Check SkyOmega.sln against docs/adrs
         run: dotnet run tools/check-solution-adrs.cs
+
+      # Order is shown by events, not by time: a sleep that stands for "this has happened by now" fails on a slower machine.
+      - name: Check the fixed sleeps in DrHook's tests
+        if: always()
+        run: dotnet run tools/check-test-waits.cs
 
   test:
     name: ${{ matrix.platform }}

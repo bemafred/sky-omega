@@ -372,6 +372,8 @@ The suite spawns its own debuggee targets, and drives DrHook in two ways:
 
 CI runs them on all six platforms; a few are skipped where a platform has no such case, such as a deleted executable on Windows. Each has a 120 s limit (`testconfig.json`), so a hang fails with the test's name instead of stalling the run.
 
+**Order is shown by events, not by time.** DrHook, its target and the test are separate processes, and no sleep in one of them says how far another has come. A target says what has happened (a line of output, or a report file: `say-running`, `step-that-waits` and others in the targets' `Program.cs`), the worker reports each stop and each run (`Supervisor.SessionLastState`), and the test waits for that; its limit only ever means "no answer". A fixed sleep that remains gives its reason in a comment, `// time: …`, and CI checks that each has one: `dotnet run tools/check-test-waits.cs`. To check such a test, delay each side on purpose; the result must stay the same.
+
 Their *targets* are debuggees, not suites:
 
 - **`DrHook.Engine.IntegrationTargets.Mtp`**: a real MTP test app, launched with `--debug`. It is in the solution, so `dotnet test` also runs its single test directly (about 500 ms, then a natural exit). That's harmless.
