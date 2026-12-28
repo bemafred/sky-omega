@@ -15,6 +15,9 @@
 //   breakpoints  no step: a breakpoint at every line of the method whose condition, `which == 1000`, reads an argument and is never true
 //   own          the same thread is taken through the method with no step of .NET's: a breakpoint at every line whose condition is true of that thread alone, and the
 //                program is let run from each stop to the next. Every other thread's hit is a stop that is declined.
+// And in a second program, whose threads each call a method of the program's own that sleeps, with DrHook as it is, the thread brought to each place by such breakpoints:
+//   into         the thread is stepped into the call at each lap, and nothing else is stepped
+//   out          the thread is stepped out of the called method at each lap, while it sleeps there and the other threads come back to the same place
 // A run is right when the program says "30 done" and its end is seen. Otherwise the probe tells what it met: at an exception stop the exception's type and the thread's frames;
 // when no stop comes in 20 s, whether the program lives and works, and what a pause shows of its threads. A dump of the program is asked for first (up to 4 in the folder given),
 // and the program is started so that .NET writes one itself at a fatal error.
@@ -30,15 +33,21 @@ using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using SkyOmega.DrHook.Engine;
 
-string source = Path.GetFullPath("173-threads-target.cs");
+string[] second = ["into", "out"];
+string Source(string way) => Path.GetFullPath(second.Contains(way) ? "173-calls-target.cs" : "173-threads-target.cs");
 string[] ways = args.Length == 3 ? args[2].Split(',') : ["steps", "unguarded", "breakpoints", "own"];
 if (args.Length < 4)
 {
-    using Process build = Process.Start(new ProcessStartInfo("dotnet", ["build", source, "-c", "Debug", "-v:m"]) { RedirectStandardOutput = true, UseShellExecute = false })!;
-    string output = build.StandardOutput.ReadToEnd();
-    build.WaitForExit();
-    Match built = Regex.Match(output, @"-> (.+\.dll)\s*$", RegexOptions.Multiline);
-    if (!built.Success) { Console.WriteLine($"the target did not build:\n{output}"); return 2; }
+    var built = new Dictionary<string, string>();
+    foreach (string program in ways.Select(Source).Distinct())
+    {
+        using Process build = Process.Start(new ProcessStartInfo("dotnet", ["build", program, "-c", "Debug", "-v:m"]) { RedirectStandardOutput = true, UseShellExecute = false })!;
+        string output = build.StandardOutput.ReadToEnd();
+        build.WaitForExit();
+        Match dll = Regex.Match(output, @"-> (.+\.dll)\s*$", RegexOptions.Multiline);
+        if (!dll.Success) { Console.WriteLine($"the target did not build:\n{output}"); return 2; }
+        built[program] = dll.Groups[1].Value;
+    }
     string dumps = Path.GetFullPath(args.Length > 1 ? args[1] : Path.Combine(Path.GetTempPath(), "probe-173-dumps"));
     Directory.CreateDirectory(dumps);
     var wrong = new Dictionary<string, int>();
@@ -47,7 +56,7 @@ if (args.Length < 4)
         foreach (string runtime in (string[])["Minor", "LatestMajor"])
             foreach (string way in ways)
             {
-                using Process run = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, [built.Groups[1].Value, runtime, way, dumps]) { RedirectStandardOutput = true, UseShellExecute = false })!;
+                using Process run = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, [built[Source(way)], runtime, way, dumps]) { RedirectStandardOutput = true, UseShellExecute = false })!;
                 string answer = run.StandardOutput.ReadToEnd();
                 run.WaitForExit();
                 if (run.ExitCode != 0 || round == 0) Console.Write(answer); // the first round is shown whole: how many steps a run takes
@@ -61,10 +70,11 @@ if (args.Length < 4)
 new Thread(() => { Thread.Sleep(TimeSpan.FromMinutes(3)); Console.WriteLine($"  RESULT(3): {rollForward} {what} not done in 3 minutes"); Console.Out.Flush(); Environment.Exit(3); }) { IsBackground = true }.Start();
 string dotnetHost = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(
     Path.TrimEndingDirectorySeparator(RuntimeEnvironment.GetRuntimeDirectory()))))!, OperatingSystem.IsWindows() ? "dotnet.exe" : "dotnet");
+string source = Source(what);
 string[] text = File.ReadAllLines(source);
 int LineOf(string place) => Array.FindIndex(text, l => l.EndsWith($"// {place}", StringComparison.Ordinal)) + 1;
 var quiet = new Quiet();
-DebugSession session = DebugSession.Launch(dotnetHost, ["exec", target, "30", "4"], Path.GetDirectoryName(target), quiet, entryModule: "173-threads-target",
+DebugSession session = DebugSession.Launch(dotnetHost, ["exec", target, "30", "4"], Path.GetDirectoryName(target), quiet, entryModule: Path.GetFileNameWithoutExtension(source),
     env: new Dictionary<string, string>
     {
         ["DOTNET_ROLL_FORWARD"] = rollForward, ["DOTNET_DbgEnableMiniDump"] = "1", ["DOTNET_DbgMiniDumpType"] = "2",
@@ -159,6 +169,26 @@ if (what == "own")
         StopInfo? stop = session.WaitForStop(TimeSpan.FromSeconds(20));
         if (stop?.Reason == StopReason.Breakpoint && (session.GetStackFrames().FirstOrDefault() ?? "").Contains("OnAThread", StringComparison.Ordinal)) { steps++; continue; }
         Examine(stop, $"after stop {steps}");
+        break;
+    }
+}
+if (second.Contains(what))
+{
+    object mine = session.GetArguments().First(a => a.Name == "which").RawValue!;
+    BreakpointPolicy OfMine() => session.Compile(new BreakpointPolicySpec(Condition: $"which == {mine}"));
+    string from = what == "into" ? "call" : "inside";
+    if (session.SetBreakpointAtLine(source, LineOf(from), OfMine()) > 0) never++;
+    while (steps < 40 && !ended)
+    {
+        session.Resume();
+        StopInfo? stop = session.WaitForStop(TimeSpan.FromSeconds(20));
+        if (stop?.Reason != StopReason.Breakpoint) { Examine(stop, $"after step {steps}"); break; }
+        if (what == "into") session.StepInto(); else session.StepOut();
+        stop = session.WaitForStop(TimeSpan.FromSeconds(20));
+        string at = session.GetStackFrames().FirstOrDefault() ?? "";
+        if (stop?.Reason == StopReason.Step && at.Contains(what == "into" ? "Rest" : "OnAThread", StringComparison.Ordinal)) { steps++; continue; }
+        if (stop?.Reason == StopReason.Step) { met.Add($"step {steps + 1} ended at {at}"); break; }
+        Examine(stop, $"at step {steps + 1}");
         break;
     }
 }
