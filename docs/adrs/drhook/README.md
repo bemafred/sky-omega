@@ -25,3 +25,4 @@ Intent and rationale: [ADR-004 — DrHook: Runtime Observation Substrate](../ADR
 | [ADR-019](ADR-019-a-monitor-beside-every-debug-session.md)       | A Monitor Beside Every Debug Session — a Standing EventPipe Session of GC Events, Summarized in Every Reply | Accepted |
 | [ADR-020](ADR-020-an-evaluation-the-target-does-not-return-from.md) | An Evaluation the Target Does Not Return From — Report Where It Is Held, Abort What Can Be, End the Session Cleanly | Completed |
 | [ADR-021](ADR-021-a-step-the-machine-loses.md) | A Step the Machine Loses — Catch the Target with Breakpoints Beside the Step, and Say So | Completed |
+| [ADR-024](ADR-024-a-step-made-of-breakpoints.md) | A Step Made of Breakpoints — on Windows arm64 DrHook Steps Without .NET's Step | Proposed |
