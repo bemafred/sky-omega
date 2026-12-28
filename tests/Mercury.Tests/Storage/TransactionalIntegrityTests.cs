@@ -275,7 +275,7 @@ public class TransactionalIntegrityTests : IDisposable
         }
 
         // Session 2: recovery replays — the memorized time must match the original
-        System.Threading.Thread.Sleep(50); // Ensure recovery time differs
+        System.Threading.Thread.Sleep(50); // time: room for a fault, a recovery that gives a fact its own time
         var store2 = ReopenStore();
 
         store2.AcquireReadLock();

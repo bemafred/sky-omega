@@ -99,7 +99,7 @@ internal sealed class MercuryCli : IDisposable
             if (_process.HasExited || deadline.Elapsed > TimeSpan.FromSeconds(60))
                 Xunit.Assert.Fail($"mercury did not say '{string.Join("' or '", starts)}':{Environment.NewLine}" +
                     $"{Output}{Environment.NewLine}{Errors}");
-            await Task.Delay(50, ct);
+            await Task.Delay(50, ct); // time: asks again
         }
     }
 

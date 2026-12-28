@@ -126,7 +126,7 @@ public sealed class PipeServerStartAndStopTests
             await inProgress.Task.WaitAsync(ct);
 
             var stopping = server.StopAsync();
-            await Task.Delay(300, ct);
+            await Task.Delay(300, ct); // time: room for a fault, a stop that does not wait
             Assert.False(stopping.IsCompleted, "The stop returned while a session ran a command.");
 
             release.Set();

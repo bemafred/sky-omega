@@ -167,7 +167,7 @@ switch (mode)
         Say("committed");
         var killer = new Thread(() =>
         {
-            Thread.Sleep(delayMs);
+            Thread.Sleep(delayMs); // time: is tested, how far the close has come at the kill
             Kill();
         }) { IsBackground = true };
         killer.Start();

@@ -45,7 +45,7 @@ public class FactStatesLayoutTests : IDisposable
         foreach (var dir in new[] { first, second })
         {
             if (dir == second)
-                Thread.Sleep(5);
+                Thread.Sleep(5); // time: room for a fault, a wall clock's time in an index file
             var clock = new SuppliedClock { Reading = new DateTimeOffset(dir == first ? 2031 : 2045, 1, 1, 0, 0, 0, TimeSpan.Zero) };
             void Tick() { if (dir == first) clock.Reading = clock.Reading.AddMinutes(1); }
 

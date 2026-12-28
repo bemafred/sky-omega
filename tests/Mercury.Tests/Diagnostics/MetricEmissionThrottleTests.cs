@@ -32,7 +32,7 @@ public class MetricEmissionThrottleTests
     {
         var throttle = new MetricEmissionThrottle(TimeSpan.FromMilliseconds(50));
         Assert.True(throttle.ShouldEmit());
-        Thread.Sleep(TimeSpan.FromMilliseconds(80));
+        Thread.Sleep(TimeSpan.FromMilliseconds(80)); // time: is tested, the interval of 50 ms has passed
         Assert.True(throttle.ShouldEmit());
     }
 

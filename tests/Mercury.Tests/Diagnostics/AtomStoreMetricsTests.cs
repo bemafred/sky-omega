@@ -116,8 +116,7 @@ public class AtomStoreMetricsTests : IDisposable
         for (int i = 0; i < 100; i++)
             store.AddCurrent("s" + i, "p", "o" + i);
 
-        // Wait a tick so dt > 0 in the rate calculation.
-        Thread.Sleep(10);
+        Thread.Sleep(10); // time: is tested, a rate is over a time that is not zero
         producer(jsonl);
         jsonl.Flush();
 

@@ -280,8 +280,7 @@ public class QuadStorePoolTests : IDisposable
                         "<http://ex/p>",
                         $"<http://ex/o{taskId}>");
 
-                    // Simulate some work
-                    Thread.Sleep(10);
+                    Thread.Sleep(10); // time: the program's own, work with a rented store
                 }
                 catch (Exception ex)
                 {

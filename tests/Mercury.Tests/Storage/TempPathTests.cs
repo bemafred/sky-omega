@@ -333,7 +333,7 @@ public class TempPathTests
             using (var store = new QuadStore(path))
             {
                 store.AddCurrent($"<http://s{i}>", "<http://p>", "<http://o>");
-                await Task.Delay(Random.Shared.Next(10, 100));
+                await Task.Delay(Random.Shared.Next(10, 100)); // time: the program's own, a store that is open for a while
             }
 
             // This should not throw even if handles are briefly held

@@ -82,7 +82,7 @@ public class PipeClientTests
             () => new ReplSession(
                 _ =>
                 {
-                    Thread.Sleep(TimeSpan.FromMilliseconds(500));
+                    Thread.Sleep(TimeSpan.FromMilliseconds(500)); // time: room for a fault, a client that ends before its answer comes
                     return new QueryResult { Success = true, Kind = ExecutionResultKind.Ask, AskResult = true };
                 },
                 _ => throw new InvalidOperationException("no update in this test"),

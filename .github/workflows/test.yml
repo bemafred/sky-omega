@@ -45,7 +45,7 @@ jobs:
         run: dotnet run tools/check-solution-adrs.cs
 
       # Order is shown by events, not by time: a sleep that stands for "this has happened by now" fails on a slower machine.
-      - name: Check the fixed sleeps in DrHook's tests
+      - name: Check the fixed sleeps in the tests
         if: always()
         run: dotnet run tools/check-test-waits.cs
 

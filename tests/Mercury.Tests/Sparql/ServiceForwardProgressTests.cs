@@ -40,6 +40,11 @@ namespace SkyOmega.Mercury.Tests.Sparql;
 /// opens its gates and waits for them in a <c>finally</c> before its stores are closed: a store closed under a thread
 /// that later reads or writes it is not safe.
 /// </para>
+/// <para>
+/// A test goes on when the store counts its write as waiting (<c>WritesWaiting</c>). Nine of them waited a second
+/// instead, and eight then passed without the rule they hold, when the write began later than that (measured on
+/// zbook, 2026-12-28).
+/// </para>
 /// </remarks>
 public sealed class ServiceForwardProgressTests : IDisposable
 {
@@ -86,7 +91,7 @@ public sealed class ServiceForwardProgressTests : IDisposable
 
             // The write arrived after the read in progress: it comes after it.
             write = Task.Run(() => SparqlEngine.Update(store, "INSERT DATA { <urn:s> <urn:p> \"written\" }"), ct);
-            await Task.WhenAny(write, Task.Delay(TimeSpan.FromSeconds(1), ct));
+            Assert.True(SpinWait.SpinUntil(() => store.WritesWaiting == 1, Progress));
             Assert.False(write.IsCompleted);
 
             // A read that arrives while the write waits is not held behind it, and reads the store as it is: the write
@@ -123,7 +128,7 @@ public sealed class ServiceForwardProgressTests : IDisposable
         {
             await AskedBy(query, gate, ct);
             write = Task.Run(() => SparqlEngine.Update(store, "INSERT DATA { <urn:s> <urn:p> \"written\" }"), ct);
-            await Task.WhenAny(write, Task.Delay(TimeSpan.FromSeconds(1), ct)); // queued behind the query, or done
+            Assert.True(SpinWait.SpinUntil(() => store.WritesWaiting == 1, Progress));
             gate.Open();
 
             var result = await query.WaitAsync(Progress, ct);
@@ -160,7 +165,7 @@ public sealed class ServiceForwardProgressTests : IDisposable
             await Task.WhenAll(AskedBy(queryA, gateA, ct), AskedBy(queryB, gateB, ct));
             writeA = Task.Run(() => SparqlEngine.Update(a, "INSERT DATA { <urn:s> <urn:w> \"a\" }"), ct);
             writeB = Task.Run(() => SparqlEngine.Update(b, "INSERT DATA { <urn:s> <urn:w> \"b\" }"), ct);
-            await Task.WhenAny(Task.WhenAll(writeA, writeB), Task.Delay(TimeSpan.FromSeconds(1), ct));
+            Assert.True(SpinWait.SpinUntil(() => a.WritesWaiting == 1 && b.WritesWaiting == 1, Progress));
             gateA.Open();
             gateB.Open();
 
@@ -215,7 +220,7 @@ public sealed class ServiceForwardProgressTests : IDisposable
         {
             await AskedBy(query, gate, ct);
             write = Task.Run(() => SparqlEngine.Update(store, "INSERT DATA { <urn:s> <urn:p> \"written\" }"), ct);
-            await Task.WhenAny(write, Task.Delay(TimeSpan.FromSeconds(1), ct));
+            Assert.True(SpinWait.SpinUntil(() => store.WritesWaiting == 1, Progress));
 
             gate.Open();
 
@@ -256,7 +261,7 @@ public sealed class ServiceForwardProgressTests : IDisposable
                 store.AddCurrentBatched("<urn:s>", "<urn:after>", "\"2\"");
                 store.CommitBatch();
             }, ct);
-            await Task.WhenAny(write, Task.Delay(TimeSpan.FromSeconds(1), ct));
+            Assert.True(SpinWait.SpinUntil(() => store.WritesWaiting == 1, Progress));
 
             gate.Open();
 
@@ -287,7 +292,7 @@ public sealed class ServiceForwardProgressTests : IDisposable
             await AskedBy(query, gate, ct);
             // The clear waits for the query in progress (D2).
             clear = Task.Run(store.Clear, ct);
-            await Task.WhenAny(clear, Task.Delay(TimeSpan.FromSeconds(1), ct));
+            Assert.True(SpinWait.SpinUntil(() => store.WritesWaiting == 1, Progress));
 
             gate.Open();
 
@@ -321,7 +326,7 @@ public sealed class ServiceForwardProgressTests : IDisposable
             // The clear waits for the query in progress; the query's second SERVICE comes back to this store, whose
             // endpoint's read must not wait behind the clear that waits for the query.
             clear = Task.Run(store.Clear, ct);
-            await Task.WhenAny(clear, Task.Delay(TimeSpan.FromSeconds(1), ct));
+            Assert.True(SpinWait.SpinUntil(() => store.WritesWaiting == 1, Progress));
             gate.Open();
 
             await Task.WhenAll(query, clear).WaitAsync(Progress, ct);
@@ -348,7 +353,7 @@ public sealed class ServiceForwardProgressTests : IDisposable
         {
             await AskedBy(waiting, gate, ct);
             clear = Task.Run(store.Clear, ct);
-            await Task.WhenAny(clear, Task.Delay(TimeSpan.FromSeconds(1), ct));
+            Assert.True(SpinWait.SpinUntil(() => store.WritesWaiting == 1, Progress));
 
             // A read that comes while the clear waits for the one in progress does not wait for the clear.
             read = Task.Run(() => SparqlEngine.Query(store, "SELECT ?o WHERE { <urn:s> <urn:p> ?o }"), ct);
@@ -461,7 +466,7 @@ public sealed class ServiceForwardProgressTests : IDisposable
                     : "past the store's lock and checkpoint, closing the store's files or the pool's";
                 var threads = $"{ThreadPool.ThreadCount} pool threads for {Environment.ProcessorCount} processors, " +
                               $"{ThreadPool.PendingWorkItemCount} work items queued";
-                await Task.WhenAny(close, Task.Delay(Unwound, ct));
+                await Task.WhenAny(close, Task.Delay(Unwound, ct)); // time: room for a fault, a close that ends late
                 var ended = !close.IsCompleted ? "had not ended"
                     : close.IsCompletedSuccessfully ? $"ended at {(await close).TotalMilliseconds:F0} ms"
                     : $"ended {close.Status}";
@@ -497,7 +502,7 @@ public sealed class ServiceForwardProgressTests : IDisposable
             await gate.Asked.WaitAsync(Progress, ct);
             // ADR-065 D3: the stop waits for the requests in progress, and answers 503 to one that comes meanwhile.
             stop = server.StopAsync();
-            await Task.WhenAny(stop, Task.Delay(TimeSpan.FromSeconds(1), ct));
+            await Task.WhenAny(stop, Task.Delay(TimeSpan.FromSeconds(1), ct)); // time: room for a fault, a stop that does not wait
             Assert.False(stop.IsCompleted);
             gate.Open();
 
@@ -569,7 +574,7 @@ public sealed class ServiceForwardProgressTests : IDisposable
                     default: throw new ArgumentOutOfRangeException(nameof(section), section, null);
                 }
             }, ct, TaskCreationOptions.LongRunning, TaskScheduler.Default);
-            await Task.WhenAny(exclusive, Task.Delay(TimeSpan.FromSeconds(1), ct));
+            Assert.True(SpinWait.SpinUntil(() => store.WritesWaiting == 1, Progress));
             Assert.False(exclusive.IsCompleted);
 
             read = Task.Run(() => SparqlEngine.Query(store, "SELECT * WHERE { ?s ?p ?o }"), ct);
@@ -678,6 +683,6 @@ public sealed class ServiceForwardProgressTests : IDisposable
     private static async Task Unwind(params Task?[] started)
     {
         var all = Task.WhenAll(started.Where(task => task is not null).Select(task => (Task)task!));
-        await Task.WhenAny(all, Task.Delay(Unwound));
+        await Task.WhenAny(all, Task.Delay(Unwound)); // time: room for a fault, a task that does not end
     }
 }

@@ -248,7 +248,7 @@ public class HttpSparqlServiceExecutorTests
 
             if (ExceptionToThrow != null)
                 throw ExceptionToThrow;
-            await Task.Delay(Delay, cancellationToken);
+            await Task.Delay(Delay, cancellationToken); // time: the program's own, an endpoint that is slow to answer
 
             var response = new HttpResponseMessage(StatusCode)
             {

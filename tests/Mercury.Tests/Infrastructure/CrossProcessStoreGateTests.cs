@@ -149,7 +149,7 @@ public class CrossProcessStoreGateTests
 
             // Wait for thread to start
             waiterStarted.Wait(TestContext.Current.CancellationToken);
-            Thread.Sleep(50); // Give it time to attempt acquire
+            Thread.Sleep(50); // time: room for a fault, a waiter that gives up; ConcurrentAccess_ThreadSafe sees it however late
 
             // Release one slot — should unblock the waiter
             gate.Release();
@@ -187,7 +187,7 @@ public class CrossProcessStoreGateTests
                 if (gate.Acquire(TimeSpan.FromSeconds(30)))
                 {
                     Interlocked.Increment(ref successCount);
-                    Thread.Sleep(5); // Brief hold
+                    Thread.Sleep(5); // time: the program's own, a slot held for a moment
                     gate.Release();
                 }
                 else

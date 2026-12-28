@@ -291,7 +291,7 @@ public class SortedAtomBulkBuilderTests : IDisposable
             if (ThrowOnSpillIndex > 0 && idx == ThrowOnSpillIndex)
                 throw new InvalidOperationException("injected fault on spill " + idx);
             if (OnSpillDelayMs > 0)
-                Thread.Sleep(OnSpillDelayMs);
+                Thread.Sleep(OnSpillDelayMs); // time: the program's own, a slow spill
         }
 
         public void OnBulkBuilderCompleted(in BulkBuilderCompletedEvent ev)

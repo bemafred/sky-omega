@@ -142,7 +142,7 @@ internal sealed class MercuryMcp : IDisposable
         {
             if (_process.HasExited || deadline.Elapsed > TimeSpan.FromSeconds(60))
                 Assert.Fail($"mercury-mcp did not answer {method}:{Environment.NewLine}{Errors}");
-            await Task.Delay(20, ct);
+            await Task.Delay(20, ct); // time: asks again
         }
         var answer = _answers[id];
         if (answer["error"] is { } error)

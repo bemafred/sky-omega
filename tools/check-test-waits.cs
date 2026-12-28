@@ -1,11 +1,13 @@
 #!/usr/bin/env -S dotnet
 #:property TargetFramework=net10.0
 //
-// Checks that every fixed sleep in DrHook's tests, and in the programs they debug, says what its time stands for.
+// Checks that every fixed sleep in the tests, and in the programs they run, says what its time stands for.
 //
 // Order is shown by events, not by time: a test that sleeps "until the target runs" or "until the wait has begun" fails
 // on a machine that is slower than the sleep, and a longer sleep only moves the failure. About eleven commits from
-// 2026-11-21 to 2026-12-27 mended such tests one by one. CI runs this, so that the next one is seen when it is written.
+// 2026-11-21 to 2026-12-27 mended such tests one by one in DrHook. Eleven of Mercury's could fail the other way: on a
+// slow machine they passed without the rule they test, and nothing would have said so. CI runs this, so that the next
+// one is seen when it is written.
 //
 // A Thread.Sleep or Task.Delay needs a comment on its line, or on the line above, with one of these reasons:
 //   // time: asks again                     a pause between two looks; the condition it looks for decides, not the pause
@@ -40,8 +42,7 @@ var text = new Regex(@"""(\\.|[^""\\])*""");   // a sleep named in a string, as 
 
 var problems = new List<string>();
 int found = 0;
-foreach (string file in Directory.EnumerateDirectories(Path.Combine(root, "tests"), "DrHook*")
-             .SelectMany(d => Directory.EnumerateFiles(d, "*.cs", SearchOption.AllDirectories))
+foreach (string file in Directory.EnumerateFiles(Path.Combine(root, "tests"), "*.cs", SearchOption.AllDirectories)
              .Where(f => !Path.GetRelativePath(root, f).Split(Path.DirectorySeparatorChar).Any(part => part is "bin" or "obj"))
              .Order(StringComparer.Ordinal))
 {
@@ -59,6 +60,6 @@ foreach (string file in Directory.EnumerateDirectories(Path.Combine(root, "tests
 foreach (string problem in problems)
     Console.WriteLine(problem);
 Console.WriteLine(problems.Count == 0
-    ? $"OK: each of the {found} fixed sleeps in DrHook's tests says what its time stands for."
+    ? $"OK: each of the {found} fixed sleeps in the tests says what its time stands for."
     : $"{problems.Count} of {found} fixed sleeps do not say what their time stands for. Does it stand for \"this has happened by now\"? Then let the program say so, and wait for that. Otherwise give the reason in a comment: see tools/check-test-waits.cs.");
 return problems.Count == 0 ? 0 : 1;
