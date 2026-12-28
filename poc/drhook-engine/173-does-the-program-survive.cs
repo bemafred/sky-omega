@@ -13,14 +13,17 @@
 //   steps        the thread that stopped is stepped over until it leaves the method, as DrHook steps on Windows arm64: with its guards beside each step
 //   unguarded    the same steps with no guard: the probe puts the engine's NoStepGuard in the session, so that only .NET's own step is left
 //   breakpoints  no step: a breakpoint at every line of the method whose condition, `which == 1000`, reads an argument and is never true
+//   own          the same thread is taken through the method with no step of .NET's: a breakpoint at every line whose condition is true of that thread alone, and the
+//                program is let run from each stop to the next. Every other thread's hit is a stop that is declined.
 // A run is right when the program says "30 done" and its end is seen. Otherwise the probe tells what it met: at an exception stop the exception's type and the thread's frames;
 // when no stop comes in 20 s, whether the program lives and works, and what a pause shows of its threads. A dump of the program is asked for first (up to 4 in the folder given),
 // and the program is started so that .NET writes one itself at a fatal error.
 // First run, 2026-12-28 on omega-windows, develop 16b08f16, with the ways plain, condition (one such breakpoint), steps, both: wrong in 0, 0, 2 and 1 of 24 runs, each time
 // "Fatal error. Internal CLR error. (0x80131506)" from the program, all three on .NET 11.0.1.
-// Hypothesis: all three ways are right in every run. If `unguarded` goes wrong, .NET's step among threads is enough for the fault; if `breakpoints` does, many declined hits are.
+// Hypothesis: all the ways are right in every run. If `unguarded` goes wrong, .NET's step among threads is enough for the fault; if `breakpoints` does, many declined hits are;
+// if `own` does, a thread that stops at every line among them is, and a step made of breakpoints is no way around the fault.
 //
-// Run from poc/drhook-engine: dotnet run 173-does-the-program-survive.cs [rounds] [folder for dumps] [one way only]
+// Run from poc/drhook-engine: dotnet run 173-does-the-program-survive.cs [rounds] [folder for dumps] [ways, with commas between]
 
 using System.Diagnostics;
 using System.Runtime.InteropServices;
@@ -28,7 +31,7 @@ using System.Text.RegularExpressions;
 using SkyOmega.DrHook.Engine;
 
 string source = Path.GetFullPath("173-threads-target.cs");
-string[] ways = args.Length == 3 ? [args[2]] : ["steps", "unguarded", "breakpoints"];
+string[] ways = args.Length == 3 ? args[2].Split(',') : ["steps", "unguarded", "breakpoints", "own"];
 if (args.Length < 4)
 {
     using Process build = Process.Start(new ProcessStartInfo("dotnet", ["build", source, "-c", "Debug", "-v:m"]) { RedirectStandardOutput = true, UseShellExecute = false })!;
@@ -145,6 +148,20 @@ void Examine(StopInfo? stop, string during)
 }
 
 int steps = 0;
+if (what == "own")
+{
+    object mine = session.GetArguments().First(a => a.Name == "which").RawValue!;
+    for (int line = LineOf("first"); line <= LineOf("last"); line++)
+        if (session.SetBreakpointAtLine(source, line, session.Compile(new BreakpointPolicySpec(Condition: $"which == {mine}"))) > 0) never++;
+    while (steps < 40 && !ended)
+    {
+        session.Resume();
+        StopInfo? stop = session.WaitForStop(TimeSpan.FromSeconds(20));
+        if (stop?.Reason == StopReason.Breakpoint && (session.GetStackFrames().FirstOrDefault() ?? "").Contains("OnAThread", StringComparison.Ordinal)) { steps++; continue; }
+        Examine(stop, $"after stop {steps}");
+        break;
+    }
+}
 if (what is "steps" or "unguarded")
     for (; steps < 40 && !ended; steps++)
     {
