@@ -30,7 +30,7 @@ public sealed class ProcessLifetimeTests
             using Process held = Process.GetProcessById(pid);   // how DebugSession holds a target
             PosixSpawn.Kill(pid);
             var waited = Stopwatch.StartNew();
-            while (ProcessLifetime.HasEnded(pid, start.Value) != true && waited.ElapsedMilliseconds < 5000) Thread.Sleep(10);
+            while (ProcessLifetime.HasEnded(pid, start.Value) != true && waited.ElapsedMilliseconds < 5000) Thread.Sleep(10); // time: asks again
 
             Assert.True(ProcessLifetime.HasEnded(pid, start.Value));
             Assert.Null(ProcessLifetime.StartOf(pid));
@@ -109,7 +109,7 @@ public sealed class ProcessLifetimeTests
         try
         {
             Task<TargetExit> ended = Task.Run(() => ProcessLifetime.WaitForChildEnd(pid), TestContext.Current.CancellationToken);
-            await Task.Delay(100, TestContext.Current.CancellationToken);   // the watch is waiting while the child is held
+            await Task.Delay(100, TestContext.Current.CancellationToken); // time: room for a fault, a watch that takes the hold for the end; no program can say that it waits in waitid
             if (ended.IsCompleted) Assert.Fail($"the watch ended during the hold: {await ended}");
 
             PosixSpawn.Continue(pid);

@@ -96,7 +96,7 @@ public sealed class AttachFirstStopTest
             Assert.AreEqual(StopReason.Attached, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The first stop is the attach's hold.");
 
             // The target looks for a debugger every 20 ms and works as soon as it sees one: a second is 50 looks.
-            Thread.Sleep(1000);
+            Thread.Sleep(1000); // time: room for a fault, a target that works though it is held; the breakpoint before its work, below, would then never be hit
             Assert.AreEqual("waiting", File.ReadAllText(report).Trim(), "The held target has not worked.");
 
             session.SetBreakpointAtLine(source, marker);

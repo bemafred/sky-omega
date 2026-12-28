@@ -130,7 +130,8 @@ public sealed class WithoutPlaceTest
         Assert.IsTrue(half > 0, $"The line was not found in {source}.");
         using var supervisor = new Supervisor(Path.Combine(AppContext.BaseDirectory, "worker"), Path.Combine(Path.GetTempPath(), $"drhook-test-{Guid.NewGuid():N}.ndjson"));
         var tools = new DrHookTools(supervisor);
-        string launch = await tools.Launch(IntegrationTargetPaths.DotnetHost(), ["exec", IntegrationTargetPaths.OptimizedTargetDll(), "compiled-again"], source, half, "stops at the half");
+        string rounds = Path.Combine(Path.GetTempPath(), $"drhook-rounds-{Guid.NewGuid():N}.txt");
+        string launch = await tools.Launch(IntegrationTargetPaths.DotnetHost(), ["exec", IntegrationTargetPaths.OptimizedTargetDll(), "compiled-again", rounds], source, half, "stops at the half");
         StringAssert.Contains(launch, "\"stoppedReason\": \"breakpoint\"", launch);
         await tools.BreakClear("source");
         StringAssert.Contains(await tools.BreakSource(source, half, logMessage: "x={x}", suspend: "none"), "\"status\": \"added\"");
@@ -152,9 +153,16 @@ public sealed class WithoutPlaceTest
 
         // Told once, and the program runs on.
         await tools.Continue("runs", waitForBreakpoint: false);
-        await Task.Delay(500);
+        // It makes its report again in the round after it was taken away, so after two of them the method has been called again.
+        for (int round = 1; round <= 2; round++)
+        {
+            Assert.IsTrue(SpinWait.SpinUntil(() => File.Exists(rounds), TimeSpan.FromSeconds(120)), "The program runs on.");
+            File.Delete(rounds);
+        }
+        Assert.IsTrue(SpinWait.SpinUntil(() => File.Exists(rounds), TimeSpan.FromSeconds(120)), "The program runs on.");
         StringAssert.Contains(await tools.Pause("still running"), "\"stoppedReason\": \"pause\"");
         StringAssert.Contains(await tools.Stop("ends it"), "\"status\": \"stopped\"");
+        File.Delete(rounds);
     }
 
     // Of this the runtime says nothing: Small is part of CallSmall, whose code has no place in Small.

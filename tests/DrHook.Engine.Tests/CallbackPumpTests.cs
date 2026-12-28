@@ -663,7 +663,7 @@ public sealed class CallbackPumpTests
         var asked = System.Diagnostics.Stopwatch.StartNew();
         StopInfo? again = pump.WaitForStop(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
         TimeSpan answered = asked.Elapsed;
-        Thread.Sleep(CallbackPump.ExitDeliveryBound + TimeSpan.FromMilliseconds(500));
+        Thread.Sleep(CallbackPump.ExitDeliveryBound + TimeSpan.FromMilliseconds(500)); // time: is tested, a wait after the bound has passed
         StopInfo? pastTheBound = pump.WaitForStop(TimeSpan.FromMilliseconds(500), TestContext.Current.CancellationToken);
 
         Assert.Equal(StopReason.ProcessExited, exited?.Reason);
@@ -707,7 +707,7 @@ public sealed class CallbackPumpTests
         pump.Start((_, _) => 0, () => { }, targetEnded: () =>
         {
             int read = Interlocked.Increment(ref reads);
-            if (read == 2) Thread.Sleep(CallbackPump.ExitDeliveryBound + TimeSpan.FromMilliseconds(500));
+            if (read == 2) Thread.Sleep(CallbackPump.ExitDeliveryBound + TimeSpan.FromMilliseconds(500)); // time: is tested, a stall longer than the bound
             if (read == 3) pump.OnCallback(CallbackKind.Informational, "ExitProcess", 0, 0, 0);
             return true;
         });
@@ -734,7 +734,7 @@ public sealed class CallbackPumpTests
         // machine: CI 49307818300 (macOS x64) needed about 3 s a slice, and the 30 s wait ran out.
         var sink = new RecordingSink();
         using var pump = new CallbackPump(sink);
-        pump.Start((_, _) => 0, () => { }, targetEnded: () => { Thread.Sleep(250); return true; });
+        pump.Start((_, _) => 0, () => { }, targetEnded: () => { Thread.Sleep(250); return true; }); // time: is tested, every slice ends late
 
         var clock = System.Diagnostics.Stopwatch.StartNew();
         StopInfo? stop = pump.WaitForStop(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);

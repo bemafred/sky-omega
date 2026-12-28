@@ -53,7 +53,7 @@ public sealed class PolicyThreadAndArrayTest
             int[] logged = [];
             while (logged.Length < 3 && waited.Elapsed < TimeSpan.FromSeconds(30))
             {
-                await Task.Delay(100);
+                await Task.Delay(100); // time: asks again
                 logged = [.. logged, .. JsonDocument.Parse(tools.DrainLog()).RootElement.GetProperty("logs").EnumerateArray().Select(l => int.Parse(l.GetProperty("message").GetString()!["n=".Length..], System.Globalization.CultureInfo.InvariantCulture))];
             }
             // What was logged and where the target is tell a target that is slow from one that ran past its breakpoint: on a Windows arm64

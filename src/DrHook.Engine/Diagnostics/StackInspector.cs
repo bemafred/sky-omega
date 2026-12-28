@@ -76,6 +76,9 @@ public sealed class StackInspector
         rest.ContinueWith(_ => s_unanswered.TryRemove(new KeyValuePair<int, Task>(pid, rest)), TaskScheduler.Default);
     }
 
+    /// <summary>How long a capture runs. A test ends it itself, once what is to happen meanwhile has happened.</summary>
+    internal Func<int, CancellationToken, Task> Window { get; init; } = Task.Delay;
+
     /// <summary>Sample the process for <paramref name="durationMs"/> and summarize what its threads did.</summary>
     /// <exception cref="RuntimeNotAnsweringException">The runtime did not answer within <see cref="AnswerBound"/>.</exception>
     public async Task<ObservationSnapshot> CaptureAsync(int pid, int durationMs, string hypothesis, CancellationToken ct)
@@ -153,7 +156,7 @@ public sealed class StackInspector
                         }
                     }, CancellationToken.None);
 
-                    Task window = Task.Delay(durationMs, ct);
+                    Task window = Window(durationMs, ct);
                     truncated = await Task.WhenAny(window, limitReached.Task) == limitReached.Task;
                     observedMs = (int)observed.ElapsedMilliseconds;
 

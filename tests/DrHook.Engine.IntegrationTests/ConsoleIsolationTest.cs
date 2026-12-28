@@ -63,7 +63,7 @@ public sealed class ConsoleIsolationTest
                 ConsoleDrainResult drained = console.Drain();
                 stdout += string.Concat(drained.Records.Where(r => r.Stream == ConsoleStream.Stdout).Select(r => r.Text));
                 stderr += string.Concat(drained.Records.Where(r => r.Stream == ConsoleStream.Stderr).Select(r => r.Text));
-                if (!(stdout.Contains("CONSOLE_ISOLATION_STDOUT") && stderr.Contains("CONSOLE_ISOLATION_STDERR"))) Thread.Sleep(50);
+                if (!(stdout.Contains("CONSOLE_ISOLATION_STDOUT") && stderr.Contains("CONSOLE_ISOLATION_STDERR"))) Thread.Sleep(50); // time: asks again
             }
             Assert.IsFalse(stdout.Contains("CONSOLE_ISOLATION_STDERR"), "stderr text arrived on the stdout stream.");
             Assert.IsFalse(stderr.Contains("CONSOLE_ISOLATION_STDOUT"), "stdout text arrived on the stderr stream.");

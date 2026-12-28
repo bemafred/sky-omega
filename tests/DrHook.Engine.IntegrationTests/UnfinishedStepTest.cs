@@ -168,26 +168,28 @@ public sealed class UnfinishedStepTest
         int call = Array.FindIndex(lines, l => l.Contains("worker.Compute(beat, \"tick\");", StringComparison.Ordinal)) + 1;
         int inside = Array.FindIndex(lines, l => l.Contains("// SNAPSHOT_HERE", StringComparison.Ordinal)) + 1;
 
+        string report = Path.Combine(Path.GetTempPath(), $"drhook-runs-{Guid.NewGuid():N}.txt");
+
         // Not this host's child on Linux and macOS (finding 87): a shell starts it in the background, says its pid and ends.
         int pid;
         if (OperatingSystem.IsWindows())
         {
             var direct = new ProcessStartInfo(IntegrationTargetPaths.DotnetHost()) { UseShellExecute = false };
-            foreach (string a in new[] { "exec", targetDll }) direct.ArgumentList.Add(a);
+            foreach (string a in new[] { "exec", targetDll, "say-running", report }) direct.ArgumentList.Add(a);
             using Process started = Process.Start(direct)!;
             pid = started.Id;
         }
         else
         {
             var shell = new ProcessStartInfo("/bin/sh") { UseShellExecute = false, RedirectStandardOutput = true };
-            foreach (string a in new[] { "-c", "\"$0\" \"$@\" >/dev/null 2>&1 & echo $!", IntegrationTargetPaths.DotnetHost(), "exec", targetDll }) shell.ArgumentList.Add(a);
+            foreach (string a in new[] { "-c", "\"$0\" \"$@\" >/dev/null 2>&1 & echo $!", IntegrationTargetPaths.DotnetHost(), "exec", targetDll, "say-running", report }) shell.ArgumentList.Add(a);
             using Process started = Process.Start(shell)!;
             pid = int.Parse(started.StandardOutput.ReadLine()!, CultureInfo.InvariantCulture);
             started.WaitForExit();
         }
         try
         {
-            Thread.Sleep(1000); // the target's runtime is up and its loop runs
+            Assert.IsTrue(SpinWait.SpinUntil(() => File.Exists(report), TimeSpan.FromSeconds(120)), "The target says that its loop runs.");
             var anomalies = new BoundedAnomalySink(256);
             DebugSession session = DebugSession.Attach(pid, anomalies);
             try
@@ -220,6 +222,7 @@ public sealed class UnfinishedStepTest
         finally
         {
             try { Process.GetProcessById(pid).Kill(entireProcessTree: true); } catch { /* already gone */ }
+            try { File.Delete(report); } catch (IOException) { /* best effort */ }
         }
     }
 
@@ -256,20 +259,25 @@ public sealed class UnfinishedStepTest
     public void ASessionEndedWhileAStepStillRuns_Detaches()
     {
         string source = IntegrationTargetPaths.SnapshotTargetSource();
-        int sleep = Array.FindIndex(File.ReadAllLines(source), l => l.Contains("Thread.Sleep(50);", StringComparison.Ordinal)) + 1;
+        int call = Array.FindIndex(File.ReadAllLines(source), l => l.Contains("// NEVER_RETURNS_HERE", StringComparison.Ordinal)) + 1;
+        string report = Path.Combine(Path.GetTempPath(), $"drhook-inside-{Guid.NewGuid():N}.txt");
         var anomalies = new BoundedAnomalySink(256);
-        DebugSession session = DebugSession.Launch(IntegrationTargetPaths.DotnetHost(), new[] { IntegrationTargetPaths.SnapshotTargetDll() },
+        DebugSession session = DebugSession.Launch(IntegrationTargetPaths.DotnetHost(), new[] { IntegrationTargetPaths.SnapshotTargetDll(), "step-that-waits", report },
             workingDirectory: null, sink: anomalies, entryModule: "DrHookSnapshotTarget");
         try
         {
             Assert.AreEqual(StopReason.EntryModuleLoaded, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The first stop is the entry-module hold.");
-            session.SetBreakpointAtLine(source, sleep);
+            session.SetBreakpointAtLine(source, call);
             session.Resume();
-            Assert.AreEqual(StopReason.Breakpoint, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The breakpoint at the Sleep is hit.");
+            Assert.AreEqual(StopReason.Breakpoint, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The breakpoint at the call is hit.");
             session.StepOver();
-            Thread.Sleep(10); // the target sleeps for 50 ms inside the step
+            Assert.IsTrue(SpinWait.SpinUntil(() => File.Exists(report), TimeSpan.FromSeconds(120)), "The target is inside the call the step runs over, which never returns.");
         }
-        finally { session.Dispose(); }
+        finally
+        {
+            session.Dispose();
+            try { File.Delete(report); } catch (IOException) { /* best effort */ }
+        }
 
         Assert.AreEqual("", string.Join("; ", anomalies.Drain().Anomalies.Where(a => a.Kind != AnomalyKind.LaunchRepeated).Select(a => $"{a.Kind} {a.Operation}: {a.Observed}")), "The session ends with no anomaly.");
         Assert.IsNull(session.DetachRefused, "The detach is not refused.");

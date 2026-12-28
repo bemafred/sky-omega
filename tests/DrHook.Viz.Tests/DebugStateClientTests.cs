@@ -128,7 +128,7 @@ public sealed class DebugStateClientTests : IDisposable
         while (!condition())
         {
             Assert.True(DateTime.UtcNow < limit, $"timed out waiting for: {what}");
-            await Task.Delay(20, TestContext.Current.CancellationToken);
+            await Task.Delay(20, TestContext.Current.CancellationToken); // time: asks again
         }
     }
 
@@ -145,7 +145,7 @@ public sealed class DebugStateClientTests : IDisposable
         Task run = client.RunAsync(view, cts.Token);
 
         await Until(() => view.Count("disconnected") == 1, "the view is told no session is up");
-        await Task.Delay(300, TestContext.Current.CancellationToken); // six retries at 50 ms
+        await Task.Delay(300, TestContext.Current.CancellationToken); // time: room for a fault, a retry that is told to the view (six at 50 ms); all of the view's calls are compared again below
         Assert.Equal(new[] { "disconnected" }, view.Calls);            // told once, not once per retry
         Assert.False(run.IsCompleted);                                 // still waiting
 

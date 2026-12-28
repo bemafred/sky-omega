@@ -137,7 +137,7 @@ public sealed class WorkerTest
             {
                 // As drhook_stop ends it: detached, then asked to exit; the target has no SIGTERM handler, so it ends.
                 var waited = Stopwatch.StartNew();
-                while (ProcessLifetime.HasEnded(pid, start!.Value) != true && waited.Elapsed < TimeSpan.FromSeconds(5)) Thread.Sleep(50);
+                while (ProcessLifetime.HasEnded(pid, start!.Value) != true && waited.Elapsed < TimeSpan.FromSeconds(5)) Thread.Sleep(50); // time: asks again
                 Assert.AreEqual(true, ProcessLifetime.HasEnded(pid, start.Value), $"The target {pid} should have ended with its session.");
             }
         }
@@ -171,7 +171,7 @@ public sealed class WorkerTest
             // No breakpoint left, so the continue waits for a stop that does not come.
             await supervisor.CallAsync("drhook_break_clear", new JsonObject(), CancellationToken.None);
             Task<WorkerAnswer> continuing = supervisor.CallAsync("drhook_continue", new JsonObject { ["hypothesis"] = "no stop comes", ["waitForBreakpoint"] = true }, CancellationToken.None);
-            await Task.Delay(1000);
+            Assert.IsTrue(SpinWait.SpinUntil(() => supervisor.SessionLastState?.StartsWith("running", StringComparison.Ordinal) == true, TimeSpan.FromSeconds(120)), "The worker says that the target runs.");
             Assert.IsFalse(continuing.IsCompleted, "The continue should still wait: no breakpoint is left.");
 
             var clock = Stopwatch.StartNew();
@@ -188,7 +188,7 @@ public sealed class WorkerTest
             {
                 // As drhook_stop ends it: detached, then asked to exit; the target has no SIGTERM handler, so it ends.
                 var waited = Stopwatch.StartNew();
-                while (ProcessLifetime.HasEnded(pid, start!.Value) != true && waited.Elapsed < TimeSpan.FromSeconds(5)) Thread.Sleep(50);
+                while (ProcessLifetime.HasEnded(pid, start!.Value) != true && waited.Elapsed < TimeSpan.FromSeconds(5)) Thread.Sleep(50); // time: asks again
                 Assert.AreEqual(true, ProcessLifetime.HasEnded(pid, start.Value), $"The target {pid} should have ended with its session.");
             }
         }
@@ -288,7 +288,7 @@ public sealed class WorkerTest
             Task<WorkerAnswer> continuing = supervisor.CallAsync("drhook_continue", new JsonObject { ["hypothesis"] = "no stop comes", ["waitForBreakpoint"] = true }, CancellationToken.None);
             while (supervisor.SessionLastState?.StartsWith("running", StringComparison.Ordinal) != true
                    && !continuing.IsCompleted && clock.Elapsed < TimeSpan.FromSeconds(30))
-                await Task.Delay(50);
+                await Task.Delay(50); // time: asks again
             Assert.IsFalse(continuing.IsCompleted, $"The continue should still wait: no breakpoint is left. It answered {(continuing.IsCompleted ? continuing.Result.Result : "")}");
             string? reported = supervisor.SessionLastState;
             StringAssert.StartsWith(reported, "running", $"The worker should report the target running within 30 s of the continue; it last reported {reported ?? "nothing"}.");
@@ -381,7 +381,7 @@ public sealed class WorkerTest
             var waited = Stopwatch.StartNew();
             while (count < 5 && waited.Elapsed < TimeSpan.FromSeconds(10))
             {
-                await Task.Delay(TimeSpan.FromMilliseconds(250));
+                await Task.Delay(TimeSpan.FromMilliseconds(250)); // time: asks again
                 using JsonDocument logs = JsonDocument.Parse(supervisor.DrainLogAsJson());
                 count += logs.RootElement.GetProperty("count").GetInt32();
             }
@@ -417,7 +417,7 @@ public sealed class WorkerTest
             string running = (await supervisor.CallAsync("drhook_continue",
                 new JsonObject { ["hypothesis"] = "runs to the next beat", ["waitForBreakpoint"] = false }, CancellationToken.None)).Result!;
             StringAssert.Contains(running, "\"status\": \"running\"", $"continue: {running}");
-            await Task.Delay(TimeSpan.FromSeconds(1)); // the next beat, 50 ms on, hits the breakpoint again
+            Assert.IsTrue(SpinWait.SpinUntil(() => supervisor.SessionLastState?.StartsWith("stopped", StringComparison.Ordinal) == true, TimeSpan.FromSeconds(120)), "The worker says that the target has stopped again: the next beat hits the breakpoint.");
 
             string continued = (await supervisor.CallAsync("drhook_continue",
                 new JsonObject { ["hypothesis"] = "reports the held stop", ["waitForBreakpoint"] = true }, CancellationToken.None)).Result!;

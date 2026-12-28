@@ -71,14 +71,15 @@ public sealed class FrozenTargetTest
         string source = IntegrationTargetPaths.SnapshotTargetSource();
         int marker = Array.FindIndex(File.ReadAllLines(source), l => l.Contains("SNAPSHOT_HERE", StringComparison.Ordinal)) + 1;
         string journal = Path.Combine(Path.GetTempPath(), $"drhook-frozen-{Guid.NewGuid():N}.ndjson");
+        string report = Path.Combine(Path.GetTempPath(), $"drhook-runs-{Guid.NewGuid():N}.txt");
         using var supervisor = new Supervisor(Path.Combine(AppContext.BaseDirectory, "worker"), journal);
         var tools = new DrHookTools(supervisor);
         // On Unix a shell starts the target and stays its parent. On macOS a .NET 10 process with a frozen child never sees another child's
         // end, and spins: this process would wait for ever for its worker's, with no debugger in it (measured 2026-12-23). The shell does not
         // use `wait`, which returns when the job is frozen: the shell would end, and Linux ends a frozen process group whose parent is gone.
         ProcessStartInfo start = OperatingSystem.IsWindows()
-            ? new ProcessStartInfo(IntegrationTargetPaths.DotnetHost(), new[] { IntegrationTargetPaths.SnapshotTargetDll() })
-            : new ProcessStartInfo("/bin/bash", new[] { "-c", "set -m; \"$0\" \"$1\" > /dev/null 2>&1 & p=$!; echo $p; while kill -0 $p 2> /dev/null; do sleep 0.2; done", IntegrationTargetPaths.DotnetHost(), IntegrationTargetPaths.SnapshotTargetDll() });
+            ? new ProcessStartInfo(IntegrationTargetPaths.DotnetHost(), new[] { IntegrationTargetPaths.SnapshotTargetDll(), "say-running", report })
+            : new ProcessStartInfo("/bin/bash", new[] { "-c", "set -m; \"$0\" \"$1\" say-running \"$2\" > /dev/null 2>&1 & p=$!; echo $p; while kill -0 $p 2> /dev/null; do sleep 0.2; done", IntegrationTargetPaths.DotnetHost(), IntegrationTargetPaths.SnapshotTargetDll(), report });
         start.RedirectStandardOutput = true;
         using Process started = Process.Start(start)!;
         int pid = OperatingSystem.IsWindows() ? started.Id : int.Parse(started.StandardOutput.ReadLine()!, System.Globalization.CultureInfo.InvariantCulture);
@@ -86,7 +87,7 @@ public sealed class FrozenTargetTest
         using Process target = Process.GetProcessById(pid);
         try
         {
-            Thread.Sleep(1500); // main runs, and its loop beats
+            Assert.IsTrue(SpinWait.SpinUntil(() => File.Exists(report), TimeSpan.FromSeconds(120)), "The target says that its loop runs.");
             string attach = await tools.Attach(target.Id, "stops at the beat", source, marker);
             StringAssert.Contains(attach, "\"stoppedReason\": \"breakpoint\"", $"attach: {attach}");
             if (OperatingSystem.IsWindows()) Assert.AreEqual(0, NtSuspendProcess(target.Handle), "The target is frozen.");
@@ -112,7 +113,7 @@ public sealed class FrozenTargetTest
         finally
         {
             if (!target.HasExited) target.Kill();
-            foreach (string file in new[] { journal, journal + ".1", journal + ".lock" })
+            foreach (string file in new[] { journal, journal + ".1", journal + ".lock", report })
                 try { File.Delete(file); } catch (IOException) { /* best effort */ }
         }
     }

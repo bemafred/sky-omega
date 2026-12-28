@@ -28,14 +28,15 @@ public sealed class EvalAtAPauseStopTest
         string targetDll = IntegrationTargetPaths.SnapshotTargetDll();
         Assert.IsTrue(File.Exists(targetDll), $"Snapshot target DLL not found at {targetDll} — build dependency missing?");
 
-        DebugSession session = DebugSession.Launch(IntegrationTargetPaths.DotnetHost(), new[] { "exec", targetDll },
+        string report = Path.Combine(Path.GetTempPath(), $"drhook-runs-{Guid.NewGuid():N}.txt");
+        DebugSession session = DebugSession.Launch(IntegrationTargetPaths.DotnetHost(), new[] { "exec", targetDll, "say-running", report },
             workingDirectory: null, sink: new BoundedAnomalySink(64), entryModule: "DrHookSnapshotTarget");
         try
         {
             StopInfo? hold = session.WaitForStop(TimeSpan.FromSeconds(20));
             Assert.AreEqual(StopReason.EntryModuleLoaded, hold?.Reason, "The first stop is the hold at the target's module load.");
             session.Resume();
-            Thread.Sleep(200);
+            Assert.IsTrue(SpinWait.SpinUntil(() => File.Exists(report), TimeSpan.FromSeconds(120)), "The target says that its loop runs.");
             session.Pause();
             StopInfo? paused = session.WaitForStop(TimeSpan.FromSeconds(20));
             Assert.AreEqual(StopReason.Pause, paused?.Reason, "The pause stops the running target.");
@@ -48,6 +49,7 @@ public sealed class EvalAtAPauseStopTest
         finally
         {
             session.Dispose();
+            try { File.Delete(report); } catch (IOException) { /* best effort */ }
         }
     }
 
@@ -71,7 +73,6 @@ public sealed class EvalAtAPauseStopTest
                 pid = doc.RootElement.GetProperty("pid").GetInt32();
             await tools.BreakClear();
             await tools.Continue("runs", waitForBreakpoint: false);
-            Thread.Sleep(200);
             string paused = await tools.Pause("halts");
             StringAssert.Contains(paused, "\"stoppedReason\": \"pause\"", $"pause: {paused}");
 

@@ -74,7 +74,7 @@ public sealed class EndedTargetTest
 
             using (Process target = Process.GetProcessById(session.ProcessId)) target.Kill();
             var killed = Stopwatch.StartNew();
-            while (!session.TargetHasExited && killed.Elapsed < TimeSpan.FromSeconds(10)) Thread.Sleep(10);
+            while (!session.TargetHasExited && killed.Elapsed < TimeSpan.FromSeconds(10)) Thread.Sleep(10); // time: asks again
             Assert.IsTrue(session.TargetHasExited, "The target was killed.");
 
             Assert.AreEqual(StopReason.ProcessExited, session.End?.Reason, "The target ended at the stop, and the session with it.");
@@ -161,7 +161,7 @@ public sealed class EndedTargetTest
             while (!(start is long since ? ProcessLifetime.HasEnded(pid, since) == true : target.HasExited))
             {
                 Assert.IsTrue(waited.Elapsed < TimeSpan.FromSeconds(120), "The target ends.");
-                await Task.Delay(20);
+                await Task.Delay(20); // time: asks again
             }
 
             JsonObject args = tool switch

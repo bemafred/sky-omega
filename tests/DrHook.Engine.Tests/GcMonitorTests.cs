@@ -47,7 +47,7 @@ public sealed class GcMonitorTests
         for (int burst = 2_000; lost == 0 && ran.Elapsed < TimeSpan.FromSeconds(60); burst *= 2)
         {
             for (int n = 0; n < burst; n++) GC.Collect(0);
-            Thread.Sleep(GcMonitor.BatchArrival); // the monitor's reader, which the collections stop too, reads what was sent
+            Thread.Sleep(GcMonitor.BatchArrival); // time: asks again, once the monitor's reader, which the collections stop too, has had time to read what was sent
             GcSummary sofar = monitor.Summarize(null);
             (counted, lost) = (counted + sofar.Gen0, lost + sofar.EventsLost);
         }

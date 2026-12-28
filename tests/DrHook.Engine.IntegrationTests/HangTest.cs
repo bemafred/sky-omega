@@ -29,8 +29,7 @@ public sealed class HangTest
         using Process target = Process.Start(new ProcessStartInfo(IntegrationTargetPaths.DotnetHost(), new[] { IntegrationTargetPaths.FlawedTargetDll(), "transfers", mode }) { RedirectStandardOutput = true })!;
         try
         {
-            Assert.AreEqual("each holds one lock", target.StandardOutput.ReadLine(), "Both threads hold their first lock, and go on to the second.");
-            Thread.Sleep(1000); // to the second is a few instructions
+            Assert.AreEqual("each waits for the other's lock", target.StandardOutput.ReadLine(), "The target says that it hangs.");
             var clock = Stopwatch.StartNew();
             string attach = await tools.Attach(target.Id, "it hangs: two threads wait for each other");
             JsonNode attached = JsonNode.Parse(attach)!;

@@ -90,7 +90,7 @@ public sealed class DeletedExecutableListingTest
         while (sw.Elapsed < timeout)
         {
             if (ProcessInspector.IsDotnetProcess(pid)) return;
-            Thread.Sleep(100);
+            Thread.Sleep(100); // time: asks again
         }
         Assert.Fail($"Target {pid} never published a diagnostic port within {timeout.TotalSeconds:0} s.");
     }

@@ -174,14 +174,15 @@ public sealed class SessionEndTest
         string targetDll = IntegrationTargetPaths.SnapshotTargetDll();
         Assert.IsTrue(File.Exists(targetDll), $"Snapshot target DLL not found at {targetDll} — build dependency missing?");
 
+        string report = Path.Combine(Path.GetTempPath(), $"drhook-runs-{Guid.NewGuid():N}.txt");
         var sink = new NullSink();
-        DebugSession first = DebugSession.Launch(Dotnet(), new[] { targetDll }, workingDirectory: null, sink: sink, entryModule: EntryModule);
+        DebugSession first = DebugSession.Launch(Dotnet(), new[] { targetDll, "say-running", report }, workingDirectory: null, sink: sink, entryModule: EntryModule);
         int pid = first.ProcessId;
         try
         {
             Assert.AreEqual(StopReason.EntryModuleLoaded, first.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "the entry-module hold");
             first.Resume();          // no breakpoint: the target runs its loop
-            Thread.Sleep(500);
+            Assert.IsTrue(SpinWait.SpinUntil(() => File.Exists(report), TimeSpan.FromSeconds(120)), "The target says that its loop runs.");
             Assert.IsNull(first.WaitForStop(TimeSpan.Zero), "the target should be running, not at a stop");
 
             var clock = Stopwatch.StartNew();
@@ -202,6 +203,7 @@ public sealed class SessionEndTest
         finally
         {
             try { first.Dispose(); } catch { /* idempotent */ }
+            try { File.Delete(report); } catch (IOException) { /* best effort */ }
             try { Process.GetProcessById(pid).Kill(entireProcessTree: true); } catch { /* already gone */ }
         }
 
@@ -271,7 +273,7 @@ public sealed class SessionEndTest
             ps.WaitForExit();
             if (state.Length == 0) return true;
             if (waited.ElapsedMilliseconds > 2000) return false;
-            Thread.Sleep(50);
+            Thread.Sleep(50); // time: asks again
         }
     }
 

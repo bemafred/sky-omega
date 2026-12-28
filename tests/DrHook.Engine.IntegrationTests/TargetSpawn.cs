@@ -386,7 +386,7 @@ public static class SpawnedProcessGroups
         // once no running process has both the PID and the start time in its name. A program killed just above has 5 s to end.
         var waited = Stopwatch.StartNew();
         foreach (int group in groups)
-            while (kill(-group, 0) == 0 && waited.ElapsedMilliseconds < 5000) Thread.Sleep(20);
+            while (kill(-group, 0) == 0 && waited.ElapsedMilliseconds < 5000) Thread.Sleep(20); // time: asks again
         foreach (string file in Directory.EnumerateFileSystemEntries(Path.GetTempPath(), "dotnet-diagnostic-*")
                      .Concat(Directory.EnumerateFileSystemEntries(Path.GetTempPath(), "clr-debug-pipe-*"))
                      .Where(f => !s_filesBefore.Contains(f)).ToArray())

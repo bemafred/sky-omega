@@ -82,7 +82,7 @@ public sealed class WorkerExceptionTest
                 Stopwatch sw = Stopwatch.StartNew();
                 while (sw.Elapsed < TimeSpan.FromSeconds(5))
                 {
-                    Thread.Sleep(50);
+                    Thread.Sleep(50); // time: asks again
                     if (sink.Anomalies.Any(a => a.Kind == AnomalyKind.WorkerException)) break;
                 }
 
@@ -148,7 +148,7 @@ public sealed class WorkerExceptionTest
                 Stopwatch sw = Stopwatch.StartNew();
                 while (sw.Elapsed < TimeSpan.FromSeconds(5))
                 {
-                    Thread.Sleep(50);
+                    Thread.Sleep(50); // time: asks again
                     if (sink.Anomalies.Any(a => a.Kind == AnomalyKind.WorkerException)) break;
                 }
 

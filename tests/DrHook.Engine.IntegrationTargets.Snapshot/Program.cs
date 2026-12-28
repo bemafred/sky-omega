@@ -48,7 +48,7 @@ if (args is ["throw-unhandled"])
 if (args is ["work-once-attached", string waitingReport])
 {
     File.WriteAllText(waitingReport, "waiting\n");
-    while (!System.Diagnostics.Debugger.IsAttached) Thread.Sleep(20);
+    while (!System.Diagnostics.Debugger.IsAttached) Thread.Sleep(20); // time: asks again
     File.AppendAllText(waitingReport, "worked\n");   // ONLY_WORK_HERE
     return;
 }
@@ -58,7 +58,7 @@ if (args is ["work-once-attached", string waitingReport])
 if (args is ["break-once-attached", string breakingReport])
 {
     File.WriteAllText(breakingReport, "waiting\n");
-    while (!System.Diagnostics.Debugger.IsAttached) Thread.Sleep(500);
+    while (!System.Diagnostics.Debugger.IsAttached) Thread.Sleep(500); // time: asks again
     System.Diagnostics.Debugger.Break();
     File.AppendAllText(breakingReport, "worked\n");   // WORK_AFTER_BREAK_HERE
     return;
@@ -88,7 +88,7 @@ if (args is ["collect-in-background"])
     long earlier = GC.GetGCMemoryInfo(GCKind.Background).Index;   // filling the heap has had background collections already
     GC.Collect(2, GCCollectionMode.Forced, blocking: false);
     GC.KeepAlive(chain);   // BACKGROUND_RUNNING_HERE
-    while (GC.GetGCMemoryInfo(GCKind.Background).Index == earlier) Thread.Sleep(10);
+    while (GC.GetGCMemoryInfo(GCKind.Background).Index == earlier) Thread.Sleep(10); // time: asks again
     GC.KeepAlive(chain);   // BACKGROUND_ENDED_HERE
     return;
 }
@@ -100,9 +100,9 @@ if (args is ["collect-beside-new-threads"])
     int beats = 20;   // THREADS_FROM_HERE
     for (int beat = 1; beat <= beats; beat++)
     {
-        new Thread(() => Thread.Sleep(200)) { IsBackground = true }.Start();
+        new Thread(() => Thread.Sleep(200)) { IsBackground = true }.Start(); // time: the program's own, a thread that is there while others start
         GC.Collect(0);
-        Thread.Sleep(5);
+        Thread.Sleep(5); // time: the program's own, its beat
     }
     return;
 }
@@ -249,17 +249,30 @@ if (args is ["steps" or "steps-beside-a-thread"])
     {
         int walked = Steps.Branches(3, 2);   // CALLS_BRANCHES_HERE
         int counted = Steps.Countdown(400);   // CALLS_COUNTDOWN_HERE
+        // time: the program's own, its beat
         Thread.Sleep(20);   // SLEEPS_BETWEEN_STEPS_HERE
         GC.KeepAlive((walked, counted));
     }
     return;
 }
 
-// `say-running`: the DeletedExecutableListingTest mode. It says that its own code runs, and goes on to the loop below.
+// `say-running`: it says in a line that its own code runs, and goes on to the loop below. A test that attaches waits for the line.
+// `say-running <report>`: the same for a test that does not read its output: the loop below makes the report after its first beat.
 if (args is ["say-running"])
 {
     Console.WriteLine("running");
     Console.Out.Flush();
+}
+
+// `step-that-waits <report>`: the UnfinishedStepTest mode for a step that has not ended. The marked call makes the report and never returns.
+if (args is ["step-that-waits", string insideReport])
+{
+    NeverReturns(insideReport);   // NEVER_RETURNS_HERE
+    static void NeverReturns(string report)
+    {
+        File.WriteAllText(report, "inside");
+        Thread.Sleep(Timeout.Infinite);
+    }
 }
 
 // `kill-self`: the TargetExitTest mode for a death the process does not choose. Process.Kill is SIGKILL on POSIX and
@@ -299,7 +312,8 @@ for (int beat = 1; beat <= 600; beat++)
 {
     worker.Compute(beat, "tick");
     worker.Scan(alphabet.AsSpan(0, (beat % 7) + 1));  // span length cycles 2..7 — gates `value.Length > 5`
-    Thread.Sleep(50);
+    if (beat == 1 && args is ["say-running", string runningReport]) File.WriteAllText(runningReport, "running");
+    Thread.Sleep(50); // time: the program's own, its beat
 }
 GC.KeepAlive(onExitRequest);   // the registration lives as long as the loop: a collected one unregisters its handler
 
@@ -458,7 +472,7 @@ namespace Displays
     internal sealed class Thrower { public string Fails => throw new InvalidOperationException("not now"); }
 
     [System.Diagnostics.DebuggerDisplay("{Forever()}")]
-    internal sealed class Stuck { public int Forever() { while (true) Thread.Sleep(10); } }
+    internal sealed class Stuck { public int Forever() { while (true) Thread.Sleep(10); } } // time: the program's own, a call that never returns
 
     internal sealed class Secretive
     {

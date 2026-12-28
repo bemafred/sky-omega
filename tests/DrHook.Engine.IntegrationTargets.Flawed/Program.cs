@@ -10,7 +10,8 @@
 //   SpinsInFinally  spins for ever in a finally block, which an abort waits for: held.
 //   Ends            ends the process with exit code 5: there is no return.
 // Started with `transfers`, it hangs instead: two threads each hold one account's lock and wait for the other's, as two transfers in opposite
-// directions do. It says so in a line once each has its first lock. With `transfers lock-type` the accounts are locked with System.Threading.Lock instead of the object itself.
+// directions do. It says so in a line once each waits for its second lock. With `transfers lock-type` the accounts are locked with System.Threading.Lock instead of the object itself.
+// Started with `say-running <report>`, it makes the report after the first Use.
 // The lines are found by their markers; keep each marker on its line.
 
 if (args is ["transfers", ..])
@@ -22,17 +23,25 @@ if (args is ["transfers", ..])
     var back = new Thread(() => Bank.Transfer(salary, savings, 20, lockType)) { Name = "salary to savings" };
     there.Start();
     back.Start();
+    // Past the meeting nothing but the second lock makes a thread wait. A thread of its own says it, so that this one is in its Join.
+    Thread main = Thread.CurrentThread;
+    new Thread(() =>
+    {
+        while (Bank.PastTheMeeting < 2 || new[] { there, back, main }.Any(t => !t.ThreadState.HasFlag(ThreadState.WaitSleepJoin))) Thread.Sleep(10); // time: asks again
+        Console.WriteLine("each waits for the other's lock");
+    }) { IsBackground = true, Name = "says so" }.Start();
     there.Join();
     back.Join();
     return;
 }
 
 var holder = new Holder();
-new Thread(() => { for (int i = 1; ; i++) { Side(i); Holder.SideCalls = i; Thread.Sleep(50); } }) { IsBackground = true, Name = "side" }.Start();
+new Thread(() => { for (int i = 1; ; i++) { Side(i); Holder.SideCalls = i; Thread.Sleep(50); } }) { IsBackground = true, Name = "side" }.Start(); // time: the program's own, its side beat
 for (int n = 1; ; n++)
 {
     n = Use(holder, n);
-    Thread.Sleep(50);
+    if (n == 1 && args is ["say-running", string report]) File.WriteAllText(report, "running");
+    Thread.Sleep(50); // time: the program's own, its beat
 }
 
 static int Use(Holder holder, int n)
@@ -52,8 +61,8 @@ sealed class Holder
     public int Fast => 1;
     public int Sleeps { get { try { } finally { Thread.Sleep(Timeout.Infinite); } return 1; } }   // SLEEPS_HERE
     public int Spins { get { while (!_never) { } return 1; } }   // SPINS_HERE
-    public int Late { get { try { } finally { while (!File.Exists(Environment.GetEnvironmentVariable("DRHOOK_LATE_RETURNS"))) Thread.Sleep(20); } return 1; } }
-    public int Slow { get { for (int before = SideCalls; SideCalls < before + 3;) Thread.Sleep(10); return 1; } }
+    public int Late { get { try { } finally { while (!File.Exists(Environment.GetEnvironmentVariable("DRHOOK_LATE_RETURNS"))) Thread.Sleep(20); } return 1; } } // time: asks again
+    public int Slow { get { for (int before = SideCalls; SideCalls < before + 3;) Thread.Sleep(10); return 1; } } // time: asks again
     public int Ends { get { Environment.Exit(5); return 1; } }
     public int SpinsInFinally { get { try { } finally { while (!_never) { } } return 1; } }
 }
@@ -67,7 +76,8 @@ sealed class Account(string name, int balance)
 
 static class Bank
 {
-    private static readonly Barrier _eachHoldsOne = new(2, _ => Console.WriteLine("each holds one lock"));
+    private static readonly Barrier _eachHoldsOne = new(2);
+    public static volatile int PastTheMeeting;
 
     public static void Transfer(Account from, Account to, int amount, bool lockType)
     {
@@ -76,6 +86,7 @@ static class Bank
             lock (from.Gate)
             {
                 _eachHoldsOne.SignalAndWait();
+                Interlocked.Increment(ref PastTheMeeting);
                 lock (to.Gate) Move(from, to, amount);   // WAITS_FOR_GATE
             }
         }
@@ -84,6 +95,7 @@ static class Bank
             lock (from)
             {
                 _eachHoldsOne.SignalAndWait();
+                Interlocked.Increment(ref PastTheMeeting);
                 lock (to) Move(from, to, amount);   // WAITS_FOR_ACCOUNT
             }
         }

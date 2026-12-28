@@ -47,10 +47,10 @@ public sealed class IdleTarget
         // target is running this method, so a test can sync on the work itself rather than the clock.
         for (int i = 0; i < 10; i++) // TEST_RUNNING_HERE
         {
-            Thread t = new(static () => Thread.Sleep(20)) { IsBackground = true };
+            Thread t = new(static () => Thread.Sleep(20)) { IsBackground = true }; // time: the program's own, a thread that lives a moment
             t.Start();
             t.Join();
-            Thread.Sleep(30);
+            Thread.Sleep(30); // time: the program's own, a pause between two threads
         }
     }
 
@@ -88,7 +88,7 @@ public sealed class IdleTarget
             // hit proves the flood is running (and, under VSTest, that the handshake is over; finding 94).
             try { throw new InvalidOperationException("drhook-integration-stopping"); } // FLOOD_RUNNING_HERE
             catch { /* first-chance Exception callback */ }
-            Thread.Sleep(10);
+            Thread.Sleep(10); // time: the program's own, a pause between two exceptions
         }
     }
 }

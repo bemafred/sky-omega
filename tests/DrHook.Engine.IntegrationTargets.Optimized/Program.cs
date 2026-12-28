@@ -24,10 +24,16 @@ switch (args)
     case ["return-on", string report]: // until the test ends it
         WithoutPlace.Return(0);
         File.WriteAllText(report, "running");
-        for (long started = Environment.TickCount64; Environment.TickCount64 - started < 60_000; Thread.Sleep(20)) WithoutPlace.Return(1);
+        for (long started = Environment.TickCount64; Environment.TickCount64 - started < 60_000; Thread.Sleep(20)) WithoutPlace.Return(1); // time: the program's own, its beat
         return;
-    case ["compiled-again"]: // until the test ends it
-        for (long started = Environment.TickCount64; Environment.TickCount64 - started < 30_000; Thread.Sleep(1)) WithoutPlace.Halve(7);
+    case ["compiled-again", string rounds]: // until the test ends it. The report is made again whenever the test has taken it away: another round.
+        for (long started = Environment.TickCount64; Environment.TickCount64 - started < 30_000; Thread.Sleep(1)) // time: the program's own, its beat
+        {
+            WithoutPlace.Halve(7);
+            if (File.Exists(rounds)) continue;
+            File.WriteAllText(rounds + ".new", "a round");
+            File.Move(rounds + ".new", rounds);
+        }
         return;
     case ["built-in"]:
         WithoutPlace.CallSmall(3);
@@ -38,7 +44,7 @@ for (int beat = 1; beat <= 600; beat++)
 {
     Optimized.Work(beat);
     Optimized.LeaveUnused(beat, beat + 100);
-    Thread.Sleep(50);
+    Thread.Sleep(50); // time: the program's own, its beat
 }
 
 static class Optimized

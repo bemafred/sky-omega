@@ -107,7 +107,7 @@ public sealed partial class StackInspectorTests
             {
                 lock (started) started.Add(DateTime.Now);
                 GC.Collect();
-                Thread.Sleep(50);
+                Thread.Sleep(50); // time: the program's own, a collection every 50 ms
             }
         }) { IsBackground = true, Name = "collector" };
         collector.Start();
@@ -143,11 +143,11 @@ public sealed partial class StackInspectorTests
         var gate = new object();
         var holder = new Thread(() =>
         {
-            while (!Volatile.Read(ref stop.Value)) lock (gate) Thread.Sleep(50);
+            while (!Volatile.Read(ref stop.Value)) lock (gate) Thread.Sleep(50); // time: the program's own, it holds the lock
         }) { IsBackground = true, Name = "holder" };
         var contender = new Thread(() =>
         {
-            while (!Volatile.Read(ref stop.Value)) { lock (gate) { } Thread.Sleep(10); }
+            while (!Volatile.Read(ref stop.Value)) { lock (gate) { } Thread.Sleep(10); } // time: the program's own, a pause between two tries
         }) { IsBackground = true, Name = "contender" };
         holder.Start();
         contender.Start();

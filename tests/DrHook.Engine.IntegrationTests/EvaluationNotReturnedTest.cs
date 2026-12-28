@@ -216,26 +216,28 @@ public sealed class EvaluationNotReturnedTest
         string[] lines = File.ReadAllLines(source);
         int use = Array.FindIndex(lines, l => l.Contains("// USE_HERE", StringComparison.Ordinal)) + 1;
 
+        string report = Path.Combine(Path.GetTempPath(), $"drhook-runs-{Guid.NewGuid():N}.txt");
+
         // Not this host's child on Linux and macOS (finding 87): a shell starts it in the background, says its pid and ends.
         int pid;
         if (OperatingSystem.IsWindows())
         {
             var direct = new ProcessStartInfo(IntegrationTargetPaths.DotnetHost()) { UseShellExecute = false };
-            foreach (string a in new[] { "exec", targetDll }) direct.ArgumentList.Add(a);
+            foreach (string a in new[] { "exec", targetDll, "say-running", report }) direct.ArgumentList.Add(a);
             using Process started = Process.Start(direct)!;
             pid = started.Id;
         }
         else
         {
             var shell = new ProcessStartInfo("/bin/sh") { UseShellExecute = false, RedirectStandardOutput = true };
-            foreach (string a in new[] { "-c", "\"$0\" \"$@\" >/dev/null 2>&1 & echo $!", IntegrationTargetPaths.DotnetHost(), "exec", targetDll }) shell.ArgumentList.Add(a);
+            foreach (string a in new[] { "-c", "\"$0\" \"$@\" >/dev/null 2>&1 & echo $!", IntegrationTargetPaths.DotnetHost(), "exec", targetDll, "say-running", report }) shell.ArgumentList.Add(a);
             using Process started = Process.Start(shell)!;
             pid = int.Parse(started.StandardOutput.ReadLine()!, CultureInfo.InvariantCulture);
             started.WaitForExit();
         }
         try
         {
-            Thread.Sleep(1000); // the target's runtime is up and its loop runs
+            Assert.IsTrue(SpinWait.SpinUntil(() => File.Exists(report), TimeSpan.FromSeconds(120)), "The target says that its loop runs.");
             var anomalies = new BoundedAnomalySink(256);
             DebugSession session = DebugSession.Attach(pid, anomalies);
             try
@@ -261,6 +263,7 @@ public sealed class EvaluationNotReturnedTest
         finally
         {
             try { Process.GetProcessById(pid).Kill(entireProcessTree: true); } catch { /* already gone */ }
+            try { File.Delete(report); } catch (IOException) { /* best effort */ }
         }
     }
 
@@ -272,19 +275,21 @@ public sealed class EvaluationNotReturnedTest
         string[] lines = File.ReadAllLines(source);
         int use = Array.FindIndex(lines, l => l.Contains("// USE_HERE", StringComparison.Ordinal)) + 1;
 
+        string report = Path.Combine(Path.GetTempPath(), $"drhook-runs-{Guid.NewGuid():N}.txt");
+
         // Not this host's child on Linux and macOS (finding 87): a shell starts it in the background, says its pid and ends.
         int pid;
         if (OperatingSystem.IsWindows())
         {
             var direct = new ProcessStartInfo(IntegrationTargetPaths.DotnetHost()) { UseShellExecute = false };
-            foreach (string a in new[] { "exec", targetDll }) direct.ArgumentList.Add(a);
+            foreach (string a in new[] { "exec", targetDll, "say-running", report }) direct.ArgumentList.Add(a);
             using Process started = Process.Start(direct)!;
             pid = started.Id;
         }
         else
         {
             var shell = new ProcessStartInfo("/bin/sh") { UseShellExecute = false, RedirectStandardOutput = true };
-            foreach (string a in new[] { "-c", "\"$0\" \"$@\" >/dev/null 2>&1 & echo $!", IntegrationTargetPaths.DotnetHost(), "exec", targetDll }) shell.ArgumentList.Add(a);
+            foreach (string a in new[] { "-c", "\"$0\" \"$@\" >/dev/null 2>&1 & echo $!", IntegrationTargetPaths.DotnetHost(), "exec", targetDll, "say-running", report }) shell.ArgumentList.Add(a);
             using Process started = Process.Start(shell)!;
             pid = int.Parse(started.StandardOutput.ReadLine()!, CultureInfo.InvariantCulture);
             started.WaitForExit();
@@ -292,7 +297,7 @@ public sealed class EvaluationNotReturnedTest
         string journal = Path.Combine(Path.GetTempPath(), $"drhook-held-evaluation-{Guid.NewGuid():N}.ndjson");
         try
         {
-            Thread.Sleep(1000); // the target's runtime is up and its loop runs
+            Assert.IsTrue(SpinWait.SpinUntil(() => File.Exists(report), TimeSpan.FromSeconds(120)), "The target says that its loop runs.");
             using var supervisor = new Supervisor(Path.Combine(AppContext.BaseDirectory, "worker"), journal);
             var tools = new DrHookTools(supervisor);
             string attach = await tools.Attach(pid, "stops at USE_HERE", source, use);
@@ -344,6 +349,7 @@ public sealed class EvaluationNotReturnedTest
         finally
         {
             try { Process.GetProcessById(pid).Kill(entireProcessTree: true); } catch { /* already gone */ }
+            try { File.Delete(report); } catch (IOException) { /* best effort */ }
             foreach (string file in new[] { journal, journal + ".1", journal + ".lock" })
                 try { File.Delete(file); } catch (IOException) { /* best effort */ }
         }

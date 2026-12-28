@@ -123,7 +123,7 @@ public sealed class DebugStateServerTests : IDisposable
             server.OnEvent($"e{i}");
             using JsonDocument d = ReadMessage(survivor); // survivor stays live
             Assert.Equal("delta", d.RootElement.GetProperty("type").GetString());
-            Thread.Sleep(10);
+            Thread.Sleep(10); // time: asks again
         }
 
         Assert.Equal(1, server.ClientCount); // doomed dropped; survivor remains; server never threw
@@ -348,7 +348,7 @@ public sealed class DebugStateServerTests : IDisposable
             {
                 server.OnEvent(Number(i));
                 if (i % 200 == 0) server.PublishSnapshot(Snapshot(ExecutionState.Running));
-                if (i % 50 == 0) Thread.Sleep(1);
+                if (i % 50 == 0) Thread.Sleep(1); // time: the program's own, a writer that pauses now and then
             }
         }) { IsBackground = true };
         writer.Start();
@@ -356,7 +356,7 @@ public sealed class DebugStateServerTests : IDisposable
         var readers = new List<Task>();
         for (int c = 0; c < 4; c++)
         {
-            Thread.Sleep(15); // each view joins at a different point of the stream
+            Thread.Sleep(15); // time: room for a fault, each view joins at a different point of the stream
             var view = new BufferedView(sock);
             readers.Add(Task.Factory.StartNew(() =>
             {
@@ -411,7 +411,7 @@ public sealed class DebugStateServerTests : IDisposable
                 try { n = slow.Receive(buf); } catch (SocketException) { closed = true; break; }
                 if (n == 0) { closed = true; break; }
                 taken += n;
-                Thread.Sleep(20); // at most 25 kB a second
+                Thread.Sleep(20); // time: is tested, a view that takes at most 25 kB a second
             }
             Assert.True(closed, "the slow view was still being served after 15 s");
             Assert.True(taken < 600_000, $"the slow view was sent {taken} bytes, most of the history");

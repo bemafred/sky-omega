@@ -105,46 +105,55 @@ public sealed class SnapshotAnswerTest
     [TestMethod]
     public async Task ATargetThatIsHaltedDuringTheCapture_EndsTheSnapshotToo()
     {
-        DebugSession session = DebugSession.Launch(IntegrationTargetPaths.DotnetHost(), new[] { IntegrationTargetPaths.SnapshotTargetDll() },
+        string report = Path.Combine(Path.GetTempPath(), $"drhook-runs-{Guid.NewGuid():N}.txt");
+        DebugSession session = DebugSession.Launch(IntegrationTargetPaths.DotnetHost(), new[] { IntegrationTargetPaths.SnapshotTargetDll(), "say-running", report },
             workingDirectory: null, sink: new BoundedAnomalySink(256), entryModule: "DrHookSnapshotTarget");
         try
         {
             Assert.AreEqual(StopReason.EntryModuleLoaded, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The first stop is the entry-module hold.");
             session.Resume();
-            Thread.Sleep(1000); // main runs, and its loop beats
+            Assert.IsTrue(SpinWait.SpinUntil(() => File.Exists(report), TimeSpan.FromSeconds(120)), "The target says that its loop runs.");
 
-            var clock = Stopwatch.StartNew();
-            Task<ObservationSnapshot> capture = new StackInspector().CaptureAsync(session.ProcessId, 3000, "halted on the way", CancellationToken.None);
-            await Task.Delay(1500);
+            var halted = new TaskCompletionSource();
+            Task<ObservationSnapshot> capture = new StackInspector { Window = (_, _) => halted.Task }.CaptureAsync(session.ProcessId, 3000, "halted on the way", CancellationToken.None);
+            Assert.IsTrue(SpinWait.SpinUntil(() => capture.IsCompleted || Directory.GetFiles(Path.GetTempPath(), $"drhook-snapshot-{session.ProcessId}-*").Length == 1, TimeSpan.FromSeconds(120)) && !capture.IsCompleted, "The capture is under way: it makes its file once the runtime has opened its session.");
             session.Pause();
             Assert.AreEqual(StopReason.Pause, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The target is halted while the capture runs.");
+            var clock = Stopwatch.StartNew();
+            halted.SetResult();
 
             RuntimeNotAnsweringException silent = await Assert.ThrowsExactlyAsync<RuntimeNotAnsweringException>(() => capture);
             StringAssert.Contains(silent.Message, "within 10 s", "It says how long it waited.");
-            Assert.IsTrue(clock.Elapsed < TimeSpan.FromSeconds(40), $"The capture of 3 s and the bound of 10 s; it took {clock.Elapsed}.");
+            Assert.IsTrue(clock.Elapsed < TimeSpan.FromSeconds(40), $"The bound of 10 s, and no wait without end; it took {clock.Elapsed}.");
             Assert.AreEqual(0, Directory.GetFiles(Path.GetTempPath(), $"drhook-snapshot-{session.ProcessId}-*").Length, "Its trace file is deleted.");
             session.Resume();
         }
-        finally { session.Dispose(); }
+        finally
+        {
+            session.Dispose();
+            try { File.Delete(report); } catch (IOException) { /* best effort */ }
+        }
     }
 
     [TestMethod]
     public async Task ATargetThatEndsDuringTheCapture_EndsTheSnapshotAtOnce_AndLeavesNoFile()
     {
-        using Process target = Process.Start(new ProcessStartInfo(IntegrationTargetPaths.DotnetHost(), new[] { IntegrationTargetPaths.SnapshotTargetDll() }) { RedirectStandardOutput = true })!;
+        using Process target = Process.Start(new ProcessStartInfo(IntegrationTargetPaths.DotnetHost(), new[] { IntegrationTargetPaths.SnapshotTargetDll(), "say-running" }) { RedirectStandardOutput = true })!;
         try
         {
-            Thread.Sleep(1500); // main runs, and its loop beats
-            var clock = Stopwatch.StartNew();
-            Task<ObservationSnapshot> capture = new StackInspector().CaptureAsync(target.Id, 3000, "ends on the way", CancellationToken.None);
-            await Task.Delay(1500);
-            Assert.AreEqual(1, Directory.GetFiles(Path.GetTempPath(), $"drhook-snapshot-{target.Id}-*").Length, "The capture is under way.");
+            Assert.AreEqual("running", target.StandardOutput.ReadLine(), "The target says that its own code runs.");
+            var ended = new TaskCompletionSource();
+            Task<ObservationSnapshot> capture = new StackInspector { Window = (_, _) => ended.Task }.CaptureAsync(target.Id, 3000, "ends on the way", CancellationToken.None);
+            Assert.IsTrue(SpinWait.SpinUntil(() => capture.IsCompleted || Directory.GetFiles(Path.GetTempPath(), $"drhook-snapshot-{target.Id}-*").Length == 1, TimeSpan.FromSeconds(120)) && !capture.IsCompleted, "The capture is under way: it makes its file once the runtime has opened its session.");
             target.Kill();
+            target.WaitForExit();
+            var clock = Stopwatch.StartNew();
+            ended.SetResult();
 
             Exception? told = null;
             try { await capture; } catch (Exception ex) { told = ex; }
             Assert.IsInstanceOfType<ServerNotAvailableException>(told, $"The process is gone, and that is what the caller is told: {told}");
-            Assert.IsTrue(clock.Elapsed < TimeSpan.FromSeconds(8), $"The capture of 3 s, and no wait for an answer that cannot come; it took {clock.Elapsed}.");
+            Assert.IsTrue(clock.Elapsed < TimeSpan.FromSeconds(8), $"There is no wait for an answer that cannot come; it took {clock.Elapsed}.");
             Assert.AreEqual(0, Directory.GetFiles(Path.GetTempPath(), $"drhook-snapshot-{target.Id}-*").Length, "Its trace file is deleted.");
         }
         finally { if (!target.HasExited) target.Kill(); }

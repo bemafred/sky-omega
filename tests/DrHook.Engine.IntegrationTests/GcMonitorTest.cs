@@ -211,7 +211,7 @@ public sealed class GcMonitorTest
             }
             await tools.BreakClear();
             Task<string> continuing = Task.Run(() => tools.Continue("runs until something outside ends it"));
-            await Task.Delay(500);
+            Assert.IsTrue(SpinWait.SpinUntil(() => supervisor.SessionLastState?.StartsWith("running", StringComparison.Ordinal) == true, TimeSpan.FromSeconds(120)), "The worker says that the target runs: the continue waits.");
             using (Process target = Process.GetProcessById(pid)) target.Kill();
 
             string ended = await continuing;
@@ -236,20 +236,21 @@ public sealed class GcMonitorTest
         string source = IntegrationTargetPaths.SnapshotTargetSource();
         int marker = Array.FindIndex(File.ReadAllLines(source), l => l.Contains("// SNAPSHOT_HERE", StringComparison.Ordinal)) + 1;
 
+        string report = Path.Combine(Path.GetTempPath(), $"drhook-runs-{Guid.NewGuid():N}.txt");
+
         // Not this host's child on Linux and macOS (finding 87): a shell starts it in the background, says its pid and ends.
         int pid;
         if (OperatingSystem.IsWindows())
         {
             var direct = new ProcessStartInfo(IntegrationTargetPaths.DotnetHost()) { UseShellExecute = false };
-            direct.ArgumentList.Add("exec");
-            direct.ArgumentList.Add(targetDll);
+            foreach (string a in new[] { "exec", targetDll, "say-running", report }) direct.ArgumentList.Add(a);
             using Process started = Process.Start(direct)!;
             pid = started.Id;
         }
         else
         {
             var shell = new ProcessStartInfo("/bin/sh") { UseShellExecute = false, RedirectStandardOutput = true };
-            foreach (string a in new[] { "-c", "\"$0\" \"$@\" >/dev/null 2>&1 & echo $!", IntegrationTargetPaths.DotnetHost(), "exec", targetDll }) shell.ArgumentList.Add(a);
+            foreach (string a in new[] { "-c", "\"$0\" \"$@\" >/dev/null 2>&1 & echo $!", IntegrationTargetPaths.DotnetHost(), "exec", targetDll, "say-running", report }) shell.ArgumentList.Add(a);
             using Process started = Process.Start(shell)!;
             pid = int.Parse(started.StandardOutput.ReadLine()!, CultureInfo.InvariantCulture);
             started.WaitForExit();
@@ -258,7 +259,7 @@ public sealed class GcMonitorTest
         var tools = new DrHookTools(supervisor);
         try
         {
-            Thread.Sleep(1000); // the target's runtime is up and its loop runs
+            Assert.IsTrue(SpinWait.SpinUntil(() => File.Exists(report), TimeSpan.FromSeconds(120)), "The target says that its loop runs.");
 
             string attached = await tools.Attach(pid, "stops in Worker.Compute", source, marker);
 
@@ -271,6 +272,7 @@ public sealed class GcMonitorTest
         {
             supervisor.Dispose();
             try { Process.GetProcessById(pid).Kill(entireProcessTree: true); } catch { /* already gone */ }
+            try { File.Delete(report); } catch (IOException) { /* best effort */ }
         }
     }
 }

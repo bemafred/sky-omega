@@ -47,10 +47,10 @@ public sealed class RuntimeFilesTest
             Assert.AreEqual(0, Directory.GetFiles(Path.GetTempPath(), its).Length, $"None is left when drhook_kill answers: {kill}");
 
             its = "drhook-files-none";
-            using Process attached = Process.Start(new ProcessStartInfo(IntegrationTargetPaths.DotnetHost(), new[] { IntegrationTargetPaths.SnapshotTargetDll() }) { RedirectStandardOutput = true })!;
+            using Process attached = Process.Start(new ProcessStartInfo(IntegrationTargetPaths.DotnetHost(), new[] { IntegrationTargetPaths.SnapshotTargetDll(), "say-running" }) { RedirectStandardOutput = true })!;
             try
             {
-                Thread.Sleep(1500); // main runs, and its loop beats
+                Assert.AreEqual("running", attached.StandardOutput.ReadLine(), "The target says that its own code runs.");
                 string attach = await tools.Attach(attached.Id, "stops at the beat", source, marker);
                 StringAssert.Contains(attach, "\"stoppedReason\": \"breakpoint\"", $"attach: {attach}");
                 await tools.Detach("runs on");

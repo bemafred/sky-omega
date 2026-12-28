@@ -76,7 +76,7 @@ public sealed class RunningTargetTest
             var waited = Stopwatch.StartNew();
             while (logged == 0 && waited.Elapsed < TimeSpan.FromSeconds(20))
             {
-                await Task.Delay(100);
+                await Task.Delay(100); // time: asks again
                 logged += JsonDocument.Parse(tools.DrainLog()).RootElement.GetProperty("count").GetInt32();
             }
             Assert.IsTrue(logged > 0, "The target ran on into the logpoint.");

@@ -39,6 +39,8 @@ public sealed class BorrowedIdleDetachTest
         string targetDll = IntegrationTargetPaths.SnapshotTargetDll();
         Assert.IsTrue(File.Exists(targetDll), $"Snapshot target not found at {targetDll}.");
 
+        string report = Path.Combine(Path.GetTempPath(), $"drhook-runs-{Guid.NewGuid():N}.txt");
+
         // `set -m; dotnet <dll> & echo $!; wait $!` — the shell reports the target's pid on stdout and stays its
         // parent. The target runs in its own process group (pgid = its pid), recorded so it is killed even if this
         // test is abandoned at its timeout; bash, since dash refuses `set -m` without a terminal.
@@ -49,14 +51,15 @@ public sealed class BorrowedIdleDetachTest
             UseShellExecute = false,
         };
         startInfo.ArgumentList.Add("-c");
-        startInfo.ArgumentList.Add("set -m; dotnet \"$0\" > /dev/null 2>&1 & echo $!; wait $!");
+        startInfo.ArgumentList.Add("set -m; dotnet \"$0\" say-running \"$1\" > /dev/null 2>&1 & echo $!; wait $!");
         startInfo.ArgumentList.Add(targetDll);
+        startInfo.ArgumentList.Add(report);
         using Process shell = Process.Start(startInfo)!;
         try
         {
             int pid = int.Parse(shell.StandardOutput.ReadLine()!, CultureInfo.InvariantCulture);
             SpawnedProcessGroups.Register(pid);
-            Thread.Sleep(1500); // the target's runtime is up and it is looping in Thread.Sleep — idle to a debugger
+            Assert.IsTrue(SpinWait.SpinUntil(() => File.Exists(report), TimeSpan.FromSeconds(120)), "The target says that its loop runs.");
 
             var sink = new BoundedAnomalySink(64);
             using (DebugSession session = DebugSession.Attach(pid, sink))
@@ -84,11 +87,12 @@ public sealed class BorrowedIdleDetachTest
             // Reaching the assertion below at all is the survival proof; it also confirms the target really exited.
             Process.GetProcessById(pid).Kill();
             Assert.IsTrue(shell.WaitForExit(5000), "The killed target's shell parent did not exit.");
-            Thread.Sleep(1000); // mscordbi's exit processing (where the leak SEGV'd) has run by now
+            Thread.Sleep(1000); // time: room for a fault, mscordbi's exit processing, where the leak SEGV'd: it tells nobody when it has run
         }
         finally
         {
             try { if (!shell.HasExited) shell.Kill(entireProcessTree: true); } catch { }
+            try { File.Delete(report); } catch (IOException) { /* best effort */ }
         }
     }
 }

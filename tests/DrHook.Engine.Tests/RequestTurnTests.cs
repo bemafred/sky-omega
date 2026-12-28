@@ -16,7 +16,7 @@ public sealed class RequestTurnTests
         await Task.WhenAll(Enumerable.Range(0, 20).Select(_ => Task.Run(() => RequestTurn.InTurn(processId, async () =>
         {
             most = Math.Max(most, Interlocked.Increment(ref now));
-            await Task.Delay(5);
+            await Task.Delay(5); // time: room for a fault, two requests at once
             Interlocked.Decrement(ref now);
             return ++made;
         }, CancellationToken.None))));

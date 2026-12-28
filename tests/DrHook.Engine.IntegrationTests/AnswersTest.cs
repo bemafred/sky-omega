@@ -12,6 +12,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using SkyOmega.DrHook.Engine.Interop;
 using SkyOmega.DrHook.Mcp;
 
 namespace DrHook.Engine.IntegrationTests;
@@ -48,7 +49,7 @@ public sealed class AnswersTest
             var waited = Stopwatch.StartNew();
             while (untold.Contains("The target is running", StringComparison.Ordinal) && waited.Elapsed < TimeSpan.FromSeconds(20))
             {
-                await Task.Delay(50);
+                await Task.Delay(50); // time: asks again
                 untold = await tools.Locals("asked before anyone said that it stopped");
             }
             StringAssert.Contains(untold, "The target has stopped (breakpoint) since the last reply", $"The stop is told with the variables: {untold}");
@@ -62,8 +63,12 @@ public sealed class AnswersTest
             StringAssert.Contains(await tools.Expand("n", "nothing to read"), "This stop names no thread", "Nothing to expand, and why.");
 
             // Killed where it stood: it is gone, not held.
-            using (Process target = Process.GetProcessById(pid)) target.Kill();
-            await Task.Delay(500);
+            long? start = OperatingSystem.IsWindows() ? null : ProcessLifetime.StartOf(pid);
+            using (Process target = Process.GetProcessById(pid))
+            {
+                target.Kill();
+                Assert.IsTrue(SpinWait.SpinUntil(() => start is long since ? ProcessLifetime.HasEnded(pid, since) == true : target.HasExited, TimeSpan.FromSeconds(120)), "The kill has ended it.");
+            }
             StringAssert.Contains(await tools.Snapshot(pid, "it is gone"), "is not running", "A target killed at its stop is not called held.");
             StringAssert.Contains(await tools.Locals("it is gone"), "\"stoppedReason\": \"processExited\"", "The session tells its end.");
             Assert.AreEqual("", string.Join("; ", JsonDocument.Parse(tools.DrainAnomalies()).RootElement.GetProperty("anomalies").EnumerateArray().Where(a => a.GetProperty("kind").GetString() != "LaunchRepeated").Select(a => a.GetRawText())), "Nothing went wrong.");
