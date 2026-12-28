@@ -9,7 +9,7 @@
 // target on .NET 11, one anomaly was left. The test counted it and did not name it. It took 4.3 s; on omega the same takes 1.9 to 2.7 s, and 240 sessions there, twelve at
 // a time, had no anomaly.
 //
-// Hypothesis: it was TargetStuckAtDispose. The target had not ended 2 s after its SIGTERM, and it ended by itself soon after. Then such a session's stop takes more
+// Hypothesis: it was TargetStuckAtDispose (TargetLeftRunning since 1.14.0). The target had not ended 2 s after its SIGTERM, and it ended by itself soon after. Then such a session's stop takes more
 // than 2 s here too, and the target's own time to its end is told below. Refuted by an anomaly of another kind, or by a target that does not end.
 //
 // The test's session (`snapshot`) beside the same without the second snapshot (`plain`), each with the target on .NET 10 and on the newest .NET. Told: every anomaly as it

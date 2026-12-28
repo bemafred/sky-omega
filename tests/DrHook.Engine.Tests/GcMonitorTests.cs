@@ -34,6 +34,35 @@ public sealed class GcMonitorTests
         TestContext.Current.TestOutputHelper?.WriteLine($"{summary.Gen0} of {ran}, {summary.EventsLost} lost, end missing: {summary.EndMissing}");
     }
 
+    // A summary at a stop waits for the events from before it. Here it does not wait, so a collection's events come after it, unless they were sent just then.
+    [Fact]
+    public void ACollectionWhoseEventsComeAfterItsStopsSummary_IsInTheNext_AndSaidToBeLate()
+    {
+        using GcMonitor? monitor = GcMonitor.TryOpen(Environment.ProcessId, TimeSpan.FromSeconds(30), out string? whyNot);
+        Assert.True(monitor is not null, whyNot);
+
+        int late = 0;
+        for (int round = 1; late == 0 && round <= 100; round++)
+        {
+            int before = GC.CollectionCount(0);
+            GC.Collect(0);
+            int ran = GC.CollectionCount(0) - before;
+            GcSummary atTheStop = monitor.Summarize(Stopwatch.GetTimestamp(), arrival: TimeSpan.Zero);
+            int told = atTheStop.Gen0;
+            var waited = Stopwatch.StartNew();
+            while (told < ran && waited.Elapsed < TimeSpan.FromSeconds(30))
+            {
+                Thread.Sleep(20); // time: asks again
+                GcSummary next = monitor.Summarize(null);
+                told += next.Gen0;
+                late += next.Late;
+            }
+            Assert.True(told >= ran, $"{told} of {ran} collections were told");
+            Assert.True(late >= ran - atTheStop.Gen0, $"{ran - atTheStop.Gen0} collections came after their stop's summary, and {late} are said to be late");
+        }
+        Assert.True(late > 0, "In 100 rounds every collection's events came at once, so nothing was late to tell of.");
+    }
+
     [Fact]
     public void ABufferTooSmallForTheCollections_IsSaid_AndTheNextSummaryStartsAtNone()
     {

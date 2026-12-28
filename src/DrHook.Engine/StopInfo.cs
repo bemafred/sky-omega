@@ -48,8 +48,8 @@ public enum StopReason
     /// disabled. Documented: only <c>ICorDebugProcess::GetID</c> may be called afterwards.
     /// <see cref="StopInfo.DebuggerError"/> carries the error.</item>
     /// <item>The target has ended, as the operating system shows it, and mscordbi delivered no <c>ExitProcess</c>
-    /// within <see cref="DebugSession.ExitDeliveryBound"/> (finding 105: a request in flight at the death is never
-    /// answered). <see cref="StopInfo.ExitNotDelivered"/> is true.</item>
+    /// within <see cref="DebugSession.ExitDeliveryBound"/> (finding 105: a request in flight at the death had no
+    /// answer within 30 s). <see cref="StopInfo.ExitNotDelivered"/> is true.</item>
     /// <item>The target did not answer the requests of a detach, to stop and to let go, within
     /// <see cref="DebugSession.DetachAnswerBound"/>. It comes only while the session ends.
     /// <see cref="StopInfo.DetachNotAnswered"/> is true.</item>

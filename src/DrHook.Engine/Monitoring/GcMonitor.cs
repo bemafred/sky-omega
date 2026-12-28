@@ -32,7 +32,7 @@ public sealed class GcMonitor : IDisposable
     /// <summary>The runtime sends its events in batches, also while a debugger holds the target, and sleeps 100 ms between two
     /// (ep-session.c, streaming_thread). On Windows that sleep takes up to 180 ms. This long after a stop, the events from
     /// before it have been read: in 900 stops on macOS, Linux and Windows, all three busy, the latest came after 249 ms
-    /// (finding 133). One that came later still would be told one reply late.</summary>
+    /// (finding 133). One that comes later still is in the next summary, which says so (<see cref="GcSummary.Late"/>).</summary>
     public static readonly TimeSpan BatchArrival = TimeSpan.FromMilliseconds(300);
 
     // Events this much older than the newest have their place: every event before a batch's cut-off is in that batch.
@@ -48,7 +48,8 @@ public sealed class GcMonitor : IDisposable
     // Under _lock: the events read and not yet counted, and the counts since the last summary.
     private readonly List<(NettraceEvent Event, long Order)> _pending = [];
     private long _order;
-    private int _gen0, _gen1, _gen2, _delayed;
+    private int _gen0, _gen1, _gen2, _delayed, _late;
+    private long _toldUpTo;             // the last stop that a summary was given for: a collection from before it that is counted now was not in that one
     private long _restarts, _restartsNow, _lost;
     private double _pauseMs, _longestPauseMs;
     private long? _heapBytes;
@@ -104,18 +105,21 @@ public sealed class GcMonitor : IDisposable
     /// <paramref name="stoppedAt"/>, a <see cref="Stopwatch"/> timestamp, is when the target stopped: the call waits until
     /// the events from before it have been read (<see cref="BatchArrival"/>). Null for a target that runs: what has been
     /// read so far, up to about 100 ms ago.</summary>
-    public GcSummary Summarize(long? stoppedAt)
+    public GcSummary Summarize(long? stoppedAt) => Summarize(stoppedAt, BatchArrival);
+
+    internal GcSummary Summarize(long? stoppedAt, TimeSpan arrival)
     {
         if (stoppedAt is { } at)
         {
-            TimeSpan left = BatchArrival - Stopwatch.GetElapsedTime(at);
+            TimeSpan left = arrival - Stopwatch.GetElapsedTime(at);
             if (left > TimeSpan.Zero) _reader.Join(left); // returns at once when the events have ended
         }
         lock (_lock)
         {
             Count(long.MaxValue);
-            var summary = new GcSummary(_gen0, _gen1, _gen2, _pauseMs, _longestPauseMs, _heapBytes, _background is not null, _delayed, _restarts, _lost, EndMissing: false);
-            _gen0 = _gen1 = _gen2 = _delayed = 0;
+            var summary = new GcSummary(_gen0, _gen1, _gen2, _pauseMs, _longestPauseMs, _heapBytes, _background is not null, _delayed, _restarts, _lost, EndMissing: false, _late);
+            _toldUpTo = stoppedAt ?? _toldUpTo;
+            _gen0 = _gen1 = _gen2 = _delayed = _late = 0;
             _restarts = _lost = 0;
             _pauseMs = _longestPauseMs = 0;
             return summary;
@@ -196,6 +200,7 @@ public sealed class GcMonitor : IDisposable
                 case GCStart:
                     uint generation = BinaryPrimitives.ReadUInt32LittleEndian(payload[4..]);
                     _gen0++;
+                    if (e.Timestamp <= _toldUpTo) _late++;
                     if (generation >= 1) _gen1++;
                     if (generation >= 2) _gen2++;
                     if (BinaryPrimitives.ReadUInt32LittleEndian(payload[12..]) == BackgroundCollection) _background = BinaryPrimitives.ReadUInt32LittleEndian(payload);

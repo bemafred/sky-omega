@@ -248,7 +248,7 @@ public sealed class WorkerTest
             Assert.IsFalse(journal[0].Contains(targetDll, StringComparison.Ordinal), $"The journal holds no arguments: {journal[0]}");
 
             string again = (await supervisor.CallAsync("drhook_kill", new JsonObject { ["hypothesis"] = "nothing is left" }, CancellationToken.None)).Result!;
-            StringAssert.Contains(again, "no target that drhook_stop left running", $"second kill: {again}");
+            StringAssert.Contains(again, "no target that a session left running", $"second kill: {again}");
         }
         finally
         {

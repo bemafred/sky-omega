@@ -91,7 +91,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// 2000 ms is ~50× the empirically-observed worst case for well-behaved SIGTERM response on
     /// macOS-arm64 (probes 49/50/52/53: 12-45 ms). Generous enough to absorb host-load variance
     /// and longer-cleanup targets, tight enough that misbehaving targets surface quickly via the
-    /// TargetStuckAtDispose anomaly path. Configurable per-session via AttachAndOwn / Launch
+    /// TargetLeftRunning anomaly. Configurable per-session via AttachAndOwn / Launch
     /// overload; this is the fallback when caller doesn't specify.</summary>
     public static readonly TimeSpan DefaultNaturalExitTimeout = TimeSpan.FromMilliseconds(2000);
 
@@ -580,6 +580,13 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// launch that went as it should.</summary>
     public int? UnansweredLaunch { get; private set; }
 
+    /// <summary>How long a launched target's runtime is held at its start for the debugger to attach (Windows, finding 111).</summary>
+    public static TimeSpan StartupHold => DbgShim.StartupHold;
+
+    /// <summary>True for a launch on Windows whose runtime was let go before the debugger had attached (<see cref="AnomalyKind.StartupHoldRanOut"/>): the program may have
+    /// run by then. Elsewhere the runtime waits for the attach itself.</summary>
+    public bool StartupHoldRanOut { get; private set; }
+
     private static DebugSession LaunchOnce(string program, IReadOnlyList<string> args, string? workingDirectory, IDebugEventSink sink, TimeSpan? naturalExitTimeout, string? entryModule, IReadOnlyDictionary<string, string>? env, Action<int>? whileRuntimeHeld)
     {
         ArgumentNullException.ThrowIfNull(program);
@@ -638,10 +645,23 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                         entryModule: entryModule, imageBaseDir: launchedImageDir ?? ImageDirOf(targetProcess), targetRuntimeMajor: targetRuntimeMajor,
                         targetIsProcessGroupRoot: true);   // WindowsSpawn: CREATE_NEW_PROCESS_GROUP
                 },
-                out WindowsSpawnedProcess spawned, out pUnknown, out Task<TargetExit> _);
+                out WindowsSpawnedProcess spawned, out pUnknown, out Task<TargetExit> _, out bool holdRanOut);
             windowsChild = spawned;
             windowsSession!.BeginConsoleDrain(windowsChild.StdoutRead, windowsChild.StderrRead);
             windowsChild.Dispose(); // the process and thread handles; the session owns the pipe read ends now
+            if (holdRanOut)
+            {
+                windowsSession.StartupHoldRanOut = true;
+                sink.OnAnomaly(new EngineAnomaly(
+                    DateTimeOffset.UtcNow, AnomalyKind.StartupHoldRanOut, "mcp-request", "Launch",
+                    Observed: $"the runtime of process {windowsSession.ProcessId} was held at its start for {DbgShim.StartupHold.TotalSeconds:0} s and then let go, and the debugger had not attached by then",
+                    Expected: "the debugger attaches while the runtime is held, before any of the program's code runs (finding 111)",
+                    Context: new Dictionary<string, string>
+                    {
+                        ["pid"] = windowsSession.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                        ["boundMs"] = DbgShim.StartupHold.TotalMilliseconds.ToString("0", System.Globalization.CultureInfo.InvariantCulture),
+                    }));
+            }
             return windowsSession;
         }
         catch (LaunchFailedException)
@@ -3264,7 +3284,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                 // killed by signal 15 (finding 68); on Windows CTRL+BREAK, ending one without a handler with 0xC000013A
                 // (ADR-016 6.4, finding 112). How it ended is read from the OS
                 // (TargetExit). A target still running when NaturalExitTimeout expires is left running and reported
-                // (TargetStuckAtDispose, TargetLeftRunning), for the client to end; Dispose never kills as cleanup.
+                // (TargetLeftRunning), for the client to end; Dispose never kills as cleanup.
                 bool detachedFirst = false;
                 if (_ownsTarget && !TargetHasExited)
                 {
@@ -3317,7 +3337,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                         if (request is not null)
                         {
                             _sink.OnAnomaly(new EngineAnomaly(
-                                DateTimeOffset.UtcNow, AnomalyKind.TargetStuckAtDispose, "mcp-request",
+                                DateTimeOffset.UtcNow, AnomalyKind.TargetLeftRunning, "mcp-request",
                                 "DebugSession.Dispose (exit request unanswered)",
                                 Observed: $"target {_targetProcess.Id} was still running {_naturalExitTimeout.TotalMilliseconds}ms after {request}, sent after the detach; left running, not killed (ADR-016 6.2)",
                                 Expected: $"target completes its work and exits on {request} (well-implemented process lifecycle)",
@@ -3597,6 +3617,15 @@ public sealed class LaunchFailedException : Exception
 /// <see cref="DebugSession.DetachAnswerBound"/>. The operation was not attempted.</summary>
 public sealed class DebuggerLostException : InvalidOperationException
 {
+    /// <summary>What an unanswered detach may have for a cause, for a reply: the limit itself says only that no answer came.</summary>
+    public const string WhyADetachIsNotAnswered =
+        "Why is not known: something may hold the process, such as a signal or a frozen container, its launch may not have got under way (finding 125), " +
+        "or its runtime may stand in a stall that ends by itself, which has taken up to 37 s (finding 129).";
+
+    /// <summary>Why an undelivered exit is given up after so short a time, for a reply.</summary>
+    public const string WhyNoLongerWait =
+        "Wherever it was measured, it came within 175 ms or not within 30 s (findings 104 to 106), so DrHook waits no longer.";
+
     public DebuggerLostException(string operation, StopInfo lost)
         : base(lost.DebuggerError is { } error
             ? $"{operation} refused: the debugger lost the process (DebuggerError errorHR 0x{error.ErrorHResult:X8}, " +
@@ -3604,11 +3633,11 @@ public sealed class DebuggerLostException : InvalidOperationException
               "End the session."
             : lost.DetachNotAnswered
             ? $"{operation} refused: the debugger lost the process. It did not answer the requests of a detach within " +
-              $"{DebugSession.DetachAnswerBound.TotalSeconds:0} s: something holds it, or its launch never got under way (finding 125). " +
+              $"{DebugSession.DetachAnswerBound.TotalSeconds:0} s. {WhyADetachIsNotAnswered} " +
               "No further native call is made. End the session."
             : $"{operation} refused: the debugger lost the process. It has ended, as the operating system shows it, and " +
-              $"mscordbi delivered no ExitProcess within {DebugSession.ExitDeliveryBound.TotalSeconds:0} s, so a request of " +
-              "the debugger's is waiting for a reply that will not come (finding 105). No further native call is made. End the session.")
+              $"mscordbi delivered no ExitProcess within {DebugSession.ExitDeliveryBound.TotalSeconds:0} s. {WhyNoLongerWait} " +
+              "No further native call is made. End the session.")
     {
         Operation = operation;
         Error = lost.DebuggerError;

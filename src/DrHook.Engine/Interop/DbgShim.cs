@@ -284,11 +284,12 @@ internal sealed unsafe class DbgShim : IDisposable
     /// <para><paramref name="attachWhileHeld"/> is called on this thread with the <c>ICorDebug</c>, the target's pid and
     /// its exit watch, while dbgshim's startup callback holds the target's runtime (finding 111): dbgshim lets the
     /// runtime continue when the callback returns, and on Windows the runtime does not wait for a debugger after that,
-    /// so an attach made later found Main already running. If it throws, the target is ended as on any failed launch,
+    /// so an attach made later found Main already running. <paramref name="holdRanOut"/> says that the runtime was let go
+    /// before it returned (<see cref="StartupHold"/>). If it throws, the target is ended as on any failed launch,
     /// and <paramref name="pUnknown"/> is set, for the caller to release.</para>
     public void LaunchWithDebuggerWindows(string program, IReadOnlyList<string> args, string? workingDirectory,
         IReadOnlyDictionary<string, string>? env, TimeSpan startupTimeout, Action<nint, int, Task<TargetExit>> attachWhileHeld,
-        out WindowsSpawnedProcess child, out nint pUnknown, out Task<TargetExit> targetExit)
+        out WindowsSpawnedProcess child, out nint pUnknown, out Task<TargetExit> targetExit, out bool holdRanOut)
     {
         ArgumentNullException.ThrowIfNull(attachWhileHeld);
         pUnknown = 0;
@@ -353,6 +354,7 @@ internal sealed unsafe class DbgShim : IDisposable
                 spawned.Dispose();
             }
         }
+        holdRanOut = ctx.HoldRanOut; // the startup thread has left the callback (Unregister waited for it), so this is settled
 
         // No debugger is attached and no session will own the child: end it if it still runs, read how it ended and
         // what it wrote, and release its handles.
@@ -488,12 +490,16 @@ internal sealed unsafe class DbgShim : IDisposable
 
         /// <summary>Set by the launching thread once it is done with the held runtime, or has given up.</summary>
         public readonly ManualResetEventSlim Released = new(false);
+
+        /// <summary>Set by the callback when it stopped waiting before <see cref="Released"/> was set: the runtime went on.</summary>
+        public volatile bool HoldRanOut;
     }
 
     /// <summary>How long a held startup callback waits for the attach (finding 111). An attach takes milliseconds; the
     /// bound only keeps a launching thread that never signals from holding the target's runtime for ever. Past it the
-    /// runtime runs on, and the attach happens late, as before the hold.</summary>
-    private static readonly TimeSpan StartupHold = TimeSpan.FromSeconds(15);
+    /// runtime runs on. On Windows the attach then happens late, as before the hold, and the launch says so; elsewhere the
+    /// runtime waits for the attach itself, and nothing is missed.</summary>
+    internal static readonly TimeSpan StartupHold = TimeSpan.FromSeconds(15);
 
     // SUBSTRATE RULE 1 — O(1)-stack thunk (ENG-STK-3, finding 55):
     // Runs on libdbgshim's internal startup thread, whose stack budget we do NOT own. Must
@@ -513,7 +519,7 @@ internal sealed unsafe class DbgShim : IDisposable
             ctx.Signaled.Set();
             // FINDING 111: dbgshim lets the runtime continue as soon as this returns (on Windows it sets the runtime's
             // ContinueStartupEvent on the way out). Held here, the runtime waits until the launching thread has attached.
-            if (ctx.HoldRuntime && hr >= 0) ctx.Released.Wait(StartupHold);
+            if (ctx.HoldRuntime && hr >= 0 && !ctx.Released.Wait(StartupHold)) ctx.HoldRanOut = true;
         }
     }
 

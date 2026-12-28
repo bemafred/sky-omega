@@ -5,20 +5,20 @@
 //
 // HYPOTHESIS: "The substrate's Dispose, against an Owned target that explicitly ignores SIGTERM
 // (Cancel=true handler — Layer 1 discipline violator per finding 67/68), correctly performs
-// Stage 1 → timeout → emit TargetStuckAtDispose anomaly → Stage 2 SIGKILL fallback → clean
+// Stage 1 → timeout → emit TargetLeftRunning anomaly → Stage 2 SIGKILL fallback → clean
 // teardown. Total budget bounded by NaturalExitTimeout + KillSettleMs + ExitWorkSettleMs."
 //
 // CONSTRUCTION: spawn 51-target.cs (catches SIGINT + SIGTERM with Cancel=true, ignores both).
 // AttachAndOwn with a SHORT naturalExitTimeout (500 ms) so probe runs fast. Dispose. Observe:
 //   - Total elapsed time ≈ 500 ms (Stage 1) + 100 ms (KillSettle) + 200 ms (ExitWorkSettle) ≈ 800 ms.
-//   - Exactly 1 TargetStuckAtDispose anomaly surfaced.
+//   - Exactly 1 TargetLeftRunning anomaly surfaced.
 //   - Target dead after Dispose returns.
 //   - No engine crash; no Dispose exception.
 //
 // Falsification:
 //   2 usage; 3 no READY; 4 attach failed; 5 Dispose threw;
 //   6 target survived Dispose (SIGKILL fallback failed);
-//   7 wrong TargetStuckAtDispose count (expected exactly 1);
+//   7 wrong TargetLeftRunning count (expected exactly 1);
 //   8 total elapsed outside expected window (< 400 ms — substrate skipped Stage 1; or > 5 s — substrate hung);
 //   0 PASS.
 //
@@ -62,7 +62,7 @@ static class StuckTargetEscalationP55
 
         Console.WriteLine($"runtime    : {RuntimeInformation.FrameworkDescription}");
         Console.WriteLine($"os-arch    : {RuntimeInformation.RuntimeIdentifier}");
-        Console.WriteLine($"plan       : spawn ignoring target (51-target.cs) → AttachAndOwn with {NaturalExitTimeout.TotalMilliseconds}ms naturalExitTimeout → Dispose → observe Stage 1 SIGTERM ignored → TargetStuckAtDispose anomaly → Stage 2 SIGKILL");
+        Console.WriteLine($"plan       : spawn ignoring target (51-target.cs) → AttachAndOwn with {NaturalExitTimeout.TotalMilliseconds}ms naturalExitTimeout → Dispose → observe Stage 1 SIGTERM ignored → TargetLeftRunning anomaly → Stage 2 SIGKILL");
 
         using Process proc = new()
         {
@@ -149,15 +149,15 @@ static class StuckTargetEscalationP55
         foreach ((AnomalyKind kind, int count) in byKind.OrderByDescending(kv => kv.Value))
             Console.WriteLine($"  {kind,-32} : {count}");
 
-        int stuckCount = byKind.GetValueOrDefault(AnomalyKind.TargetStuckAtDispose, 0);
+        int stuckCount = byKind.GetValueOrDefault(AnomalyKind.TargetLeftRunning, 0);
         if (stuckCount != 1)
         {
-            Console.Error.WriteLine($"FALSIFIED (TargetStuckAtDispose count = {stuckCount}, expected exactly 1): substrate did not surface the expected anomaly for the ignoring-target scenario.");
+            Console.Error.WriteLine($"FALSIFIED (TargetLeftRunning count = {stuckCount}, expected exactly 1): substrate did not surface the expected anomaly for the ignoring-target scenario.");
             return 7;
         }
 
         // Inspect the anomaly details
-        EngineAnomaly stuck = drain.Anomalies.First(a => a.Kind == AnomalyKind.TargetStuckAtDispose);
+        EngineAnomaly stuck = drain.Anomalies.First(a => a.Kind == AnomalyKind.TargetLeftRunning);
         Console.WriteLine($"  → operation: {stuck.Operation}");
         Console.WriteLine($"  → observed : {stuck.Observed}");
         if (stuck.Context is not null)
@@ -172,7 +172,7 @@ static class StuckTargetEscalationP55
         Console.WriteLine();
         Console.WriteLine($"PROBE 55 PASSED — substrate two-stage SIGTERM-then-SIGKILL escalation:");
         Console.WriteLine($"  Stage 1: SIGTERM sent + waited {NaturalExitTimeout.TotalMilliseconds}ms (target ignored — Cancel=true)");
-        Console.WriteLine($"  Anomaly: TargetStuckAtDispose surfaced (1) with target's PID + timeout context");
+        Console.WriteLine($"  Anomaly: TargetLeftRunning surfaced (1) with target's PID + timeout context");
         Console.WriteLine($"  Stage 2: SIGKILL fallback killed target (exit code {proc.ExitCode} = 128 + SIGKILL)");
         Console.WriteLine($"  Total elapsed: {elapsedMs}ms (within [{MinExpectedElapsedMs}, {MaxExpectedElapsedMs}]ms budget)");
         Console.WriteLine($"  No engine crash; no Dispose exception. ADR-008 Increment 1 substrate semantics validated.");

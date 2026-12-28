@@ -97,7 +97,7 @@ public sealed class VstestAttachDisposeTest
                 Assert.AreEqual(StopReason.ProcessExited, stop!.Reason);
 
                 // session.Dispose() at end of using: the target is already gone, so neither Stage 1 SIGTERM nor
-                // Stage 2 SIGKILL has anything to do. No TargetStuckAtDispose anomaly expected.
+                // Stage 2 SIGKILL has anything to do. No TargetLeftRunning anomaly expected.
                 Console.WriteLine($"{DateTime.UtcNow.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture)}  disposing");
             }
             Console.WriteLine($"{DateTime.UtcNow.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture)}  disposed");

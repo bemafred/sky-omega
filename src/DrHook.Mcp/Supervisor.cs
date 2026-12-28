@@ -12,7 +12,7 @@ namespace SkyOmega.DrHook.Mcp;
 /// <item>the anomaly, log and console buffers that the drain tools read. Each worker forwards every record its sinks
 /// get; the buffers are reset when a new session starts, so that a session's drains show only it, and they outlive a
 /// session's end for its last drain;</item>
-/// <item>the workers that hold a target <c>drhook_stop</c> left running (ADR-016 6.2), so that <c>drhook_kill</c> can still
+/// <item>the workers that hold a target left running at its session's end (ADR-016 6.2), so that <c>drhook_kill</c> can still
 /// end it through its session;</item>
 /// <item><c>drhook_processes</c> and <c>drhook_snapshot</c>, which read through EventPipe and load no debugger (in
 /// <see cref="DrHookTools"/>).</item>
@@ -111,7 +111,7 @@ public sealed class Supervisor : IDisposable
         }
     }
 
-    // drhook_kill with no session open: the target drhook_stop left running, named by its PID when there is more than
+    // drhook_kill with no session open: the target left running at its session's end, named by its PID when there is more than
     // one (LeftRunningChoice, as the session itself chooses), ended through the worker that holds it.
     private async Task<WorkerAnswer> KillHeldTarget(JsonObject args)
     {

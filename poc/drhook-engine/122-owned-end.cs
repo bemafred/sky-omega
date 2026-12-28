@@ -11,7 +11,7 @@
 // 6.2: an ordinary end never signals an attached target. drhook_stop detaches (synchronized), then sends the
 // platform's catchable request (SIGTERM on Linux and macOS, CTRL+BREAK on Windows), and reports how the target ended,
 // read from the operating system. A target still alive 2 s after the request is left running and reported
-// (targetLeftRunning, the TargetStuckAtDispose anomaly), for drhook_kill to end without a session.
+// (targetLeftRunning, the TargetLeftRunning anomaly), for drhook_kill to end without a session.
 // 6.3: drhook_kill asks the target to stop, within 2 s, and kills it while it is stopped (killedWhile: stopped); one
 // that does not stop in time is killed while running (killedWhile: running).
 //
@@ -47,7 +47,7 @@
 //   stop, host     status stopped, owned; targetExit exited 0; marker "stopping", "service-stopped", "host-stopped";
 //                  no anomaly.
 //   stop, refuses  status stopped, owned, targetLeftRunning with its pid; marker "signal"; the one anomaly
-//                  TargetStuckAtDispose; then drhook_kill without a session ends it (status killed).
+//                  TargetLeftRunning; then drhook_kill without a session ends it (status killed).
 //   kill           status killed, owned, killedWhile stopped; on Linux and macOS targetExit killed by signal 9 (on
 //                  Windows recorded, not predicted); marker: no signal; no anomaly (at cc2052f, before the fix: the
 //                  one anomaly WorkerSilentBreak).
@@ -185,7 +185,7 @@ for (int round = 1; round <= rounds && !unanswered; round++)
         }
 
         List<string> anomalyKinds = DrainedAnomalies(facts);
-        string expectedKinds = kind == "refuses" && mode.StartsWith("stop-") ? "TargetStuckAtDispose" : "";
+        string expectedKinds = kind == "refuses" && mode.StartsWith("stop-") ? "TargetLeftRunning" : "";
         ok &= string.Join(" ", anomalyKinds) == expectedKinds;
 
         if (kind == "refuses" && (bool?)end?["targetLeftRunning"] == true)

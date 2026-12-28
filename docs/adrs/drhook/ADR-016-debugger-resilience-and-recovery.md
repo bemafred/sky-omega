@@ -747,7 +747,9 @@ removed because the suite has turned green.
   it is reaped once its end has been read, under the lock `KillLeftRunningTarget` holds, so a kill cannot reach a
   reused PID. On Windows a running owned target is left running at once.
 - **The MCP layer.** `drhook_stop` reports `targetLeftRunning` with the pid. `drhook_kill` without a session ends such
-  a target after the identity check.
+  a target after the identity check. Since 2026-12-28 (1.14.0) that holds for every session DrHook ends, not only at a stop,
+  and a launch whose breakpoint is not hit within 2 minutes lets the program run on, watched. The anomaly is named
+  `TargetLeftRunning` since then: after 2 s nobody knows that a target is stuck.
 - **6.3.** `Abandon` reads whether the pump holds the target at a stop (`CallbackPump.IsParked`, raised before the
   stop is published). If not, it pauses the target, waiting up to 2 s, a first bound to be measured. It then kills,
   and reports `KilledWhileStopped` or `KilledWhileRunning`, which `drhook_kill` returns as `killedWhile`.

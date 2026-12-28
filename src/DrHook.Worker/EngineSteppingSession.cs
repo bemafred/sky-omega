@@ -39,7 +39,7 @@ public sealed class EngineSteppingSession : IDisposable
 
     /// <summary>For the tests: the session under this one.</summary>
     internal DebugSession? Debugged => _session;
-    // Owned targets drhook_stop left running (ADR-016 6.2): their ended sessions, so drhook_kill can still end them
+    // Owned targets that ran on after their session's end (ADR-016 6.2): their ended sessions, so drhook_kill can still end them
     // through DebugSession.KillLeftRunningTarget, which checks each target's identity. Pruned as they end.
     private readonly List<DebugSession> _leftRunning = new();
     private string _sessionHypothesis = "";
@@ -162,7 +162,7 @@ public sealed class EngineSteppingSession : IDisposable
     /// 0 without a session.</summary>
     public long WaitingChangedAt => _session?.WaitingChangedAt ?? 0;
 
-    /// <summary>True while an owned target that drhook_stop left running (ADR-016 6.2) is still running: drhook_kill can
+    /// <summary>True while an owned target left running at its session's end (ADR-016 6.2) is still running: drhook_kill can
     /// end it through this session. Read from the operating system.</summary>
     public bool HoldsLeftRunningTarget
     {
@@ -227,6 +227,22 @@ public sealed class EngineSteppingSession : IDisposable
     // well inside it, and a view told "running" for every step would empty its stack, source and locals panes and
     // fill them again each time.
     private static readonly TimeSpan RunningNotice = TimeSpan.FromMilliseconds(250);
+
+    /// <summary>How long a launch, an attach, a continue and a step wait for the target's next stop. Past it they answer, and the target runs
+    /// on, watched: the limit says only that no stop came, and nothing of whether one will. A test sets a shorter one.</summary>
+    internal TimeSpan StopWait { get; init; } = TimeSpan.FromMinutes(2);
+
+    // What a launch and an attach answer when their breakpoint was not hit in that time. Until 2026-12-28 a launch ended the program instead, and said only that
+    // the time was out: a program that goes on after its exit request ran on, and no reply told of it.
+    private string SayNotHitYet(int id, string sourceFile, int line)
+    {
+        _watching = true;
+        string unbound = _session!.ListBreakpoints().Any(b => b.Id == id && b is PendingLineBreakpointInfo)
+            ? $" It has not bound: no module loaded so far has code at or after line {line} of {sourceFile} in its PDB; check the path.{SayIfSymbolsAreOfAnotherBuild()}"
+            : "";
+        return $"The breakpoint at {sourceFile}:{line} was not hit within {StopWait.TotalMinutes:0.##} minutes.{unbound}{SayWhatOptimizingHid()} The target, process {_targetPid}, runs on, watched: " +
+               $"drhook_continue waits for its next stop, drhook_pause halts it.{SayIfWaitingOnDebugger()}";
+    }
 
     /// <summary>Whether a target runs that the worker watches between requests (<see cref="_watching"/>).</summary>
     public bool Watching => _watching;
@@ -325,12 +341,12 @@ public sealed class EngineSteppingSession : IDisposable
     /// This is the wait whose length the target sets (a launch or attach to its breakpoint, a continue, a step), so it
     /// is the one the request's token ends: the worker cancels it when its end is asked for (ADR-016 6.7, finding 116),
     /// and the request fails with <see cref="OperationCanceledException"/>'s message.</summary>
-    private StopInfo? WaitForStopShowingRunning(TimeSpan budget, CancellationToken ct)
+    private StopInfo? WaitForStopShowingRunning(CancellationToken ct)
     {
         StopInfo? stop = _session!.WaitForStop(RunningNotice, ct);
         if (stop is not null) return stop;
         PublishTransportSnapshot(null);
-        return _session.WaitForStop(budget - RunningNotice, ct);
+        return _session.WaitForStop(StopWait - RunningNotice, ct);
     }
 
     /// <summary>Render the CURRENT debug-state to a PNG (drhook_snapshot_image): capture the live state, map it to
@@ -475,15 +491,8 @@ public sealed class EngineSteppingSession : IDisposable
             // The next stop is the attach's: the breakpoint, or one of the target's own before it, such as its Debugger.Break().
             _lastStop = null; // released — no current stop until the next one arrives
             _session.Resume();
-            StopInfo? stop = WaitForStopShowingRunning(TimeSpan.FromMinutes(2), ct);
-            if (stop is null)
-            {
-                _watching = true;
-                string unbound = _session.ListBreakpoints().Any(b => b.Id == id && b is PendingLineBreakpointInfo)
-                    ? $" The breakpoint has not bound: no module loaded so far has code at or after line {line} of {sourceFile} in its PDB; check the path.{SayIfSymbolsAreOfAnotherBuild()}"
-                    : "";
-                return Task.FromResult(Error($"Timed out waiting for the breakpoint to hit.{unbound}{SayWhatOptimizingHid()} The target runs on, watched: drhook_continue waits for its next stop, drhook_pause halts it.{SayIfWaitingOnDebugger()}"));
-            }
+            StopInfo? stop = WaitForStopShowingRunning(ct);
+            if (stop is null) return Task.FromResult(Error(SayNotHitYet(id, sourceFile, at)));
             if (stop.EndsSession)
                 return Task.FromResult(RenderSessionEnd("attach", stop,
                     end => $"{end} before reaching the breakpoint at {sourceFile}:{line}. Drain drhook_drain_log / drhook_drain_console for any output; start the next session with drhook_launch or drhook_attach.",
@@ -640,6 +649,14 @@ public sealed class EngineSteppingSession : IDisposable
             // Setup stop (Debugger.Break() in user code, or the attach-before-main initial stop).
             StopInfo? setup = _session.WaitForStop(TimeSpan.FromSeconds(10));
 
+            string? launchedAgain = _session.UnansweredLaunch is { } first
+                ? $"The first launch, process {first}, gave the debugger no answer, or loaded no module, within {DebugSession.LaunchAnswerBound.TotalSeconds:0} s. None of the program's code had run in it. " +
+                  "It was ended, and this is the second launch. The .NET runtime is known to do so, rarely, at the start of a debugged process (findings 125 and 171); whether it was that is not known."
+                : null;
+            string? heldTooShort = _session.StartupHoldRanOut
+                ? $"The program's runtime was held at its start for the debugger, for {DebugSession.StartupHold.TotalSeconds:0} s, and let go before the debugger had attached. The program may have run by then, so a breakpoint early in it may have been passed."
+                : null;
+
             // The process MUST be synchronized (stopped) before any ICorDebug inspection. If it ran
             // to completion or never stopped within the setup window, SetBreakpointAtLine ->
             // EnumerateAppDomains would run on an exited/unsynchronized CordbProcess and fault inside
@@ -647,15 +664,16 @@ public sealed class EngineSteppingSession : IDisposable
             // because the debuggee finished — return a clean status instead.
             if (setup is null)
             {
+                DebugSession givenUp = _session;
                 CleanupSession();
-                // A program that is no .NET application of its own starts, and the debugger has it. Here the debugger never got it.
+                // A program that is no .NET application of its own starts, and the debugger has it. Here the debugger got no answer.
                 if (_lostCause == "DetachNotAnswered")
                     return Task.FromResult(Error(
-                        "The launched process never got under way: its .NET runtime did not answer the debugger, neither at its start nor when the debugger " +
-                        "let it go. None of the program's code had run, and the process was ended. This is a rare fault of the runtime at the start of a debugged process (finding 125: " +
-                        "about 1 in 1,200 launches where it was seen), not of the program: launch it again."));
+                        $"The launched process gave the debugger no answer: no first stop within 10 s, and none within {DebugSession.DetachAnswerBound.TotalSeconds:0} s when the debugger let it go. " +
+                        $"The debugger was not told that the program's own assembly had loaded, which comes before any of its code.{SayWhatBecameOf(givenUp)} Why it did not answer is not known: the .NET runtime is known to do so, rarely, " +
+                        $"at the start of a debugged process (finding 125: about 1 in 1,200 launches where it was seen), and so does a process that something holds. Launch it again.{(launchedAgain is null ? "" : $" {launchedAgain}")}"));
                 return Task.FromResult(Error(
-                    $"The launched process did not stop before the breakpoint at {sourceFile}:{line} could be armed — a launch is held at the load of its own assembly, and that did not come within 10 s: check that the program or its .dll argument is the .NET application itself, not a script or a launcher that starts it."));
+                    $"The launched process did not stop before the breakpoint at {sourceFile}:{line} could be set. A launch is held at the load of the program's own assembly, and that did not come within 10 s: check that the program or its .dll argument is the .NET application itself, not a script or a launcher that starts it.{SayWhatBecameOf(givenUp)}"));
             }
             if (setup.EndsSession)
                 return Task.FromResult(RenderSessionEnd("launch", setup,
@@ -663,20 +681,17 @@ public sealed class EngineSteppingSession : IDisposable
                     hypothesis));
 
             int id = TrackSourceBreakpoint(sourceFile, line, out string whyNot);
-            if (id == 0) { CleanupSession(); return Task.FromResult(Error($"Could not set a breakpoint at {sourceFile}:{line}: {whyNot} The program was ended before its code ran.")); }
+            if (id == 0)
+            {
+                DebugSession unset = _session;
+                CleanupSession();
+                return Task.FromResult(Error($"Could not set a breakpoint at {sourceFile}:{line}: {whyNot}{SayWhatBecameOf(unset)}"));
+            }
 
             _lastStop = null; // released — no current stop until the next one arrives
             _session.Resume();
-            StopInfo? stop = WaitForStopShowingRunning(TimeSpan.FromMinutes(2), ct);
-            if (stop is null)
-            {
-                string unbound = _session.ListBreakpoints().Any(b => b.Id == id && b is PendingLineBreakpointInfo)
-                    ? $" The breakpoint never bound: no module the target loaded has code at or after line {line} of {sourceFile} in its PDB; check the path.{SayIfSymbolsAreOfAnotherBuild()}"
-                    : "";
-                string hidden = SayWhatOptimizingHid(), waiting = SayIfWaitingOnDebugger();
-                CleanupSession();
-                return Task.FromResult(Error($"Timed out waiting for the breakpoint to hit.{unbound}{hidden}{waiting}"));
-            }
+            StopInfo? stop = WaitForStopShowingRunning(ct);
+            if (stop is null) return Task.FromResult(Error($"{SayNotHitYet(id, sourceFile, line)} drhook_stop ends it.{(launchedAgain is null ? "" : $" {launchedAgain}")}{(heldTooShort is null ? "" : $" {heldTooShort}")}"));
             if (stop.EndsSession)
                 return Task.FromResult(RenderSessionEnd("launch", stop,
                     end => $"{end} before reaching the breakpoint at {sourceFile}:{line}. Drain drhook_drain_log / drhook_drain_console for any output; start the next session with drhook_launch or drhook_attach.",
@@ -704,9 +719,8 @@ public sealed class EngineSteppingSession : IDisposable
                     ? $"Launched, and stopped ({MapStopReason(stop)}). {stop.Detail} Compare state with hypothesis: \"{hypothesis}\""
                     : $"Launched, and stopped ({MapStopReason(stop)}) before the breakpoint at {sourceFile}:{line}, which is set: drhook_continue runs on towards it. Compare state with hypothesis: \"{hypothesis}\""
             };
-            if (_session.UnansweredLaunch is { } first)
-                result["launchedAgain"] = $"The first launch, process {first}, never got under way: its .NET runtime stopped answering the debugger before it loaded anything, a rare fault " +
-                                          "(findings 125 and 171). None of the program's code had run in it. It was ended, and this is the second launch.";
+            if (launchedAgain is not null) result["launchedAgain"] = launchedAgain;
+            if (heldTooShort is not null) result["startupHoldRanOut"] = heldTooShort;
             return Task.FromResult(Render(result));
         }
         catch (LaunchFailedException failed)
@@ -734,10 +748,21 @@ public sealed class EngineSteppingSession : IDisposable
         }
         catch (Exception ex)
         {
+            DebugSession? failed = _session; // null when the launch itself failed, which leaves no process behind
             CleanupSession();
-            return Task.FromResult(Error($"Failed to launch program: {ex.Message}"));
+            return Task.FromResult(Error($"Failed to launch program: {ex.Message}{(failed is null ? "" : SayWhatBecameOf(failed))}"));
         }
     }
+
+    // What became of a launched program whose session DrHook ended itself: read after CleanupSession, for the reply that says why it did.
+    private static string SayWhatBecameOf(DebugSession ended) =>
+        ended.DetachRefused is { } refused
+            ? $" ICorDebug refused to detach (0x{refused:X8}), so process {ended.ProcessId} can be left halted: end it through the operating system."
+            : ended.TargetLeftRunning
+            ? $" Process {ended.ProcessId} was let go and asked to exit ({ended.ExitRequest}), and still ran {ended.NaturalExitTimeout.TotalSeconds:0.#} s later, so it is left running: end it with drhook_kill, or let it finish."
+            : ended.TargetExitWithin(TargetExitWait) is { } exit
+            ? $" Process {ended.ProcessId} was ended with the session: it {exit.Description}."
+            : $" Process {ended.ProcessId} had not ended {TargetExitWait.TotalSeconds:0} s after the session's end.";
 
     // drhook_stop — the normal session end (ADR-016 6.2). Owned: Dispose detaches, then asks the target to exit
     // (DebugSession.ExitRequest: SIGTERM, or CTRL+BREAK on Windows, ADR-016 6.4). A target still running after the bound is left running,
@@ -786,8 +811,7 @@ public sealed class EngineSteppingSession : IDisposable
         }
         else if (owned && session.TargetLeftRunning)
         {
-            // ADR-016 6.2: not killed. Kept so drhook_kill can end it after this session is gone.
-            lock (_leftRunning) _leftRunning.Add(session);
+            // ADR-016 6.2: not killed. CleanupSession has kept it, so drhook_kill can end it after this session is gone.
             summary["pid"] = pid;
             summary["targetLeftRunning"] = true;
             summary["disposition"] = $"Owned: detached, then asked to exit ({session.ExitRequest}); still running {session.NaturalExitTimeout.TotalSeconds:0.#} s later, so left running, not killed (ADR-016 6.2). End it with drhook_kill, or let it finish.";
@@ -876,8 +900,7 @@ public sealed class EngineSteppingSession : IDisposable
     // an owned target is ended, and an attached one meets the end of a debugger that has not detached from it (finding 106).
     private static string LostWhileEnding(StopInfo end, int pid, bool owned) =>
         (end.DetachNotAnswered
-            ? $"Target {pid} did not answer the debugger's requests to detach within {DebugSession.DetachAnswerBound.TotalSeconds:0} s: something holds it, such as a " +
-              "signal or a frozen container, or its launch never got under way (finding 125)."
+            ? $"Target {pid} did not answer the debugger's requests to detach within {DebugSession.DetachAnswerBound.TotalSeconds:0} s. {DebuggerLostException.WhyADetachIsNotAnswered}"
             : $"The debugger lost target {pid} while the session ended ({CauseOf(end)}).") +
         (owned ? " DrHook launched it, so it is ended through the operating system."
          : OperatingSystem.IsWindows() ? " DrHook only attached to it, but Windows ends a process with the debugger that is attached to it."
@@ -886,7 +909,7 @@ public sealed class EngineSteppingSession : IDisposable
 
     // drhook_kill — forced termination (anomaly path, ADR-016 6.3). The active session: DebugSession.Abandon stops the
     // target, kills it while stopped through the OS (while running if it does not stop within the bound), then tears
-    // down; owned and borrowed alike (F-010-1). Without one: a target drhook_stop left running (ADR-016 6.2), by its pid
+    // down; owned and borrowed alike (F-010-1). Without one: a target left running at its session's end (ADR-016 6.2), by its pid
     // when there is more than one.
     public Task<string> KillAsync(string hypothesis, int? leftRunningPid, CancellationToken ct)
     {
@@ -933,7 +956,7 @@ public sealed class EngineSteppingSession : IDisposable
         }));
     }
 
-    // drhook_kill with no active session: end a target drhook_stop left running (ADR-016 6.2). Its identity is checked
+    // drhook_kill with no active session: end a target left running at its session's end (ADR-016 6.2). Its identity is checked
     // before the kill (DebugSession.KillLeftRunningTarget); one that has ended meanwhile is reported, not signalled.
     private string KillLeftRunning(string hypothesis, int? pid)
     {
@@ -961,9 +984,9 @@ public sealed class EngineSteppingSession : IDisposable
             ["killedWhile"] = sent ? "detached" : "not killed",
             ["targetExit"] = TargetExitToJson(exit),
             ["disposition"] = sent
-                ? "Owned: a target drhook_stop had left running, killed through the OS after its identity was checked; no debugger was attached (ADR-016 6.2)"
-                : "Owned: a target drhook_stop had left running had already ended; nothing was sent",
-            ["prompt"] = $"Target {session.ProcessId}, left running by drhook_stop: it {exit.Description}. Reason given: \"{hypothesis}\"."
+                ? "Owned: a target left running at its session's end, killed through the OS after its identity was checked; no debugger was attached (ADR-016 6.2)"
+                : "Owned: a target left running at its session's end had already ended; nothing was sent",
+            ["prompt"] = $"Target {session.ProcessId}, left running at its session's end: it {exit.Description}. Reason given: \"{hypothesis}\"."
         });
     }
 
@@ -1000,11 +1023,11 @@ public sealed class EngineSteppingSession : IDisposable
                 }));
             }
             _watching = false;
-            StopInfo? stop = WaitForStopShowingRunning(TimeSpan.FromMinutes(2), ct);
+            StopInfo? stop = WaitForStopShowingRunning(ct);
             if (stop is null)
             {
                 _watching = true;
-                return Task.FromResult(Error($"Timed out waiting for a stop, after 2 minutes. The target runs on, watched: drhook_continue waits again, drhook_pause halts it.{SayWhatOptimizingHid()}{SayIfWaitingOnDebugger()}" +
+                return Task.FromResult(Error($"Timed out waiting for a stop, after {StopWait.TotalMinutes:0.##} minutes. The target runs on, watched: drhook_continue waits again, drhook_pause halts it.{SayWhatOptimizingHid()}{SayIfWaitingOnDebugger()}" +
                     (_session.HeldEvaluation is { } still ? $" The evaluation of {still.Expression} has not ended: thread {still.ThreadId} is still in its code, and while it is drhook_detach is refused." : "")));
             }
 
@@ -1102,11 +1125,11 @@ public sealed class EngineSteppingSession : IDisposable
             step(_session); // a step the stop cannot take is refused here, and the target stays at the stop
             _stepCount++;
             _lastStop = null; // released — no current stop until the step completes
-            StopInfo? stop = WaitForStopShowingRunning(TimeSpan.FromMinutes(2), ct);
+            StopInfo? stop = WaitForStopShowingRunning(ct);
             if (stop is null)
             {
                 _watching = true;
-                return Task.FromResult(Error($"Step did not complete within 2 minutes. The target runs on, watched: drhook_continue waits for its next stop, drhook_pause halts it.{SayIfWaitingOnDebugger()}"));
+                return Task.FromResult(Error($"The step did not complete within {StopWait.TotalMinutes:0.##} minutes. The target runs on, watched: drhook_continue waits for its next stop, drhook_pause halts it.{SayIfWaitingOnDebugger()}"));
             }
             if (stop.EndsSession)
                 return Task.FromResult(RenderSessionEnd(operationName, stop,
@@ -1674,7 +1697,7 @@ public sealed class EngineSteppingSession : IDisposable
         string version = _targetVersion;
         int pid = _session?.ProcessId ?? 0;
         bool owned = _session?.OwnsTarget ?? false;
-        TargetExit? exit = stop.Reason == StopReason.ProcessExited ? _session?.TargetExitWithin(TargetExitWait) : null;
+        TargetExit? exit = stop.Reason == StopReason.ProcessExited || stop.ExitNotDelivered ? _session?.TargetExitWithin(TargetExitWait) : null;
         _lostCause ??= CauseOf(stop);
         // A breakpoint still pending at the end never bound. Until 2026-12-15 a launch at a misspelled path ran the target to its
         // end and said only that it ended (DrHook audit, item 9).
@@ -1713,14 +1736,16 @@ public sealed class EngineSteppingSession : IDisposable
         }
         else if (stop.Reason == StopReason.DebuggerLost)
         {
-            // ADR-016 6.8: the target has ended, as the OS shows it (that is the verdict's premise), and mscordbi never
-            // delivered its exit, so a request of the debugger's waits for a reply that will not come (finding 105).
+            // ADR-016 6.8: the target has ended, as the OS shows it (that is the verdict's premise), and mscordbi did not
+            // deliver its exit within the bound. How it ended is the operating system's to say, and it is asked.
+            TargetExit known = exit ?? TargetExit.Unknown($"no exit record within {TargetExitWait.TotalSeconds:0} s of the exit");
             ended["exitNotDelivered"] = new JsonObject { ["boundMs"] = (int)DebugSession.ExitDeliveryBound.TotalMilliseconds };
             ended["target"] = new JsonObject { ["pid"] = pid, ["owned"] = owned, ["state"] = "exited" };
+            ended["targetExit"] = TargetExitToJson(known);
             ended["prompt"] =
-                $"The debugger lost the process: the target (pid {pid}) has ended, as the operating system shows it, and mscordbi " +
-                $"delivered no ExitProcess within {DebugSession.ExitDeliveryBound.TotalSeconds:0} s, so a request of the debugger's is " +
-                "waiting for a reply that will not come (finding 105) and the session is over. No native call was made afterwards: no " +
+                $"The debugger lost the process: the target (pid {pid}) {known.Description}, as the operating system tells it, and mscordbi " +
+                $"delivered no ExitProcess within {DebugSession.ExitDeliveryBound.TotalSeconds:0} s. {DebuggerLostException.WhyNoLongerWait} " +
+                "The session is over. No native call was made afterwards: no " +
                 "Detach, no Terminate, no Release (the debugger's references are kept for the life of this process). Drain " +
                 "drhook_drain_anomalies for the ExitNotDelivered record.";
         }
@@ -1957,6 +1982,7 @@ public sealed class EngineSteppingSession : IDisposable
         if (gc.BackgroundRunning) summary["backgroundRunning"] = true;
         if (gc.DelayedByDebugger > 0)
             summary["waitedOnDebugger"] = new JsonObject { ["collections"] = gc.DelayedByDebugger, ["restarts"] = gc.Restarts };
+        if (gc.Late > 0) summary["late"] = gc.Late;
         string? missing = (gc.EventsLost > 0, gc.EndMissing) switch
         {
             (true, _) => $"the target lost {gc.EventsLost} of its GC events, written faster than they could be sent",
@@ -2085,7 +2111,7 @@ public sealed class EngineSteppingSession : IDisposable
     }
 
     // The released target's verdict: its UI thread deleted the sentinel (alive) or did not within the drain window
-    // (hung — surfaced as the UiThreadUnresponsive anomaly).
+    // (surfaced as the UiThreadUnresponsive anomaly: it hangs, or is busy for longer than that).
     private JsonObject ReadUiLivenessVerdict(DispatcherDrainSentinel? sentinel, string? note, int pid)
     {
         if (sentinel is null) return new JsonObject { ["verdict"] = "not-checked", ["note"] = note };
@@ -2102,8 +2128,8 @@ public sealed class EngineSteppingSession : IDisposable
         return new JsonObject
         {
             ["verdict"] = "unresponsive",
-            ["note"] = $"the UI thread did not drain a queued job within {UiLivenessDrainTimeout.TotalSeconds:0} s — the app is likely hung (beachball). " +
-                       $"Sample it BEFORE killing it (`sample {pid} 3`): the stuck stack is the only path to the post-capture-hang root cause.",
+            ["note"] = $"the UI thread did not drain a queued job within {UiLivenessDrainTimeout.TotalSeconds:0} s. It may hang, or only be busy: DrHook asked once and has let the app go. " +
+                       $"If it still does not answer, sample it BEFORE killing it (`sample {pid} 3`): the stuck stack is the only path to the post-capture-hang root cause.",
         };
     }
 
@@ -2137,6 +2163,8 @@ public sealed class EngineSteppingSession : IDisposable
                     Context: new Dictionary<string, string> { ["exceptionType"] = ex.GetType().FullName ?? ex.GetType().Name }));
             }
             _lostCause ??= CauseOf(_session.End); // the debugger can be lost while the session ends (DetachNotAnswered)
+            // ADR-016 6.2: whoever ended the session, a launched target that did not exit is kept for drhook_kill.
+            if (_session.TargetLeftRunning) lock (_leftRunning) _leftRunning.Add(_session);
             _session = null;
         }
         // After the debugger has let go: the runtime does not answer while it is held.

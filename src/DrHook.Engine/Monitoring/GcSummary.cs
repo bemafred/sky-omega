@@ -18,4 +18,6 @@ namespace SkyOmega.DrHook.Engine.Monitoring;
 /// the other numbers are what the events that came show, and the collections were at least so many.</param>
 /// <param name="EndMissing">True in the summary at the target's end when the trace has no end: the target was killed, or its last
 /// events did not come in the time given. Then too the collections were at least so many.</param>
-public sealed record GcSummary(int Gen0, int Gen1, int Gen2, double PauseMs, double LongestPauseMs, long? HeapBytes, bool BackgroundRunning, int DelayedByDebugger, long Restarts, long EventsLost, bool EndMissing);
+/// <param name="Late">How many of these collections began before the last stop that a summary was given for, and are not in that one: their events
+/// came later than it waited (<see cref="GcMonitor.BatchArrival"/>).</param>
+public sealed record GcSummary(int Gen0, int Gen1, int Gen2, double PauseMs, double LongestPauseMs, long? HeapBytes, bool BackgroundRunning, int DelayedByDebugger, long Restarts, long EventsLost, bool EndMissing, int Late);

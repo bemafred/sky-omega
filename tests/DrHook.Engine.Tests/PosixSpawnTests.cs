@@ -63,6 +63,34 @@ public sealed unsafe class PosixSpawnTests
         }
     }
 
+    // Until 2026-12-28 both came back as error 6, "No such device or address".
+    [Fact]
+    public void AHoldThatDoesNotCome_IsToldByItsReason()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Elsewhere the system starts the program held, and no shell holds it.");
+        Assert.Equal(0, PosixSpawn.SpawnSuspendedRedirected("/bin/sh", ["/bin/sh", "-c", "tail -f /dev/null"], cwd: null, env: null, out int pid, out int stdoutFd, out int stderrFd));
+        try
+        {
+            Assert.Null(LinuxSpawn.WhyNotHeld(pid, TimeSpan.FromSeconds(5)));      // it is held
+            PosixSpawn.Continue(pid);                                              // it runs on, and does not end
+            string stat = $"/proc/{pid}/stat";
+            while (File.ReadAllText(stat).Contains(") T ", StringComparison.Ordinal)) Thread.Sleep(5); // time: asks again
+
+            Assert.Contains("had not stopped itself within 0.05 s", LinuxSpawn.WhyNotHeld(pid, TimeSpan.FromMilliseconds(50)));
+
+            PosixSpawn.Kill(pid);
+            while (!File.ReadAllText(stat).Contains(") Z ", StringComparison.Ordinal)) Thread.Sleep(5); // time: asks again
+            Assert.Contains("ended before it held", LinuxSpawn.WhyNotHeld(pid, TimeSpan.FromSeconds(5)));
+        }
+        finally
+        {
+            PosixSpawn.Kill(pid);
+            PosixSignals.ReapChild(pid);
+            PosixSpawn.Close(stdoutFd);
+            PosixSpawn.Close(stderrFd);
+        }
+    }
+
     [Fact]
     public void PortableRid_IsOsFamilyPlusArchitecture()
     {

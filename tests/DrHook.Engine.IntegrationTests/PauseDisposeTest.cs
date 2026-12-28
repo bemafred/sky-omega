@@ -17,7 +17,7 @@
 // With ADR-008 Increment 1's new substrate: after the worker unparks, Dispose proceeds
 // to Owned-path Stage 1 SIGTERM. The paused target may or may not respond to SIGTERM
 // (mscordbi state during pause is implementation-dependent). If SIGTERM times out,
-// Stage 2 SIGKILL fires and TargetStuckAtDispose anomaly surfaces — that's expected
+// Stage 2 SIGKILL fires and TargetLeftRunning anomaly surfaces — that's expected
 // substrate behavior, not a bug.
 
 using System;

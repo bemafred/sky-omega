@@ -35,6 +35,11 @@ internal static unsafe class LinuxSpawn
     /// <summary>Upper bound on waiting for the spawned shell to reach its self-stop.</summary>
     private static readonly TimeSpan HoldWait = TimeSpan.FromSeconds(5);
 
+    // How long a shell that did not hold is waited for once it is killed, which is immediate.
+    private static readonly TimeSpan EndWait = TimeSpan.FromSeconds(2);
+
+    private const int E_FAIL = unchecked((int)0x80004005);
+
     /// <summary>glibc <c>posix_spawnattr_t</c>:
     /// <code>
     /// typedef struct {
@@ -92,13 +97,18 @@ internal static unsafe class LinuxSpawn
             "/bin/sh", shellArgv, cwd, env, out pid, out stdoutReadFd, out stderrReadFd);
         if (rc != 0) return rc;
 
-        if (!WaitUntilStopped(pid, HoldWait))
+        if (WhyNotHeld(pid, HoldWait) is { } whyNot)
         {
+            // End the shell, read how it ended and what it wrote, and reap it: nothing else will.
+            Task<TargetExit> ended = ProcessLifetime.ObserveEnd(pid);
             PosixSpawn.Kill(pid);
+            TargetExit? exit = ended.Wait(EndWait) ? ended.Result : null;
+            var failed = new LaunchFailedException("hold before the start", E_FAIL, whyNot, pid, exit,
+                PosixSpawn.ReadAvailable(stdoutReadFd, LaunchFailedException.OutputBytes), PosixSpawn.ReadAvailable(stderrReadFd, LaunchFailedException.OutputBytes));
+            if (exit is not null) PosixSignals.ReapChild(pid);
             PosixSpawn.Close(stdoutReadFd);
             PosixSpawn.Close(stderrReadFd);
-            pid = 0; stdoutReadFd = -1; stderrReadFd = -1;
-            return -6;
+            throw failed;
         }
         return 0;
     }
@@ -106,9 +116,11 @@ internal static unsafe class LinuxSpawn
     internal static void Continue(int pid) => PosixSpawn.kill(pid, SIGCONT);
 
     /// <summary>Poll <c>/proc/&lt;pid&gt;/stat</c> until the process is in state <c>T</c> (stopped by a
-    /// signal). False if it exits first or the wait runs out.</summary>
-    private static bool WaitUntilStopped(int pid, TimeSpan timeout)
+    /// signal): null then. Otherwise why it is not held: it ended first, or the wait ran out, which are not the same. Until
+    /// 2026-12-28 both came back as error 6, which the system calls "No such device or address".</summary>
+    internal static string? WhyNotHeld(int pid, TimeSpan timeout)
     {
+        const string Ended = "the shell that holds the program before its start ended before it held; the program was not started";
         string statPath = $"/proc/{pid.ToString(CultureInfo.InvariantCulture)}/stat";
         DateTime deadline = DateTime.UtcNow + timeout;
         while (DateTime.UtcNow < deadline)
@@ -120,12 +132,12 @@ internal static unsafe class LinuxSpawn
                 string stat = File.ReadAllText(statPath);
                 state = stat[stat.LastIndexOf(')') + 2];
             }
-            catch (IOException) { return false; }                  // gone
-            catch (UnauthorizedAccessException) { return false; }
-            if (state == 'T') return true;
-            if (state is 'Z' or 'X') return false;                  // exited before reaching the hold
+            catch (IOException) { return Ended; }                  // gone
+            catch (UnauthorizedAccessException ex) { return $"the shell that holds the program before its start could not be read: {ex.Message}; the program was not started"; }
+            if (state == 'T') return null;
+            if (state is 'Z' or 'X') return Ended;
             Thread.Sleep(5);
         }
-        return false;
+        return $"the shell that holds the program before its start had not stopped itself within {timeout.TotalSeconds.ToString("0.###", CultureInfo.InvariantCulture)} s, and was ended; the program was not started";
     }
 }

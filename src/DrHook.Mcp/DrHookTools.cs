@@ -112,7 +112,8 @@ public sealed class DrHookTools
         "DrHook owns the process (Owned session): it starts it, and drhook_stop or its own end finishes the session. " +
         "The process starts paused, breakpoints are set, then execution continues to the first hit. " +
         "Use this for console apps, prebuilt test wrappers, or any .NET executable. " +
-        "A launch whose .NET runtime never answers the debugger, a rare fault of the runtime, is ended and made once more by itself, before any of the program's " +
+        "A breakpoint that is not hit within 2 minutes ends the wait, not the program: the reply says that it runs on, watched, and drhook_continue waits on, drhook_pause halts it, or drhook_stop ends it. " +
+        "A launch whose .NET runtime gives the debugger no answer within 10 s is ended and made once more by itself, before any of the program's " +
         "code has run; the reply says so in launchedAgain. " +
         "The reply's monitor field says whether the target's garbage collections are watched (metrics.gc). " +
         "To debug a test, attach to the testhost child with drhook_attach; project-aware launch directly from a " +
@@ -509,7 +510,7 @@ public sealed class DrHookTools
         "With an evaluation held (heldEvaluation, ADR-020), ICorDebug cannot detach: an Owned target is killed, and " +
         "the result says why; a Borrowed session's stop is refused, and the session goes on (drhook_continue, or " +
         "drhook_kill). " +
-        "A program that does not answer, because something holds the whole process, costs up to 15 s: the answer is then status: debuggerLost with cause " +
+        "A program that does not answer the debugger costs up to 15 s: the answer is then status: debuggerLost with cause " +
         "DetachNotAnswered, and says what becomes of it. " +
         "Requires a hypothesis — your closing read of the session.")]
     public async Task<string> Stop(
@@ -534,7 +535,7 @@ public sealed class DrHookTools
         "released; detach while stopped to get a verdict. " +
         "Refused while an evaluation is held (heldEvaluation, ADR-020): ICorDebug cannot detach then. drhook_continue " +
         "lets its code return; drhook_kill ends the target. " +
-        "A program that does not answer, because something holds the whole process, costs up to 15 s: the answer is then status: debuggerLost with cause " +
+        "A program that does not answer the debugger costs up to 15 s: the answer is then status: debuggerLost with cause " +
         "DetachNotAnswered, and says what becomes of it. " +
         "Requires a hypothesis.")]
     public async Task<string> Detach(
@@ -551,12 +552,12 @@ public sealed class DrHookTools
         "one is paused, ~2s bound), then killed through the OS while stopped, so no debugger request is in flight when " +
         "it dies; one that does not stop in time is killed while running, which can leave the debugger hung. The result " +
         "says which (killedWhile: stopped | running). Borrowed: a deliberate force on a program that is not DrHook's " +
-        "(F-010-1). With no active session it ends a target drhook_stop left running (targetLeftRunning), after checking " +
+        "(F-010-1). With no active session it ends a target that its session left running (targetLeftRunning), after checking " +
         "that its pid still names that process; pass pid when there is more than one. Prefer drhook_detach to disconnect " +
         "and leave it running. Requires a hypothesis recording WHY force was needed.")]
     public async Task<string> Kill(
         [Description("WHY force is needed — what state the target is stuck in (e.g. 'eternal loop, ignores SIGTERM'). Every kill records its reason — the anomaly's value.")] string hypothesis,
-        [Description("Only without an active session: the pid of the target drhook_stop left running to end. Omit it when there is one such target, and during a session.")] int? pid = null,
+        [Description("Only without an active session: the pid of the target to end, one that its session left running. Omit it when there is one such target, and during a session.")] int? pid = null,
         CancellationToken ct = default)
     {
         return await Session("drhook_kill", new JsonObject { ["hypothesis"] = hypothesis, ["pid"] = pid }, ct);

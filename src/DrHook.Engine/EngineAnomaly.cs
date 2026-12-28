@@ -14,7 +14,7 @@
 //   - UnexpectedHResult        — Quiesce / Detach / Terminate / Marshal.Release non-success HR
 //   - DepthClamped             — DebugSession.GetLocals/GetArguments clamped to MaxInspectionDepth
 //   - UnexpectedCleanupException — EngineSteppingSession.CleanupSession swallowed an exception
-//   - TargetStuckAtDispose     — an owned target still ran when its exit request's bound expired; left running (ADR-016 6.2)
+//   - TargetLeftRunning        — an owned target still ran when its exit request's bound expired; left running (ADR-016 6.2)
 //   - TargetIsHostChild        — Attach/AttachAndOwn target is a direct OS child of the debugger host (finding 87)
 //   - UiThreadUnresponsive     — after a visual capture + detach, the target's UI thread did not drain a queued job
 //   - GoneTargetAlive          — Detach said the target is gone (terminated / neutered), but it is still running
@@ -87,10 +87,11 @@ public enum AnomalyKind
     /// <summary>An owned target that Dispose had detached from and asked to exit (SIGTERM, on Windows CTRL+BREAK) was still running when
     /// <c>NaturalExitTimeout</c> expired. It is left running, un-debugged, and reported
     /// (<c>DebugSession.TargetLeftRunning</c>) for the client to end with a deliberate kill: Dispose never kills as
-    /// cleanup (ADR-016 6.2; until then ADR-008's Decision 1 escalated to SIGKILL here). The target did not honour
-    /// its exit request (an eternal loop, a handler that cancels the signal, deadlocked async work): an actionable
-    /// signal about the target, not a fault of the debugger.</summary>
-    TargetStuckAtDispose,
+    /// cleanup (ADR-016 6.2; until then ADR-008's Decision 1 escalated to SIGKILL here). Known is only that it had not ended
+    /// by then: it may still be ending, or finish its work first, or refuse (a handler that cancels the signal, an eternal
+    /// loop, deadlocked async work). A signal about the target, not a fault of the debugger. Named
+    /// <c>TargetStuckAtDispose</c> until 1.14.0, which claimed more than that.</summary>
+    TargetLeftRunning,
 
     /// <summary>Attach / AttachAndOwn was handed a target whose OS parent is the debugger host itself
     /// (finding 87). The CoreCLR PAL inside the in-process debug components polls
@@ -104,10 +105,10 @@ public enum AnomalyKind
     TargetIsHostChild,
 
     /// <summary>After a <c>drhook_capture_visual</c> session, the target was left running (detach) but its UI
-    /// thread did not execute a job queued on its dispatcher within the drain window — the UI thread is HUNG
-    /// (managed or native), the 1-in-41 post-capture hang (ADR-012 Q8). Detected by
+    /// thread did not execute a job queued on its dispatcher within the drain window. It hangs, as once in 41 captures
+    /// (managed or native, ADR-012 Q8), or is busy for longer than that; which is not known. Detected by
     /// <see cref="DispatcherDrainSentinel"/> (probe 88: an idle app drains within the first 50 ms poll; managed
-    /// and native hangs never drain). Actionable: the app beachballs — sample it (<c>sample &lt;pid&gt; 3</c>)
+    /// and native hangs never drain). Actionable: if the app still does not answer, sample it (<c>sample &lt;pid&gt; 3</c>)
     /// BEFORE killing it; the stuck stack is the only path to the root cause.</summary>
     UiThreadUnresponsive,
 
@@ -138,25 +139,30 @@ public enum AnomalyKind
     /// <summary>The target has ended, as the operating system shows it, and mscordbi delivered no <c>ExitProcess</c>
     /// within <see cref="DebugSession.ExitDeliveryBound"/> (2 s) while the debugger was dispatching callbacks (ADR-016
     /// 6.8). Once a target was gone, <c>ProcessExited</c> came within 175 ms or not within 30 s (findings 104, 105): a
-    /// request mscordbi made while the target was alive is never answered, and nothing notices the death. The session
+    /// request mscordbi made while the target was alive had no answer then, and nothing notices the death. The session
     /// calls its debugger lost (<see cref="StopReason.DebuggerLost"/>, <see cref="StopInfo.ExitNotDelivered"/>) and
     /// makes no further native call, as after <see cref="DebuggerError"/>. Context: <c>waitedMs</c>, <c>boundMs</c>.
     /// Actionable: the debugger process cannot debug again safely; drhook-mcp discards its worker.</summary>
     ExitNotDelivered,
 
     /// <summary>The target did not answer the requests of a detach, to stop and to let go, within
-    /// <see cref="DebugSession.DetachAnswerBound"/>. mscordbi waits for each answer without a bound of its own. The runtime does not answer
-    /// while something holds the process (a signal, a frozen container), or when its debugger transport lost a message at a
-    /// launch, which then never gives a first stop (finding 125). The session calls its debugger lost
+    /// <see cref="DebugSession.DetachAnswerBound"/>. mscordbi waits for each answer without a bound of its own. Why there was none is
+    /// not known: something may hold the process (a signal, a frozen container), its debugger transport may have lost a message at a
+    /// launch, which then never gives a first stop (finding 125), or a stall that ends by itself takes longer (finding 129: up to 37 s). The session calls its debugger lost
     /// (<see cref="StopReason.DebuggerLost"/>, <see cref="StopInfo.DetachNotAnswered"/>), as after <see cref="DebuggerError"/>: an owned
     /// target is ended through the operating system, a borrowed one is left as it is. Context: <c>pid</c>, <c>boundMs</c>.
     /// Actionable: the debugger process cannot debug again safely; drhook-mcp discards its worker.</summary>
     DetachNotAnswered,
 
-    /// <summary>A launched target's runtime started and did not answer the debugger, neither its attach nor with its first module within <see cref="DebugSession.LaunchAnswerBound"/> after it, a rare fault
-    /// at the start of a debugged process (findings 125 and 171). None of the program's code had run. The process was ended, and the program launched once more;
+    /// <summary>A launched target's runtime started and did not answer the debugger, neither its attach nor with its first module within <see cref="DebugSession.LaunchAnswerBound"/> after it. The runtime is known to do so, rarely,
+    /// at the start of a debugged process (findings 125 and 171); one that something holds, or that is only slow, looks the same. None of the program's code had run. The process was ended, and the program launched once more;
     /// <see cref="DebugSession.UnansweredLaunch"/> names the first process. Context: <c>pid</c>, <c>step</c> (attach, first message, or first module). Actionable: nothing, if the second launch went well.</summary>
     LaunchRepeated,
+
+    /// <summary>On Windows, the launched target's runtime was let go before the debugger had attached: dbgshim's startup callback holds it for at most
+    /// 15 s, and the attach, with the monitor opened before it, took longer. The program may have run by then, so a breakpoint early in it may
+    /// have been passed (<see cref="DebugSession.StartupHoldRanOut"/>). Context: <c>pid</c>, <c>boundMs</c>. Actionable: launch again when a stop early in the program is missing.</summary>
+    StartupHoldRanOut,
 
     /// <summary>A guard stopped the target beside a step, and the step's own stop did not come (ADR-021, Windows arm64 only). The machine
     /// may have lost the processor's single-step flag (finding 154); on machines that lose none it was so about once in 100 steps

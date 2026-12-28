@@ -80,7 +80,7 @@ public sealed class SessionEndTest
 
             // Nothing is left to end, so a second kill without a session says so.
             string again = await tools.Kill("nothing is left");
-            StringAssert.Contains(again, "no target that drhook_stop left running", $"second kill: {again}");
+            StringAssert.Contains(again, "no target that a session left running", $"second kill: {again}");
         }
         finally
         {
