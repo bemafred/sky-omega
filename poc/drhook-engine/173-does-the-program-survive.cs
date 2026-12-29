@@ -10,14 +10,16 @@
 // and the program did not come to its end. Neither came on omega or omega-ubuntu.
 //
 // What: 30 threads run one method 4 laps each. A breakpoint at the method's first line is hit once and cleared. Then, each way in a debugger of its own:
-//   steps        the thread that stopped is stepped over until it leaves the method, as DrHook steps on Windows arm64: with its guards beside each step
-//   unguarded    the same steps with no guard: the probe puts the engine's NoStepGuard in the session, so that only .NET's own step is left
+//   steps        the thread that stopped is stepped over until it leaves the method, as DrHook steps on Windows arm64. Until 2026-12-29 that was .NET's step
+//                with guards beside it (ADR-021); since then it is a step made of breakpoints alone (ADR-024)
+//   unguarded    the same steps with .NET's own step alone: the probe puts the engine's NoStepBreakpoints in the session
 //   breakpoints  no step: a breakpoint at every line of the method whose condition, `which == 1000`, reads an argument and is never true
 //   own          the same thread is taken through the method with no step of .NET's: a breakpoint at every line whose condition is true of that thread alone, and the
 //                program is let run from each stop to the next. Every other thread's hit is a stop that is declined.
 // And in a second program, whose threads each call a method of the program's own that sleeps, with DrHook as it is, the thread brought to each place by such breakpoints:
 //   into         the thread is stepped into the call at each lap, and nothing else is stepped
-//   out          the thread is stepped out of the called method at each lap, while it sleeps there and the other threads come back to the same place
+//   out          the thread is stepped out of the called method at each lap, while it sleeps there and the other threads come back to the same place.
+//                Since 2026-12-29 that step too is made of a breakpoint
 // A run is right when the program says "30 done" and its end is seen. Otherwise the probe tells what it met: at an exception stop the exception's type and the thread's frames;
 // when no stop comes in 20 s, whether the program lives and works, and what a pause shows of its threads. A dump of the program is asked for first (up to 4 in the folder given),
 // and the program is started so that .NET writes one itself at a fatal error.
@@ -85,8 +87,8 @@ DebugSession session = DebugSession.Launch(dotnetHost, ["exec", target, "30", "4
         ["DOTNET_DbgMiniDumpName"] = Path.Combine(dumpFolder, $"173-fatal-{what}-{rollForward}-%p.dmp"), ["DOTNET_CreateDumpDiagnostics"] = "1",
     });
 if (what == "unguarded")
-    typeof(DebugSession).GetField("_stepGuard", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
-        .SetValue(session, Activator.CreateInstance(typeof(DebugSession).Assembly.GetType("SkyOmega.DrHook.Engine.NoStepGuard")!));
+    typeof(DebugSession).GetField("_stepBreakpoints", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+        .SetValue(session, Activator.CreateInstance(typeof(DebugSession).Assembly.GetType("SkyOmega.DrHook.Engine.NoStepBreakpoints")!));
 if (session.WaitForStop(TimeSpan.FromSeconds(30))?.Reason != StopReason.EntryModuleLoaded) { Console.WriteLine($"  RESULT(2): {what}, no first stop"); return 2; }
 string version = Regex.Match(session.EnumerateModules().First(m => m.Contains("System.Private.CoreLib", StringComparison.Ordinal)), @"\d+\.\d+\.\d+").Value;
 int pid = session.ProcessId;
