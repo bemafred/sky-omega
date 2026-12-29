@@ -18,7 +18,7 @@
 //            an iterator's or an async method's body, which is entered again where it left off. Then the target runs
 //   current  as made, with a breakpoint at the statement the thread stands at too
 //   built    the engine's own step made of breakpoints (BreakpointStep), chosen for the session as on Windows arm64: a step over is made so, and a
-//            step into is .NET's with guards beside it until ADR-024's decision 4 is built
+//            step into too (ADR-024, decision 4)
 // When the runtime tells that it has found the handler of an exception on the stepped thread, breakpoints are added at every statement of every
 // caller with source of the method the step began in: the handler may be in one of them, and their finally blocks run on the way (the third of
 // what is to be shown). The same when a step begins with an exception on the thread, in a finally that runs while it passes.

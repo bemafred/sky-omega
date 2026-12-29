@@ -20,6 +20,8 @@
 //   steps   .NET's step into, as DrHook steps today
 //   made    breakpoints alone (probe 175), 5,000 and some; another thread's hit is run on from
 //   shed    as made, and a breakpoint at a method's first statement that another thread hits is taken away for the rest of the step
+//   built   the engine's own step into made of breakpoints (BreakpointStep, ADR-024 decision 4), which judges each hit where the callback
+//           comes in; made and shed judge it in the probe, a round of stop and resume through the session for each
 // A step that has not ended in 60 s is given up, and said so.
 //
 // No hypothesis that a number proves wrong: the numbers are what is asked for. Expected: setting 5,000 breakpoints costs about 0.1 ms each on
@@ -102,7 +104,7 @@ using (Process build = Process.Start(new ProcessStartInfo("dotnet", ["build", so
         return 0;
     }
     foreach ((int threads, string pace) in new[] { (0, "calm"), (4, "calm"), (4, "fast") })
-        foreach (string kind in new[] { "steps", "made", "shed" })
+        foreach (string kind in new[] { "steps", "made", "shed", "built" })
             Console.WriteLine($"{(threads == 0 ? "no other thread" : $"{threads} {pace} threads")}, {kind}: {Steps(kind, target, source, first, threads, pace)}");
 }
 Console.WriteLine($"RESULT on {System.Runtime.InteropServices.RuntimeInformation.OSDescription} {System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture}, .NET {Environment.Version}");
@@ -116,6 +118,8 @@ static string Steps(string kind, string target, string source, int first, int th
     try { session = DebugSession.Launch(dotnet, [target, $"{threads}", pace], workingDirectory: null, sink: new Silent(), entryModule: Path.GetFileNameWithoutExtension(target)); }
     catch (DebugEngineException e) { return $"NO LAUNCH, {e.Message}"; }
     var told = new List<string>();
+    Counted counted = null!;
+    if (kind == "built") session.StepByBreakpoints(step => counted = new Counted(step));
     try
     {
         if (session.WaitForStop(TimeSpan.FromSeconds(30))?.Reason != StopReason.EntryModuleLoaded) return "no start";
@@ -130,10 +134,11 @@ static string Steps(string kind, string target, string source, int first, int th
             var clock = Stopwatch.StartNew();
             StopInfo? stop;
             string cost = "";
-            if (kind == "steps")
+            if (kind is "steps" or "built")
             {
                 session.StepInto();
                 stop = session.WaitForStop(TimeSpan.FromSeconds(60));
+                if (kind == "built") cost = $"; {counted.Made} steps made of breakpoints so far, {counted.RunOnFrom} stops run on from in this one";
             }
             else
             {
@@ -315,6 +320,34 @@ internal static unsafe class Engine
             return info.SequencePointsBlob.IsNil ? [] : info.GetSequencePoints().Where(p => !p.IsHidden).ToArray();
         }
     }
+}
+
+/// <summary>Counts the steps the engine made of breakpoints, and the stops of one step that were not for the caller.</summary>
+internal sealed class Counted(IStepBreakpoints step) : IStepBreakpoints
+{
+    public int Made { get; private set; }
+    public int RunOnFrom { get; private set; }
+
+    public bool Make(nint thread, ResumeKind kind)
+    {
+        RunOnFrom = 0;
+        bool made = step.Make(thread, kind);
+        if (made) Made++;
+        return made;
+    }
+
+    public void Set(ArmedStep armed) => step.Set(armed);
+    public void SetAgain() => step.SetAgain();
+    public StopInfo? Judge(in CallbackEvent e, StopInfo stop)
+    {
+        StopInfo? judged = step.Judge(e, stop);
+        if (judged is null) RunOnFrom++;
+        return judged;
+    }
+    public StopInfo? AfterDecline(nint thread) => step.AfterDecline(thread);
+    public void TakeAway() => step.TakeAway();
+    public void GiveUp() => step.GiveUp();
+    public void Forget() => step.Forget();
 }
 
 internal sealed class Silent : IDebugEventSink
