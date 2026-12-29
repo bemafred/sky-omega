@@ -52,6 +52,22 @@ internal static unsafe class Breakpoints
         return hr;
     }
 
+    /// <summary>Set a breakpoint in compiled code, at an offset in it (<c>ICorDebugCode::CreateBreakpoint</c> on a method's native code, which takes the
+    /// offset as it is: <c>CordbCode::CreateBreakpoint</c>, debug/di/module.cpp, v11.0.1). Returns the HRESULT. On success the caller owns the reference.</summary>
+    public static int CreateInCompiledCode(nint pCode, uint offset, out nint pBreakpoint)
+    {
+        nint breakpoint = 0;
+        int hr = ((delegate* unmanaged[Cdecl]<nint, uint, nint*, int>)Slot(pCode, CodeCreateBreakpoint))(pCode, offset, &breakpoint);
+        if (hr >= 0) hr = ((delegate* unmanaged[Cdecl]<nint, int, int>)Slot(breakpoint, BreakpointActivate))(breakpoint, 1);
+        if (hr < 0 && breakpoint != 0)
+        {
+            RuntimeNavigation.Release(breakpoint);
+            breakpoint = 0;
+        }
+        pBreakpoint = breakpoint;
+        return hr;
+    }
+
     /// <summary>Deactivate an active breakpoint via <c>ICorDebugBreakpoint.Activate(FALSE)</c>, and return its
     /// HRESULT. Caller still owns the reference and must <c>Release</c> after.</summary>
     public static int Deactivate(nint pBreakpoint)

@@ -20,10 +20,12 @@ namespace DrHook.Engine.IntegrationTests;
 public sealed class GuardedStepTest
 {
     /// <summary>A machine that loses every step while <see cref="Loses"/> is true.</summary>
-    private sealed class LosingMachine(IStepGuard guard) : IStepGuard
+    private sealed class LosingMachine(IStepBreakpoints guard) : IStepBreakpoints
     {
         public bool Loses { get; set; } = true;
         public int RunOnFrom { get; private set; } // hits of this step that were no stop
+
+        public bool Make(nint thread, ResumeKind kind) => guard.Make(thread, kind);
 
         public void Set(ArmedStep step)
         {

@@ -241,17 +241,23 @@ if (args is ["as-written"])
 
 // `steps`: the GuardedStepTest mode. One method after another to step through, each named for what a step meets there.
 // `steps-beside-a-thread`: the same while a second thread runs the first of them all the time.
-if (args is ["steps" or "steps-beside-a-thread"])
+// `steps-and-a-throw`: the same with a recursion of 8 calls for the 400, and an exception that is thrown two calls down and caught.
+// `steps-beside-throwers`: the same while four other threads throw an exception and catch it, all the time: stops of the whole program that
+// are told to nobody.
+if (args is ["steps" or "steps-beside-a-thread" or "steps-and-a-throw" or "steps-beside-throwers"])
 {
     if (args[0] == "steps-beside-a-thread")
         new Thread(() => { while (true) Steps.Branches(3, 1); }) { IsBackground = true, Name = "beside" }.Start();
+    for (int thrower = 0; thrower < 4 && args[0] == "steps-beside-throwers"; thrower++)
+        new Thread(() => { while (true) Steps.Caught(1); }) { IsBackground = true, Name = "thrower" }.Start();
     for (int n = 1; n <= 100_000; n++)
     {
         int walked = Steps.Branches(3, 2);   // CALLS_BRANCHES_HERE
-        int counted = Steps.Countdown(400);   // CALLS_COUNTDOWN_HERE
+        int counted = Steps.Countdown(args[0] == "steps-and-a-throw" ? 8 : 400);   // CALLS_COUNTDOWN_HERE
+        int caught = args[0] == "steps-and-a-throw" ? Steps.Caught(n) : 0;   // CALLS_CAUGHT_HERE
         // time: the program's own, its beat
         Thread.Sleep(20);   // SLEEPS_BETWEEN_STEPS_HERE
-        GC.KeepAlive((walked, counted));
+        GC.KeepAlive((walked, counted, caught));
     }
     return;
 }
@@ -394,6 +400,39 @@ internal static class Steps
         if (n == 0) return 0;   // COUNTDOWN_IF
         int rest = Countdown(n - 1);   // COUNTDOWN_CALL
         return rest + 1;   // COUNTDOWN_RETURN
+    }
+
+    // The exception leaves Throws and Passes, whose finally runs on the way, for the handler here.
+    public static int Caught(int n)
+    {
+        int seen;
+        try
+        {
+            seen = Passes(n);   // CAUGHT_CALL
+        }
+        catch (InvalidOperationException)
+        {
+            seen = -1;   // CAUGHT_HANDLER
+        }
+        return seen;   // CAUGHT_RETURN
+    }
+
+    private static int Passes(int n)
+    {
+        try
+        {
+            return Throws(n);   // PASSES_CALL
+        }
+        finally
+        {
+            GC.KeepAlive(n);   // PASSES_FINALLY
+        }
+    }
+
+    private static int Throws(int n)
+    {
+        if (n > 0) throw new InvalidOperationException("thrown on purpose, and caught");   // THROWS_HERE
+        return n;
     }
 }
 

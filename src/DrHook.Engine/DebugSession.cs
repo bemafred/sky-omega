@@ -197,8 +197,9 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     private nint _stepper;
     private bool _stepsEnded;
 
-    // What stands beside a step in case the machine loses it (ADR-021). Used under _stepGate.
-    private IStepGuard _stepGuard;
+    // The breakpoints of DrHook's own for a step: what a step over or out is made of on Windows arm64 (ADR-024), and what stands beside
+    // a step into there in case the machine loses it (ADR-021). Used under _stepGate.
+    private IStepBreakpoints _stepBreakpoints;
 
     // The modules the runtime refused to mark as the user's code because they are optimized (MarkUserCode). Only the pump's
     // worker reads and writes it.
@@ -224,8 +225,8 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
         _targetStart = targetProcess is null ? null : Interop.ProcessLifetime.StartOf(processId);
         _naturalExitTimeout = naturalExitTimeout;
         _imageBaseDir = imageBaseDir;
-        _stepGuard = OperatingSystem.IsWindows() && System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture == System.Runtime.InteropServices.Architecture.Arm64
-            ? StatementGuardOfThis() : new NoStepGuard();
+        _stepBreakpoints = OperatingSystem.IsWindows() && System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture == System.Runtime.InteropServices.Architecture.Arm64
+            ? BreakpointStepOfThis() : new NoStepBreakpoints();
         // The files an owned target's runtime left go once its end is read, before anyone who waits for that end goes on (finding 147).
         _targetExit = ownsTarget && _targetStart is long start
             ? targetExit.ContinueWith(ended =>
@@ -908,6 +909,9 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
         // A stop that reaches the caller answers the pauses asked before it: a pause still queued behind it is dropped,
         // not served at the next resume (CallbackPump.AnswerPauses).
         if (stop is not null) _pump.AnswerPauses();
+        // And nothing of a step stays in the target while the caller looks at it: a step made of breakpoints keeps them through the stops
+        // that are not told (ADR-024), and what the caller evaluates here runs the target.
+        if (stop is { EndsSession: false } && !IsDebuggerLost) TakeStepGuardAway();
         return stop;
     }
 
@@ -934,8 +938,8 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
             return passed.Stop.StepEndedByGuard ? ToldOfGuard(passed.Stop) : passed.Stop;
         }
         StopInfo? guarded;
-        lock (_stepGate) guarded = _stepGuard.AfterDecline(_pump.StopThread);
-        return guarded is null ? null : ToldOfGuard(guarded);
+        lock (_stepGate) guarded = _stepBreakpoints.AfterDecline(_pump.StopThread);
+        return guarded is { StepEndedByGuard: true } ? ToldOfGuard(guarded) : guarded;
     }
 
     private StopInfo ToldOfGuard(StopInfo stop)
@@ -1423,13 +1427,14 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
 
     /// <summary>Arm a step on the stopped thread, on the pump's worker, which Continues after it. A step over or into runs to
     /// the next statement with a line (<see cref="StepRangesOf"/>). An arm that fails leaves no step: the Continue then runs
-    /// the target freely, and the anomaly says why.</summary>
+    /// the target freely, and the anomaly says why. Where the step is made of breakpoints alone (ADR-024), .NET's is not armed.</summary>
     private void ArmStep(nint pThread, ResumeKind kind)
     {
         lock (_stepGate)
         {
             if (_stepsEnded) return; // the session is detaching: the worker only continues the target
             CancelUnfinishedStep();
+            if (_stepBreakpoints.Make(pThread, kind)) return;
             bool inUserCode = false;
             IlRange[]? statement = kind is ResumeKind.StepInto or ResumeKind.StepOver ? StepRangesOf(pThread, out inUserCode) : null;
             int armed = Stepping.Arm(pThread, kind, statement, inUserCode, out _stepper);
@@ -1443,7 +1448,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                         ["hresult"] = $"0x{armed:X8}",
                         ["ranges"] = statement is null ? "none" : string.Join(", ", statement.Select(r => $"IL {r.Start}..{r.End}")),
                     }));
-            else _stepGuard.Set(new ArmedStep(pThread, kind, _stepper));
+            else _stepBreakpoints.Set(new ArmedStep(pThread, kind, _stepper));
         }
     }
 
@@ -1456,35 +1461,44 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
         lock (_stepGate) return stepper == _stepper;
     }
 
-    private StatementGuard StatementGuardOfThis() => new(
-        SymbolsFor,
-        thread => _controller.HasQueuedCallbacks(thread, out int queued) >= 0 && queued != 0,
-        (operation, hr) =>
-        {
-            if (!TargetHasExited)
-                _sink.OnAnomaly(new EngineAnomaly(
-                    DateTimeOffset.UtcNow, AnomalyKind.UnexpectedHResult, "pump-worker", operation,
-                    Observed: $"HRESULT 0x{hr:X8}",
-                    Expected: "S_OK",
-                    Context: new Dictionary<string, string> { ["hresult"] = $"0x{hr:X8}" }));
-        },
-        () => IsDebuggerLost);
+    private StatementGuard StatementGuardOfThis() => new(SymbolsFor, HasQueuedCallbacks, TellRefused, () => IsDebuggerLost);
 
-    /// <summary>For the tests, which lose a step on purpose on every platform: guard this session's steps as Windows arm64's are,
-    /// with what <paramref name="around"/> puts around the guard. Before the first step.</summary>
-    internal void GuardSteps(Func<IStepGuard, IStepGuard> around)
+    private BreakpointStep BreakpointStepOfThis() => new(SymbolsFor, HasQueuedCallbacks, TellRefused, () => IsDebuggerLost, StatementGuardOfThis());
+
+    private bool HasQueuedCallbacks(nint thread) => _controller.HasQueuedCallbacks(thread, out int queued) >= 0 && queued != 0;
+
+    private void TellRefused(string operation, int hr)
     {
-        lock (_stepGate) _stepGuard = around(StatementGuardOfThis());
+        if (!TargetHasExited)
+            _sink.OnAnomaly(new EngineAnomaly(
+                DateTimeOffset.UtcNow, AnomalyKind.UnexpectedHResult, "pump-worker", operation,
+                Observed: $"HRESULT 0x{hr:X8}",
+                Expected: "S_OK",
+                Context: new Dictionary<string, string> { ["hresult"] = $"0x{hr:X8}" }));
+    }
+
+    /// <summary>For the tests, which lose a step on purpose on every platform: guard this session's steps as Windows arm64's were until
+    /// ADR-024, and its steps into still are, with what <paramref name="around"/> puts around the guard. Before the first step.</summary>
+    internal void GuardSteps(Func<IStepBreakpoints, IStepBreakpoints> around)
+    {
+        lock (_stepGate) _stepBreakpoints = around(StatementGuardOfThis());
+    }
+
+    /// <summary>For the tests, on every platform: make this session's steps over and out of breakpoints, as Windows arm64's are (ADR-024),
+    /// with what <paramref name="around"/> puts around them. Before the first step.</summary>
+    internal void StepByBreakpoints(Func<IStepBreakpoints, IStepBreakpoints> around)
+    {
+        lock (_stepGate) _stepBreakpoints = around(BreakpointStepOfThis());
     }
 
     private void GuardStepAgain()
     {
-        lock (_stepGate) if (!_stepsEnded) _stepGuard.SetAgain();
+        lock (_stepGate) if (!_stepsEnded) _stepBreakpoints.SetAgain();
     }
 
     private void TakeStepGuardAway()
     {
-        lock (_stepGate) _stepGuard.TakeAway();
+        lock (_stepGate) _stepBreakpoints.TakeAway();
     }
 
     private StopInfo? JudgeStop(CallbackEvent e, StopInfo stop)
@@ -1496,7 +1510,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                 if (FindBreakpointEntry(e.Breakpoint) is not { WithoutPlace: false } entry) return null;
                 entry.WithoutPlace = true;
             }
-        lock (_stepGate) return _stepGuard.Judge(e, stop);
+        lock (_stepGate) return _stepBreakpoints.Judge(e, stop);
     }
 
     /// <summary>Cancel the last step if it has not completed: a breakpoint inside the call it steps over came first, or the
@@ -1507,7 +1521,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     {
         lock (_stepGate)
         {
-            _stepGuard.GiveUp();
+            _stepBreakpoints.GiveUp();
             if (_stepper == 0 || IsDebuggerLost) return;
             int hr = Stepping.Cancel(_stepper);
             _stepper = 0;
@@ -3027,7 +3041,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                 lock (_stepGate)
                 {
                     _stepsEnded = true;
-                    _stepGuard.TakeAway();
+                    _stepBreakpoints.TakeAway();
                 }
                 CancelUnfinishedStep();
                 Detach();
@@ -3508,7 +3522,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
             foreach (Place place in e.Places) place.Release();
         _breakpoints.Clear();
         if (_stepper != 0) { RuntimeNavigation.Release(_stepper); _stepper = 0; } // the target ended during its step
-        lock (_stepGate) _stepGuard.Forget();
+        lock (_stepGate) _stepBreakpoints.Forget();
         if (_held is { } ended) { RuntimeNavigation.Release(ended.Eval); RuntimeNavigation.Release(ended.Thread); _held = null; } // the target ended with an eval held
 
         if (_pProcess != 0) { Marshal.Release(_pProcess); _pProcess = 0; }

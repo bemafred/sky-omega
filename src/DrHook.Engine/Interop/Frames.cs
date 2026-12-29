@@ -43,20 +43,23 @@ internal static unsafe class Frames
     private static bool IsExceptionHandling(FrameInfo frame) =>
         frame.Method.StartsWith("System.Runtime.EH.", StringComparison.Ordinal) && Path.GetFileNameWithoutExtension(frame.ModulePath) == "System.Private.CoreLib";
 
-    /// <summary>Walk the managed call stack (top frame first), through every chain of the thread. At most 256 frames.</summary>
+    /// <summary>The most frames <see cref="WalkManagedFrames"/> gives.</summary>
+    public const int MostWalked = 256;
+
+    /// <summary>Walk the managed call stack (top frame first), through every chain of the thread. At most <see cref="MostWalked"/> frames.</summary>
     public static List<FrameInfo> WalkManagedFrames(nint pThread)
     {
         List<FrameInfo> frames = new();
         if (pThread == 0) return frames;
 
         nint chain = OutPtr(pThread, ThreadGetActiveChain);
-        for (int chains = 0; chain != 0 && chains < 64 && frames.Count < 256; chains++)
+        for (int chains = 0; chain != 0 && chains < 64 && frames.Count < MostWalked; chains++)
         {
             nint frame = OutPtr(chain, ChainGetActiveFrame); // none in a chain of native code
             while (frame != 0)
             {
                 if (Describe(frame) is var told && !IsExceptionHandling(told)) frames.Add(told);
-                nint caller = frames.Count < 256 ? OutPtr(frame, FrameGetCaller) : 0;
+                nint caller = frames.Count < MostWalked ? OutPtr(frame, FrameGetCaller) : 0;
                 RuntimeNavigation.Release(frame);
                 frame = caller;
             }
@@ -119,6 +122,54 @@ internal static unsafe class Frames
             chain = older;
         }
         return depth;
+    }
+
+    /// <summary>How deep the frame that <see cref="WalkManagedFrames"/> gives at <paramref name="index"/> is, by <see cref="Depth"/>'s measure:
+    /// the frames from it down. -1 if the thread has no such frame.</summary>
+    public static int DepthAt(nint pThread, int index)
+    {
+        int all = 0, above = -1;
+        nint chain = pThread == 0 || index < 0 ? 0 : OutPtr(pThread, ThreadGetActiveChain);
+        for (int at = 0; chain != 0;)
+        {
+            nint frame = OutPtr(chain, ChainGetActiveFrame);
+            while (frame != 0)
+            {
+                if (above < 0 && !IsExceptionHandling(Describe(frame)) && at++ == index) above = all;
+                all++;
+                nint caller = OutPtr(frame, FrameGetCaller);
+                RuntimeNavigation.Release(frame);
+                frame = caller;
+            }
+            nint older = OutPtr(chain, ChainGetCaller);
+            RuntimeNavigation.Release(chain);
+            chain = older;
+        }
+        return above < 0 ? -1 : all - above;
+    }
+
+    private const int FrameGetCode = 4;           // ICorDebugFrame (GetChain3, GetCode4, GetFunction5)
+    private const int NativeFrameGetIP = 11;      // ICorDebugNativeFrame (ICorDebugFrame 3-10, GetIP11)
+    private static readonly Guid IID_ICorDebugNativeFrame = new("03E26314-4F76-11D3-88C6-006097945418");
+
+    /// <summary>The compiled code of the frame that <see cref="WalkManagedFrames"/> gives at <paramref name="index"/>, OWNED by the caller, and
+    /// the <paramref name="offset"/> in it at which the frame stands: for a frame that has called another, the place the call returns to
+    /// (<c>ICorDebugNativeFrame::GetIP</c>, and <c>ICorDebugFrame::GetCode</c> on that frame; probe 174). 0 if there is none.</summary>
+    public static nint CompiledCodeAt(nint pThread, int index, out uint offset)
+    {
+        offset = 0;
+        nint frame = FrameAt(pThread, index);
+        if (frame == 0) return 0;
+        Guid iid = IID_ICorDebugNativeFrame;
+        nint native;
+        int hr = ((delegate* unmanaged[Cdecl]<nint, Guid*, nint*, int>)Slot(frame, 0))(frame, &iid, &native);
+        RuntimeNavigation.Release(frame);
+        if (hr < 0 || native == 0) return 0;
+        uint at;
+        nint code = ((delegate* unmanaged[Cdecl]<nint, uint*, int>)Slot(native, NativeFrameGetIP))(native, &at) < 0 ? 0 : OutPtr(native, FrameGetCode);
+        RuntimeNavigation.Release(native);
+        offset = at;
+        return code;
     }
 
     /// <summary>The module of the frame that <see cref="WalkManagedFrames"/> gives at <paramref name="index"/>, OWNED by the caller; 0 if
