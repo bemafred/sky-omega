@@ -212,6 +212,52 @@ The policy enables future cases without re-litigating the framing:
 - **The ADR-back-reference requirement.** Every admission ties to an ADR that documents the axis evaluation. Admissions cannot slip in via build-time NuGet adds without a paper trail.
 - **The DrHook v1 → DrHook.Engine transition.** DrHook v1's continued use of the NuGet is no longer an "anomaly to fix" but a **substrate-admitted dependency.** The actual driver of the engine rewrite — replacing netcoredbg with native ICorDebug — remains.
 
+## Proposed amendment (2026-12-29): the host layer
+
+**Proposed, and not in force until Martin accepts it.** Drafted by zbook on 2026-12-29, on Martin's word, after his
+question whether the BCL-only rule is as strict as we had read it. It writes down a convention that has been
+followed since 2026-02-07 and that no ADR states as a rule.
+
+### What is
+
+The tools at the top carry packages that the four axes exclude by name (`Microsoft.Extensions.*`, "hosting models"),
+and none has an admission record:
+
+| Project | Package | Brought in by |
+|---|---|---|
+| Mercury.Mcp | `ModelContextProtocol`, `Microsoft.Extensions.Hosting` | Mercury [ADR-019](mercury/ADR-019-global-tool-packaging.md), 2026-02-07: "Mercury core library remains BCL-only; only the MCP host adds dependencies" |
+| DrHook.Mcp | `ModelContextProtocol`, `Microsoft.Extensions.Hosting` | DrHook [ADR-003](drhook/ADR-003-mcp-sdk-adoption.md); [ADR-004](ADR-004-drhook-runtime-observation-substrate.md): "Host-layer deps (per convention)" |
+| Mercury.Hosting | `Microsoft.Extensions.Hosting` | Mercury [ADR-065](mercury/ADR-065-mercuryd.md), 2026-11-20: "Packages from outside the BCL come in at the top only" |
+| Mercury.Daemon | `Microsoft.Extensions.Hosting.WindowsServices`, `Microsoft.Extensions.Hosting.Systemd` | Mercury ADR-065 |
+
+Read strictly, this ADR's scope ("what Sky Omega ships") covers them, and they fail Axis 1 and Axis 2. Read as it
+has been followed, the four axes are the substrates' rule. Mercury's
+[ADR-070](mercury/ADR-070-mercurys-own-http-server.md) read it strictly, and so did not weigh ASP.NET Core for
+mercuryd.
+
+### The rule proposed
+
+- **The host layer** is a project that is a process's entry, or a library that only such projects use:
+  Mercury.Mcp, Mercury.Daemon, Mercury.Hosting, DrHook.Mcp. Mercury.Cli is at the top too, and takes nothing.
+- **The four axes stay the rule below it:** for the substrates, the libraries over them, and the cognitive
+  components.
+- **The host layer may take:**
+  - what Microsoft ships with .NET itself, in the same release and under the same support: the
+    `Microsoft.Extensions.*` libraries, and the ASP.NET Core framework;
+  - the SDK of a protocol the host speaks (today the MCP SDK).
+- **Each is recorded** in the ADR that brings it in: what it is for, and what we would do were it withdrawn.
+- **Nothing of it reaches down:**
+  - no type of a host-layer package appears in a substrate's API (Mercury ADR-021 said it for the MCP SDK);
+  - no substrate project references a host-layer project.
+- **Anything else in the host layer** (a third party's package, another Microsoft team's) faces the four axes.
+
+### What it does not change
+
+- The substrates' rule, and Mercury's and Minerva's zero packages.
+- "If it is worth depending on, it is worth understanding deeply enough to implement" (`CONTRIBUTING.md`), which is
+  said of Mercury and Minerva.
+- DrHook.Engine's admissions above.
+
 ## Alternatives considered
 
 **Strict BCL-only (`System.*` literally).** Rejected: too brittle. Forces reimplementation of substrate-irrelevant infrastructure (e.g., the Diagnostic IPC client) for the sake of a categorical line. Engineering effort is spent without measurable improvement in substrate independence. Mercury and Minerva have implemented this line; DrHook v1 did not, and the resulting anomaly produced 6 weeks of latent churn (the original DrHook.Engine concept, the routing asymmetry between Mercury and DrHook MCP servers, the ADR-006 draft).

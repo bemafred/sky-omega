@@ -1,9 +1,14 @@
 # ADR-070: Mercury's Own HTTP Server, on Sockets
 
-**Status:** Proposed — 2026-12-28
+**Status:** Accepted — 2026-12-28
 
 Drafted by zbook on 2026-12-28, on Martin's word the same day, after the trial behind IIS
-([ADR-069](ADR-069-mercurys-own-page-and-a-store-behind-a-web-server.md) D7). Nothing in it is built.
+([ADR-069](ADR-069-mercurys-own-page-and-a-store-behind-a-web-server.md) D7), and accepted by him that day ("ADR's
+accepted."). Where a question has a proposal, the proposal is what was accepted.
+
+**D9, HTTPS, was written out on 2026-12-29 and accepted by Martin that day** ("Yes"), with the proposals of Q6, Q7
+and Q8. D6 was amended the same day, on his yes. **D9 was amended the same day:** Mercury serves TLS 1.2 and TLS 1.3
+alone, on his word ("Yes. We mind security and do what we are obliged to."), after Q8 was measured.
 
 ## Why
 
@@ -42,6 +47,16 @@ was measured, and each has code or a document that works around it.
 ADR-060 Q7 already named the two ways out: "Mercury's own HTTP over `System.Net.Sockets` (BCL only), or ASP.NET Core
 (outside the BCL)". [ADR-009](../ADR-009-substrate-dependency-policy.md) excludes the second by origin and by shape.
 "If it is worth depending on, it is worth understanding deeply enough to implement" (`CONTRIBUTING.md`).
+
+**Corrected 2026-12-29.** ADR-009 does not exclude ASP.NET Core from mercuryd: its rule is the substrates', and the
+tools at the top already carry packages (ADR-009's proposed amendment). So Kestrel for mercuryd was weighed after
+all, measured, and not taken ([ADR-071](ADR-071-mercuryds-endpoint-on-kestrel.md)). The reasons that stand:
+
+- **The core needs a listener, and the core is BCL only.** The `mercury` command line, mercury-mcp, `SolidServer`,
+  the tests and whoever uses Mercury as a library listen through it.
+- **One server in every tool gives every way of running Mercury the same abilities.** Martin, 2026-12-29: "All
+  variants of deployment should be a choice. [...] And we must mind certificates and users as a choice." A second
+  server in mercuryd would give certificates to one tool, and be a second thing to keep in step.
 
 ## Context
 
@@ -99,7 +114,7 @@ socket in mercuryd's place (`recorder.cs`, kept with its recordings in zbook's `
 A trial on zbook, 2026-12-28: `TcpListener` and `SslStream`, with a certificate read from PEM files, served curl over
 TLS 1.3 and 1.2 on a port the system chose, and saw a client leave during an answer within a second.
 
-## Decisions (proposed)
+## Decisions
 
 ### D1. One HTTP server, Mercury's own, the same on every platform
 
@@ -158,6 +173,12 @@ This keeps the meaning of [ADR-065](ADR-065-mercuryd.md) D4 and replaces its mec
 - **A request under another name is refused.** This is the protection against a page of another site that points its
   own name at `127.0.0.1`: to the browser such a page is of the same site, so ADR-069 D2 does not see it, and the
   `Host` does. Today it is refused too, with 404 on Linux and macOS and 400 on Windows; the status is Q2.
+- **Loopback has one name in three spellings** (amended 2026-12-29, on Martin's question whether `localhost` and
+  `127.0.0.1` are not the same thing). A server that listens on a loopback address answers to `localhost`,
+  `127.0.0.1` and `[::1]` alike, whichever it was given. They say the same thing, this machine from itself, and no
+  page of another site can have one of them as its name, so refusing one protected nothing: as first built, a
+  server given `localhost` answered `http://127.0.0.1:3032/` with 400. Off loopback the three are refused like any
+  other name.
 - `--name <host>` is a name the server also answers to without binding it: the name of what stands in front, a site
   in IIS or a cluster's ingress. It is needed there: IIS passes the client's `Host` on unchanged (Context).
 - Behind IIS's module the server listens on `127.0.0.1`. `localhost`, the default, includes it.
@@ -180,11 +201,47 @@ It says why in Mercury's words, the same on every platform: `The port is in use.
 machine's. The exception is an `IOException`; today it is `HttpListenerException`, which callers of the public
 `SparqlHttpServer` may catch (Q4).
 
-### D9. HTTPS, as a later step
+### D9. HTTPS, in every tool that serves HTTP
 
-The same server over `SslStream`, with a certificate and key from PEM files that the operator names. Not needed
-behind IIS. Built after the trial behind IIS, with its own questions then: reading a renewed certificate without a
-restart, and which TLS versions.
+**Accepted 2026-12-29.** As accepted on 2026-12-28 this decision was three lines: the same server over `SslStream`,
+a certificate and key from PEM files, built after the trial behind IIS. Written out on Martin's word, after he chose
+HTTPS on this server over Kestrel in mercuryd (ADR-071), and accepted by him as written out.
+
+- **Two options, in every tool that serves HTTP** (`mercury`, `mercury-mcp`, `mercuryd`): `--certificate <file>` and
+  `--certificate-key <file>`, both PEM. The certificate file holds the certificate, and after it the authority's
+  intermediate certificates when it has them, as authorities hand it out.
+- **Where the certificate comes from is the operator's:** an authority of one's own, Let's Encrypt, a cluster's
+  secret. Nothing of ours assumes one source, and nothing of ours fetches one.
+- **With a certificate the endpoint is HTTPS only,** on the port it has, on every address it listens on. There is
+  no HTTP beside it: a second port is a second thing to close. A client that speaks plain HTTP to it is closed.
+- **Without one it is HTTP,** as today. That stays right on one machine, and behind what encrypts in front.
+- **Under `--iis` the two options are refused.** IIS has the certificate, and its module speaks plain HTTP to
+  loopback.
+- **The encryption is the system's,** through .NET's `SslStream`. We write no cryptography, and we choose no
+  cipher: the system's own, which its updates keep. The server offers HTTP/1.1 and nothing else.
+- **Mercury serves TLS 1.2 and TLS 1.3, and no older version** (amended 2026-12-29). They are the two in service:
+  RFC 8996 withdrew TLS 1.0 and 1.1 in 2021 ("MUST NOT be used"). D9 first left the versions to the system too.
+  Measured, the system serves the withdrawn two on macOS and on Windows, and on Linux where its OpenSSL is set to
+  (Q8). So this one choice is Mercury's, the same on every system, and no setting of the system brings the old
+  versions back. Where the system has no TLS 1.3 for a server, as .NET on macOS, it is TLS 1.2 alone.
+- **The handshake is under D3's limits:** it has the time the headers have, and a connection whose handshake fails
+  is closed.
+- **A start that cannot serve HTTPS fails** (D8), in Mercury's words: a file that is not there or cannot be read,
+  one that holds no certificate or no key, a key that is not the certificate's. Exit code 1, with the store closed.
+- **The start says what it serves:** the `  HTTP:` line reads `https://`, and a line beside it gives the names the
+  certificate is for and its last day. Mercury does not check that the certificate names the endpoint: the two
+  lines stand beside each other, and a client says so at once.
+- **A renewed certificate takes effect at a restart.** Reading it again while running is built the day a restart is
+  too much.
+- **The key file is protected by its file rights,** which are the operator's. A key under a passphrase is not read.
+- **For whoever uses Mercury as a library:** an option of `SparqlHttpServerOptions` that holds the certificate with
+  its key, in .NET's own types. No new public type of ours.
+- **Everything above the encryption is unchanged:** what is read and refused (D2), the names (D6), the stop (D7),
+  the refusal of another site's page (ADR-069 D2). Their tests run over HTTPS too.
+
+Not in D9: keys for clients and logins, which get a decision record of their own; a redirect from HTTP; a
+certificate from Windows' certificate store; trusting an authority of one's own when Mercury is the client
+(`SERVICE`, `LOAD`), which is done in the system's trust store.
 
 ## Questions
 
@@ -197,6 +254,50 @@ restart, and which TLS versions.
   Proposed: accept it, and say it in the release notes.
 - **Q5. Speed.** Not a goal beyond today's. Proposed: measure requests a second before and after, on zbook, and
   explain a loss.
+- **Q6. A certificate that is past its last day at the start** (D9). Proposed: the endpoint is served, and the
+  start and the store's log say so. Its HTTPS clients refuse it either way; a refused start would take the attach
+  socket down with it.
+- **Q7. A key from a PEM file on Windows** (D9). Measured on omega-windows, 2026-12-29 (Windows 11 arm64, .NET
+  10.0.16 and 11.0.1): Windows' TLS does not serve with a key as .NET reads it from PEM. Every handshake fails, with
+  "no credentials available" on the server's side. The certificate is given to the system once more, in PKCS#12
+  form, into the key store of the user the tool runs as; Microsoft's own server does the same. That needs Windows'
+  protection of the user's data, which a login without a password does not have: over ssh with a key the import
+  fails with access denied (`0x80090010`), and the tool says so and exits 1. The key is in the store while the
+  certificate lives; the tools dispose of it at their stop, and a kill leaves it there.
+  **In a login at the machine they pass.** Martin ran the HTTPS test classes there the same day, in his own
+  session: Mercury.Hosting.Tests' 12 of 12, the test of D9's TLS versions among them, and Mercury.Tests' 86 of 87.
+  zbook's only login there is ssh with a key, where they cannot pass.
+
+  **The one that failed showed what .NET does with an intermediate on Windows.** Windows' TLS sends the
+  certificates it finds in the system's stores. So .NET puts an intermediate that a server is given into the store
+  of intermediate authorities, the machine's when the tool may write there and else the user's, and nothing takes
+  it out again (`SslStreamCertificateContext`, read in dotnet/runtime). That makes no certificate trusted: trust is
+  the root's store, which is not written. What follows:
+  - After Mercury has served with a certificate's file on Windows, the file's intermediates are in that store, and
+    stay when Mercury stops. Mercury does not take them out: it cannot tell one it brought from one that was there.
+  - A certificate's file without its intermediate is then served with the intermediate all the same, when an
+    earlier start brought it.
+  - The tests' own authority takes its intermediate out when a test is over, and a test on Windows holds that. The
+    test that failed asked a client to refuse a certificate without its intermediate, with an authority whose
+    intermediate another server had been given; it has an authority of its own now. Martin ran the classes again
+    there, the same day, with that change: Mercury.Tests' 88 of 88, Mercury.Hosting.Tests' 12 of 12, and no
+    intermediate of the tests' left in the store after them.
+- **Q8. Which TLS versions each system serves** (D9). Measured 2026-12-29, with no version chosen, as D9 first had
+  it:
+  - **Linux** (zbook, .NET 11.0.1, OpenSSL 3.5.5): 1.3 and 1.2 are served, 1.1 and 1.0 refused.
+  - **macOS** (macbook, macOS 26.4.1, .NET 10.0.15 and 11.0.0): 1.2, 1.1 and 1.0 are served, and 1.3 is not.
+  - **Windows** (omega-windows, Windows 11 Pro 10.0.26300 arm64, .NET 10.0.16, no setting under Schannel's
+    `Protocols` key in the registry): 1.2, 1.1 and 1.0 are served. 1.3 was served there the same day (Q7). Asked
+    with a ClientHello written byte by byte, with the key in the machine's key store. Microsoft's pages say that
+    1.0 and 1.1 are off by default from the Insider builds of 2024, which this build is one of; through .NET, with
+    no version chosen, they were served all the same. Why is not looked into.
+
+  So "the system's own" is not one thing. On macOS and on Windows it includes two versions that RFC 8996 withdrew
+  in 2021, and D9's reason, that the system's updates keep it, does not hold there. **Decided 2026-12-29, by
+  Martin:** Mercury names the versions it serves, TLS 1.2 and TLS 1.3, and still no cipher (D9, amended). Measured
+  with a probe that does so: macOS and Windows then refuse 1.0 and 1.1 and serve 1.2, and Linux serves 1.2 and 1.3
+  as before, also under an OpenSSL configuration that lets the old versions in. Built the same day: one line in
+  `HttpServer`, and a test that asks mercuryd for each version with a ClientHello written byte by byte.
 
 ## Not in this ADR
 
@@ -219,8 +320,104 @@ restart, and which TLS versions.
    retries are gone.
 3. **Three platforms:** CI, and a run on omega-windows before the push. Then the Windows limit is closed, ADR-065 D4
    gets a note, and the documents follow.
-4. **The trial behind IIS again** (ADR-069 D7), with mercuryd itself.
-5. **HTTPS** (D9).
+4. **The trial behind IIS again** (ADR-069 D7), with mercuryd itself. Done 2026-12-29, with IIS's module for
+   ASP.NET Core and mercuryd's `--iis` ([runbook](../../operations/runbook-mercuryd-iis.md), "What is measured").
+5. **HTTPS** (D9):
+   1. **The server:** the encryption under the connection, with tests that speak TLS to its socket, with a
+      certificate the test makes with .NET's own library. Each rule of D9 with the mutation that undoes it.
+      Built 2026-12-29, on Linux.
+   2. **The options** in the three tools, the start's lines, and the words of a failed start. Built 2026-12-29, on
+      Linux.
+   3. **Three platforms:** CI, and a run on omega-windows and on macbook before the push (Q7, Q8). Run 2026-12-29:
+      macbook passes; on omega-windows the HTTPS tests pass in a login at the machine (Q7: one failed at first,
+      by the test's own fault, and passes since), and not in a login over ssh with a key.
+   4. **Documents:** a certificate in the runbooks, the SPARQL reference, the API examples, the tutorial. Written
+      2026-12-29, from Linux's measurements.
+
+## What the building of HTTPS added (2026-12-29)
+
+Steps 5.1, 5.2 and 5.4 are built, on Linux (zbook), and pass on macOS (macbook: the HTTPS tests, and the whole
+suites), and on Windows in a login at the machine (Q7). These came up while building, and add to D9:
+
+- **The endpoint says `https://` of itself.** A request's address is built from its `Host` and its target; over
+  HTTPS it is an `https://` address, and so are the service description's and the check that a page is the
+  endpoint's own. A target that is a whole address is taken as an `https://` one, and an `http://` one is refused
+  with 400.
+- **A request in plain HTTP to an HTTPS endpoint gets no answer.** The handshake fails on it and the connection is
+  closed; curl says `Empty reply from server`. A status in plain HTTP would be an answer outside the encryption,
+  and D9 has no HTTP beside HTTPS.
+- **A stop does not wait for a handshake,** and a handshake has the time a request has to arrive (D3), from the
+  connection's first byte or none.
+- **The close in order** (D7) sends TLS's own end before the connection's, within the time a closing connection has.
+- **The intermediates are sent as the file gives them,** and no certificate is fetched from the network to fill a
+  chain in. A root in the file is left out, as TLS has it.
+- **The certificate's names** in the start's line are its DNS names and its addresses; a certificate without them,
+  its subject's name.
+- **Which keys.** An RSA key and an elliptic-curve (ECDSA) key are read, in the forms OpenSSL writes them (`BEGIN RSA
+  PRIVATE KEY`, `BEGIN EC PRIVATE KEY`, `BEGIN PRIVATE KEY`). An Ed25519 key is not: .NET's reading of a certificate
+  with its key from PEM does not take one (measured on .NET 11.0.1), and the start fails saying so.
+- **The certificate is read before the store is opened,** in each tool: with files that cannot serve HTTPS no store
+  is made and none is locked.
+- **`mercury` and `mercury-mcp` listen on `localhost` alone,** with a certificate as without. The options give them
+  HTTPS on their own machine. Whether they are to listen on a network is another question, and not D9's.
+- **Q6 is built as proposed:** a certificate past its last day, or not yet valid, is served, and the start and the
+  store's log say why clients refuse it.
+- **Q7 is measured:** on Windows the certificate is given to the system once more, in PKCS#12 form. Without that,
+  a mutation, every handshake fails there. A start in a login that cannot write the key first ended with an
+  unhandled exception; it now says why in Mercury's words and exits 1, with no store made.
+- **The certificate has an end.** `EndpointCertificate` is disposed when its tool has stopped, which on Windows
+  takes the key out of the user's key store.
+- **Q8 is measured on Linux, macOS and Windows, and they differ:** see Q8. D9 was amended on it: Mercury serves
+  TLS 1.2 and TLS 1.3 alone.
+- **A library's certificate** is `SparqlHttpServerOptions.Certificate`, .NET's own `SslStreamCertificateContext`. The
+  class that reads the two files and says why they cannot serve, `EndpointCertificate`, is in Mercury.Serving, with
+  the tools.
+- **Not held by a test,** because no code of ours decides it: which key forms .NET reads, and whether a system
+  has TLS 1.3. Both are measurements, in the [Linux runbook](../../operations/runbook-mercuryd-linux.md) and in Q8.
+
+## What the building added (2026-12-28)
+
+Steps 1 and 2 are built. These came up while building, and add to the decisions above:
+
+- **D3, a time for a response to be taken in.** A client that asks and then reads nothing held its response for
+  ever, and with it a stop, which waits for the responses in progress. Each part of a response (64 KiB) now has 30
+  seconds to be taken in, and past it the connection is ended.
+- **D6, an address that two hosts stand for is bound once.** `--listen localhost --listen 127.0.0.1` names 127.0.0.1
+  twice, and so does an address beside a name that stands for it. Bound for each, the second finds the port in use.
+  The hosts that are every address (`+`, `*`, `::`, then `0.0.0.0`) are bound first, and an address that a socket of
+  the server already holds on the port is passed by.
+- **D6, port 0 is one port.** The system chooses it for the first address, and the others take it. When it is taken
+  on one of them the start is made again, up to eight times.
+- **D7, which connections wait for their client.** A connection whose requests were all read is closed by the
+  server alone: nothing is unread, so nothing is reset. After a refusal the client may still be sending what the
+  server did not read; there the server closes its side, reads and drops what still comes, and lets the connection
+  go when the client closes or after one second. Linux keeps what a connection received before a reset, so the loss
+  this prevents shows only on the other platforms (Step 3).
+- **D7, seen from a client.** A new connection during the stop is refused by the system. `HttpListener` answered it
+  503. A query whose `SERVICE` goes back to its own stopping endpoint now fails saying the connection was refused.
+- **Not held by a test,** because a test cannot bring them about: the start made again when the chosen port is taken,
+  a listen that is refused after its bind, and a name's address that is not the machine's being passed by.
+- **A socket that is bound and does not listen holds its port against some binders only, on Linux.** At the bind of
+  a TCP socket .NET sets `SO_REUSEADDR` on Linux and macOS (`SystemNative_Bind`, so that a port in `TIME_WAIT` binds
+  as on Windows), and with it Linux binds a port again that another socket is bound to and does not listen on; a
+  binder without the option is refused. So between its bind and its listen the server holds its port on Windows and
+  macOS, and on Linux against binders without the option; what claims the port on Linux is the listen, and a listen
+  that is refused says the port is in use. The test that a failed start closes the sockets it had bound binds with
+  a socket of no named protocol, which .NET adds no option to: the mutation is caught on all three platforms.
+- **Held on Windows only:** that a refusal is not lost when the client has sent more than the server read. Without the
+  wait after a refusal the test fails on omega-windows; on Linux and macOS it passes either way, since they keep what
+  a connection received before its reset.
+- **D8, a port in use, is the system's judgement, and macOS judges differently.** Linux and Windows refuse a start on
+  every address (`+`) when another socket holds one address of the port. macOS lets both listen, and gives the one
+  address's connections to the socket that holds it: there the start succeeds, as the system refused nothing. A
+  start on the very address another holds is refused on all three. A test holds each of these, and .NET has no
+  option that changes it on Linux or macOS (`ExclusiveAddressUse` changes nothing there; on Windows it is what makes
+  the start on every address refused). Measured with a probe on zbook, macbook and omega-windows, 2026-12-28.
+- **Q1's option** for the body's limit is not built yet.
+- **Q5, speed, measured on zbook** against mercuryd 1.13.0, both Release, a small SELECT, the third round of each
+  run: one kept connection 5,200 to 5,400 requests a second (1.13.0: 5,500 to 5,600); 16 kept connections 23,900
+  to 24,100 (22,000 to 22,400); a connection for each request 2,700 to 2,800 (2,600 to 2,900). A small response is
+  sent in one write: with its head and body in two, 16 kept connections gave 20,700 to 20,800.
 
 ## Evidence
 

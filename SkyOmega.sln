@@ -213,6 +213,7 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "ADRs", "ADRs", "{F3A4B5C6-D
 		docs\adrs\mercury\ADR-068-one-cognitive-store-per-individual-on-a-shared-host.md = docs\adrs\mercury\ADR-068-one-cognitive-store-per-individual-on-a-shared-host.md
 		docs\adrs\mercury\ADR-069-mercurys-own-page-and-a-store-behind-a-web-server.md = docs\adrs\mercury\ADR-069-mercurys-own-page-and-a-store-behind-a-web-server.md
 		docs\adrs\mercury\ADR-070-mercurys-own-http-server.md = docs\adrs\mercury\ADR-070-mercurys-own-http-server.md
+		docs\adrs\mercury\ADR-071-mercuryds-endpoint-on-kestrel.md = docs\adrs\mercury\ADR-071-mercuryds-endpoint-on-kestrel.md
 		docs\adrs\mercury\README.md = docs\adrs\mercury\README.md
 	EndProjectSection
 EndProject

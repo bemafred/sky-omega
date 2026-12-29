@@ -1,9 +1,9 @@
 # ADR-069: Mercury's Own Page, and a Store Served Behind a Web Server
 
-**Status:** Proposed — 2026-12-28
+**Status:** Accepted — 2026-12-28
 
-Drafted by zbook on 2026-12-28, from a discussion with Martin the same day. Nothing in it is decided until he accepts
-it. A first trial of D2, D3 and D4 is built on zbook and not committed.
+Drafted by zbook on 2026-12-28, from a discussion with Martin the same day, and accepted by him that day ("ADR's
+accepted."). Q1 has no proposal and stays open; where a question has a proposal, the proposal is what was accepted.
 
 ## Why
 
@@ -54,7 +54,7 @@ ASP.NET Core by origin and by shape, which excludes Microsoft's proxy library bu
 What stands in front of Mercury at an installation is another matter. IIS and a cluster's ingress are the
 installation's own, which "they themselves must control". Mercury must work behind them and must not require them.
 
-## Decisions (proposed)
+## Decisions
 
 ### D1. Who does what
 
@@ -120,7 +120,10 @@ server's sub-path is said to Mercury is Q3.
 
 ### D7. Behind IIS
 
-- IIS starts `mercuryd` through Microsoft's HttpPlatformHandler, and passes requests on to the port it gives it.
+- IIS starts `mercuryd` and passes requests on to the port it gives it. **Since 2026-12-29 through Microsoft's module
+  for ASP.NET Core,** which mercuryd is told of with `--iis`
+  ([runbook](../../operations/runbook-mercuryd-iis.md), with what is measured). The first trial, below, was with
+  Microsoft's HttpPlatformHandler; what it showed of that module's stop no longer holds for the way we run.
 - **That needs Mercury's own HTTP server.** Tried on omega-windows, 2026-12-28, with mercuryd 1.13.0: mercuryd started
   and said `Ready.`, and the module ended it and started it again, about once a second, and answered 502.3. Its event
   says `Process '…' failed to start. Port = …, Error Code = '-2147023265'`. The module requires that the process it
@@ -130,9 +133,13 @@ server's sub-path is said to Mercury is Q3.
 - **What the module does,** measured the same day with a recording program in mercuryd's place
   ([ADR-070](ADR-070-mercurys-own-http-server.md), Context). For the runbook:
   - The process must listen on `127.0.0.1`.
-  - **IIS ends the process by killing it,** at a stop, a recycle and a restart of IIS. The store is never closed in
-    order there, and each start replays its log ([ADR-058](ADR-058-wal-replay-restores-consistent-store.md)). The pool's periodic
-    recycle, every 29 hours by default, is turned off.
+  - **HttpPlatformHandler ends the process by killing it,** at a stop, a recycle and a restart of IIS. The store is
+    never closed in order there, and each start replays its log
+    ([ADR-058](ADR-058-wal-replay-restores-consistent-store.md)). **The module for ASP.NET Core asks first:** it
+    sends the process a stop that mercuryd takes as its own stop signal, and kills only after its time limit, 10
+    seconds by default. Measured 2026-12-29: at a stop of the pool mercuryd closed the store and its log said
+    `mercuryd stops`. A stop while a long query runs is not measured. The pool's periodic recycle, every 29 hours by
+    default, is turned off all the same.
   - IIS's own limits come first: a query string over 2 048 characters is answered 404 and a body over 30 MB 413.
     The site's `requestLimits` raises the first, or a long query in a GET never reaches Mercury.
   - The site's `handlers` section is unlocked. An application under a site that has the handler removes it before it
@@ -152,8 +159,8 @@ and that has not been tried on network storage.
   page only ask?
 - **Q2. What IIS passes on.** Answered 2026-12-28 (D7, and ADR-070's Context): the client's `Host`, so Mercury must
   answer to the site's name (ADR-070 D6); `Origin` and `Sec-Fetch-Site` unchanged, so D2 works behind IIS; and the
-  process is killed, so the store is not closed. Open: whether a kill at every stop is good enough beyond a demo with
-  invented data.
+  process is killed, so the store is not closed. That was HttpPlatformHandler. Answered 2026-12-29 for the module
+  for ASP.NET Core (D7): mercuryd is stopped in order, and killed only past the module's time limit.
 - **Q3. A sub-path.** Measured 2026-12-28: an application under `/stores/demo` has a process of its own, and IIS
   passes the whole path on, `/stores/demo/sparql`. With D5 Mercury must then be told its path. Proposed: for the demo
   the site is Mercury's alone, and an option for the path waits until someone needs a sub-path.
