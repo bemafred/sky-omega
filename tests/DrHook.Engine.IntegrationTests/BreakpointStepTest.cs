@@ -25,14 +25,8 @@ public sealed class BreakpointStepTest
         {
             RunOnFrom = 0;
             bool made = step.Make(thread, kind);
-            if (made) Made++;
+            if (made) Made++; else OfDotNet++;
             return made;
-        }
-
-        public void Set(ArmedStep armed)
-        {
-            OfDotNet++;
-            step.Set(armed);
         }
 
         public void SetAgain() => step.SetAgain();
@@ -74,8 +68,7 @@ public sealed class BreakpointStepTest
                 session.StepOver();
                 StopInfo? stop = session.WaitForStop(TimeSpan.FromSeconds(20));
                 Assert.AreEqual(StopReason.Step, stop?.Reason, $"Step {step} ends.");
-                Assert.IsFalse(stop!.StepEndedByGuard, $"Step {step} is an ordinary step: nothing is said of a guard.");
-                Assert.IsNull(stop.Detail, $"Step {step} has nothing more to say.");
+                Assert.IsNull(stop!.Detail, $"Step {step} has nothing more to say.");
                 Assert.AreEqual(1, session.ListBreakpoints().Count, "The step's breakpoints are in no list.");
                 lines.Add(session.GetStackFrameLocations()[0].Line ?? 0);
             }
@@ -183,7 +176,7 @@ public sealed class BreakpointStepTest
             {
                 Counted counted = null!;
                 if (made) session.StepByBreakpoints(step => counted = new Counted(step));
-                else session.GuardSteps(_ => new NoStepBreakpoints());
+                else session.StepByRuntime();
                 Assert.AreEqual(StopReason.EntryModuleLoaded, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The first stop is the entry-module hold.");
                 int thrown = session.SetBreakpointAtLine(source, Line("THROWS_HERE"));
                 session.Resume();
@@ -451,7 +444,7 @@ public sealed class BreakpointStepTest
         try
         {
             if (made) session.StepByBreakpoints(step => step);
-            else session.GuardSteps(_ => new NoStepBreakpoints());
+            else session.StepByRuntime();
             Assert.AreEqual(StopReason.EntryModuleLoaded, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The first stop is the entry-module hold.");
             session.SetBreakpointAtLine(source, Line("LOADS_AND_CALLS_HERE"));
             session.Resume();

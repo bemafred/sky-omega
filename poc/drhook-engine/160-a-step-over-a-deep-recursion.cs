@@ -24,6 +24,9 @@
 // So a target that answers no pause is looked at from outside (Windows arm64): each busy thread's program counter, the exception records on its
 // stack, and the bytes there.
 //
+// Since 2026-12-29 the guards are out of the engine (ADR-024, decision 11): on Windows arm64 the step this probe makes is made of breakpoints,
+// elsewhere it is .NET's alone, and no step ends at a guard. What is told above was measured with them.
+//
 // Arguments: [seconds] (default 45) [how many at the same time] (default 1). Run from poc/drhook-engine.
 
 using System.Diagnostics;
@@ -62,7 +65,7 @@ if (args.Length == 2 && int.Parse(args[1], CultureInfo.InvariantCulture) is > 1 
     return each.Max(e => e.ExitCode);
 }
 
-int own = 0, byGuard = 0, elsewhere = 0, lost = 0, slow = 0, sessions = 0;
+int own = 0, elsewhere = 0, lost = 0, slow = 0, sessions = 0;
 var took = new List<double>();
 string told = Path.Combine(Path.GetTempPath(), $"probe-160-turn-{Environment.ProcessId}");
 var ran = Stopwatch.StartNew();
@@ -96,8 +99,7 @@ while (ran.Elapsed.TotalSeconds < seconds)
             took.Add(Stopwatch.GetElapsedTime(at).TotalMilliseconds);
             if (stop is { Reason: StopReason.Step })
             {
-                if (stop.StepEndedByGuard) byGuard++;
-                else if (session.GetStackFrames().Count == depth && session.GetStackFrameLocations()[0].Line == returnLine) own++;
+                if (session.GetStackFrames().Count == depth && session.GetStackFrameLocations()[0].Line == returnLine) own++;
                 else { elsewhere++; Console.WriteLine($"  a step ended at {session.GetStackFrames()[0]}, {session.GetStackFrames().Count - depth} frames deeper"); }
                 continue;
             }
@@ -131,7 +133,7 @@ while (ran.Elapsed.TotalSeconds < seconds)
     }
 }
 took.Sort();
-Console.WriteLine($"RESULT: {took.Count} steps in {sessions} sessions: {own} ended by themselves, {byGuard} at a guard, {elsewhere} elsewhere, {lost} LOST (the target ran past), {slow} slow; median {(took.Count == 0 ? 0 : took[took.Count / 2]):0} ms, longest {(took.Count == 0 ? 0 : took[^1]):0} ms");
+Console.WriteLine($"RESULT: {took.Count} steps in {sessions} sessions: {own} ended by themselves, {elsewhere} elsewhere, {lost} LOST (the target ran past), {slow} slow; median {(took.Count == 0 ? 0 : took[took.Count / 2]):0} ms, longest {(took.Count == 0 ? 0 : took[^1]):0} ms");
 File.Delete(told);
 return 0;
 

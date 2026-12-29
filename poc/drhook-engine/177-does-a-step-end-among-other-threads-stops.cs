@@ -51,7 +51,7 @@ static int Walk(string noise, string kind, int laps)
     var clock = new Stopwatch();
     try
     {
-        if (kind == "made") session.StepByBreakpoints(step => step); else session.GuardSteps(_ => new NoStepBreakpoints());
+        if (kind == "made") session.StepByBreakpoints(step => step); else session.StepByRuntime();
         if (session.WaitForStop(TimeSpan.FromSeconds(30))?.Reason != StopReason.EntryModuleLoaded) throw new InvalidOperationException("no start");
         int first = LineOf("// FIRST"), last = LineOf("// LAST");
         session.SetBreakpointAtLine(SourcePath(), first);

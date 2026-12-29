@@ -35,7 +35,7 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
     private readonly IDebugEventSink _userSink;
     private Func<ResumeKind, nint, int>? _resumeHandler;
     private Func<nint, bool>? _isCurrentStep; // is this ICorDebugStepper the session's last step, not given up? Null: every step is
-    private Func<CallbackEvent, StopInfo, StopInfo?>? _judge; // the session's say on a stop, before it is one (ADR-021). Null: it is one
+    private Func<CallbackEvent, StopInfo, StopInfo?>? _judge; // the session's say on a stop, before it is one (ADR-024). Null: it is one
     private Action? _pauseHandler;
     private Func<nint, bool>? _moduleHoldHandler; // ADR-011 Layer 2: one-shot entry-module hold on launch (null = no hold)
     private Action<nint>? _moduleLoadHandler;     // full pending-breakpoints: bind pending breakpoints on each LoadModule (null = none)

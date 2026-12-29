@@ -239,7 +239,7 @@ if (args is ["as-written"])
     return;
 }
 
-// `steps`: the GuardedStepTest mode. One method after another to step through, each named for what a step meets there.
+// `steps`: the BreakpointStepTest mode. One method after another to step through, each named for what a step meets there.
 // `steps-beside-a-thread`: the same while a second thread runs the first of them all the time.
 // `steps-and-a-throw`: the same with a recursion of 8 calls for the 400, and an exception that is thrown two calls down and caught.
 // `steps-beside-throwers`: the same while four other threads throw an exception and catch it, all the time: stops of the whole program that

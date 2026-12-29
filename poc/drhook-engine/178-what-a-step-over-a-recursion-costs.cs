@@ -12,11 +12,12 @@
 // thread is below: at the address its own frame stands at, which each call below passes once as it returns (decision 5).
 //
 // What: the target is this program itself. Its main thread calls Countdown(depth), which calls itself down to 0. The probe stops in the
-// outermost call, at the statement that recurses, and steps over it. It tells how long the step took and where it ended. Three kinds, one
+// outermost call, at the statement that recurses, and steps over it. It tells how long the step took and where it ended. Two kinds, one
 // session each, at each depth of 10, 100 and 400:
 //   plain      .NET's step, alone
-//   guarded    .NET's step with DrHook's guards beside it, as on Windows arm64 until ADR-024 (the guards are given up after 10 hits)
-//   made       the engine's step made of breakpoints (BreakpointStep), as on Windows arm64 since
+//   made       the engine's step made of breakpoints (BreakpointStep), as on Windows arm64 since ADR-024
+// Until 2026-12-29 a third kind, `guarded`, was .NET's step with ADR-021's guards beside it. The guards are out of the engine; what it
+// measured is in ADR-024.
 //
 // It measures, and has no hypothesis but this: every step ends in the outermost call, at the statement after the recursion. The exit code
 // says whether each did.
@@ -32,7 +33,7 @@ if (args is ["target", _]) { Target.Run(int.Parse(args[1])); return 0; }
 
 int wrongOfAll = 0;
 foreach (int depth in (int[])[10, 100, 400])
-    foreach (string kind in (string[])["plain", "guarded", "made"])
+    foreach (string kind in (string[])["plain", "made"])
         wrongOfAll += Step(depth, kind);
 Console.WriteLine($"RESULT {wrongOfAll} steps that did not end at the next statement of the outermost call, on {System.Runtime.InteropServices.RuntimeInformation.OSDescription} {System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture}, .NET {Environment.Version}");
 return wrongOfAll == 0 ? 0 : 1;
@@ -46,8 +47,7 @@ static int Step(int depth, string kind)
     try
     {
         if (kind == "made") session.StepByBreakpoints(step => step);
-        else if (kind == "guarded") session.GuardSteps(guard => guard);
-        else session.GuardSteps(_ => new NoStepBreakpoints());
+        else session.StepByRuntime();
         if (session.WaitForStop(TimeSpan.FromSeconds(30))?.Reason != StopReason.EntryModuleLoaded) throw new InvalidOperationException("no start");
         int recurses = LineOf("// RECURSES");
         int outermost = session.SetBreakpointAtLine(SourcePath(), recurses, session.Compile(new BreakpointPolicySpec(Condition: $"n == {depth}")));
@@ -62,7 +62,7 @@ static int Step(int depth, string kind)
         clock.Stop();
 
         bool right = stop?.Reason == StopReason.Step && session.GetStackFrames().Count == frames && session.GetStackFrameLocations()[0].Line == recurses + 1;
-        Console.WriteLine($"{depth} deep, {kind}: {clock.Elapsed.TotalMilliseconds:F0} ms, {(right ? "ended at the next statement of the outermost call" : $"ENDED as {stop?.Reason.ToString() ?? "nothing in 600 s"}{(stop is null or { EndsSession: true } ? "" : $" at {session.GetStackFrames()[0]}, {session.GetStackFrames().Count} frames to {frames}")}")}{(stop is { StepEndedByGuard: true } ? ", by a guard" : "")}");
+        Console.WriteLine($"{depth} deep, {kind}: {clock.Elapsed.TotalMilliseconds:F0} ms, {(right ? "ended at the next statement of the outermost call" : $"ENDED as {stop?.Reason.ToString() ?? "nothing in 600 s"}{(stop is null or { EndsSession: true } ? "" : $" at {session.GetStackFrames()[0]}, {session.GetStackFrames().Count} frames to {frames}")}")}");
         return right ? 0 : 1;
     }
     catch (Exception e) when (e is DebugEngineException or InvalidOperationException) { Console.WriteLine($"{depth} deep, {kind}: {e.Message}"); return 1; }

@@ -90,8 +90,8 @@ public enum ExceptionStopKind
 /// <see cref="StopReason.ConditionError"/> why the condition could not be evaluated or the log message not rendered, such as a getter that did not return
 /// and where it was; at an <see cref="StopReason.EvalComplete"/> or <see cref="StopReason.EvalException"/> that a held
 /// evaluation has ended; at a <see cref="StopReason.ProcessExited"/> that the target ended while a condition was
-/// evaluated; at a <see cref="StopReason.BreakpointWithoutPlace"/> which breakpoint, and the lines near it that have a place; at a <see cref="StopReason.Step"/> that a guard ended the step (<see cref="StepEndedByGuard"/>, ADR-021).</summary>
-public sealed record StopInfo(StopReason Reason, ExceptionStopKind ExceptionKind = ExceptionStopKind.None, DebuggerErrorInfo? DebuggerError = null, bool ExitNotDelivered = false, string? Detail = null, bool DetachNotAnswered = false, bool StepEndedByGuard = false)
+/// evaluated; at a <see cref="StopReason.BreakpointWithoutPlace"/> which breakpoint, and the lines near it that have a place.</summary>
+public sealed record StopInfo(StopReason Reason, ExceptionStopKind ExceptionKind = ExceptionStopKind.None, DebuggerErrorInfo? DebuggerError = null, bool ExitNotDelivered = false, string? Detail = null, bool DetachNotAnswered = false)
 {
     /// <summary>True when no further stop can come and the session is over: the debuggee exited
     /// (<see cref="StopReason.ProcessExited"/>), or the debugger lost it (<see cref="StopReason.DebuggerLost"/>).</summary>

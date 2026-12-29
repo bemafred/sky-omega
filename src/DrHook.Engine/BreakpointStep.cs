@@ -17,9 +17,9 @@ namespace SkyOmega.DrHook.Engine;
 /// is the step's end in any frame, unless the code runs for an evaluation. They stay set until the step ends, or a stop is told to the caller: a breakpoint
 /// taken away and set again while the stepped thread is at it is passed without a hit, and the step ends late (probes 172 and 177).
 /// While the stepped thread is in a call that came back into the method, a recursion, the one breakpoint is where that call returns to.
-/// A step over or into in a method with no source is .NET's, of one instruction, with <paramref name="besideRuntimeStep"/> beside it.
-/// The other arguments are <see cref="StatementGuard"/>'s.</summary>
-internal sealed class BreakpointStep(Func<string, SymbolReader?> symbolsFor, Func<List<(nint Module, string Name)>> modules, Func<nint, bool> hasQueued, Action<string, int> refused, Func<bool> isLost, IStepBreakpoints besideRuntimeStep) : IStepBreakpoints
+/// A step over or into in a method with no source is .NET's, of one instruction, and so is any step of a thread with no frame.
+/// The other arguments are <see cref="UnlistedBreakpoints"/>'s.</summary>
+internal sealed class BreakpointStep(Func<string, SymbolReader?> symbolsFor, Func<List<(nint Module, string Name)>> modules, Func<nint, bool> hasQueued, Action<string, int> refused, Func<bool> isLost) : IStepBreakpoints
 {
     private readonly UnlistedBreakpoints _made = new(hasQueued, refused, isLost);
     private readonly UnlistedBreakpoints _wayBack = new(hasQueued, refused, isLost); // where the frame the step began in stands, while _inside
@@ -68,8 +68,6 @@ internal sealed class BreakpointStep(Func<string, SymbolReader?> symbolsFor, Fun
         return true;
     }
 
-    public void Set(ArmedStep step) => besideRuntimeStep.Set(step);
-
     public void SetAgain()
     {
         _reached = false;
@@ -78,7 +76,6 @@ internal sealed class BreakpointStep(Func<string, SymbolReader?> symbolsFor, Fun
             (_inside ? _wayBack : _made).Set();
             _waysIn.Set();
         }
-        besideRuntimeStep.SetAgain();
     }
 
     public StopInfo? Judge(in CallbackEvent e, StopInfo stop)
@@ -96,7 +93,7 @@ internal sealed class BreakpointStep(Func<string, SymbolReader?> symbolsFor, Fun
                 if (thrown.Count < Frames.MostWalked) NameCallers(e.Thread, thrown, Math.Max(0, thrown.Count - _methods + 1));
                 ComeBack(); // the call may be left without a return
             }
-            return besideRuntimeStep.Judge(e, stop);
+            return stop;
         }
         if (_threadId == 0) return null; // the step is over, or given up: a hit that was still to come
         // Another thread's hit, or a deeper frame's: a recursion. Run on from, without a limit: there is no step of .NET's to fall back on.
@@ -130,8 +127,7 @@ internal sealed class BreakpointStep(Func<string, SymbolReader?> symbolsFor, Fun
 
     public StopInfo? AfterDecline(nint thread)
     {
-        if (!_reached || RuntimeNavigation.ThreadId(thread) != _threadId) return besideRuntimeStep.AfterDecline(thread);
-        if (hasQueued(thread)) return null;
+        if (!_reached || RuntimeNavigation.ThreadId(thread) != _threadId || hasQueued(thread)) return null;
         End();
         return new StopInfo(StopReason.Step);
     }
@@ -141,14 +137,9 @@ internal sealed class BreakpointStep(Func<string, SymbolReader?> symbolsFor, Fun
         _made.TakeAway();
         _wayBack.TakeAway();
         _waysIn.TakeAway();
-        besideRuntimeStep.TakeAway();
     }
 
-    public void GiveUp()
-    {
-        End();
-        besideRuntimeStep.GiveUp();
-    }
+    public void GiveUp() => End();
 
     public void Forget()
     {
@@ -156,14 +147,12 @@ internal sealed class BreakpointStep(Func<string, SymbolReader?> symbolsFor, Fun
         _made.Forget();
         _wayBack.Forget();
         _waysIn.Forget();
-        besideRuntimeStep.Forget();
     }
 
     /// <summary>A step into is under way, and the statement it began at may call into the module that has loaded: its ways in get
     /// breakpoints too. .NET's step ends in such a method, by Just My Code, which the session marks the module for at the same event.</summary>
     public void Loaded(nint module)
     {
-        besideRuntimeStep.Loaded(module);
         if (_threadId == 0 || !_into || _reached) return;
         if (symbolsFor(RuntimeNavigation.ModuleName(module)) is not { } symbols) return;
         RuntimeNavigation.AddRef(module);

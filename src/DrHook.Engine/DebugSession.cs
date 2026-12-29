@@ -197,8 +197,8 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     private nint _stepper;
     private bool _stepsEnded;
 
-    // The breakpoints of DrHook's own for a step: what a step over or out is made of on Windows arm64 (ADR-024), and what stands beside
-    // a step into there in case the machine loses it (ADR-021). Used under _stepGate.
+    // The breakpoints of DrHook's own for a step: what a step is made of on Windows arm64 (ADR-024), and nothing elsewhere, where the step
+    // is .NET's. Used under _stepGate.
     private IStepBreakpoints _stepBreakpoints;
 
     // The modules the runtime refused to mark as the user's code because they are optimized (MarkUserCode). Only the pump's
@@ -851,14 +851,14 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
             pump.Start(
                 (kind, thread) =>
                 {
-                    if (kind == ResumeKind.RunOn) session.GuardStepAgain();
+                    if (kind == ResumeKind.RunOn) session.SetStepBreakpointsAgain();
                     else if (kind != ResumeKind.Continue) session.ArmStep(thread, kind);
                     return controller.Continue(0);
                 },
                 () =>
                 {
                     controller.Stop(0);
-                    session.TakeStepGuardAway();
+                    session.TakeStepBreakpointsAway();
                 },
                 moduleHold,
                 pModule =>
@@ -912,7 +912,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
         if (stop is not null) _pump.AnswerPauses();
         // And nothing of a step stays in the target while the caller looks at it: a step made of breakpoints keeps them through the stops
         // that are not told (ADR-024), and what the caller evaluates here runs the target.
-        if (stop is { EndsSession: false } && !IsDebuggerLost) TakeStepGuardAway();
+        if (stop is { EndsSession: false } && !IsDebuggerLost) TakeStepBreakpointsAway();
         return stop;
     }
 
@@ -936,25 +936,9 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
         {
             _pump.StopAt(passed.Thread);
             lock (_passedOver) _passedOver.RemoveAll(p => p.What == passed.What); // it is told as the stop
-            return passed.Stop.StepEndedByGuard ? ToldOfGuard(passed.Stop) : passed.Stop;
+            return passed.Stop;
         }
-        StopInfo? guarded;
-        lock (_stepGate) guarded = _stepBreakpoints.AfterDecline(_pump.StopThread);
-        return guarded is { StepEndedByGuard: true } ? ToldOfGuard(guarded) : guarded;
-    }
-
-    private StopInfo ToldOfGuard(StopInfo stop)
-    {
-        _sink.OnAnomaly(new EngineAnomaly(
-            DateTimeOffset.UtcNow, AnomalyKind.StepEndedByGuard, "mcp-request", "WaitForStop",
-            Observed: "a guard stopped the target beside a step, and the step's own stop did not come",
-            Expected: "the step's own stop (ICorDebugManagedCallback::StepComplete)",
-            Context: new Dictionary<string, string>
-            {
-                ["threadId"] = RuntimeNavigation.ThreadId(_pump.StopThread).ToString(System.Globalization.CultureInfo.InvariantCulture),
-                ["at"] = FrameLocationsOf(_pump.StopThread).FirstOrDefault()?.Display ?? "",
-            }));
-        return stop;
+        lock (_stepGate) return _stepBreakpoints.AfterDecline(_pump.StopThread);
     }
 
     private StopInfo? NextSurfacedStop(TimeSpan timeout, CancellationToken cancel)
@@ -967,7 +951,6 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
             StopInfo? stop = _pump.WaitForStop(remaining, cancel);
             if (stop is null) return null;
             _stepEndPassedOver = null;
-            if (stop.StepEndedByGuard) return ToldOfGuard(stop);
 
             // ADR-020 D4: a held eval ends when its code returns, which a resume may let it do. Its end is a stop at the
             // place the eval began, told as such; the exceptions before it are the abort's own, raised as the code returns.
@@ -1438,8 +1421,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
             if (_stepBreakpoints.Make(pThread, kind)) return;
             bool inUserCode = false;
             IlRange[]? statement = kind is ResumeKind.StepInto or ResumeKind.StepOver ? StepRangesOf(pThread, out inUserCode) : null;
-            int armed = Stepping.Arm(pThread, kind, statement, inUserCode, out _stepper);
-            if (armed < 0)
+            if (Stepping.Arm(pThread, kind, statement, inUserCode, out _stepper) is < 0 and int armed)
                 _sink.OnAnomaly(new EngineAnomaly(
                     DateTimeOffset.UtcNow, AnomalyKind.UnexpectedHResult, "pump-worker", $"Stepping.Arm ({kind})",
                     Observed: $"HRESULT 0x{armed:X8}",
@@ -1449,7 +1431,6 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                         ["hresult"] = $"0x{armed:X8}",
                         ["ranges"] = statement is null ? "none" : string.Join(", ", statement.Select(r => $"IL {r.Start}..{r.End}")),
                     }));
-            else _stepBreakpoints.Set(new ArmedStep(pThread, kind, _stepper));
         }
     }
 
@@ -1462,9 +1443,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
         lock (_stepGate) return stepper == _stepper;
     }
 
-    private StatementGuard StatementGuardOfThis() => new(SymbolsFor, HasQueuedCallbacks, TellRefused, () => IsDebuggerLost);
-
-    private BreakpointStep BreakpointStepOfThis() => new(SymbolsFor, () => RuntimeNavigation.Modules(_pProcess), HasQueuedCallbacks, TellRefused, () => IsDebuggerLost, StatementGuardOfThis());
+    private BreakpointStep BreakpointStepOfThis() => new(SymbolsFor, () => RuntimeNavigation.Modules(_pProcess), HasQueuedCallbacks, TellRefused, () => IsDebuggerLost);
 
     private bool HasQueuedCallbacks(nint thread) => _controller.HasQueuedCallbacks(thread, out int queued) >= 0 && queued != 0;
 
@@ -1478,21 +1457,21 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                 Context: new Dictionary<string, string> { ["hresult"] = $"0x{hr:X8}" }));
     }
 
-    /// <summary>For the tests, which lose a step on purpose on every platform: guard this session's steps as Windows arm64's were until
-    /// ADR-024, and its steps into still are, with what <paramref name="around"/> puts around the guard. Before the first step.</summary>
-    internal void GuardSteps(Func<IStepBreakpoints, IStepBreakpoints> around)
+    /// <summary>For the tests and probes, on every platform: step with .NET's step, as every platform but Windows arm64 does. Before the
+    /// first step.</summary>
+    internal void StepByRuntime()
     {
-        lock (_stepGate) _stepBreakpoints = around(StatementGuardOfThis());
+        lock (_stepGate) _stepBreakpoints = new NoStepBreakpoints();
     }
 
-    /// <summary>For the tests, on every platform: make this session's steps over and out of breakpoints, as Windows arm64's are (ADR-024),
+    /// <summary>For the tests and probes, on every platform: make this session's steps of breakpoints, as Windows arm64's are (ADR-024),
     /// with what <paramref name="around"/> puts around them. Before the first step.</summary>
     internal void StepByBreakpoints(Func<IStepBreakpoints, IStepBreakpoints> around)
     {
         lock (_stepGate) _stepBreakpoints = around(BreakpointStepOfThis());
     }
 
-    private void GuardStepAgain()
+    private void SetStepBreakpointsAgain()
     {
         lock (_stepGate) if (!_stepsEnded) _stepBreakpoints.SetAgain();
     }
@@ -1502,14 +1481,14 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
         lock (_stepGate) if (!_stepsEnded) _stepBreakpoints.Loaded(pModule);
     }
 
-    private void TakeStepGuardAway()
+    private void TakeStepBreakpointsAway()
     {
         lock (_stepGate) _stepBreakpoints.TakeAway();
     }
 
     private StopInfo? JudgeStop(CallbackEvent e, StopInfo stop)
     {
-        // Told once for each of the user's breakpoints, not at every version the runtime compiles of the method; and never for a guard of a step.
+        // Told once for each of the user's breakpoints, not at every version the runtime compiles of the method; and never for a breakpoint of a step.
         if (e.Kind == CallbackKind.BreakpointWithoutPlace)
             lock (_listsGate)
             {

@@ -45,7 +45,7 @@
     </ItemGroup>
 
     <ItemGroup>
-        <!-- GuardedStepTest loses a step on purpose, to read the reply about it (ADR-021). -->
+        <!-- GivingUpTest sets how long the worker waits for a stop. -->
         <InternalsVisibleTo Include="DrHook.Engine.IntegrationTests" />
     </ItemGroup>
 

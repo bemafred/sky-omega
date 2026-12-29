@@ -120,7 +120,7 @@ static string Steps(string kind, string target, string source, int first, int th
     var told = new List<string>();
     Counted counted = null!;
     if (kind == "built") session.StepByBreakpoints(step => counted = new Counted(step));
-    if (kind == "steps") session.GuardSteps(_ => new NoStepBreakpoints());
+    if (kind == "steps") session.StepByRuntime();
     try
     {
         if (session.WaitForStop(TimeSpan.FromSeconds(30))?.Reason != StopReason.EntryModuleLoaded) return "no start";
@@ -337,7 +337,6 @@ internal sealed class Counted(IStepBreakpoints step) : IStepBreakpoints
         return made;
     }
 
-    public void Set(ArmedStep armed) => step.Set(armed);
     public void SetAgain() => step.SetAgain();
     public StopInfo? Judge(in CallbackEvent e, StopInfo stop)
     {

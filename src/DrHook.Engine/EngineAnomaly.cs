@@ -164,11 +164,6 @@ public enum AnomalyKind
     /// have been passed (<see cref="DebugSession.StartupHoldRanOut"/>). Context: <c>pid</c>, <c>boundMs</c>. Actionable: launch again when a stop early in the program is missing.</summary>
     StartupHoldRanOut,
 
-    /// <summary>A guard stopped the target beside a step, and the step's own stop did not come (ADR-021, Windows arm64 only). The machine
-    /// may have lost the processor's single-step flag (finding 154); on machines that lose none it was so about once in 100 steps
-    /// (probe 155). Context: <c>threadId</c>, <c>at</c>. Actionable: nothing for one; look at the machine if they are many.</summary>
-    StepEndedByGuard,
-
     /// <summary>drhook-mcp suspects a debugger worker (ADR-016 6.8): it did not answer a health request within its
     /// bound, its debugger work ran past its bound, or it was not ready, or did not end, in time. Raised by drhook-mcp,
     /// not the worker. Context: <c>workerPid</c>, <c>tool</c>, <c>reason</c>. Actionable: the worker is discarded at
