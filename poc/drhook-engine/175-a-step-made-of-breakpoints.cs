@@ -17,6 +17,8 @@
 //            with source stands at; a step into has one more at the first statement of every method with source, and at every statement of
 //            an iterator's or an async method's body, which is entered again where it left off. Then the target runs
 //   current  as made, with a breakpoint at the statement the thread stands at too
+//   built    the engine's own step made of breakpoints (BreakpointStep), chosen for the session as on Windows arm64: a step over is made so, and a
+//            step into is .NET's with guards beside it until ADR-024's decision 4 is built
 // When the runtime tells that it has found the handler of an exception on the stepped thread, breakpoints are added at every statement of every
 // caller with source of the method the step began in: the handler may be in one of them, and their finally blocks run on the way (the third of
 // what is to be shown). The same when a step begins with an exception on the thread, in a finally that runs while it passes.
@@ -40,19 +42,20 @@ using SkyOmega.DrHook.Engine.Interop;
 
 if (args is ["target"]) { Target.Run(); return 0; }
 
-int[] differences = [0, 0];
+int[] differences = [0, 0, 0];
 // A walk of steps over from the first statement of each method, and one of steps into from the first of them all.
 foreach ((string first, bool into) in new[] { ("CASES", false), ("ONE", false), ("FACTORIAL", false), ("SHARED", false), ("ITERATOR", false), ("THROWS", false), ("SAME", false), ("THROUGH", false), ("MANY", false), ("LAMBDAS", false), ("ONELINE", false), ("BLOCK", false), ("SPINS", false), ("CASES", true) })
 {
-    Task<List<string>>[] walks = [.. new[] { "steps", "made", "current" }.Select(kind => Task.Run(() => Walk(kind, first, into)))];
+    Task<List<string>>[] walks = [.. new[] { "steps", "made", "current", "built" }.Select(kind => Task.Run(() => Walk(kind, first, into)))];
     if (first is "ONELINE" or "BLOCK") foreach ((string kind, Task<List<string>> walk) in new[] { "steps", "made", "current" }.Zip(walks)) Console.WriteLine($"  {first}, {kind}:\n    {string.Join("\n    ", walk.Result.Take(9))}");
     // The places a walk of .NET's steps stops at and the made one never does, and the other way round.
     foreach ((string name, int one, int other) in new[] { (".NET's steps alone", 0, 1), ("made steps alone", 1, 0) })
         if (walks[one].Result.Except(walks[other].Result).ToList() is { Count: > 0 } alone) Console.WriteLine($"  {first} {(into ? "into" : "over")}, places of {name}:\n    {string.Join("\n    ", alone)}");
     differences[0] += Compare($"{first} {(into ? "into" : "over")}, made", walks[0].Result, walks[1].Result);
     differences[1] += Compare($"{first} {(into ? "into" : "over")}, current", walks[0].Result, walks[2].Result);
+    differences[2] += Compare($"{first} {(into ? "into" : "over")}, built", walks[0].Result, walks[3].Result);
 }
-Console.WriteLine($"RESULT {differences[0]} differences made, {differences[1]} with the current statement too, on {System.Runtime.InteropServices.RuntimeInformation.OSDescription} {System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture}, .NET {Environment.Version}");
+Console.WriteLine($"RESULT {differences[0]} differences made, {differences[1]} with the current statement too, {differences[2]} as built, on {System.Runtime.InteropServices.RuntimeInformation.OSDescription} {System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture}, .NET {Environment.Version}");
 return 0;
 
 // Where a stop from each place ends, against where the plain step from the same place, on the same visit to it, ended.
@@ -92,13 +95,14 @@ static List<string> Walk(string kind, string first, bool into)
     var setting = new List<(double Milliseconds, int Count)>();
     try
     {
+        if (kind == "built") session.StepByBreakpoints(step => step);
         if (session.WaitForStop(TimeSpan.FromSeconds(30))?.Reason != StopReason.EntryModuleLoaded) throw new InvalidOperationException("no start");
         // Shared is run by another thread too, with 1: the walk is the main thread's.
         session.SetBreakpointAtLine(SourcePath(), LineOf("// " + first), first == "SHARED" ? session.Compile(new BreakpointPolicySpec(Condition: "n == 3")) : null);
         session.Resume();
         if (session.WaitForStop(TimeSpan.FromSeconds(30))?.Reason != StopReason.Breakpoint) throw new InvalidOperationException("no first stop");
         session.ClearBreakpoints();
-        if (kind != "steps") session.ArmExceptionFilter("*", ExceptionStopKind.CatchHandlerFound);
+        if (kind is "made" or "current") session.ArmExceptionFilter("*", ExceptionStopKind.CatchHandlerFound);
         int thread = session.StoppedThreadId!.Value;
         var clock = Stopwatch.StartNew();
         while (stops.Count < 1200)
@@ -107,7 +111,7 @@ static List<string> Walk(string kind, string first, bool into)
             stops.Add(Engine.Describe(session, frames));
             if (stops[^1].Contains("LAST")) break;
             StopInfo? stop;
-            if (kind == "steps")
+            if (kind is "steps" or "built")
             {
                 if (into) session.StepInto(); else session.StepOver();
                 stop = session.WaitForStop(TimeSpan.FromSeconds(10));
