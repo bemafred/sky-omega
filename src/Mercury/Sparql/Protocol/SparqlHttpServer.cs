@@ -33,6 +33,9 @@ namespace SkyOmega.Mercury.Sparql.Protocol;
 /// Content negotiation:
 /// - Accept header determines result format (JSON, XML, CSV, TSV)
 /// - Default format is JSON (application/sparql-results+json)
+///
+/// Web pages: a browser sends what any page asks it to, to any address it reaches, localhost included. A request that a
+/// page of another site made is refused with 403, unless <see cref="SparqlHttpServerOptions.EnableCors"/> lets that site in.
 /// </remarks>
 public sealed class SparqlHttpServer : IDisposable, IAsyncDisposable
 {
@@ -113,6 +116,10 @@ public sealed class SparqlHttpServer : IDisposable, IAsyncDisposable
     {
         var path = request.Url.AbsolutePath;
 
+        if (IsFromAnotherSite(request) && !LetsIn(request.Headers["Origin"]))
+            return response.Error(403, "Forbidden",
+                "This endpoint does not answer web pages of other sites");
+
         // Add CORS headers if enabled
         if (_options.EnableCors)
         {
@@ -134,6 +141,28 @@ public sealed class SparqlHttpServer : IDisposable, IAsyncDisposable
             return await HandleQueryRequestAsync(request, response, ct).ConfigureAwait(false);
         return response.Error(404, "Not Found", "Unknown endpoint");
     }
+
+    /// <summary>
+    /// Whether a page of another site made the browser send the request. Sec-Fetch-Site says so, for a GET too: "none" is
+    /// an address the user typed, "same-origin" a page of this address. A browser leaves it out when the endpoint is
+    /// neither localhost nor HTTPS, and then a script's request and a form's still name their site in Origin. A program
+    /// that is not a browser sends neither.
+    /// </summary>
+    /// <remarks>
+    /// Reads are refused as updates are: a query can carry what it finds to any address with SERVICE, so a page takes it
+    /// without reading the answer (measured 2026-12-28). A GET without either header, such as an image's from a page to an
+    /// endpoint on a network's plain HTTP, cannot be told from a program's.
+    /// </remarks>
+    private static bool IsFromAnotherSite(HttpRequest request)
+    {
+        if (request.Headers["Sec-Fetch-Site"] is { } site)
+            return site is not ("none" or "same-origin");
+        return request.Headers["Origin"] is { } origin
+            && !(Uri.TryCreate(origin, UriKind.Absolute, out var from) && from.Authority == request.Url.Authority);
+    }
+
+    private bool LetsIn(string? origin) => _options.EnableCors
+        && (_options.CorsOrigin == "*" || string.Equals(_options.CorsOrigin, origin, StringComparison.OrdinalIgnoreCase));
 
     private async Task<byte[]> HandleQueryRequestAsync(HttpRequest request, HttpResponse response, CancellationToken ct)
     {
@@ -449,14 +478,17 @@ public sealed class SparqlHttpServerOptions
     public bool EnableUpdates { get; set; } = false;
 
     /// <summary>
-    /// Whether to enable CORS headers for browser access.
-    /// Default: true.
+    /// Whether web pages of the site <see cref="CorsOrigin"/> names may use the endpoint (CORS). A page of any other site
+    /// is refused, and with false every site's is.
+    /// Default: false.
     /// </summary>
-    public bool EnableCors { get; set; } = true;
+    public bool EnableCors { get; set; } = false;
 
     /// <summary>
-    /// CORS origin value (Access-Control-Allow-Origin header).
-    /// Default: "*" (allow all origins).
+    /// The site whose pages <see cref="EnableCors"/> lets in, as the browser names it ("https://app.example.org"), sent as
+    /// Access-Control-Allow-Origin. "*" lets every site in: whoever browses from this machine then opens the store to
+    /// every page they visit.
+    /// Default: "*".
     /// </summary>
     public string CorsOrigin { get; set; } = "*";
 

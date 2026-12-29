@@ -304,6 +304,11 @@ needs no administrator and no URL reservation.
 - `POST /sparql/update` - Update endpoint (when enabled)
 - `GET /sparql` (no query) - Service description (Turtle)
 
+**Web pages** of other sites are refused with 403, queries and updates alike: a browser sends what any page asks it to,
+to localhost too, and a query can carry what it finds away with SERVICE. A browser says so in `Sec-Fetch-Site` or
+`Origin`; a program sends neither and is answered. `SparqlHttpServerOptions.EnableCors` lets in the site that
+`CorsOrigin` names.
+
 **Content negotiation:**
 
 | Accept Header | Result Format |

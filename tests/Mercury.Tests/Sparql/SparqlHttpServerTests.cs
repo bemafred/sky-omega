@@ -362,49 +362,89 @@ public class SparqlHttpServerTests : IDisposable
 
     #endregion
 
-    #region CORS Tests
+    #region Web Page Tests
 
-    [Fact]
-    public async Task CorsHeaders_EnabledByDefault()
+    // What a browser sends for a page of another site: a script's request or a form's names the site in Origin, a page
+    // without one (a file, a sandboxed frame) as "null", and Sec-Fetch-Site comes with a GET that has no Origin, an image's
+    // or a link's. "same-site" is another port of this machine.
+    [Theory]
+    [InlineData("https://another.example", null)]
+    [InlineData("https://another.example", "cross-site")]
+    [InlineData("null", null)]
+    [InlineData(null, "cross-site")]
+    [InlineData(null, "same-site")]
+    public async Task APageOfAnotherSite_IsRefused_ItsQueryIsNotRun(string? origin, string? fetchSite)
     {
-        var server = StartServer();
+        await using var server = StartServer();
+        using var client = new HttpClient();
 
-        try
-        {
-            using var client = new HttpClient();
+        var query = WebUtility.UrlEncode("SELECT ?name WHERE { ?s <http://xmlns.com/foaf/0.1/name> ?name }");
+        var request = new HttpRequestMessage(HttpMethod.Get, $"http://localhost:{_port}/sparql?query={query}");
+        if (origin != null) request.Headers.Add("Origin", origin);
+        if (fetchSite != null) request.Headers.Add("Sec-Fetch-Site", fetchSite);
+        var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
 
-            var query = "ASK WHERE { ?s ?p ?o }";
-            var response = await client.GetAsync($"http://localhost:{_port}/sparql?query={WebUtility.UrlEncode(query)}", TestContext.Current.CancellationToken);
-
-            Assert.True(response.Headers.Contains("Access-Control-Allow-Origin"));
-        }
-        finally
-        {
-            await server.StopAsync();
-            server.Dispose();
-        }
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.False(response.Headers.Contains("Access-Control-Allow-Origin"));
+        Assert.DoesNotContain("Alice", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
-    public async Task CorsHeaders_CanBeDisabled()
+    public async Task AFormOfAnotherSite_ChangesNothing()
     {
-        var options = new SparqlHttpServerOptions { EnableCors = false };
-        var server = StartServer(options);
+        await using var server = StartServer(new SparqlHttpServerOptions { EnableUpdates = true });
+        using var client = new HttpClient();
 
-        try
+        // A form's post is sent without a preflight, so nothing but the server's refusal stops it
+        var form = new HttpRequestMessage(HttpMethod.Post, $"http://localhost:{_port}/sparql/update")
         {
-            using var client = new HttpClient();
+            Content = new FormUrlEncodedContent([new("update", "INSERT DATA { <urn:from> <urn:a> <urn:page> }")])
+        };
+        form.Headers.Add("Origin", "https://another.example");
+        var response = await client.SendAsync(form, TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
 
-            var query = "ASK WHERE { ?s ?p ?o }";
-            var response = await client.GetAsync($"http://localhost:{_port}/sparql?query={WebUtility.UrlEncode(query)}", TestContext.Current.CancellationToken);
+        var ask = WebUtility.UrlEncode("ASK { <urn:from> ?p ?o }");
+        var answer = await client.GetStringAsync($"http://localhost:{_port}/sparql?query={ask}", TestContext.Current.CancellationToken);
+        Assert.Contains("false", answer);
+    }
 
-            Assert.False(response.Headers.Contains("Access-Control-Allow-Origin"));
-        }
-        finally
-        {
-            await server.StopAsync();
-            server.Dispose();
-        }
+    // An address the user typed, and a page this address itself served
+    [Theory]
+    [InlineData(false, "none")]
+    [InlineData(true, "same-origin")]
+    [InlineData(true, null)]
+    public async Task ABrowserAtThisAddress_IsAnswered(bool namesThisAddress, string? fetchSite)
+    {
+        await using var server = StartServer();
+        using var client = new HttpClient();
+
+        var request = new HttpRequestMessage(HttpMethod.Get, $"http://localhost:{_port}/sparql?query=ASK%7B%3Fs%20%3Fp%20%3Fo%7D");
+        if (namesThisAddress) request.Headers.Add("Origin", $"http://localhost:{_port}");
+        if (fetchSite != null) request.Headers.Add("Sec-Fetch-Site", fetchSite);
+        var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.False(response.Headers.Contains("Access-Control-Allow-Origin"));
+    }
+
+    [Theory]
+    [InlineData("https://app.example", "https://app.example", HttpStatusCode.OK)]
+    [InlineData("https://app.example", "https://another.example", HttpStatusCode.Forbidden)]
+    [InlineData("*", "https://another.example", HttpStatusCode.OK)]
+    public async Task EnableCors_LetsInTheSiteItNames(string corsOrigin, string origin, HttpStatusCode expected)
+    {
+        await using var server = StartServer(new SparqlHttpServerOptions { EnableCors = true, CorsOrigin = corsOrigin });
+        using var client = new HttpClient();
+
+        var request = new HttpRequestMessage(HttpMethod.Get, $"http://localhost:{_port}/sparql?query=ASK%7B%3Fs%20%3Fp%20%3Fo%7D");
+        request.Headers.Add("Origin", origin);
+        request.Headers.Add("Sec-Fetch-Site", "cross-site");
+        var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        Assert.Equal(expected, response.StatusCode);
+        Assert.Equal(expected == HttpStatusCode.OK ? [corsOrigin] : [],
+            response.Headers.TryGetValues("Access-Control-Allow-Origin", out var allowed) ? allowed : []);
     }
 
     [Fact]

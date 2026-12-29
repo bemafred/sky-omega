@@ -610,7 +610,7 @@ times. No write method takes a time: `AddCurrent`, `DeleteCurrent` and their bat
 ```csharp
 var store = new QuadStore("/path/to/store");
 
-// Create server with default options (read-only, CORS enabled)
+// Create server with default options (read-only, web pages of other sites refused)
 var server = new SparqlHttpServer(store, "http://localhost:8080/");
 server.Start();
 
@@ -629,8 +629,8 @@ server.Dispose();
 var options = new SparqlHttpServerOptions
 {
     EnableUpdates = true,  // Allow INSERT/DELETE operations
-    EnableCors = true,     // CORS headers for browser access
-    CorsOrigin = "*"       // Allow all origins (customize for production)
+    EnableCors = true,     // Let web pages of one site use the endpoint; without it none may
+    CorsOrigin = "https://app.example.org"
 };
 
 var server = new SparqlHttpServer(store, "http://localhost:8080/", options);
