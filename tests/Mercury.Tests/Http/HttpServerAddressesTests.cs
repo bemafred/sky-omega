@@ -2,6 +2,7 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.Net;
+using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Text;
 using SkyOmega.Mercury.Http;
@@ -13,7 +14,8 @@ namespace SkyOmega.Mercury.Tests.Http;
 /// <summary>
 /// Where Mercury's HTTP server listens and which names it answers to (ADR-070 D6), and what a start that fails says
 /// (D8). A host is bound at the start; a request is answered when its Host names a host the server listens on, or a
-/// name given beside them, and is refused under any other name.
+/// name given beside them, and is refused under any other name. On loopback, <c>localhost</c>, <c>127.0.0.1</c> and
+/// <c>[::1]</c> are one name.
 /// </summary>
 public sealed class HttpServerAddressesTests
 {
@@ -77,7 +79,9 @@ public sealed class HttpServerAddressesTests
     [InlineData("demo.example.org", true)]
     [InlineData("Demo.Example.Org:443", true)]
     [InlineData("elsewhere.example", false)]
-    [InlineData("127.0.0.1", false)]
+    [InlineData("192.0.2.7", false)]
+    [InlineData("127.0.0.2", false)]
+    [InlineData("[::2]", false)]
     [InlineData("localhost.", false)]
     [InlineData("localhost.elsewhere.example", false)]
     [InlineData("demo.example.org:x", false)]
@@ -109,6 +113,67 @@ public sealed class HttpServerAddressesTests
             Assert.Equal(0, given);
             Assert.True(await client.ReadsTheEndAsync(ct));
         }
+    }
+
+    [Theory]
+    [InlineData("localhost", "127.0.0.1")]
+    [InlineData("localhost", "[::1]")]
+    [InlineData("127.0.0.1", "localhost")]
+    [InlineData("127.0.0.1", "[::1]")]
+    [InlineData("[::1]", "localhost")]
+    [InlineData("[::1]", "127.0.0.1")]
+    public async Task OnLoopback_LocalhostAndBothLoopbackAddresses_AreOneName(string listensOn, string host)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var server = new HttpServer([$"http://{listensOn}:0/"], TheHost);
+        try
+        {
+            server.Start();
+        }
+        catch (IOException) when (listensOn == "[::1]" && !Socket.OSSupportsIPv6)
+        {
+            // A machine without IPv6 has no ::1 to listen on
+            return;
+        }
+        var port = new Uri(server.BaseUris[0]).Port;
+        using var client = await WireClient.ConnectAsync(port, ct, listensOn == "[::1]" ? IPAddress.IPv6Loopback : IPAddress.Loopback);
+
+        // With a port that is not the server's, as through a tunnel: the port is not compared
+        await client.SendAsync($"GET / HTTP/1.1\r\nHost: {host}:1\r\n\r\n", ct);
+        var response = await client.ReadResponseAsync(ct);
+
+        Assert.Equal(200, response.Status);
+        Assert.Equal($"{host}:1", response.Body);
+    }
+
+    [Fact]
+    public async Task OffLoopback_ALoopbackName_IsRefused()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        // An address of the machine's that other machines reach it at; a machine with no network has none
+        var address = NetworkInterface.GetAllNetworkInterfaces()
+            .Where(card => card.OperationalStatus == OperationalStatus.Up && card.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+            .SelectMany(card => card.GetIPProperties().UnicastAddresses)
+            .Select(unicast => unicast.Address)
+            .FirstOrDefault(candidate => candidate.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(candidate));
+        if (address is null)
+            return;
+        await using var server = new HttpServer([$"http://{address}:0/"], TheHost);
+        server.Start();
+        var port = new Uri(server.BaseUris[0]).Port;
+
+        foreach (var host in new[] { "localhost", "127.0.0.1", "[::1]" })
+        {
+            using var client = await WireClient.ConnectAsync(port, ct, address);
+            await client.SendAsync($"GET / HTTP/1.1\r\nHost: {host}\r\n\r\n", ct);
+            var response = await client.ReadResponseAsync(ct);
+
+            Assert.Equal(400, response.Status);
+            Assert.Contains($"This endpoint is not {host}", response.Body);
+        }
+        using var itself = await WireClient.ConnectAsync(port, ct, address);
+        await itself.SendAsync($"GET / HTTP/1.1\r\nHost: {address}\r\n\r\n", ct);
+        Assert.Equal(200, (await itself.ReadResponseAsync(ct)).Status);
     }
 
     [Fact]

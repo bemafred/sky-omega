@@ -289,7 +289,8 @@ needs no administrator and no URL reservation.
   is itself, another name is the machine's addresses it stands for, `+` and `*` are every address. Port 0 is a port
   the system chooses, one for all the addresses, and `BaseUris` says which. A request is answered when its `Host`
   names a host the server listens on, or one of `SparqlHttpServerOptions.Names` (mercuryd's `--name`), which are the
-  names of what stands in front: a site in a web server, a cluster's ingress. Any other `Host` is refused with 400;
+  names of what stands in front: a site in a web server, a cluster's ingress. A server that listens on loopback
+  answers to `localhost`, `127.0.0.1` and `[::1]` alike, whichever it was given. Any other `Host` is refused with 400;
   under `+` and `*` every name is answered.
 - **A start that fails** throws `IOException` in Mercury's words ("The port is in use.", "The address 192.0.2.1 is
   not this machine's.", "The name … is not known."), and leaves no address listening.

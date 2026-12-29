@@ -78,7 +78,7 @@ icacls C:\sky-omega /grant "IIS AppPool\mercury:(OI)(CI)RX"
 | Setting | Why |
 |---|---|
 | `--iis` | mercuryd listens on `127.0.0.1`, at the port the module gives it in `ASPNETCORE_PORT`, and answers only a request that carries the module's token, which it was given in `ASPNETCORE_TOKEN`. Anything else that reaches the port, from the machine itself, is answered 403: it came past IIS, and past IIS's login. `--listen` and `--port` are refused beside it. |
-| `--name demo.example.org` | IIS passes a request's `Host` on as its client wrote it, and mercuryd answers only the names it has (ADR-070 D6). Give each name the site is bound to. It answers to `127.0.0.1` too, where it listens: a request sent to IIS on the machine itself under that address. |
+| `--name demo.example.org` | IIS passes a request's `Host` on as its client wrote it, and mercuryd answers only the names it has (ADR-070 D6). Give each name the site is bound to. It answers to `127.0.0.1`, `localhost` and `[::1]` too, since it listens on loopback: a request sent to IIS on the machine itself under one of them. |
 | `-d <path>` | The store's directory. The pool's user has no stores' directory of its own worth using, so the store is given by its path. |
 | `--read-only` | Add it when nobody is to update the store over HTTP. Without it, whoever IIS lets through may. |
 | `hostingModel="OutOfProcess"` | mercuryd is a process of its own. The module's other model loads an ASP.NET Core application into IIS's worker. |

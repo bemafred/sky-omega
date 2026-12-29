@@ -25,6 +25,11 @@ namespace SkyOmega.Mercury.Http;
 /// another site that points its own name at this machine reaches the socket, and not the store.
 /// </para>
 /// <para>
+/// <b>Loopback has one name in three spellings.</b> A server that listens on a loopback address answers to
+/// <c>localhost</c>, <c>127.0.0.1</c> and <c>[::1]</c> alike, whichever of them it was given: they say the same
+/// thing, this machine from itself, and no page of another site can have one of them as its name.
+/// </para>
+/// <para>
 /// <b>The stop (D7).</b> It stops taking connections and lets the responses in progress finish. A request that comes
 /// on a kept connection meanwhile is answered 503. When the last response is written, every connection is closed in
 /// order, and the stop returns when they have ended: what the responses read is closed after it, mercuryd's store
@@ -38,6 +43,7 @@ internal sealed class HttpServer : IDisposable, IAsyncDisposable
     private string[] _baseUris;
     private readonly HashSet<string> _names = new(StringComparer.OrdinalIgnoreCase);
     private readonly bool _everyName;
+    private static readonly string[] Loopback = ["localhost", "127.0.0.1", "[::1]"];
     private readonly List<Socket> _listening = [];
     private readonly List<Task> _accepting = [];
     private readonly Dictionary<HttpConnection, Task> _connections = [];
@@ -264,6 +270,9 @@ internal sealed class HttpServer : IDisposable, IAsyncDisposable
                 throw;
             }
 
+            // Loopback has one name in three spellings (D6)
+            if (bound.Any(socket => IPAddress.IsLoopback(((IPEndPoint)socket.LocalEndPoint!).Address)))
+                _names.UnionWith(Loopback);
             _listening.AddRange(bound);
             _baseUris = baseUris;
             _started = true;
