@@ -255,9 +255,10 @@ if (args is ["steps" or "steps-beside-a-thread" or "steps-and-a-throw" or "steps
         int walked = Steps.Branches(3, 2);   // CALLS_BRANCHES_HERE
         int counted = Steps.Countdown(args[0] == "steps-and-a-throw" ? 8 : 400);   // CALLS_COUNTDOWN_HERE
         int caught = args[0] == "steps-and-a-throw" ? Steps.Caught(n) : 0;   // CALLS_CAUGHT_HERE
+        int asked = Steps.Asks(n) + Steps.AsksEach(n);   // CALLS_ASKS_HERE
         // time: the program's own, its beat
         Thread.Sleep(20);   // SLEEPS_BETWEEN_STEPS_HERE
-        GC.KeepAlive((walked, counted, caught));
+        GC.KeepAlive((walked, counted, caught, asked));
     }
     return;
 }
@@ -433,6 +434,41 @@ internal static class Steps
     {
         if (n > 0) throw new InvalidOperationException("thrown on purpose, and caught");   // THROWS_HERE
         return n;
+    }
+
+    // A call into a method at whose first statement a breakpoint's condition can ask Asked.N, which is code of the program's own.
+    public static int Asks(int n)
+    {
+        var asked = new Asked(n);
+        return Answers(asked);   // ASKS_CALL
+    }
+
+    private static int Answers(Asked asked)
+    {
+        int twice = asked.N * 2;   // ANSWERS_FIRST
+        return twice;
+    }
+
+    // A lambda of one statement that the library calls three times, and that calls no code of the program's own. A breakpoint's condition
+    // there can ask Asked.N.
+    public static int AsksEach(int n)
+    {
+        var asked = new Asked(n);
+        int[] numbers = [1, 2, 3];
+        return numbers.Count(each =>   // ASKS_EACH_CALL
+            each + asked.GetHashCode() != 0);   // ASKS_EACH
+    }
+}
+
+internal sealed class Asked(int n)
+{
+    public int N
+    {
+        get
+        {
+            int twice = n + n;   // ASKED_GETTER
+            return twice / 2;
+        }
     }
 }
 

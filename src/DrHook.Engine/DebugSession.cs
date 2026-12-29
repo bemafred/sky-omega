@@ -1463,7 +1463,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
 
     private StatementGuard StatementGuardOfThis() => new(SymbolsFor, HasQueuedCallbacks, TellRefused, () => IsDebuggerLost);
 
-    private BreakpointStep BreakpointStepOfThis() => new(SymbolsFor, HasQueuedCallbacks, TellRefused, () => IsDebuggerLost, StatementGuardOfThis());
+    private BreakpointStep BreakpointStepOfThis() => new(SymbolsFor, () => RuntimeNavigation.Modules(_pProcess), HasQueuedCallbacks, TellRefused, () => IsDebuggerLost, StatementGuardOfThis());
 
     private bool HasQueuedCallbacks(nint thread) => _controller.HasQueuedCallbacks(thread, out int queued) >= 0 && queued != 0;
 

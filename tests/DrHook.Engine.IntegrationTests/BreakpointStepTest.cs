@@ -411,9 +411,9 @@ public sealed class BreakpointStepTest
         Assert.IsNotNull(session.TargetExitWithin(TimeSpan.FromSeconds(10)), "The target ends on its exit request.");
     }
 
-    // A step into is .NET's still, with guards beside it (ADR-021), until ADR-024's fourth decision is built.
+    // A step into has a breakpoint at the first statement of every method with source: the stepped thread's hit there is its end.
     [TestMethod]
-    public void AStepInto_IsStillDotNets_AndEndsInTheCalledMethod()
+    public void AStepInto_EndsAtTheCalledMethodsFirstStatement_AndNoStepOfDotNetsIsArmed()
     {
         string source = IntegrationTargetPaths.SnapshotTargetSource();
         DebugSession session = DebugSession.Launch(IntegrationTargetPaths.DotnetHost(), [IntegrationTargetPaths.SnapshotTargetDll(), "steps"],
@@ -431,7 +431,143 @@ public sealed class BreakpointStepTest
 
             Assert.AreEqual(StopReason.Step, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The step into ends.");
             StringAssert.StartsWith(session.GetStackFrames()[0], "Steps.Branches @ Program.cs:", "In the called method.");
-            Assert.AreEqual((0, 1), (counted.Made, counted.OfDotNet), "It was .NET's step.");
+            Assert.AreEqual((1, 0), (counted.Made, counted.OfDotNet), "It was made of breakpoints, and no step of .NET's was armed.");
+        }
+        finally { session.Dispose(); }
+    }
+
+    // While a step into is under way, every method of the program's that another thread goes into is a hit of one of its breakpoints: four
+    // threads call three methods each, all the time, and throw. Each is run on from.
+    [TestMethod]
+    public void AStepIntoBesideThreadsThatCallMethods_EndsOnItsOwnThread_InTheMethodItsOwnThreadCalls()
+    {
+        string source = IntegrationTargetPaths.SnapshotTargetSource();
+        DebugSession session = DebugSession.Launch(IntegrationTargetPaths.DotnetHost(), [IntegrationTargetPaths.SnapshotTargetDll(), "steps-beside-throwers"],
+            workingDirectory: null, sink: new BoundedAnomalySink(256), entryModule: "DrHookSnapshotTarget");
+        try
+        {
+            Counted counted = null!;
+            session.StepByBreakpoints(step => counted = new Counted(step));
+            Assert.AreEqual(StopReason.EntryModuleLoaded, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The first stop is the entry-module hold.");
+            session.SetBreakpointAtLine(source, Line("CALLS_BRANCHES_HERE"));
+            int test = Line("BRANCHES_IF"), brace = test - 1, loop = test - 2;
+            int[] odd = [test, Line("BRANCHES_THEN"), Line("BRANCHES_THEN") + 3, loop], even = [test, Line("BRANCHES_ELSE"), Line("BRANCHES_ELSE") + 1, loop];
+            // A method's first statement is its opening brace.
+            int[] expected = [Line("BRANCHES_1") - 1, Line("BRANCHES_1"), loop, loop, brace, .. even, loop, brace, .. odd, loop, brace, .. even, loop, Line("BRANCHES_TEXT"), Line("BRANCHES_RETURN"),
+                Line("BRANCHES_RETURN") + 1, Line("CALLS_BRANCHES_HERE"), Line("CALLS_COUNTDOWN_HERE"), Line("COUNTDOWN_IF") - 1];
+
+            for (int walk = 0; walk < 2; walk++)
+            {
+                session.Resume();
+                Assert.AreEqual(StopReason.Breakpoint, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, $"Walk {walk}: the breakpoint at the call is hit.");
+                int thread = session.StoppedThreadId ?? 0;
+                var lines = new List<int>();
+                for (int step = 0; step < expected.Length; step++)
+                {
+                    session.StepInto();
+                    Assert.AreEqual(StopReason.Step, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, $"Walk {walk}, step {step} ends.");
+                    Assert.AreEqual(thread, session.StoppedThreadId, $"Walk {walk}, step {step} ends on the thread it began on.");
+                    lines.Add(session.GetStackFrameLocations()[0].Line ?? 0);
+                }
+                Assert.AreEqual(string.Join(" ", expected), string.Join(" ", lines), $"Walk {walk}: into Branches, through it, back, and into Countdown.");
+            }
+            Assert.AreEqual(0, counted.OfDotNet, "No step of .NET's was armed.");
+            Assert.IsTrue(counted.RunOnFrom > 0, "The other threads' hits were run on from.");
+        }
+        finally { session.Dispose(); }
+    }
+
+    // The user's breakpoint at the called method's first statement, its opening brace, has a condition that runs a getter of the program's
+    // own, on the stepped thread. The step's hit there comes first and takes its breakpoints away, so the getter runs past none.
+    [TestMethod]
+    public void AStepIntoAMethodWhoseBreakpointRunsCodeForItsCondition_EndsInThatMethod_NotInTheCodeTheConditionRan()
+    {
+        string source = IntegrationTargetPaths.SnapshotTargetSource();
+        DebugSession session = DebugSession.Launch(IntegrationTargetPaths.DotnetHost(), [IntegrationTargetPaths.SnapshotTargetDll(), "steps"],
+            workingDirectory: null, sink: new BoundedAnomalySink(256), entryModule: "DrHookSnapshotTarget");
+        try
+        {
+            session.StepByBreakpoints(step => step);
+            Assert.AreEqual(StopReason.EntryModuleLoaded, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The first stop is the entry-module hold.");
+            int call = session.SetBreakpointAtLine(source, Line("ASKS_CALL"));
+            session.Resume();
+            Assert.AreEqual(StopReason.Breakpoint, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The breakpoint at the call is hit.");
+            session.RemoveBreakpoint(call);
+            int asks = session.SetBreakpointAtLine(source, Line("ANSWERS_FIRST") - 1, session.Compile(new BreakpointPolicySpec(Condition: "asked.N == -1")));
+
+            session.StepInto();
+            StopInfo? stop = session.WaitForStop(TimeSpan.FromSeconds(20));
+
+            Assert.AreEqual(StopReason.Step, stop?.Reason, $"The step into ends, and the breakpoint there declines. {stop?.Detail}");
+            Assert.AreEqual($"Steps.Answers @ Program.cs:{Line("ANSWERS_FIRST") - 1}", session.GetStackFrames()[0], "At the called method's first statement.");
+            Assert.AreEqual(1, session.CaptureState(stop, new BoundedConsoleSink(1).Peek(), new BoundedLogSink(1).Peek(), new BoundedAnomalySink(1).Peek()).Breakpoints.Single(b => b.Info.Id == asks).HitCount, "Its breakpoint was hit, and its condition asked.");
+        }
+        finally { session.Dispose(); }
+    }
+
+    // The library calls the lambda again, in the frame the step began in: that is not a way in, and the step is still under way when the
+    // user's breakpoint there runs a getter of the program's own for its condition, on the stepped thread. The getter's first statement has
+    // one of the step's breakpoints, and code that runs for an evaluation is none of the step's.
+    [TestMethod]
+    public void WhileAStepIntoIsUnderWay_CodeThatRunsForACondition_IsNotSteppedInto()
+    {
+        string source = IntegrationTargetPaths.SnapshotTargetSource();
+        DebugSession session = DebugSession.Launch(IntegrationTargetPaths.DotnetHost(), [IntegrationTargetPaths.SnapshotTargetDll(), "steps"],
+            workingDirectory: null, sink: new BoundedAnomalySink(256), entryModule: "DrHookSnapshotTarget");
+        try
+        {
+            session.StepByBreakpoints(step => step);
+            Assert.AreEqual(StopReason.EntryModuleLoaded, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The first stop is the entry-module hold.");
+            int first = session.SetBreakpointAtLine(source, Line("ASKS_EACH"));
+            session.Resume();
+            Assert.AreEqual(StopReason.Breakpoint, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The lambda's first call is at its statement.");
+            session.RemoveBreakpoint(first);
+            int asks = session.SetBreakpointAtLine(source, Line("ASKS_EACH"), session.Compile(new BreakpointPolicySpec(Condition: "asked.N == -1")));
+
+            session.StepInto();
+            StopInfo? stop = session.WaitForStop(TimeSpan.FromSeconds(20));
+
+            Assert.AreEqual(StopReason.Step, stop?.Reason, $"The step ends. {stop?.Detail}");
+            Assert.AreEqual($"Steps.AsksEach @ Program.cs:{Line("ASKS_EACH_CALL")}", session.GetStackFrames()[0], "In the method that called the library, when the library returns.");
+            Assert.AreEqual(2, session.CaptureState(stop, new BoundedConsoleSink(1).Peek(), new BoundedLogSink(1).Peek(), new BoundedAnomalySink(1).Peek()).Breakpoints.Single(b => b.Info.Id == asks).HitCount, "The breakpoint was hit at the two calls after, and its condition asked at each.");
+        }
+        finally { session.Dispose(); }
+    }
+
+    // The library calls the lambda, and the iterator's body is run by the library's ToList: neither is called by the statement stepped from.
+    [TestMethod]
+    public void AStepIntoACallTheLibraryMakes_EndsInTheLambda_AndInTheIteratorsBody()
+    {
+        string source = Path.Combine(Path.GetDirectoryName(IntegrationTargetPaths.SnapshotTargetSource())!, "Written.cs");
+        string[] written = File.ReadAllLines(source);
+        int counts = Array.FindIndex(written, l => l.Contains("int first = numbers.Count(n =>", StringComparison.Ordinal)) + 1;
+        int lists = Array.FindIndex(written, l => l.Contains("shop.Evens(4).ToList();", StringComparison.Ordinal)) + 1;
+        DebugSession session = DebugSession.Launch(IntegrationTargetPaths.DotnetHost(), [IntegrationTargetPaths.SnapshotTargetDll(), "as-written"],
+            workingDirectory: null, sink: new BoundedAnomalySink(256), entryModule: "DrHookSnapshotTarget");
+        try
+        {
+            Counted counted = null!;
+            session.StepByBreakpoints(step => counted = new Counted(step));
+            Assert.AreEqual(StopReason.EntryModuleLoaded, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The first stop is the entry-module hold.");
+            session.SetBreakpointAtLine(source, counts);
+            session.SetBreakpointAtLine(source, lists);
+            session.Resume();
+            Assert.AreEqual(StopReason.Breakpoint, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The breakpoint at the statement with the lambda is hit.");
+
+            session.StepInto();
+            Assert.AreEqual(StopReason.Step, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The step into the Count ends.");
+            string lambda = session.GetStackFrames()[0];
+            session.Resume();
+            Assert.AreEqual(StopReason.Breakpoint, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The breakpoint at the statement with the iterator is hit.");
+            session.StepInto();
+            Assert.AreEqual(StopReason.Step, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The step into the ToList ends.");
+            string iterator = session.GetStackFrames()[0];
+
+            StringAssert.Contains(lambda, "<Over>b__", "In the lambda.");
+            StringAssert.EndsWith(lambda, $"Written.cs:{counts + 1}", "At its statement.");
+            StringAssert.Contains(iterator, "<Evens>d__", "In the iterator's body.");
+            StringAssert.Contains(iterator, "MoveNext @ Written.cs:", "At a statement of it.");
+            Assert.AreEqual(0, counted.OfDotNet, "No step of .NET's was armed.");
         }
         finally { session.Dispose(); }
     }

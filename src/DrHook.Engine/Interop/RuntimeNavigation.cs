@@ -60,6 +60,22 @@ internal static unsafe class RuntimeNavigation
         return names;
     }
 
+    /// <summary>Every module loaded in the (stopped) target, each with its name, as OWNED references the caller must Release.</summary>
+    public static List<(nint Module, string Name)> Modules(nint pProcess)
+    {
+        List<(nint, string)> modules = new();
+        foreach (nint appDomain in Drain(pProcess, ProcessEnumerateAppDomains))
+        {
+            foreach (nint assembly in Drain(appDomain, AppDomainEnumerateAssemblies))
+            {
+                foreach (nint module in Drain(assembly, AssemblyEnumerateModules)) modules.Add((module, ModuleName(module)));
+                Release(assembly);
+            }
+            Release(appDomain);
+        }
+        return modules;
+    }
+
     /// <summary>The first loaded module whose name contains <paramref name="nameSubstring"/>
     /// (case-insensitive), as an OWNED reference the caller must Release via <see cref="Release"/>.
     /// Returns 0 if none match. All other enumerated pointers are released here.</summary>

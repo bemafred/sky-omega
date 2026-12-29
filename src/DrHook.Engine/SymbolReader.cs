@@ -177,6 +177,30 @@ public sealed class SymbolReader : IDisposable
         }
     }
 
+    private List<(int Token, IReadOnlyList<int> Offsets)>? _waysIn;
+
+    /// <summary>Where a thread comes into each method that has a statement with a line: at its first statement. An iterator's or an
+    /// <c>async</c> method's body, the <c>MoveNext</c> the compiler made, is entered again where it left off, so every statement of it
+    /// is a way in. Read once.</summary>
+    public IReadOnlyList<(int Token, IReadOnlyList<int> Offsets)> WaysIn()
+    {
+        if (_waysIn is not null) return _waysIn;
+        var waysIn = new List<(int, IReadOnlyList<int>)>();
+        foreach (MethodDebugInformationHandle handle in _pdb.MethodDebugInformation)
+        {
+            try
+            {
+                MethodDebugInformation info = _pdb.GetMethodDebugInformation(handle);
+                if (info.SequencePointsBlob.IsNil) continue;
+                IEnumerable<int> statements = info.GetSequencePoints().Where(sp => !sp.IsHidden).Select(sp => sp.Offset);
+                List<int> offsets = info.GetStateMachineKickoffMethod().IsNil ? statements.Take(1).ToList() : statements.Distinct().ToList();
+                if (offsets.Count > 0) waysIn.Add((0x06000000 | MetadataTokens.GetRowNumber(handle), offsets));
+            }
+            catch (BadImageFormatException) { } // this method's are not to be read: the others' are
+        }
+        return _waysIn = waysIn;
+    }
+
     /// <summary>The IL ranges <c>[start, end)</c> a step over or into runs through, in the method
     /// <paramref name="methodToken"/> from <paramref name="ilOffset"/>: the statement that holds the offset, and every
     /// hidden sequence point's code (compiler code with no line of its own, such as a loop's branch back). Each range

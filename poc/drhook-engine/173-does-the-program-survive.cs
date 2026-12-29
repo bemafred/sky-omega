@@ -20,7 +20,8 @@
 //   into         the thread is stepped into the call at each lap, and nothing else is stepped
 //   out          the thread is stepped out of the called method at each lap, while it sleeps there and the other threads come back to the same place.
 //                Since 2026-12-29 that step too is made of a breakpoint
-//   madeout      the same with the step made of a breakpoint on every platform: the probe puts the engine's BreakpointStep in the session
+//   madeinto     as into, and
+//   madeout      as out, with the step made of breakpoints on every platform: the probe puts the engine's BreakpointStep in the session
 // A run is right when the program says "30 done" and its end is seen. Otherwise the probe tells what it met: at an exception stop the exception's type and the thread's frames;
 // when no stop comes in 20 s, whether the program lives and works, and what a pause shows of its threads. A dump of the program is asked for first (up to 4 in the folder given),
 // and the program is started so that .NET writes one itself at a fatal error.
@@ -36,7 +37,7 @@ using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using SkyOmega.DrHook.Engine;
 
-string[] second = ["into", "out", "madeout"];
+string[] second = ["into", "out", "madeinto", "madeout"];
 string Source(string way) => Path.GetFullPath(second.Contains(way) ? "173-calls-target.cs" : "173-threads-target.cs");
 string[] ways = args.Length == 3 ? args[2].Split(',') : ["steps", "unguarded", "breakpoints", "own"];
 if (args.Length < 4)
@@ -87,7 +88,7 @@ DebugSession session = DebugSession.Launch(dotnetHost, ["exec", target, "30", "4
         ["DOTNET_ROLL_FORWARD"] = rollForward, ["DOTNET_DbgEnableMiniDump"] = "1", ["DOTNET_DbgMiniDumpType"] = "2",
         ["DOTNET_DbgMiniDumpName"] = Path.Combine(dumpFolder, $"173-fatal-{what}-{rollForward}-%p.dmp"), ["DOTNET_CreateDumpDiagnostics"] = "1",
     });
-if (what == "madeout")
+if (what is "madeinto" or "madeout")
     typeof(DebugSession).GetField("_stepBreakpoints", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
         .SetValue(session, typeof(DebugSession).GetMethod("BreakpointStepOfThis", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(session, null));
 if (what == "unguarded")
@@ -186,18 +187,19 @@ if (second.Contains(what))
 {
     object mine = session.GetArguments().First(a => a.Name == "which").RawValue!;
     BreakpointPolicy OfMine() => session.Compile(new BreakpointPolicySpec(Condition: $"which == {mine}"));
-    string from = what == "into" ? "call" : "inside";
+    bool into = what is "into" or "madeinto";
+    string from = into ? "call" : "inside";
     if (session.SetBreakpointAtLine(source, LineOf(from), OfMine()) > 0) never++;
     while (steps < 40 && !ended)
     {
         session.Resume();
         StopInfo? stop = session.WaitForStop(TimeSpan.FromSeconds(20));
         if (stop?.Reason != StopReason.Breakpoint) { Examine(stop, $"after step {steps}"); break; }
-        if (what == "into") session.StepInto(); else session.StepOut();
+        if (into) session.StepInto(); else session.StepOut();
         stop = session.WaitForStop(TimeSpan.FromSeconds(20));
         if (stop?.Reason != StopReason.Step) { Examine(stop, $"at step {steps + 1}"); break; }
         string at = session.GetStackFrames().FirstOrDefault() ?? "";
-        if (at.Contains(what == "into" ? "Rest" : "OnAThread", StringComparison.Ordinal)) { steps++; continue; }
+        if (at.Contains(into ? "Rest" : "OnAThread", StringComparison.Ordinal)) { steps++; continue; }
         met.Add($"step {steps + 1} ended at {at}");
         break;
     }

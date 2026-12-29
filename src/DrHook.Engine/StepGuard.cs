@@ -192,6 +192,14 @@ internal sealed class UnlistedBreakpoints(Func<nint, bool> hasQueued, Action<str
         foreach (int offset in offsets) _places.TryAdd((module, token, offset), depth);
     }
 
+    /// <summary>Name statements of methods of <paramref name="module"/>, each with its depth. The module is the caller's reference: it is
+    /// held here, or released.</summary>
+    public void NameIn(nint module, IEnumerable<(int Token, int Offset, int Depth)> statements)
+    {
+        if (!_held.Add(module)) RuntimeNavigation.Release(module);
+        foreach ((int token, int offset, int depth) in statements) _places.TryAdd((module, token, offset), depth);
+    }
+
     /// <summary>Name the place in its compiled code at which the frame at <paramref name="frame"/> stands: where the method it called
     /// returns to (probe 174).</summary>
     public void NameWhereItStands(nint thread, int frame, int depth)
