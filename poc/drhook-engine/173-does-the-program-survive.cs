@@ -22,6 +22,10 @@
 //                Since 2026-12-29 that step too is made of a breakpoint
 //   madeinto     as into, and
 //   madeout      as out, with the step made of breakpoints on every platform: the probe puts the engine's BreakpointStep in the session
+//   rests        no step: in that second program, 100 laps a thread, a breakpoint at the called method's first line whose condition, `which == 1000`,
+//                is never true. Each of its 3,000 hits is judged on the thread that hit, which then sleeps in that method. On 2026-12-29 one step out
+//                of 3,500 on omega-windows was answered with a condition-error stop on a thread whose top frame was not the method's: if a hit is
+//                told for a thread that has gone on, its condition cannot be read there, and this way shows it without any step
 // A run is right when the program says "30 done" and its end is seen. Otherwise the probe tells what it met: at an exception stop the exception's type and the thread's frames;
 // when no stop comes in 20 s, whether the program lives and works, and what a pause shows of its threads. A dump of the program is asked for first (up to 4 in the folder given),
 // and the program is started so that .NET writes one itself at a fatal error.
@@ -38,7 +42,7 @@ using System.Text.RegularExpressions;
 using SkyOmega.DrHook.Engine;
 
 string[] second = ["into", "out", "madeinto", "madeout"];
-string Source(string way) => Path.GetFullPath(second.Contains(way) ? "173-calls-target.cs" : "173-threads-target.cs");
+string Source(string way) => Path.GetFullPath(second.Contains(way) || way == "rests" ? "173-calls-target.cs" : "173-threads-target.cs");
 string[] ways = args.Length == 3 ? args[2].Split(',') : ["steps", "unguarded", "breakpoints", "own"];
 if (args.Length < 4)
 {
@@ -82,7 +86,7 @@ string source = Source(what);
 string[] text = File.ReadAllLines(source);
 int LineOf(string place) => Array.FindIndex(text, l => l.EndsWith($"// {place}", StringComparison.Ordinal)) + 1;
 var quiet = new Quiet();
-DebugSession session = DebugSession.Launch(dotnetHost, ["exec", target, "30", "4"], Path.GetDirectoryName(target), quiet, entryModule: Path.GetFileNameWithoutExtension(source),
+DebugSession session = DebugSession.Launch(dotnetHost, ["exec", target, "30", what == "rests" ? "100" : "4"], Path.GetDirectoryName(target), quiet, entryModule: Path.GetFileNameWithoutExtension(source),
     env: new Dictionary<string, string>
     {
         ["DOTNET_ROLL_FORWARD"] = rollForward, ["DOTNET_DbgEnableMiniDump"] = "1", ["DOTNET_DbgMiniDumpType"] = "2",
@@ -105,6 +109,8 @@ int never = 0;
 if (what == "breakpoints")
     for (int line = LineOf("first"); line <= LineOf("last"); line++)
         if (session.SetBreakpointAtLine(source, line, session.Compile(new BreakpointPolicySpec(Condition: "which == 1000"))) > 0) never++;
+
+if (what == "rests" && session.SetBreakpointAtLine(source, LineOf("inside"), session.Compile(new BreakpointPolicySpec(Condition: "which == 1000"))) > 0) never++;
 
 var met = new List<string>();
 string Dump(string why)
