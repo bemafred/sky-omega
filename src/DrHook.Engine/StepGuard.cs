@@ -41,6 +41,10 @@ internal interface IStepBreakpoints
 
     /// <summary>The target has ended: let go of what is held, and ask it nothing.</summary>
     void Forget();
+
+    /// <summary>A module has loaded, and the target runs next: a step under way may have places to stop in it.
+    /// <paramref name="module"/> is the callback's own reference.</summary>
+    void Loaded(nint module);
 }
 
 /// <summary>None: .NET's step alone, on every platform but Windows arm64, where no step has been lost.</summary>
@@ -54,6 +58,7 @@ internal sealed class NoStepBreakpoints : IStepBreakpoints
     public void TakeAway() { }
     public void GiveUp() { }
     public void Forget() { }
+    public void Loaded(nint module) { }
 }
 
 /// <summary>Breakpoints at every statement of the method a step over or into starts in, but the one the thread stands at, and of its
@@ -161,6 +166,8 @@ internal sealed class StatementGuard(Func<string, SymbolReader?> symbolsFor, Fun
         GiveUp();
         _guards.Forget();
     }
+
+    public void Loaded(nint module) { } // the guards are in the method the step began in and its caller, which are loaded
 
     private IReadOnlyList<int> StatementsOf(FrameInfo frame) =>
         frame is { IlOffset: >= 0, ModulePath.Length: > 0 } && symbolsFor(frame.ModulePath) is { } symbols ? symbols.Statements(frame.Token) : [];

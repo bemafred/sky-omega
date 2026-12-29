@@ -45,6 +45,7 @@ public sealed class GuardedStepTest
         public void TakeAway() => guard.TakeAway();
         public void GiveUp() => guard.GiveUp();
         public void Forget() => guard.Forget();
+        public void Loaded(nint module) => guard.Loaded(module);
     }
 
     private static readonly string[] s_source = File.ReadAllLines(IntegrationTargetPaths.SnapshotTargetSource());

@@ -46,6 +46,7 @@ public sealed class BreakpointStepTest
         public void TakeAway() => step.TakeAway();
         public void GiveUp() => step.GiveUp();
         public void Forget() => step.Forget();
+        public void Loaded(nint module) => step.Loaded(module);
     }
 
     private static readonly string[] s_source = File.ReadAllLines(IntegrationTargetPaths.SnapshotTargetSource());
@@ -432,6 +433,36 @@ public sealed class BreakpointStepTest
             Assert.AreEqual(StopReason.Step, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The step into ends.");
             StringAssert.StartsWith(session.GetStackFrames()[0], "Steps.Branches @ Program.cs:", "In the called method.");
             Assert.AreEqual((1, 0), (counted.Made, counted.OfDotNet), "It was made of breakpoints, and no step of .NET's was armed.");
+        }
+        finally { session.Dispose(); }
+    }
+
+    // A module that loads while a step into is under way has ways in too: the statement stepped from loads another program of the user's
+    // and calls its entry point. .NET's step ends at that program's first statement, and so does the one made of breakpoints.
+    [TestMethod]
+    [DataRow(false, DisplayName = ".NET's step")]
+    [DataRow(true, DisplayName = "the step made of breakpoints")]
+    public void AStepIntoAModuleThatLoadsDuringTheStep_EndsAtItsFirstStatement(bool made)
+    {
+        string source = IntegrationTargetPaths.SnapshotTargetSource();
+        string[] late = File.ReadAllLines(IntegrationTargetPaths.FlawedTargetSource());
+        DebugSession session = DebugSession.Launch(IntegrationTargetPaths.DotnetHost(), [IntegrationTargetPaths.SnapshotTargetDll(), "step-into-a-late-module", IntegrationTargetPaths.FlawedTargetDll()],
+            workingDirectory: null, sink: new BoundedAnomalySink(256), entryModule: "DrHookSnapshotTarget");
+        try
+        {
+            if (made) session.StepByBreakpoints(step => step);
+            else session.GuardSteps(_ => new NoStepBreakpoints());
+            Assert.AreEqual(StopReason.EntryModuleLoaded, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The first stop is the entry-module hold.");
+            session.SetBreakpointAtLine(source, Line("LOADS_AND_CALLS_HERE"));
+            session.Resume();
+            Assert.AreEqual(StopReason.Breakpoint, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The breakpoint at the statement that loads and calls is hit.");
+
+            session.StepInto();
+
+            Assert.AreEqual(StopReason.Step, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The step into ends.");
+            FrameLocation top = session.GetStackFrameLocations()[0];
+            Assert.AreEqual((IntegrationTargetPaths.FlawedTargetSource(), Array.FindIndex(late, l => l.EndsWith("// BEGINS_HERE", StringComparison.Ordinal)) + 1), (top.File, top.Line),
+                $"At the first statement of the program whose module loaded during the step: {session.GetStackFrames()[0]}.");
         }
         finally { session.Dispose(); }
     }

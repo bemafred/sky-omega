@@ -348,6 +348,7 @@ internal sealed class Counted(IStepBreakpoints step) : IStepBreakpoints
     public void TakeAway() => step.TakeAway();
     public void GiveUp() => step.GiveUp();
     public void Forget() => step.Forget();
+    public void Loaded(nint module) => step.Loaded(module);
 }
 
 internal sealed class Silent : IDebugEventSink

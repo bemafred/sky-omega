@@ -279,6 +279,15 @@ if (args is ["step-beside-a-call"])
     return;
 }
 
+// `step-into-a-late-module <dll>`: a statement that loads another program of the user's, with its source, and calls its entry point. The
+// module is not loaded when a step from the statement begins. That program does not return: the step ends in it, and the test ends the run.
+if (args is ["step-into-a-late-module", string late])
+{
+    object?[] none = [Array.Empty<string>()];
+    System.Reflection.Assembly.LoadFrom(late).EntryPoint!.Invoke(null, none);   // LOADS_AND_CALLS_HERE
+    return;
+}
+
 // `say-running`: it says in a line that its own code runs, and goes on to the loop below. A test that attaches waits for the line.
 // `say-running <report>`: the same for a test that does not read its output: the loop below makes the report after its first beat.
 if (args is ["say-running"])

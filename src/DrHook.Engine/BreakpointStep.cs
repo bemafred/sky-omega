@@ -28,6 +28,7 @@ internal sealed class BreakpointStep(Func<string, SymbolReader?> symbolsFor, Fun
     private int _depth;      // of its stack when the step began, by Frames.Depth
     private int _methods;    // and by the frames Frames.WalkManagedFrames gives
     private bool _over;      // a step over: the method's statements have breakpoints
+    private bool _into;      // a step into: every way into a method with source has one
     private bool _inside;    // the stepped thread is in a call the statement made, which came back into the method: _made is taken away
     private bool _reached;   // the thread is at the step's end, and what is queued behind the hit has not come
 
@@ -49,6 +50,7 @@ internal sealed class BreakpointStep(Func<string, SymbolReader?> symbolsFor, Fun
         _depth = Frames.Depth(thread);
         _methods = frames.Count;
         _over = kind == ResumeKind.StepOver;
+        _into = kind == ResumeKind.StepInto;
         // The statement the thread stands at is the last that begins at or before its offset. It gets none, as .NET's step has none
         // there: a step over a one-line lambda that a library calls in a loop ends after the loop (probe 175).
         int stoodAt = own.Where(offset => offset <= frames[0].IlOffset).DefaultIfEmpty(-1).Max();
@@ -155,6 +157,18 @@ internal sealed class BreakpointStep(Func<string, SymbolReader?> symbolsFor, Fun
         _wayBack.Forget();
         _waysIn.Forget();
         besideRuntimeStep.Forget();
+    }
+
+    /// <summary>A step into is under way, and the statement it began at may call into the module that has loaded: its ways in get
+    /// breakpoints too. .NET's step ends in such a method, by Just My Code, which the session marks the module for at the same event.</summary>
+    public void Loaded(nint module)
+    {
+        besideRuntimeStep.Loaded(module);
+        if (_threadId == 0 || !_into || _reached) return;
+        if (symbolsFor(RuntimeNavigation.ModuleName(module)) is not { } symbols) return;
+        RuntimeNavigation.AddRef(module);
+        _waysIn.NameIn(module, symbols.WaysIn().SelectMany(method => method.Offsets.Select(offset => (method.Token, offset, 0))));
+        _waysIn.Set();
     }
 
     private void End()

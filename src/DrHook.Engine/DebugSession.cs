@@ -865,6 +865,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                 {
                     session.MarkUserCode(pModule);
                     session.TryBindPending(pModule);
+                    session.TellStepOfModule(pModule);
                 },
                 targetProcess is null ? null : () => session.TargetHasExited,
                 holdAtAttach,
@@ -1494,6 +1495,11 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     private void GuardStepAgain()
     {
         lock (_stepGate) if (!_stepsEnded) _stepBreakpoints.SetAgain();
+    }
+
+    private void TellStepOfModule(nint pModule)
+    {
+        lock (_stepGate) if (!_stepsEnded) _stepBreakpoints.Loaded(pModule);
     }
 
     private void TakeStepGuardAway()
