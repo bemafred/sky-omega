@@ -49,8 +49,9 @@ ADR-060 Q7 already named the two ways out: "Mercury's own HTTP over `System.Net.
 "If it is worth depending on, it is worth understanding deeply enough to implement" (`CONTRIBUTING.md`).
 
 **Corrected 2026-12-29.** ADR-009 does not exclude ASP.NET Core from mercuryd: its rule is the substrates', and the
-tools at the top already carry packages (ADR-009's proposed amendment). So Kestrel for mercuryd was weighed after
-all, measured, and not taken ([ADR-071](ADR-071-mercuryds-endpoint-on-kestrel.md)). The reasons that stand:
+tools at the top already carry packages (ADR-009's amendment of 2026-12-29, the host layer). So Kestrel for
+mercuryd was weighed after all, measured, and not taken ([ADR-071](ADR-071-mercuryds-endpoint-on-kestrel.md)). The
+reasons that stand:
 
 - **The core needs a listener, and the core is BCL only.** The `mercury` command line, mercury-mcp, `SolidServer`,
   the tests and whoever uses Mercury as a library listen through it.

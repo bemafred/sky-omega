@@ -1,6 +1,6 @@
 # ADR-071: mercuryd's Endpoint on Kestrel
 
-**Status:** Superseded — 2026-12-29 by [ADR-070](ADR-070-mercurys-own-http-server.md) D9: HTTPS on Mercury's own server, in every tool. Weighed, measured and not taken; it was never accepted.
+**Status:** Superseded — 2026-12-29 by [ADR-070](ADR-070-mercurys-own-http-server.md) D9: HTTPS on Mercury's own server, in every tool. Weighed, measured and not taken; it was never accepted. Martin confirmed this status the same day.
 
 **Not taken.** Martin, 2026-12-29, chose HTTPS on Mercury's own server over Kestrel in mercuryd ("Not taken", at the
 end). This record stays for what it measured, and as the reason. Its text below is as it was proposed.
@@ -329,7 +329,8 @@ What is kept from this record: its measurements of Kestrel against ADR-070's rul
 the way a listener is joined to the protocol code, one function, should another edge ever be needed. D2's move of
 the name check into the protocol code is not made: with one listener it stays where it is.
 
-ADR-009's proposed amendment does not depend on this record: it describes what the tools at the top already carry.
+ADR-009's amendment does not depend on this record: it describes what the tools at the top already carry. Martin
+accepted it on 2026-12-29.
 
 ## Evidence
 

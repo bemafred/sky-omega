@@ -1,6 +1,6 @@
 # ADR-009: Substrate Dependency Policy — Four-Axis Admission Rule
 
-**Status:** Accepted — 2026-05-19 (clarified 2026-05-21 — native runtime-substrate assets, see Clarification section; amended 2026-10-30 — TraceEvent and Roslyn admitted, see Admissions recorded 2026-10-30)
+**Status:** Accepted — 2026-05-19 (clarified 2026-05-21 — native runtime-substrate assets, see Clarification section; amended 2026-10-30 — TraceEvent and Roslyn admitted, see Admissions recorded 2026-10-30; amended 2026-12-29 — the host layer, see Amendment (2026-12-29))
 
 ## Context
 
@@ -212,11 +212,11 @@ The policy enables future cases without re-litigating the framing:
 - **The ADR-back-reference requirement.** Every admission ties to an ADR that documents the axis evaluation. Admissions cannot slip in via build-time NuGet adds without a paper trail.
 - **The DrHook v1 → DrHook.Engine transition.** DrHook v1's continued use of the NuGet is no longer an "anomaly to fix" but a **substrate-admitted dependency.** The actual driver of the engine rewrite — replacing netcoredbg with native ICorDebug — remains.
 
-## Proposed amendment (2026-12-29): the host layer
+## Amendment (2026-12-29): the host layer
 
-**Proposed, and not in force until Martin accepts it.** Drafted by zbook on 2026-12-29, on Martin's word, after his
-question whether the BCL-only rule is as strict as we had read it. It writes down a convention that has been
-followed since 2026-02-07 and that no ADR states as a rule.
+**Accepted by Martin on 2026-12-29** ("I accept the amendment"), and in force. Drafted by zbook the same day, on
+Martin's word, after his question whether the BCL-only rule is as strict as we had read it. It writes down a
+convention that has been followed since 2026-02-07 and that no ADR stated as a rule.
 
 ### What is
 
@@ -235,7 +235,7 @@ has been followed, the four axes are the substrates' rule. Mercury's
 [ADR-070](mercury/ADR-070-mercurys-own-http-server.md) read it strictly, and so did not weigh ASP.NET Core for
 mercuryd.
 
-### The rule proposed
+### The rule
 
 - **The host layer** is a project that is a process's entry, or a library that only such projects use:
   Mercury.Mcp, Mercury.Daemon, Mercury.Hosting, DrHook.Mcp. Mercury.Cli is at the top too, and takes nothing.
