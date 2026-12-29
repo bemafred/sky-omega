@@ -19,15 +19,17 @@ namespace SkyOmega.Mercury.Serving;
 public sealed class StoreSession : IDisposable
 {
     private readonly string _tool;
+    private readonly string? _version;
     private readonly UnhandledExceptionEventHandler? _logUnhandled;
     private bool _disposed;
 
-    private StoreSession(QuadStorePool pool, string path, FileLogger? log, string tool)
+    private StoreSession(QuadStorePool pool, string path, FileLogger? log, string tool, string? version)
     {
         Pool = pool;
         Path = path;
         Log = log;
         _tool = tool;
+        _version = version;
         if (log is not null)
         {
             _logUnhandled = (_, unhandled) => log.Log(LogLevel.Critical,
@@ -86,7 +88,7 @@ public sealed class StoreSession : IDisposable
             log.Dispose();
             throw;
         }
-        return new StoreSession(pool, path, log, tool);
+        return new StoreSession(pool, path, log, tool, version);
     }
 
     /// <summary>Opens a temporary store, deleted when it is closed. It has no log.</summary>
@@ -95,7 +97,7 @@ public sealed class StoreSession : IDisposable
     public static StoreSession OpenTemporary(string purpose, string tool)
     {
         var pool = QuadStorePool.CreateTemp(purpose);
-        return new StoreSession(pool, pool.BasePath!, log: null, tool);
+        return new StoreSession(pool, pool.BasePath!, log: null, tool, version: null);
     }
 
     /// <summary>
@@ -106,7 +108,13 @@ public sealed class StoreSession : IDisposable
     public SparqlHttpServer CreateHttpServer(IReadOnlyList<string> hosts, int port, bool enableUpdates,
         IReadOnlyList<string>? names = null) =>
         new(() => Pool.Active, hosts.Select(host => MercuryPorts.GetBaseUrl(host, port)),
-            new SparqlHttpServerOptions { EnableUpdates = enableUpdates, Names = names ?? [] });
+            new SparqlHttpServerOptions
+            {
+                EnableUpdates = enableUpdates,
+                Names = names ?? [],
+                Server = _version is null ? _tool : $"{_tool} {_version}",
+                StoreName = System.IO.Path.GetFileName(Path),
+            });
 
     /// <summary>Closes the store, then writes the stop to its log.</summary>
     public void Dispose()

@@ -1,0 +1,60 @@
+/* Mercury's own page. Edgar's colours: night, navy, and the cyan of his eye. */
+:root {
+  --night: #05070d; --navy: #0d1630; --line: #1c2b55; --text: #d7deef; --dim: #8492b4; --eye: #0bd6ea; --bad: #ff7a85;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0 auto; padding: 1.5rem; max-width: 76rem;
+  background: var(--night); color: var(--text);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+header { display: flex; align-items: center; gap: 1.25rem; }
+header img { filter: drop-shadow(0 0 14px #2f55c8) drop-shadow(0 0 3px #3a66e0); }
+h1 { margin: 0; font-size: 1.9rem; font-weight: 600; letter-spacing: .01em; }
+h1 span { color: var(--eye); font-weight: 400; }
+h2 { margin: 0 0 .6rem; font-size: .8rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+h2 span { letter-spacing: 0; }
+#state { margin: .15rem 0 0; color: var(--dim); }
+#state.down { color: var(--bad); }
+
+#numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .9rem; margin: 1.4rem 0; }
+#numbers div { background: var(--navy); border: 1px solid var(--line); border-radius: .6rem; padding: .9rem 1.1rem; }
+#numbers b { display: block; font-size: 1.7rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+#numbers span { color: var(--dim); font-size: .85rem; }
+
+main { display: grid; grid-template-columns: minmax(0, 1fr) 19rem; gap: 1.5rem; align-items: start; }
+@media (max-width: 52rem) { main { grid-template-columns: minmax(0, 1fr); } }
+
+textarea {
+  width: 100%; resize: vertical; padding: .8rem;
+  background: var(--navy); color: var(--text); border: 1px solid var(--line); border-radius: .6rem;
+  font: 14px/1.45 ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+}
+textarea:focus, button:focus-visible { outline: 2px solid var(--eye); outline-offset: 1px; }
+button {
+  padding: .45rem 1rem; margin-right: .4rem; cursor: pointer;
+  background: var(--eye); color: #02181c; border: 0; border-radius: .45rem; font: inherit; font-weight: 600;
+}
+button#change { background: transparent; color: var(--eye); border: 1px solid var(--eye); }
+button:disabled { opacity: .5; cursor: default; }
+#note { color: var(--dim); margin-left: .4rem; }
+#note.bad { color: var(--bad); }
+
+#answer { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+th { text-align: left; color: var(--eye); font-weight: 600; border-bottom: 1px solid var(--line); padding: .4rem .7rem .4rem 0; }
+td { vertical-align: top; border-bottom: 1px solid #111a36; padding: .35rem .7rem .35rem 0; overflow-wrap: anywhere; }
+td small { color: var(--dim); }
+td.iri { color: #a9c1ff; }
+pre { margin: 0; padding: .8rem; background: var(--navy); border: 1px solid var(--line); border-radius: .6rem; overflow-x: auto; }
+.truth { font-size: 1.6rem; font-weight: 600; }
+
+aside ul { list-style: none; margin: 0; padding: 0; }
+aside li { margin: 0 0 .25rem; }
+aside button {
+  width: 100%; margin: 0; padding: .35rem .6rem; text-align: left; overflow-wrap: anywhere;
+  background: transparent; color: #a9c1ff; border: 1px solid transparent; font-weight: 400; font-size: .85rem;
+}
+aside button:hover { border-color: var(--line); background: var(--navy); }
+footer { margin-top: 2.5rem; color: var(--dim); font-size: .8rem; }

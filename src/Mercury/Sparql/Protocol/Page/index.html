@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mercury</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="page.css">
+</head>
+<body>
+<header>
+  <img src="edgar.svg" alt="Edgar, the raven of Sky Omega" width="168" height="112">
+  <div>
+    <h1>Mercury <span id="store"></span></h1>
+    <p id="state">Asking…</p>
+  </div>
+</header>
+
+<section id="numbers" aria-label="The store">
+  <div><b id="quads">–</b><span>quads</span></div>
+  <div><b id="atoms">–</b><span>atoms</span></div>
+  <div><b id="storage">–</b><span>storage</span></div>
+  <div><b id="log">–</b><span id="logline">log</span></div>
+</section>
+
+<main>
+  <section id="ask">
+    <h2>Ask</h2>
+    <textarea id="query" spellcheck="false" rows="7" aria-label="SPARQL">SELECT * WHERE { GRAPH ?g { ?s ?p ?o } } LIMIT 25</textarea>
+    <p>
+      <button id="run" type="button">Run query</button>
+      <button id="change" type="button" hidden>Run update</button>
+      <span id="note"></span>
+    </p>
+    <div id="answer"></div>
+  </section>
+  <aside>
+    <h2>Graphs <span id="graphcount"></span></h2>
+    <ul id="graphs"></ul>
+  </aside>
+</main>
+
+<footer><span id="server"></span></footer>
+<script src="page.js"></script>
+</body>
+</html>

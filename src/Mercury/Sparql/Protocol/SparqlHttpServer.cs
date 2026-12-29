@@ -9,7 +9,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Net;
+using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyOmega.Mercury.Sparql.Results;
@@ -29,6 +31,8 @@ namespace SkyOmega.Mercury.Sparql.Protocol;
 /// - GET/POST /sparql?query=... - Execute SPARQL query
 /// - POST /sparql/update - Execute SPARQL Update
 /// - GET /sparql - Service description (if no query parameter)
+/// - GET / - Mercury's own page: the store's status, and a place to ask it
+/// - GET /status - What the page shows of the store, as JSON
 ///
 /// Content negotiation:
 /// - Accept header determines result format (JSON, XML, CSV, TSV)
@@ -42,6 +46,28 @@ public sealed class SparqlHttpServer : IDisposable, IAsyncDisposable
     private readonly HttpServer _server;
     private readonly Func<QuadStore> _storeFactory;
     private readonly SparqlHttpServerOptions _options;
+    private readonly DateTimeOffset _started = DateTimeOffset.UtcNow;
+
+    /// <summary>
+    /// The files of Mercury's own page, by the last part of the address that asks for each. They hold nothing of the
+    /// store.
+    /// </summary>
+    private static readonly Dictionary<string, (string ContentType, byte[] Body)> PageFiles = new()
+    {
+        [""] = ("text/html; charset=utf-8", PageFile("index.html")),
+        ["page.css"] = ("text/css; charset=utf-8", PageFile("page.css")),
+        ["page.js"] = ("text/javascript; charset=utf-8", PageFile("page.js")),
+        ["edgar.svg"] = ("image/svg+xml", PageFile("edgar.svg")),
+        ["favicon.svg"] = ("image/svg+xml", PageFile("favicon.svg")),
+    };
+
+    private static byte[] PageFile(string name)
+    {
+        using var file = typeof(SparqlHttpServer).Assembly.GetManifestResourceStream("SkyOmega.Mercury.Page." + name)!;
+        var bytes = new byte[file.Length];
+        file.ReadExactly(bytes);
+        return bytes;
+    }
 
     /// <summary>
     /// Creates a new SPARQL HTTP server with a store factory.
@@ -116,6 +142,18 @@ public sealed class SparqlHttpServer : IDisposable, IAsyncDisposable
     {
         var path = request.Url.AbsolutePath;
 
+        // The page's own files hold nothing of the store, so whoever asks gets them, a link on another site too. The
+        // page may load only what this address serves and ask only this address, and no other page may frame it.
+        if (request.HttpMethod is "GET" or "HEAD" && PageFiles.TryGetValue(path[(path.LastIndexOf('/') + 1)..], out var file))
+        {
+            response.ContentType = file.ContentType;
+            response.Headers.Add("Content-Security-Policy", "default-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+            response.Headers.Add("X-Content-Type-Options", "nosniff");
+            response.Headers.Add("Referrer-Policy", "no-referrer");
+            response.Headers.Add("Cache-Control", "no-cache");
+            return file.Body;
+        }
+
         if (IsFromAnotherSite(request) && !LetsIn(request.Headers["Origin"]))
             return response.Error(403, "Forbidden",
                 "This endpoint does not answer web pages of other sites");
@@ -135,12 +173,55 @@ public sealed class SparqlHttpServer : IDisposable, IAsyncDisposable
             return [];
         }
 
+        if (path.EndsWith("/status", StringComparison.OrdinalIgnoreCase))
+            return Status(response);
         if (path.EndsWith("/sparql/update", StringComparison.OrdinalIgnoreCase))
             return await HandleUpdateRequestAsync(request, response, ct).ConfigureAwait(false);
         if (path.EndsWith("/sparql", StringComparison.OrdinalIgnoreCase))
             return await HandleQueryRequestAsync(request, response, ct).ConfigureAwait(false);
         return response.Error(404, "Not Found", "Unknown endpoint");
     }
+
+    /// <summary>
+    /// What Mercury's page shows of the store: what the REPL's <c>:stats</c> and <c>:graphs</c> say, and what serves it.
+    /// </summary>
+    private byte[] Status(HttpResponse response)
+    {
+        var store = _storeFactory();
+        var statistics = SparqlEngine.GetStatistics(store);
+        var graphs = SparqlEngine.GetNamedGraphs(store);
+
+        using var body = new MemoryStream();
+        using (var json = new Utf8JsonWriter(body))
+        {
+            json.WriteStartObject();
+            json.WriteString("server", _options.Server ?? "Mercury");
+            json.WriteString("runtime", RuntimeInformation.FrameworkDescription);
+            json.WriteString("started", _started);
+            json.WriteString("store", _options.StoreName ?? "");
+            json.WriteString("profile", statistics.Profile.ToString());
+            json.WriteBoolean("updates", _options.EnableUpdates);
+            json.WriteNumber("quads", statistics.QuadCount);
+            json.WriteNumber("atoms", statistics.AtomCount);
+            json.WriteNumber("bytes", statistics.TotalBytes);
+            json.WriteStartObject("log");
+            json.WriteNumber("transaction", statistics.WalTxId);
+            json.WriteNumber("checkpoint", statistics.WalCheckpoint);
+            json.WriteNumber("bytes", statistics.WalSize);
+            json.WriteEndObject();
+            json.WriteNumber("graphCount", graphs.Count);
+            json.WriteStartArray("graphs");
+            foreach (var graph in graphs.Order(StringComparer.Ordinal).Take(MostGraphsListed))
+                json.WriteStringValue(graph.AsSpan().Trim("<>"));
+            json.WriteEndArray();
+            json.WriteEndObject();
+        }
+        response.ContentType = "application/json";
+        response.Headers.Add("Cache-Control", "no-store");
+        return body.ToArray();
+    }
+
+    private const int MostGraphsListed = 200;
 
     /// <summary>
     /// Whether a page of another site made the browser send the request. Sec-Fetch-Site says so, for a GET too: "none" is
@@ -499,6 +580,18 @@ public sealed class SparqlHttpServerOptions
     /// Default: none.
     /// </summary>
     public IReadOnlyList<string> Names { get; set; } = [];
+
+    /// <summary>
+    /// What serves the store, as the page says it: the tool and its version ("mercuryd 1.14.0").
+    /// Default: null, and the page says "Mercury".
+    /// </summary>
+    public string? Server { get; set; }
+
+    /// <summary>
+    /// The store's name, as the page says it.
+    /// Default: null, and the page names no store.
+    /// </summary>
+    public string? StoreName { get; set; }
 
     /// <summary>
     /// Maximum query execution time in milliseconds.
