@@ -263,6 +263,22 @@ if (args is ["steps" or "steps-beside-a-thread" or "steps-and-a-throw" or "steps
     return;
 }
 
+// `step-beside-a-call`: a statement of the main thread's that calls no code of the program's own, and ends only when another thread has
+// gone into a method of the program's and come back: the main thread asks for the call, and waits for it.
+if (args is ["step-beside-a-call"])
+{
+    var asked = new SemaphoreSlim(0);
+    var called = new SemaphoreSlim(0);
+    new Thread(() => { while (true) { asked.Wait(); Steps.Branches(3, 1); called.Release(); } }) { IsBackground = true, Name = "called" }.Start();
+    for (int n = 1; n <= 100_000; n++)
+    {
+        called.Wait(asked.Release() * 0 + Timeout.Infinite);   // ANOTHER_THREAD_CALLS_HERE
+        // time: the program's own, its beat
+        Thread.Sleep(20);   // AFTER_THE_OTHER_THREADS_CALL
+    }
+    return;
+}
+
 // `say-running`: it says in a line that its own code runs, and goes on to the loop below. A test that attaches waits for the line.
 // `say-running <report>`: the same for a test that does not read its output: the loop below makes the report after its first beat.
 if (args is ["say-running"])

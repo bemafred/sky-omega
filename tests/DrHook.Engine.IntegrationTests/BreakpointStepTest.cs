@@ -436,8 +436,42 @@ public sealed class BreakpointStepTest
         finally { session.Dispose(); }
     }
 
-    // While a step into is under way, every method of the program's that another thread goes into is a hit of one of its breakpoints: four
-    // threads call three methods each, all the time, and throw. Each is run on from.
+    // While a step into is under way, every method of the program's that another thread goes into is a hit of one of its breakpoints. The
+    // statement stepped from asks another thread for a call and waits for it, so the hit comes before the statement ends, every time.
+    [TestMethod]
+    public void WhileAStepIntoIsUnderWay_AMethodAnotherThreadGoesInto_IsRunOnFrom()
+    {
+        string source = IntegrationTargetPaths.SnapshotTargetSource();
+        DebugSession session = DebugSession.Launch(IntegrationTargetPaths.DotnetHost(), [IntegrationTargetPaths.SnapshotTargetDll(), "step-beside-a-call"],
+            workingDirectory: null, sink: new BoundedAnomalySink(256), entryModule: "DrHookSnapshotTarget");
+        try
+        {
+            Counted counted = null!;
+            session.StepByBreakpoints(step => counted = new Counted(step));
+            Assert.AreEqual(StopReason.EntryModuleLoaded, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The first stop is the entry-module hold.");
+            session.SetBreakpointAtLine(source, Line("ANOTHER_THREAD_CALLS_HERE"));
+
+            for (int round = 0; round < 5; round++)
+            {
+                session.Resume();
+                Assert.AreEqual(StopReason.Breakpoint, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, $"Round {round}: the breakpoint at the statement is hit.");
+                int thread = session.StoppedThreadId ?? 0;
+
+                session.StepInto();
+                StopInfo? stop = session.WaitForStop(TimeSpan.FromSeconds(20));
+
+                Assert.AreEqual(StopReason.Step, stop?.Reason, $"Round {round}: the step ends.");
+                Assert.AreEqual(thread, session.StoppedThreadId, $"Round {round}: on the thread it began on.");
+                Assert.AreEqual(Line("AFTER_THE_OTHER_THREADS_CALL"), session.GetStackFrameLocations()[0].Line, $"Round {round}: at the next statement.");
+                Assert.IsTrue(counted.RunOnFrom >= 1, $"Round {round}: the other thread's hit in the method it went into was run on from.");
+            }
+            Assert.AreEqual(0, counted.OfDotNet, "No step of .NET's was armed.");
+        }
+        finally { session.Dispose(); }
+    }
+
+    // Four other threads call three methods each, all the time, and throw: hits of the step's breakpoints at any moment, and stops of the
+    // whole program that are told to nobody.
     [TestMethod]
     public void AStepIntoBesideThreadsThatCallMethods_EndsOnItsOwnThread_InTheMethodItsOwnThreadCalls()
     {
@@ -472,7 +506,6 @@ public sealed class BreakpointStepTest
                 Assert.AreEqual(string.Join(" ", expected), string.Join(" ", lines), $"Walk {walk}: into Branches, through it, back, and into Countdown.");
             }
             Assert.AreEqual(0, counted.OfDotNet, "No step of .NET's was armed.");
-            Assert.IsTrue(counted.RunOnFrom > 0, "The other threads' hits were run on from.");
         }
         finally { session.Dispose(); }
     }
