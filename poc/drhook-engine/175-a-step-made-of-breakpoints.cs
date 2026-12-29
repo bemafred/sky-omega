@@ -96,6 +96,9 @@ static List<string> Walk(string kind, string first, bool into)
     try
     {
         if (kind == "built") session.StepByBreakpoints(step => step);
+        // Elsewhere the walk the others are measured by is .NET's step alone. On Windows arm64 it is .NET's step with the guards beside it, as it
+        // was there until the step made of breakpoints became the session's own (2026-12-29): without this line it would be measured by itself.
+        else if (OperatingSystem.IsWindows() && System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture == System.Runtime.InteropServices.Architecture.Arm64) session.GuardSteps(guard => guard);
         if (session.WaitForStop(TimeSpan.FromSeconds(30))?.Reason != StopReason.EntryModuleLoaded) throw new InvalidOperationException("no start");
         // Shared is run by another thread too, with 1: the walk is the main thread's.
         session.SetBreakpointAtLine(SourcePath(), LineOf("// " + first), first == "SHARED" ? session.Compile(new BreakpointPolicySpec(Condition: "n == 3")) : null);
