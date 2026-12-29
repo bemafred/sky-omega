@@ -103,15 +103,18 @@ public sealed class StoreSession : IDisposable
     /// <summary>
     /// The SPARQL endpoint over this store at <c>http://{host}:{port}/</c> for each host, not yet started. It answers
     /// to its hosts, and to each of <paramref name="names"/> beside them (ADR-070 D6). Port 0 is a port the system
-    /// chooses at the start, which the endpoint's <see cref="SparqlHttpServer.BaseUris"/> then say.
+    /// chooses at the start, which the endpoint's <see cref="SparqlHttpServer.BaseUris"/> then say. With
+    /// <paramref name="passedOn"/> it answers only a request that what stands in front passed on
+    /// (<see cref="SparqlHttpServerOptions.PassedOn"/>).
     /// </summary>
     public SparqlHttpServer CreateHttpServer(IReadOnlyList<string> hosts, int port, bool enableUpdates,
-        IReadOnlyList<string>? names = null) =>
+        IReadOnlyList<string>? names = null, Func<Func<string, string?>, bool>? passedOn = null) =>
         new(() => Pool.Active, hosts.Select(host => MercuryPorts.GetBaseUrl(host, port)),
             new SparqlHttpServerOptions
             {
                 EnableUpdates = enableUpdates,
                 Names = names ?? [],
+                PassedOn = passedOn,
                 Server = _version is null ? _tool : $"{_tool} {_version}",
                 StoreName = System.IO.Path.GetFileName(Path),
             });

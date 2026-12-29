@@ -13,3 +13,7 @@ Without `--listen <address>` it is reached from its own machine alone. There is 
 
 On Linux it runs as a systemd unit, [`Service/mercuryd.service`](Service/mercuryd.service), which the
 [Linux runbook](../../docs/operations/runbook-mercuryd-linux.md) installs.
+
+On Windows it can stand behind a site in IIS, which has the certificate and the login: IIS's module for ASP.NET Core
+starts it with `--iis`, and it then answers only what IIS passes on
+([IIS runbook](../../docs/operations/runbook-mercuryd-iis.md)).

@@ -50,6 +50,9 @@ if (options.ShowHelp)
           -p, --port <port>      The HTTP port (default: {MercuryPorts.Daemon}); 0 for a port the system
                                  chooses, which mercuryd says when it has started
           --read-only            Take no updates over HTTP
+          --iis                  Started by IIS's module for ASP.NET Core: listen on 127.0.0.1
+                                 at the port IIS gives, and answer only what IIS passes on.
+                                 Not with --listen or --port. Give the site's name with --name.
           --service-connect-timeout <seconds>
                                  How long a SERVICE call waits to connect to its endpoint (default: 5)
           -v, --version          Show version information
@@ -78,7 +81,7 @@ if (options.ShowHelp)
         A store has one process: stop mercuryd before mercury opens its store to load,
         rebuild or convert.
 
-        Stop: SIGTERM or SIGINT, or the service's stop on Windows. The requests in progress
+        Stop: SIGTERM or SIGINT, the service's stop on Windows, or IIS's stop. The requests in progress
         finish, then the store is closed, and mercuryd exits 0. It exits 1 when it cannot
         start: the store, an address or the attach socket.
 
@@ -127,6 +130,8 @@ if (session.LogWarning is { } logWarning)
     Console.Error.WriteLine(logWarning);
 Console.Error.WriteLine($"  Profile: {session.Pool.Active.Schema.Profile}");
 Console.Error.WriteLine($"  Updates: {(options.ReadOnly ? "off (--read-only)" : "on")}");
+if (options.Iis is not null)
+    Console.Error.WriteLine("  IIS:     on the port IIS gave; only what IIS passes on is answered");
 
 var builder = StoreHost.CreateBuilder(session);
 builder.Services.AddWindowsService(service => service.ServiceName = "mercuryd");
@@ -135,9 +140,10 @@ builder.Services.AddWindowsService(service => service.ServiceName = "mercuryd");
 builder.Services.AddSystemd();
 builder.AddStoreEndpoints(new StoreEndpointOptions
 {
-    Hosts = options.Store.Hosts,
+    Hosts = options.Hosts,
     Names = options.Store.Names,
-    Port = options.Store.Port ?? MercuryPorts.Daemon,
+    Port = options.Port,
+    PassedOn = options.Iis is { } iis ? iis.PassedOn : null,
     EnableUpdates = !options.ReadOnly,
     PipeName = MercuryPorts.StorePipeName(session.Path),
     PipeWelcome = $"Connected to mercuryd (store: {session.Path})",

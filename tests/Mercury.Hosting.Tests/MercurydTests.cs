@@ -6,6 +6,8 @@ using System.IO.Pipes;
 using System.Net;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
+using System.Security.Principal;
 using System.Text;
 using SkyOmega.Mercury.Runtime;
 using SkyOmega.Mercury.Runtime.IO;
@@ -109,6 +111,91 @@ public sealed class MercurydTests : IDisposable
         Assert.Contains("<http://demo.example.org/sparql> a sd:Service", await answered.Content.ReadAsStringAsync(ct));
         Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
         Assert.Contains("This endpoint is not another.example.org", await refused.Content.ReadAsStringAsync(ct));
+    }
+
+    [Fact]
+    public async Task UnderIis_ItListensWhereIisSays_AndAnswersOnlyWhatIisPassesOn()
+    {
+        // IIS's module for ASP.NET Core starts mercuryd with a port and a token in its environment, connects to
+        // 127.0.0.1, and adds the token to every request it passes on (measured on Windows 11, 2026-12-29). Here the
+        // test is the module. Port 0 is the system's choice, which mercuryd says: IIS gives a port of its own choosing.
+        var ct = TestContext.Current.CancellationToken;
+        var fromIis = new Dictionary<string, string>(_environment)
+        {
+            ["ASPNETCORE_PORT"] = "0",
+            ["ASPNETCORE_TOKEN"] = "0f8fad5b-d9cb-469f-a165-70867728950e",
+        };
+        using var mercuryd = Mercuryd.Start(fromIis, "-d", _store, "--iis", "--name", "demo.example.org");
+        await mercuryd.WhenReady(ct);
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+        using var passedOn = new HttpRequestMessage(HttpMethod.Get, $"http://127.0.0.1:{mercuryd.Port}/sparql");
+        passedOn.Headers.Host = "demo.example.org";
+        passedOn.Headers.Add("MS-ASPNETCORE-TOKEN", "0f8fad5b-d9cb-469f-a165-70867728950e");
+        using var pastIis = new HttpRequestMessage(HttpMethod.Get, $"http://127.0.0.1:{mercuryd.Port}/sparql");
+        pastIis.Headers.Host = "demo.example.org";
+
+        using var answered = await http.SendAsync(passedOn, ct);
+        using var refused = await http.SendAsync(pastIis, ct);
+
+        Assert.Contains($"  HTTP: http://127.0.0.1:{mercuryd.Port}/sparql", mercuryd.Errors);
+        Assert.Contains("  IIS:     on the port IIS gave; only what IIS passes on is answered", mercuryd.Errors);
+        Assert.Equal(HttpStatusCode.OK, answered.StatusCode);
+        Assert.Contains("<http://demo.example.org/sparql> a sd:Service", await answered.Content.ReadAsStringAsync(ct));
+        Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+        Assert.Contains("This endpoint answers only what the web server in front of it passes on",
+            await refused.Content.ReadAsStringAsync(ct));
+    }
+
+    [Fact]
+    [SupportedOSPlatform("windows")]
+    public async Task UnderIis_TheLoginHandleIisGivesWithARequest_IsClosed()
+    {
+        // With Windows login on in IIS, its module gives mercuryd a handle to the user's login with each request: a
+        // handle of mercuryd's own, its value in hexadecimal in a header, which nothing closes but mercuryd. Measured
+        // under IIS, 2026-12-29: 400 handles more after 400 requests. Here the test is the module, and the login is
+        // the one the test runs under. A request that came past the module has its handle left alone: its header is
+        // not the module's.
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "The login handle is Windows's.");
+        var ct = TestContext.Current.CancellationToken;
+        var fromIis = new Dictionary<string, string>(_environment)
+        {
+            ["ASPNETCORE_PORT"] = "0",
+            ["ASPNETCORE_TOKEN"] = "0f8fad5b-d9cb-469f-a165-70867728950e",
+        };
+        using var mercuryd = Mercuryd.Start(fromIis, "-d", _store, "--iis");
+        await mercuryd.WhenReady(ct);
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+        using var login = WindowsIdentity.GetCurrent();
+        var ask = $"http://127.0.0.1:{mercuryd.Port}/sparql?query={Uri.EscapeDataString("ASK {}")}";
+        // The first requests make mercuryd open what it keeps: they are not counted
+        for (var i = 0; i < 30; i++)
+        {
+            using var first = new HttpRequestMessage(HttpMethod.Get, ask);
+            first.Headers.Add("MS-ASPNETCORE-TOKEN", "0f8fad5b-d9cb-469f-a165-70867728950e");
+            Assert.Equal(HttpStatusCode.OK, (await http.SendAsync(first, ct)).StatusCode);
+        }
+
+        var before = mercuryd.Handles;
+        for (var i = 0; i < 200; i++)
+        {
+            using var passedOn = new HttpRequestMessage(HttpMethod.Get, ask);
+            passedOn.Headers.Add("MS-ASPNETCORE-TOKEN", "0f8fad5b-d9cb-469f-a165-70867728950e");
+            passedOn.Headers.Add("MS-ASPNETCORE-WINAUTHTOKEN",
+                mercuryd.Give(login.AccessToken.DangerousGetHandle()).ToString("x", CultureInfo.InvariantCulture));
+            Assert.Equal(HttpStatusCode.OK, (await http.SendAsync(passedOn, ct)).StatusCode);
+        }
+        var afterThePassedOn = mercuryd.Handles;
+        for (var i = 0; i < 200; i++)
+        {
+            using var pastIis = new HttpRequestMessage(HttpMethod.Get, ask);
+            pastIis.Headers.Add("MS-ASPNETCORE-WINAUTHTOKEN",
+                mercuryd.Give(login.AccessToken.DangerousGetHandle()).ToString("x", CultureInfo.InvariantCulture));
+            Assert.Equal(HttpStatusCode.Forbidden, (await http.SendAsync(pastIis, ct)).StatusCode);
+        }
+        var afterThosePastIis = mercuryd.Handles;
+
+        Assert.InRange(afterThePassedOn - before, -50, 50);
+        Assert.InRange(afterThosePastIis - afterThePassedOn, 150, 250);
     }
 
     [Fact]

@@ -86,6 +86,10 @@ public sealed class StoreArguments(StoreOptions takes)
     /// </summary>
     public IReadOnlyList<string> Hosts => _hosts.Count > 0 ? _hosts : ["localhost"];
 
+    /// <summary>Whether <c>--listen</c> was given: <see cref="Hosts"/> is then what was given, and not its
+    /// default.</summary>
+    public bool HostsGiven => _hosts.Count > 0;
+
     /// <summary>
     /// The names the HTTP endpoint answers to beside its hosts, from <c>--name</c>, in the order given: the names of
     /// what stands in front of it, a site in a web server or a cluster's ingress, which pass a request's Host on as

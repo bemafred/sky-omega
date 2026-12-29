@@ -140,6 +140,12 @@ public sealed class SparqlHttpServer : IDisposable, IAsyncDisposable
     /// </summary>
     private async Task<byte[]> RespondAsync(HttpRequest request, HttpResponse response, CancellationToken ct)
     {
+        // A request that did not come through what stands in front is refused before anything else, the page's files
+        // too: whoever sent it reached this address past the web server and its login.
+        if (_options.PassedOn is { } passedOn && !passedOn(name => request.Headers[name]))
+            return response.Error(403, "Forbidden",
+                "This endpoint answers only what the web server in front of it passes on");
+
         var path = request.Url.AbsolutePath;
 
         // The page's own files hold nothing of the store, so whoever asks gets them, a link on another site too. The
@@ -580,6 +586,15 @@ public sealed class SparqlHttpServerOptions
     /// Default: none.
     /// </summary>
     public IReadOnlyList<string> Names { get; set; } = [];
+
+    /// <summary>
+    /// Whether what stands in front of the endpoint passed a request on, asked of every request before anything is
+    /// answered, with the request's headers: the argument gives a header's value by its name, null when the request
+    /// has none. A web server that started the endpoint's process adds something of its own to each request it passes
+    /// on, as IIS's module for ASP.NET Core adds a token. False, and the request came past it: refused with 403.
+    /// Default: null, and nothing stands in front that is asked.
+    /// </summary>
+    public Func<Func<string, string?>, bool>? PassedOn { get; set; }
 
     /// <summary>
     /// What serves the store, as the page says it: the tool and its version ("mercuryd 1.14.0").

@@ -17,12 +17,13 @@ public sealed class HttpServerHostedService : IHostedService, IDisposable, IAsyn
     private readonly IReadOnlyList<string> _endpoints;
 
     /// <summary>The endpoint over <paramref name="store"/> at <c>http://{host}:{port}/</c> for each host, which
-    /// answers to its hosts and to each of <paramref name="names"/> beside them.</summary>
+    /// answers to its hosts and to each of <paramref name="names"/> beside them, and with
+    /// <paramref name="passedOn"/> only a request that what stands in front passed on.</summary>
     public HttpServerHostedService(StoreSession store, IReadOnlyList<string> hosts, int port, bool enableUpdates,
-        IReadOnlyList<string>? names = null)
+        IReadOnlyList<string>? names = null, Func<Func<string, string?>, bool>? passedOn = null)
     {
         _store = store;
-        _httpServer = store.CreateHttpServer(hosts, port, enableUpdates, names);
+        _httpServer = store.CreateHttpServer(hosts, port, enableUpdates, names, passedOn);
         _endpoints = [.. hosts.Select(host => MercuryPorts.GetEndpoint(host, port))];
     }
 

@@ -162,6 +162,44 @@ public sealed class SparqlHttpServerAddressesTests : IDisposable
         }
     }
 
+    [Fact]
+    public async Task ARequestThatWhatStandsInFrontDidNotPassOn_IsRefused_ThePageToo()
+    {
+        // A web server that starts the endpoint's process adds something of its own to every request it passes on,
+        // as IIS's module for ASP.NET Core adds its token. A request without it came to the port past the web server,
+        // and past its login. Here what stands in front adds the header From-The-Front with the value "yes".
+        var ct = TestContext.Current.CancellationToken;
+        using var server = new SparqlHttpServer(() => _store, "http://localhost:0/",
+            new SparqlHttpServerOptions { PassedOn = header => header("From-The-Front") == "yes" });
+        server.Start();
+        try
+        {
+            using var http = new HttpClient();
+            var query = $"{server.BaseUris[0]}sparql?query={Uri.EscapeDataString("SELECT ?o WHERE { <urn:s> <urn:p> ?o }")}";
+            using var passedOn = new HttpRequestMessage(HttpMethod.Get, query);
+            passedOn.Headers.Add("From-The-Front", "yes");
+            using var withAnotherValue = new HttpRequestMessage(HttpMethod.Get, query);
+            withAnotherValue.Headers.Add("From-The-Front", "no");
+
+            using var answered = await http.SendAsync(passedOn, ct);
+            using var refused = await http.SendAsync(withAnotherValue, ct);
+            using var refusedWithout = await http.GetAsync(query, ct);
+            using var refusedPage = await http.GetAsync(server.BaseUris[0], ct);
+
+            Assert.Equal(HttpStatusCode.OK, answered.StatusCode);
+            Assert.Contains("answered", await answered.Content.ReadAsStringAsync(ct));
+            Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, refusedWithout.StatusCode);
+            Assert.Contains("This endpoint answers only what the web server in front of it passes on",
+                await refusedWithout.Content.ReadAsStringAsync(ct));
+            Assert.Equal(HttpStatusCode.Forbidden, refusedPage.StatusCode);
+        }
+        finally
+        {
+            await server.StopAsync();
+        }
+    }
+
     [Theory]
     [InlineData("localhost", "http://localhost:3032/")]
     [InlineData("100.67.254.98", "http://100.67.254.98:3032/")]

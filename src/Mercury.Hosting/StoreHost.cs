@@ -20,6 +20,10 @@ public sealed class StoreEndpointOptions
     /// <summary>The names the HTTP endpoint answers to beside its hosts (<see cref="StoreArguments.Names"/>).</summary>
     public IReadOnlyList<string> Names { get; init; } = [];
 
+    /// <summary>Whether what stands in front of the endpoint passed a request on, told by the request's headers
+    /// (<see cref="IisModule.PassedOn"/>); a request it did not pass on is refused. Null, and nothing is asked.</summary>
+    public Func<Func<string, string?>, bool>? PassedOn { get; init; }
+
     /// <summary>Whether the HTTP endpoint takes updates (<c>POST /sparql/update</c>).</summary>
     public bool EnableUpdates { get; init; }
 
@@ -69,7 +73,7 @@ public static class StoreHost
     {
         builder.Services.AddSingleton(sp =>
             new HttpServerHostedService(sp.GetRequiredService<StoreSession>(), options.Hosts, options.Port, options.EnableUpdates,
-                options.Names));
+                options.Names, options.PassedOn));
         builder.Services.AddHostedService(sp => sp.GetRequiredService<HttpServerHostedService>());
         if (options.PipeName is not { } pipeName)
             return builder;

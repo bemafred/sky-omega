@@ -72,10 +72,18 @@ internal sealed class Mercuryd : IDisposable
     {
         var mercuryd = new Mercuryd(environment, [.. args, "-p", "0"], parent);
         await mercuryd.WhenReady(ct);
-        // "  HTTP: http://localhost:43121/sparql", once for each address it listens on, all on one port
-        var said = mercuryd._errorLines.First(line => line.StartsWith("  HTTP: ", StringComparison.Ordinal));
-        var port = said[(said.LastIndexOf(':') + 1)..said.LastIndexOf('/')];
-        return (mercuryd, int.Parse(port, CultureInfo.InvariantCulture));
+        return (mercuryd, mercuryd.Port);
+    }
+
+    /// <summary>The port it serves on, as it said at its start.</summary>
+    public int Port
+    {
+        get
+        {
+            // "  HTTP: http://localhost:43121/sparql", once for each address it listens on, all on one port
+            var said = _errorLines.First(line => line.StartsWith("  HTTP: ", StringComparison.Ordinal));
+            return int.Parse(said[(said.LastIndexOf(':') + 1)..said.LastIndexOf('/')], CultureInfo.InvariantCulture);
+        }
     }
 
     /// <summary>The process's id: its parent's, when it has one.</summary>
@@ -104,6 +112,27 @@ internal sealed class Mercuryd : IDisposable
     {
         await _process.WaitForExitAsync(ct).WaitAsync(TimeSpan.FromSeconds(60), ct);
         return _process.ExitCode;
+    }
+
+    /// <summary>How many handles it holds (Windows).</summary>
+    public int Handles
+    {
+        get
+        {
+            _process.Refresh();
+            return _process.HandleCount;
+        }
+    }
+
+    /// <summary>
+    /// Gives it a handle of its own to what <paramref name="handle"/> is a handle to in this process, and says its
+    /// value in mercuryd (Windows). Nothing closes it but mercuryd: IIS's module gives a login's handle so.
+    /// </summary>
+    public nint Give(nint handle)
+    {
+        const uint sameAccess = 2; // DUPLICATE_SAME_ACCESS
+        Assert.True(DuplicateHandle(GetCurrentProcess(), handle, _process.Handle, out var given, 0, false, sameAccess));
+        return given;
     }
 
     /// <summary>Sends it a signal (Linux and macOS).</summary>
@@ -145,6 +174,14 @@ internal sealed class Mercuryd : IDisposable
         }
         _process.Dispose();
     }
+
+    [DllImport("kernel32", SetLastError = true)]
+    private static extern nint GetCurrentProcess();
+
+    [DllImport("kernel32", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool DuplicateHandle(nint fromProcess, nint handle, nint toProcess, out nint given,
+        uint access, [MarshalAs(UnmanagedType.Bool)] bool inherit, uint options);
 
     [DllImport("libc", SetLastError = true)]
     private static extern int kill(int pid, int signal);

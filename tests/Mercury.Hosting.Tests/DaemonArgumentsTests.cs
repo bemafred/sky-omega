@@ -55,6 +55,65 @@ public sealed class DaemonArgumentsTests
         Assert.True(DaemonArguments.Read(["--store", "shared", "--read-only"]).ReadOnly);
     }
 
+    // What IIS's module for ASP.NET Core gives the process it starts, in its environment
+    private static string? FromIis(string variable) => variable switch
+    {
+        "ASPNETCORE_PORT" => "36198",
+        "ASPNETCORE_TOKEN" => "0f8fad5b-d9cb-469f-a165-70867728950e",
+        _ => null,
+    };
+
+    [Fact]
+    public void UnderIis_ItListensWhereIisSays_AndAnswersOnlyWhatCarriesIisToken()
+    {
+        var read = DaemonArguments.Read(["--store", "shared", "--iis", "--name", "demo.example.org"], FromIis);
+
+        Assert.Null(read.Error);
+        Assert.Equal(["127.0.0.1"], read.Hosts);
+        Assert.Equal(36198, read.Port);
+        Assert.True(read.Iis!.PassedOn(header => header == "MS-ASPNETCORE-TOKEN" ? "0f8fad5b-d9cb-469f-a165-70867728950e" : null));
+        Assert.False(read.Iis.PassedOn(header => header == "MS-ASPNETCORE-TOKEN" ? "0f8fad5b-d9cb-469f-a165-70867728950f" : null));
+        Assert.False(read.Iis.PassedOn(header => null));
+        Assert.Equal(["demo.example.org"], read.Store.Names);
+    }
+
+    [Fact]
+    public void WithoutIis_WhatIisGivesIsNotRead()
+    {
+        // A variable left in the environment changes nothing: mercuryd is under IIS when it is told so
+        var read = DaemonArguments.Read(["--store", "shared"], FromIis);
+
+        Assert.Null(read.Error);
+        Assert.Equal(["localhost"], read.Hosts);
+        Assert.Equal(MercuryPorts.Daemon, read.Port);
+        Assert.Null(read.Iis);
+    }
+
+    [Theory]
+    [InlineData("--listen", "localhost")]
+    [InlineData("--port", "4000")]
+    public void UnderIis_AnAddressOrAPortOfItsOwn_IsRefused(string option, string value)
+    {
+        var read = DaemonArguments.Read(["--store", "shared", "--iis", option, value], FromIis);
+
+        Assert.Equal(
+            "With --iis mercuryd listens where IIS says: on 127.0.0.1, at the port IIS gives it. Leave out --listen and --port.",
+            read.Error);
+    }
+
+    [Theory]
+    [InlineData(null, "0f8fad5b", "--iis is for a start by IIS's module for ASP.NET Core, which gives the port in ASPNETCORE_PORT and its token in ASPNETCORE_TOKEN: ASPNETCORE_PORT is not set.")]
+    [InlineData("36198", null, "--iis is for a start by IIS's module for ASP.NET Core, which gives the port in ASPNETCORE_PORT and its token in ASPNETCORE_TOKEN: ASPNETCORE_TOKEN is not set.")]
+    [InlineData("%ASPNETCORE_PORT%", "0f8fad5b", "ASPNETCORE_PORT is '%ASPNETCORE_PORT%', which is not a port.")]
+    [InlineData("70000", "0f8fad5b", "ASPNETCORE_PORT is '70000', which is not a port.")]
+    public void UnderIis_WithoutWhatIisGives_ItIsRefused_SayingWhatIsMissing(string? port, string? token, string said)
+    {
+        var read = DaemonArguments.Read(["--store", "shared", "--iis"],
+            variable => variable switch { "ASPNETCORE_PORT" => port, "ASPNETCORE_TOKEN" => token, _ => null });
+
+        Assert.Equal(said, read.Error);
+    }
+
     [Fact]
     public void AnOptionOfAnotherTool_IsRefused()
     {
