@@ -90,9 +90,12 @@ No setting of .NET turns the APC off.
    when the program ran on. A guard may be lost so, for .NET's step is beside it. Here the step itself was lost: see "What was shown", 6.
 9. **Only on Windows arm64**, on every such machine, as a class of its own chosen when the session starts. Elsewhere .NET's step stays: it has not failed
    there, and a step made of breakpoints stops the whole program at every hit of another thread.
-10. **Tested on every platform.** The tests can choose this step on any platform, as they choose the guards today.
-11. **ADR-021 is superseded by this one when the step into is built.** It is built. The guards are still in the code, beside .NET's step
-    where a step is not made of breakpoints, which is in a method with no source; taking them out is a change of its own.
+10. **Tested on every platform.** The tests can choose this step on any platform, as they chose the guards, and .NET's step alone on
+    Windows arm64.
+11. **ADR-021 is superseded by this one when the step into is built.** It is built, and ADR-021 is Superseded (2026-12-29). The guards are
+    out of the code: the guard class, its tests, the stop's `StepEndedByGuard` and the anomaly of that name. Where a step is not made of
+    breakpoints on Windows arm64, in a method with no source or on a thread with no frame, it is .NET's with nothing beside it, as it was
+    in effect: a guard was set at the statements of the method stood in, and such a method has none.
 
 ## What it costs
 
@@ -109,7 +112,7 @@ No setting of .NET turns the APC off.
   from, where .NET's step took 50 to 54 ms. So a stop beside busy threads costs what the runtime takes to stop them and let them go, about 30 ms on omega-windows and 14 ms on
   omega, and not the way the hit is judged. The first step into of a session is slower, since the runtime sets a breakpoint in a method
   for the first time: 1.8 s on omega, 0.8 s on omega-ubuntu and 0.5 s on omega-windows.
-- **A step over costs what DrHook's step costs there today**, which sets guards: 38 to 44 ms in a method of 300 statements against 42 to 49 ms,
+- **A step over costs what DrHook's step cost there with ADR-021's guards**: 38 to 44 ms in a method of 300 statements against 42 to 49 ms,
   and 9 ms against 10 ms in one of 60 (probe 175).
 - **A step over a recursion stops the program once for each call below** (probe 178). Over a call 400 calls deep that is 400 stops: 0.7 s on
   omega-windows, where .NET's step takes 21 to 25 ms, and 3.3 s on omega. At 100 deep it is 0.05 to 0.07 s on omega-windows. The time grows
@@ -208,4 +211,6 @@ results were the same on all six.
 - The lost step of finding 154 cannot happen to a step in a method that has source: no step of .NET's is armed. A thread can still get stuck
   while it passes a breakpoint (finding 169).
 - Steps there are slower where other threads run the same code.
-- DrHook has two kinds of step: .NET's on five platforms, its own on one.
+- DrHook has two kinds of step: .NET's on five platforms, its own on one. The third, .NET's with guards beside it (ADR-021), is gone.
+- A step in a method with no source on Windows arm64 is still .NET's, of one instruction. There the fault of finding 177 and the lost step of
+  finding 154 can still happen, and nothing says so when they do.

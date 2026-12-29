@@ -440,7 +440,7 @@ The substrate is backed by a probe corpus in `poc/drhook-engine/` — `NN-name-s
 - **147**: what a long run of sessions leaves behind. 1,000 sessions on each of omega, omega-ubuntu and omega-windows, ending in five ways: all as expected, and drhook-mcp's threads and handles level off by 400. On Linux and macOS every program that DrHook ended had left its runtime's files in the temporary directory; they are deleted now ([finding 147](poc/drhook-engine/findings/147-many-sessions.md)).
 - **148**: which lock a thread waits for, and who holds it, in a program that hangs. .NET 10 tells what a thread waits for; .NET 11 answers with nothing and no error. Who holds an object's lock is told on both, and the awaited object is among the thread's own variables ([finding 148](poc/drhook-engine/findings/148-who-holds-the-lock.md)).
 - **151**: a `.pdb` of another build beside the program, as `dotnet run x.cs` leaves it after an edit. It is passed over, and the right one is read at the path the module names ([finding 151](poc/drhook-engine/findings/151-symbols-of-another-build.md)).
-- **160**: whether a step over a deep recursion is lost on Windows arm64 once its guards are taken away (ADR-021 rule 8), or its thread stuck. The target says itself which turn it is in, and one that answers no pause is looked at from outside: its busy threads, the exceptions on their stacks, the bytes there.
+- **160**: whether a step over a deep recursion was lost on Windows arm64 once its guards were taken away (ADR-021 rule 8, superseded by ADR-024), or its thread stuck. The target says itself which turn it is in, and one that answers no pause is looked at from outside: its busy threads, the exceptions on their stacks, the bytes there.
 - **161**: which frame is on top at each kind of exception stop, on .NET 10 and on .NET 11 ([finding 168](poc/drhook-engine/findings/168-the-runtimes-frames-at-an-exception.md)).
 - **162**: whether a detach says that a running target has ended, on .NET 10 and on .NET 11, and what the kernel says of that target at that moment. macOS and Linux.
 - **163**: whether a breakpoint set after an attach and a pause is hit, in a loop that runs, and what the target and the breakpoint do when it is not. Windows.
@@ -455,7 +455,7 @@ The substrate is backed by a probe corpus in `poc/drhook-engine/` — `NN-name-s
 - **175**: whether a step made of breakpoints alone ends where .NET's step ends, in 14 walks of a program, and at an exception's handler (ADR-024).
 - **176**: what a step into made of breakpoints costs in a program of 5,000 methods, and what it does to the other threads (ADR-024).
 - **177**: whether a step made of breakpoints ends at the next statement while four other threads make stops that are told to nobody: caught exceptions, and a breakpoint whose condition is false, with and without code in it (ADR-024, decision 8).
-- **178**: what a step over a call that recurses into the stepped method costs, 10, 100 and 400 calls deep: with .NET's step, with the guards beside it, and made of breakpoints (ADR-024, decision 5).
+- **178**: what a step over a call that recurses into the stepped method costs, 10, 100 and 400 calls deep: with .NET's step and made of breakpoints (ADR-024, decision 5). Until ADR-021's guards were taken out it measured .NET's step with them too.
 
 Most probes call `DrHook.Engine.DebugSession` directly (not the MCP tool layer), so the ADR-010 Tier 1 rename does not affect them.
 
