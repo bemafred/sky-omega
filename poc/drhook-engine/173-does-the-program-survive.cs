@@ -160,7 +160,7 @@ void Examine(StopInfo? stop, string during)
         met.Add($"{stop.ExceptionKind} exception {during}: {session.GetCurrentExceptionTypeName() ?? "no type"}; frames: {string.Join(" < ", session.GetStackFrames().Take(6))}; {Dump("throws")}; {Threads()}");
         return;
     }
-    met.Add($"{stop.Reason} {during} at {session.GetStackFrames().FirstOrDefault() ?? "no frame"}");
+    met.Add($"{stop.Reason} {during} at {session.GetStackFrames().FirstOrDefault() ?? "no frame"}{(stop.Reason == StopReason.ConditionError ? $": \"{stop.Detail}\"; on thread {session.StoppedThreadId}; frames: {string.Join(" < ", session.GetStackFrames().Take(6))}; {Threads()}" : "")}");
 }
 
 int steps = 0;
