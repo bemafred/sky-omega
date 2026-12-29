@@ -105,8 +105,8 @@ No setting of .NET turns the APC off.
   0.4 to 1.0 s with four that call one each millisecond. It ended every time.
   These were measured with the probe's own step, before decision 4 was built. The step as built costs the same: on omega 0.15 to 0.19 s
   for each step into, and 1.3 s for the step beside four fast threads, with 80 stops run on from, as the probe's own; on omega-ubuntu
-  0.33 to 0.43 s and 1.0 s; on omega-windows 0.38 to 0.41 s, and 1.6 to 1.7 s beside the four fast threads with 37 to 41 stops run on
-  from. So a stop beside busy threads costs what the runtime takes to stop them and let them go, about 30 ms on omega-windows and 14 ms on
+  0.33 to 0.43 s and 1.0 s; on omega-windows 0.37 to 0.41 s, and 1.6 to 1.8 s beside the four fast threads with 30 to 41 stops run on
+  from, where .NET's step took 50 to 54 ms. So a stop beside busy threads costs what the runtime takes to stop them and let them go, about 30 ms on omega-windows and 14 ms on
   omega, and not the way the hit is judged. The first step into of a session is slower, since the runtime sets a breakpoint in a method
   for the first time: 1.8 s on omega, 0.8 s on omega-ubuntu and 0.5 s on omega-windows.
 - **A step over costs what DrHook's step costs there today**, which sets guards: 38 to 44 ms in a method of 300 statements against 42 to 49 ms,
