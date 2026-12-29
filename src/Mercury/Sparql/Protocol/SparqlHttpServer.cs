@@ -14,13 +14,14 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyOmega.Mercury.Sparql.Results;
 using SkyOmega.Mercury.Abstractions;
+using SkyOmega.Mercury.Http;
 using SkyOmega.Mercury.Rdf;
 using SkyOmega.Mercury.Storage;
 
 namespace SkyOmega.Mercury.Sparql.Protocol;
 
 /// <summary>
-/// SPARQL Protocol HTTP server using BCL HttpListener.
+/// SPARQL Protocol HTTP server, on Mercury's own HTTP server (<see cref="HttpServer"/>, ADR-070).
 /// Implements W3C SPARQL 1.1 Protocol for query and update operations.
 /// </summary>
 /// <remarks>
@@ -35,7 +36,7 @@ namespace SkyOmega.Mercury.Sparql.Protocol;
 /// </remarks>
 public sealed class SparqlHttpServer : IDisposable, IAsyncDisposable
 {
-    private readonly HttpListenerLoop _loop;
+    private readonly HttpServer _server;
     private readonly Func<QuadStore> _storeFactory;
     private readonly SparqlHttpServerOptions _options;
 
@@ -53,18 +54,19 @@ public sealed class SparqlHttpServer : IDisposable, IAsyncDisposable
     }
 
     /// <summary>
-    /// Creates a new SPARQL HTTP server with a store factory, on several addresses: one listener and one port, with
-    /// every address answered (ADR-065 D4).
+    /// Creates a new SPARQL HTTP server with a store factory, on several addresses, with every address answered
+    /// (ADR-065 D4).
     /// </summary>
     /// <param name="storeFactory">Factory function that returns the current QuadStore.</param>
     /// <param name="baseUris">Base URIs to listen on, at least one (e.g., "http://localhost:3032/",
-    /// "http://192.0.2.1:3032/"). A URI given twice is listened on once.</param>
+    /// "http://192.0.2.1:3032/"). A URI given twice is listened on once. Port 0 is a port the system chooses at the
+    /// start; <see cref="BaseUris"/> then says which.</param>
     /// <param name="options">Server configuration options.</param>
     public SparqlHttpServer(Func<QuadStore> storeFactory, IEnumerable<string> baseUris, SparqlHttpServerOptions? options = null)
     {
         _storeFactory = storeFactory ?? throw new ArgumentNullException(nameof(storeFactory));
-        _loop = new HttpListenerLoop(baseUris, RespondAsync);
         _options = options ?? new SparqlHttpServerOptions();
+        _server = new HttpServer(baseUris, RespondAsync, _options.Names);
     }
 
     /// <summary>
@@ -74,42 +76,42 @@ public sealed class SparqlHttpServer : IDisposable, IAsyncDisposable
     /// <param name="baseUri">Base URI to listen on (e.g., "http://localhost:8080/").</param>
     /// <param name="options">Server configuration options.</param>
     public SparqlHttpServer(QuadStore store, string baseUri, SparqlHttpServerOptions? options = null)
+        : this(store is null ? throw new ArgumentNullException(nameof(store)) : () => store, [baseUri], options)
     {
-        ArgumentNullException.ThrowIfNull(store);
-        _storeFactory = () => store;
-        _loop = new HttpListenerLoop([baseUri], RespondAsync);
-        _options = options ?? new SparqlHttpServerOptions();
     }
 
     /// <summary>
     /// Start the HTTP server and begin accepting requests.
     /// </summary>
-    public void Start() => _loop.Start();
+    /// <exception cref="IOException">The server cannot listen on one of its addresses: "The port is in use." when it
+    /// is, and otherwise what is wrong with the address. None is left listening.</exception>
+    public void Start() => _server.Start();
 
     /// <summary>
-    /// Stop the HTTP server gracefully: it stops taking requests, and returns once the responses in progress are
-    /// written, so the store can be closed after it (ADR-065 D3). A request that comes meanwhile is answered 503.
+    /// Stop the HTTP server gracefully: it stops taking connections, and returns once the responses in progress are
+    /// written and its connections are closed, so the store can be closed after it (ADR-065 D3). A request that comes
+    /// on a kept connection meanwhile is answered 503.
     /// </summary>
-    public Task StopAsync() => _loop.StopAsync();
+    public Task StopAsync() => _server.StopAsync();
 
     /// <summary>
     /// Whether the server is currently running.
     /// </summary>
-    public bool IsListening => _loop.IsListening;
+    public bool IsListening => _server.IsListening;
 
     /// <summary>
-    /// The base URIs the server listens on, each with its trailing slash.
+    /// The base URIs the server listens on, each with its trailing slash. Once the server has started, a URI given
+    /// with port 0 has the port the system chose.
     /// </summary>
-    public IReadOnlyList<string> BaseUris => _loop.BaseUris;
+    public IReadOnlyList<string> BaseUris => _server.BaseUris;
 
     /// <summary>
-    /// One request: the query endpoint, the update endpoint, or 404. It returns the response's body, which the loop
-    /// writes; the loop answers an exception with 500.
+    /// One request: the query endpoint, the update endpoint, or 404. It returns the response's body, which the HTTP
+    /// server writes; the HTTP server answers an exception with 500.
     /// </summary>
-    private async Task<byte[]> RespondAsync(HttpListenerContext context, CancellationToken ct)
+    private async Task<byte[]> RespondAsync(HttpRequest request, HttpResponse response, CancellationToken ct)
     {
-        var request = context.Request;
-        var response = context.Response;
+        var path = request.Url.AbsolutePath;
 
         // Add CORS headers if enabled
         if (_options.EnableCors)
@@ -126,22 +128,20 @@ public sealed class SparqlHttpServer : IDisposable, IAsyncDisposable
             return [];
         }
 
-        var path = request.Url?.AbsolutePath ?? "/";
-
         if (path.EndsWith("/sparql/update", StringComparison.OrdinalIgnoreCase))
             return await HandleUpdateRequestAsync(request, response, ct).ConfigureAwait(false);
         if (path.EndsWith("/sparql", StringComparison.OrdinalIgnoreCase))
             return await HandleQueryRequestAsync(request, response, ct).ConfigureAwait(false);
-        return HttpListenerLoop.ErrorResponse(response, 404, "Not Found", "Unknown endpoint");
+        return response.Error(404, "Not Found", "Unknown endpoint");
     }
 
-    private async Task<byte[]> HandleQueryRequestAsync(HttpListenerRequest request, HttpListenerResponse response, CancellationToken ct)
+    private async Task<byte[]> HandleQueryRequestAsync(HttpRequest request, HttpResponse response, CancellationToken ct)
     {
         string? queryString = null;
 
         if (request.HttpMethod == "GET")
         {
-            queryString = request.QueryString["query"];
+            queryString = request.QueryParameter("query");
         }
         else if (request.HttpMethod == "POST")
         {
@@ -160,13 +160,13 @@ public sealed class SparqlHttpServer : IDisposable, IAsyncDisposable
             }
             else
             {
-                return HttpListenerLoop.ErrorResponse(response, 415, "Unsupported Media Type",
+                return response.Error(415, "Unsupported Media Type",
                     "Expected application/x-www-form-urlencoded or application/sparql-query");
             }
         }
         else
         {
-            return HttpListenerLoop.ErrorResponse(response, 405, "Method Not Allowed",
+            return response.Error(405, "Method Not Allowed",
                 "Query endpoint accepts GET or POST");
         }
 
@@ -184,7 +184,7 @@ public sealed class SparqlHttpServer : IDisposable, IAsyncDisposable
 
         if (!result.Success)
         {
-            return HttpListenerLoop.ErrorResponse(response, 400, "Bad Request",
+            return response.Error(400, "Bad Request",
                 result.ErrorMessage ?? "Query execution failed");
         }
 
@@ -311,17 +311,17 @@ public sealed class SparqlHttpServer : IDisposable, IAsyncDisposable
 
     #endregion
 
-    private async Task<byte[]> HandleUpdateRequestAsync(HttpListenerRequest request, HttpListenerResponse response, CancellationToken ct)
+    private async Task<byte[]> HandleUpdateRequestAsync(HttpRequest request, HttpResponse response, CancellationToken ct)
     {
         if (request.HttpMethod != "POST")
         {
-            return HttpListenerLoop.ErrorResponse(response, 405, "Method Not Allowed",
+            return response.Error(405, "Method Not Allowed",
                 "Update endpoint accepts POST only");
         }
 
         if (!_options.EnableUpdates)
         {
-            return HttpListenerLoop.ErrorResponse(response, 403, "Forbidden",
+            return response.Error(403, "Forbidden",
                 "Updates are disabled on this endpoint");
         }
 
@@ -341,13 +341,13 @@ public sealed class SparqlHttpServer : IDisposable, IAsyncDisposable
         }
         else
         {
-            return HttpListenerLoop.ErrorResponse(response, 415, "Unsupported Media Type",
+            return response.Error(415, "Unsupported Media Type",
                 "Expected application/x-www-form-urlencoded or application/sparql-update");
         }
 
         if (string.IsNullOrWhiteSpace(updateString))
         {
-            return HttpListenerLoop.ErrorResponse(response, 400, "Bad Request",
+            return response.Error(400, "Bad Request",
                 "Missing update parameter");
         }
 
@@ -361,17 +361,17 @@ public sealed class SparqlHttpServer : IDisposable, IAsyncDisposable
 
             return Encoding.UTF8.GetBytes($"{{\"success\":true,\"affected\":{result.AffectedCount}}}");
         }
-        return HttpListenerLoop.ErrorResponse(response, 400, "Bad Request", result.ErrorMessage ?? "Update failed");
+        return response.Error(400, "Bad Request", result.ErrorMessage ?? "Update failed");
     }
 
-    private byte[] ServiceDescription(HttpListenerRequest request, HttpListenerResponse response)
+    private byte[] ServiceDescription(HttpRequest request, HttpResponse response)
     {
         response.ContentType = "text/turtle";
         response.StatusCode = 200;
 
         // The endpoint is the one the request reached: a server on several addresses has no one base URI, and a
         // listener's "+" or "*" is no IRI (ADR-065 D4).
-        var baseUri = request.Url is { } url ? url.GetLeftPart(UriPartial.Authority) + "/" : _loop.BaseUris[0];
+        var baseUri = request.Url.GetLeftPart(UriPartial.Authority) + "/";
 
         var sb = new StringBuilder();
         sb.AppendLine("@prefix sd: <http://www.w3.org/ns/sparql-service-description#> .");
@@ -432,9 +432,9 @@ public sealed class SparqlHttpServer : IDisposable, IAsyncDisposable
         return null;
     }
 
-    public void Dispose() => _loop.Dispose();
+    public void Dispose() => _server.Dispose();
 
-    public ValueTask DisposeAsync() => _loop.DisposeAsync();
+    public ValueTask DisposeAsync() => _server.DisposeAsync();
 }
 
 /// <summary>
@@ -459,6 +459,14 @@ public sealed class SparqlHttpServerOptions
     /// Default: "*" (allow all origins).
     /// </summary>
     public string CorsOrigin { get; set; } = "*";
+
+    /// <summary>
+    /// Names the endpoint answers to beside the hosts it listens on: the names of what stands in front of it, a site
+    /// in a web server or a cluster's ingress, which pass a request's Host on as its client wrote it. A request whose
+    /// Host is neither a host the endpoint listens on nor one of these is refused with 400 (ADR-070 D6).
+    /// Default: none.
+    /// </summary>
+    public IReadOnlyList<string> Names { get; set; } = [];
 
     /// <summary>
     /// Maximum query execution time in milliseconds.

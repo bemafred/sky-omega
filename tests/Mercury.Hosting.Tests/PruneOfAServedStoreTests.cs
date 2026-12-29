@@ -36,7 +36,7 @@ public sealed class PruneOfAServedStoreTests : IDisposable
     {
         var ct = TestContext.Current.CancellationToken;
         using var mercury = await MercuryCli.ServeOverHttp(_environment,
-            port => ["-d", Path.Combine(_dir.FullPath, "served"), "-p", port.ToString()], ct);
+            ["-d", Path.Combine(_dir.FullPath, "served")], ct);
 
         mercury.Type("INSERT DATA { <urn:s> <urn:p> \"remembered\" . <urn:s> <urn:p> \"forgotten\" }");
         mercury.Type("DELETE DATA { <urn:s> <urn:p> \"forgotten\" }");

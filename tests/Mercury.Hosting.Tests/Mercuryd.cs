@@ -3,6 +3,7 @@
 
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using Xunit;
 
@@ -60,25 +61,22 @@ internal sealed class Mercuryd : IDisposable
         new(environment, args, []);
 
     /// <summary>
-    /// Starts mercuryd with the arguments <paramref name="args"/> gives for a free port, with
-    /// <paramref name="environment"/> over this process's, waits until it is ready, and gives it and the port. When it
-    /// ends saying that the port is in use, which another took after the system named it, it is started again on another
-    /// port (<see cref="FreePort"/>). Fails, with what it said, when it ends for another reason.
+    /// Starts mercuryd with <paramref name="args"/> on a port the system chooses (<c>-p 0</c>), with
+    /// <paramref name="environment"/> over this process's, waits until it is ready, and gives it and the port, which it
+    /// said at its start. Fails, with what it said, when it ends before it is ready.
     /// </summary>
     /// <param name="parent">The command, and its arguments, of a process that starts mercuryd as its child, with
     /// mercuryd's launcher and arguments after its own; none, and the test starts mercuryd.</param>
-    public static Task<(Mercuryd Mercuryd, int Port)> Serve(IReadOnlyDictionary<string, string> environment,
-        Func<int, string[]> args, CancellationToken ct, params string[] parent) => FreePort.Start(async port =>
+    public static async Task<(Mercuryd Mercuryd, int Port)> Serve(IReadOnlyDictionary<string, string> environment,
+        string[] args, CancellationToken ct, params string[] parent)
     {
-        var mercuryd = new Mercuryd(environment, args(port), parent);
-        if (await mercuryd.ReadyOrEnded(ct))
-            return mercuryd;
-        var (exitCode, errors) = (mercuryd._process.ExitCode, mercuryd.Errors);
-        mercuryd.Dispose();
-        if (!errors.Contains(": The port is in use."))
-            Assert.Fail($"mercuryd ended with {exitCode} before it was ready:{Environment.NewLine}{errors}");
-        return null;
-    });
+        var mercuryd = new Mercuryd(environment, [.. args, "-p", "0"], parent);
+        await mercuryd.WhenReady(ct);
+        // "  HTTP: http://localhost:43121/sparql", once for each address it listens on, all on one port
+        var said = mercuryd._errorLines.First(line => line.StartsWith("  HTTP: ", StringComparison.Ordinal));
+        var port = said[(said.LastIndexOf(':') + 1)..said.LastIndexOf('/')];
+        return (mercuryd, int.Parse(port, CultureInfo.InvariantCulture));
+    }
 
     /// <summary>The process's id: its parent's, when it has one.</summary>
     public int Id => _process.Id;

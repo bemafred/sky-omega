@@ -44,7 +44,11 @@ if (options.ShowHelp)
                                  Reference or Minimal. A store that exists keeps its own.
           --listen <host>        An address to listen on: a name, an IP address, or + or * for
                                  every network. Give it once for each address. Default: localhost.
-          -p, --port <port>      The HTTP port (default: {MercuryPorts.Daemon})
+          --name <host>          A name the endpoint answers to beside the addresses it listens
+                                 on: the name of what stands in front of it, a site in a web
+                                 server or an ingress. Give it once for each name.
+          -p, --port <port>      The HTTP port (default: {MercuryPorts.Daemon}); 0 for a port the system
+                                 chooses, which mercuryd says when it has started
           --read-only            Take no updates over HTTP
           --service-connect-timeout <seconds>
                                  How long a SERVICE call waits to connect to its endpoint (default: 5)
@@ -52,7 +56,9 @@ if (options.ShowHelp)
           -h, --help             Show this help message
 
         Serves:
-          SPARQL at http://<host>:<port>/sparql, and updates at /sparql/update
+          SPARQL at http://<host>:<port>/sparql, and updates at /sparql/update. A request is
+          answered when its Host names an address mercuryd listens on, or a --name; under
+          + and * every name is.
           The REPL at the attach socket <store>/mercury.sock (mercury-<full path of the store> on Windows):
           mercury --attach --store <name>, or -d <path>
 
@@ -130,6 +136,7 @@ builder.Services.AddSystemd();
 builder.AddStoreEndpoints(new StoreEndpointOptions
 {
     Hosts = options.Store.Hosts,
+    Names = options.Store.Names,
     Port = options.Store.Port ?? MercuryPorts.Daemon,
     EnableUpdates = !options.ReadOnly,
     PipeName = MercuryPorts.StorePipeName(session.Path),

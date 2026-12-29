@@ -17,8 +17,6 @@
 
 using System.Collections.Concurrent;
 using System.Diagnostics;
-using System.Net;
-using System.Net.Sockets;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
@@ -48,12 +46,12 @@ try
     }
 
     var store = Directory.CreateTempSubdirectory("try-tools-").FullName;
-    var mercury = await Server.Start(PathOf("mercury-mcp"), limit.Token, "--data", store, "--port", FreePort());
+    var mercury = await Server.Start(PathOf("mercury-mcp"), limit.Token, "--data", store, "--port", "0");
     Expect("mercury-mcp writes", "OK - 1 triple(s) affected", await mercury.Call("mercury_update",
         new() { ["update"] = "INSERT DATA { GRAPH <urn:try> { <urn:a> <urn:b> \"written before the restart\" } }" }));
     Expect("mercury-mcp ends when its client leaves, exit code", "0", await mercury.End());
 
-    mercury = await Server.Start(PathOf("mercury-mcp"), limit.Token, "--data", store, "--port", FreePort());
+    mercury = await Server.Start(PathOf("mercury-mcp"), limit.Token, "--data", store, "--port", "0");
     var rows = await mercury.Call("mercury_query", new() { ["query"] = "SELECT ?o WHERE { GRAPH ?g { ?s ?p ?o } }" });
     Expect("mercury-mcp, started again, reads", "\"written before the restart\"", rows.Split('\n')[1].Trim());
     Expect("mercury-mcp ends when its client leaves, exit code", "0", await mercury.End());
@@ -106,13 +104,6 @@ static async Task<string> Variable(Server drhook, string name)
     var answer = JsonNode.Parse(await drhook.Call("drhook_locals", new()))!;
     var named = answer["variables"]?.AsArray().FirstOrDefault(variable => $"{variable!["name"]}" == name);
     return $"{named?["value"] ?? answer}";
-}
-
-static string FreePort()
-{
-    using var listener = new TcpListener(IPAddress.Loopback, 0);
-    listener.Start();
-    return $"{((IPEndPoint)listener.LocalEndpoint).Port}";
 }
 
 /// <summary>An MCP server and its client: one JSON-RPC message to a line, on the server's input and output.</summary>

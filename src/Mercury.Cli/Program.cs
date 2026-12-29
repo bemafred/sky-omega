@@ -474,7 +474,7 @@ if (enableHttp)
         httpServer = session.CreateHttpServer(store.Hosts, httpPort, enableUpdates: true);
 
         httpServer.Start();
-        Console.WriteLine($"HTTP endpoint: {MercuryPorts.GetEndpoint(httpPort)}");
+        Console.WriteLine($"HTTP endpoint: {httpServer.BaseUris[0]}sparql");
 
         // Whether the default store is served on its port (ADR-068 D4)
         if (await IsEndpointAlive(MercuryPorts.GetEndpoint(MercuryPorts.Mcp)))

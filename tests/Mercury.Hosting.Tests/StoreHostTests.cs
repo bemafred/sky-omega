@@ -1,6 +1,7 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
+using System.Globalization;
 using System.IO.Pipes;
 using System.Net;
 using System.Net.Sockets;
@@ -43,27 +44,28 @@ public sealed class StoreHostTests : IDisposable
     }
 
     /// <summary>
-    /// A store of its own, its host on a free port once it has started, and the host's run
-    /// (<see cref="StoreHost.RunAsync"/>, with <paramref name="closing"/> of the store); the port is the test's. When
-    /// the run ends saying that the port is in use, which another took after the system named it, a host is run again
-    /// on another port (<see cref="FreePort"/>), over a store of its own again: the run closed the store, and wrote its
-    /// stop to the store's log.
+    /// A store of its own, its host once it has started, on a port the system chooses, and the host's run
+    /// (<see cref="StoreHost.RunAsync"/>, with <paramref name="closing"/> of the store). The port is the test's: the
+    /// endpoint wrote it to the store's log at its start.
     /// </summary>
     private async Task<Served> Run(bool enableUpdates, Action<StoreSession>? closing, CancellationToken ct)
     {
-        (var served, _port) = await FreePort.Start(port => RunOn(port, enableUpdates, closing, ct));
-        _store = served.Store;
-        return served;
+        var (store, host, running) = await RunOn(0, enableUpdates, closing, ct);
+        if (host is null)
+            Assert.Fail($"The host ended with {await running} before it started:{Environment.NewLine}{ReadLog(store)}");
+        var said = ReadLog(store).Split('\n').First(line => line.Contains(" Serving SPARQL at http://localhost:"));
+        _port = int.Parse(said[(said.LastIndexOf(':') + 1)..said.LastIndexOf('/')], CultureInfo.InvariantCulture);
+        return new Served(store, host, running);
     }
 
     /// <summary>
-    /// A store of its own and its host on <paramref name="port"/> once it has started, and the host's run; or null
-    /// when the run ended saying that the port is in use. Fails, with the store's log, when the run ended for another
-    /// reason.
+    /// A store of its own, the host's run on <paramref name="port"/>, and the host once it has started: null when the
+    /// run ended before that.
     /// </summary>
-    private async Task<Served?> RunOn(int port, bool enableUpdates, Action<StoreSession>? closing, CancellationToken ct)
+    private async Task<(StoreSession Store, IHost? Host, Task<int> Running)> RunOn(
+        int port, bool enableUpdates, Action<StoreSession>? closing, CancellationToken ct)
     {
-        var store = StoreSession.Open(Path.Combine(_dir.FullPath, $"store-{port}"), "mercury-test", "9.9.9",
+        var store = _store = StoreSession.Open(Path.Combine(_dir.FullPath, "store"), "mercury-test", "9.9.9",
             StorageOptions.ForTesting);
         var host = StoreHost.CreateBuilder(store)
             .AddStoreEndpoints(new StoreEndpointOptions
@@ -80,31 +82,30 @@ public sealed class StoreHostTests : IDisposable
         var lifetime = host.Services.GetRequiredService<IHostApplicationLifetime>();
         var running = StoreHost.RunAsync(host, store, () => closing?.Invoke(store));
         var started = WaitUntil(lifetime.ApplicationStarted, ct);
-        if (await Task.WhenAny(started, running) == started)
-        {
-            await started;
-            return new Served(store, host, running);
-        }
-        var exitCode = await running;
-        var log = ReadLog(store);
-        if (!log.Contains($"The HTTP endpoint cannot listen on http://localhost:{port}/sparql: The port is in use."))
-            Assert.Fail($"The host ended with {exitCode} before it started:{Environment.NewLine}{log}");
-        return null;
+        if (await Task.WhenAny(started, running) == running)
+            return (store, null, running);
+        await started;
+        return (store, host, running);
     }
 
     /// <summary>A store, its host, which has started, and the host's run.</summary>
     private sealed record Served(StoreSession Store, IHost Host, Task<int> Running);
 
     [Fact]
-    public async Task AHostOnAPortInUse_EndsSayingSo_AndIsGivenAsAStartToMakeAgain()
+    public async Task AHostOnAPortInUse_EndsBeforeItStarts_SayingSo()
     {
         var ct = TestContext.Current.CancellationToken;
-        // A socket holds the port from when the system names it, on the first address localhost resolves to: the one
-        // the listener of Linux and macOS binds. On Windows a socket on any address holds the port from http.sys.
-        using var holder = new TcpListener(Dns.GetHostAddresses("localhost")[0], 0);
+        // A socket holds the port from when the system names it, on one of localhost's addresses
+        using var holder = new TcpListener(IPAddress.Loopback, 0);
         holder.Start();
+        var port = ((IPEndPoint)holder.LocalEndpoint).Port;
 
-        Assert.Null(await RunOn(((IPEndPoint)holder.LocalEndpoint).Port, enableUpdates: false, closing: null, ct));
+        var (store, host, running) = await RunOn(port, enableUpdates: false, closing: null, ct);
+
+        Assert.Null(host);
+        Assert.Equal(1, await running);
+        Assert.Contains($"The HTTP endpoint cannot listen on http://localhost:{port}/sparql: The port is in use.",
+            ReadLog(store));
     }
 
     [Theory]

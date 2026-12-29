@@ -59,9 +59,9 @@ public sealed class AttachToAStoresServerTests : IDisposable
         bool byName = form.Contains("<name>");
         Assert.SkipWhen(byName && OperatingSystem.IsWindows(), "The stores' directory on Windows is the user's.");
         var ct = TestContext.Current.CancellationToken;
-        using var mercuryd = (await Mercuryd.Serve(_environment, port => byName
-            ? ["--store", _name, "-p", port.ToString()]
-            : ["-d", _store, "-p", port.ToString()], ct)).Mercuryd;
+        using var mercuryd = (await Mercuryd.Serve(_environment, byName
+            ? ["--store", _name]
+            : ["-d", _store], ct)).Mercuryd;
         var store = byName ? StoreNamed(_name) : _store;
         // The store's socket on Linux and macOS; on Windows the pipe named by the store's full path (ADR-068 D3).
         var socket = OperatingSystem.IsWindows() ? $"mercury-{store}" : Path.Combine(store, "mercury.sock");
@@ -88,7 +88,7 @@ public sealed class AttachToAStoresServerTests : IDisposable
     {
         var ct = TestContext.Current.CancellationToken;
         using var mercuryd =
-            (await Mercuryd.Serve(_environment, port => ["-d", _store, "-p", port.ToString()], ct)).Mercuryd;
+            (await Mercuryd.Serve(_environment, ["-d", _store], ct)).Mercuryd;
 
         using var mercury = MercuryCli.Start(_environment, "--attach", "-d", _store);
         await mercury.WhenSaid("Connected to mercuryd", ct);
@@ -110,7 +110,7 @@ public sealed class AttachToAStoresServerTests : IDisposable
     {
         var ct = TestContext.Current.CancellationToken;
         using var mercuryd =
-            (await Mercuryd.Serve(_environment, port => ["-d", _store, "-p", port.ToString()], ct)).Mercuryd;
+            (await Mercuryd.Serve(_environment, ["-d", _store], ct)).Mercuryd;
 
         using var mercury = MercuryCli.Start(_environment, "--attach", "-d", _store);
         await mercury.WhenSaid("Connected to mercuryd", ct);
@@ -138,7 +138,7 @@ public sealed class AttachToAStoresServerTests : IDisposable
     {
         var ct = TestContext.Current.CancellationToken;
         using var mercuryd =
-            (await Mercuryd.Serve(_environment, port => ["-d", _store, "-p", port.ToString()], ct)).Mercuryd;
+            (await Mercuryd.Serve(_environment, ["-d", _store], ct)).Mercuryd;
 
         for (var attach = 0; attach < 20; attach++)
         {
@@ -156,7 +156,7 @@ public sealed class AttachToAStoresServerTests : IDisposable
     {
         var ct = TestContext.Current.CancellationToken;
         using var mercuryd =
-            (await Mercuryd.Serve(_environment, port => ["-d", _store, "-p", port.ToString()], ct)).Mercuryd;
+            (await Mercuryd.Serve(_environment, ["-d", _store], ct)).Mercuryd;
         var pipe = MercuryPorts.StorePipeName(_store);
 
         using var mercury = MercuryCli.Start(_environment, "--attach", pipe);
@@ -227,7 +227,7 @@ public sealed class AttachToAStoresServerTests : IDisposable
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows stops a service with its stop request (ADR-065 Step 9).");
         var ct = TestContext.Current.CancellationToken;
         using var mercuryd =
-            (await Mercuryd.Serve(_environment, port => ["-d", _store, "-p", port.ToString()], ct)).Mercuryd;
+            (await Mercuryd.Serve(_environment, ["-d", _store], ct)).Mercuryd;
         using var mercury = MercuryCli.Start(_environment, "--attach", "-d", _store);
         await mercury.WhenSaid("Connected to mercuryd", ct);
 

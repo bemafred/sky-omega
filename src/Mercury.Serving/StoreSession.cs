@@ -98,10 +98,15 @@ public sealed class StoreSession : IDisposable
         return new StoreSession(pool, pool.BasePath!, log: null, tool);
     }
 
-    /// <summary>The SPARQL endpoint over this store at <c>http://{host}:{port}/</c> for each host, not yet started.</summary>
-    public SparqlHttpServer CreateHttpServer(IReadOnlyList<string> hosts, int port, bool enableUpdates) =>
+    /// <summary>
+    /// The SPARQL endpoint over this store at <c>http://{host}:{port}/</c> for each host, not yet started. It answers
+    /// to its hosts, and to each of <paramref name="names"/> beside them (ADR-070 D6). Port 0 is a port the system
+    /// chooses at the start, which the endpoint's <see cref="SparqlHttpServer.BaseUris"/> then say.
+    /// </summary>
+    public SparqlHttpServer CreateHttpServer(IReadOnlyList<string> hosts, int port, bool enableUpdates,
+        IReadOnlyList<string>? names = null) =>
         new(() => Pool.Active, hosts.Select(host => MercuryPorts.GetBaseUrl(host, port)),
-            new SparqlHttpServerOptions { EnableUpdates = enableUpdates });
+            new SparqlHttpServerOptions { EnableUpdates = enableUpdates, Names = names ?? [] });
 
     /// <summary>Closes the store, then writes the stop to its log.</summary>
     public void Dispose()

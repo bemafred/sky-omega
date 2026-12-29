@@ -637,6 +637,36 @@ var server = new SparqlHttpServer(store, "http://localhost:8080/", options);
 server.Start();
 ```
 
+### Addresses, Names and a Start That Fails
+
+```csharp
+// Port 0: the system chooses the port, and BaseUris says which once the server has started
+var server = new SparqlHttpServer(store, "http://localhost:0/");
+server.Start();
+Console.WriteLine(server.BaseUris[0]);   // http://localhost:43121/
+
+// Several addresses, on one port. localhost is 127.0.0.1 and ::1; "+" and "*" are every address.
+var onTwo = new SparqlHttpServer(() => store, ["http://localhost:8080/", "http://192.0.2.10:8080/"]);
+
+// A request is answered when its Host names an address the server listens on. Behind a web server or an
+// ingress, which pass the Host on as the client wrote it, give that name too. Any other Host is refused with 400.
+var options = new SparqlHttpServerOptions { Names = ["store.example.org"] };
+
+// A start that fails throws IOException and leaves no address listening
+try
+{
+    server.Start();
+}
+catch (IOException refused)
+{
+    Console.Error.WriteLine(refused.Message);   // "The port is in use."
+}
+```
+
+The server is Mercury's own, on BCL sockets ([ADR-070](../adrs/mercury/ADR-070-mercurys-own-http-server.md)): the same on
+Linux, macOS and Windows, with no administrator and no URL reservation. Its limits and what it refuses are in the
+[SPARQL reference](../architecture/technical/sparql-reference.md#sparql-http-server-skyomegamercurysparqlprotocol).
+
 ### curl Examples
 
 ```bash

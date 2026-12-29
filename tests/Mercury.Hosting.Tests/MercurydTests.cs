@@ -33,10 +33,10 @@ public sealed class MercurydTests : IDisposable
     private readonly IReadOnlyDictionary<string, string> _environment;
     private readonly string _store;
     /// <summary>
-    /// The test's port: the one its mercuryd serves on, once <see cref="ServeTheStore"/> has started it; until then,
-    /// one the system named, for a start that fails.
+    /// The test's port: the one its mercuryd serves on, once <see cref="ServeTheStore"/> has started it; until then
+    /// 0, the system's choice, for a start that fails.
     /// </summary>
-    private int _port = FreePort.Name();
+    private int _port;
 
     public MercurydTests()
     {
@@ -55,7 +55,7 @@ public sealed class MercurydTests : IDisposable
     /// port from then on.</summary>
     private async Task<Mercuryd> ServeTheStore(CancellationToken ct, params string[] more)
     {
-        (var mercuryd, _port) = await Mercuryd.Serve(_environment, port => ["-d", _store, "-p", port.ToString(), .. more], ct);
+        (var mercuryd, _port) = await Mercuryd.Serve(_environment, ["-d", _store, .. more], ct);
         return mercuryd;
     }
 
@@ -80,14 +80,35 @@ public sealed class MercurydTests : IDisposable
     [Fact]
     public async Task ItListensOnEachAddressGiven()
     {
-        Assert.SkipWhen(OperatingSystem.IsWindows(),
-            "A listener on 127.0.0.1 needs a URL reservation or an administrator on Windows (ADR-065 Step 9).");
         var ct = TestContext.Current.CancellationToken;
         using var mercuryd = await ServeTheStore(ct, "--listen", "localhost", "--listen", "127.0.0.1");
         using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
 
         Assert.Equal(HttpStatusCode.OK, (await http.GetAsync($"http://localhost:{_port}/sparql", ct)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await http.GetAsync($"http://127.0.0.1:{_port}/sparql", ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task ItAnswersToTheNamesGivenBesideItsAddresses_AndRefusesARequestUnderAnyOther()
+    {
+        // What stands in front of mercuryd, a site in a web server or an ingress, passes a request's Host on as its
+        // client wrote it (ADR-070 D6). A page of another site that points its own name at this machine reaches the
+        // socket under that name, and is refused.
+        var ct = TestContext.Current.CancellationToken;
+        using var mercuryd = await ServeTheStore(ct, "--name", "demo.example.org");
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+        using var named = new HttpRequestMessage(HttpMethod.Get, $"http://localhost:{_port}/sparql");
+        named.Headers.Host = "demo.example.org";
+        using var another = new HttpRequestMessage(HttpMethod.Get, $"http://localhost:{_port}/sparql");
+        another.Headers.Host = "another.example.org";
+
+        using var answered = await http.SendAsync(named, ct);
+        using var refused = await http.SendAsync(another, ct);
+
+        Assert.Equal(HttpStatusCode.OK, answered.StatusCode);
+        Assert.Contains("<http://demo.example.org/sparql> a sd:Service", await answered.Content.ReadAsStringAsync(ct));
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        Assert.Contains("This endpoint is not another.example.org", await refused.Content.ReadAsStringAsync(ct));
     }
 
     [Fact]
@@ -153,7 +174,7 @@ public sealed class MercurydTests : IDisposable
         File.CreateSymbolicLink(systemd, "/bin/sh");
         var environment = new Dictionary<string, string>(_environment) { ["NOTIFY_SOCKET"] = notifyPath };
 
-        (var mercuryd, _port) = await Mercuryd.Serve(environment, port => ["-d", _store, "-p", port.ToString()], ct,
+        (var mercuryd, _port) = await Mercuryd.Serve(environment, ["-d", _store], ct,
             systemd, "-c", "\"$@\"; exit $?", "systemd");
         using (mercuryd)
         {
@@ -215,7 +236,7 @@ public sealed class MercurydTests : IDisposable
     public static TheoryData<string, string> FailedStarts => new()
     {
         { "the port is in use", "Error: The HTTP endpoint cannot listen on http://localhost:{0}/sparql: The port is in use." },
-        { "the address is not the machine's", "Error: The HTTP endpoint cannot listen on http://192.0.2.1:{0}/sparql: " },
+        { "the address is not the machine's", "Error: The HTTP endpoint cannot listen on http://192.0.2.1:{0}/sparql: The address 192.0.2.1 is not this machine's." },
         { "a file is where the store goes", "Error: The store cannot be opened:" },
     };
 
@@ -223,13 +244,11 @@ public sealed class MercurydTests : IDisposable
     [MemberData(nameof(FailedStarts))]
     public async Task AStartThatFails_SaysWhy_ClosesWhatItOpened_AndExits1(string failure, string said)
     {
-        // TEST-NET-1 (RFC 5737): no machine has it. Windows' http.sys registers such an address without binding it.
-        Assert.SkipWhen(failure == "the address is not the machine's" && OperatingSystem.IsWindows(),
-            "http.sys registers an address that is not the machine's without binding it.");
+        // 192.0.2.1 is TEST-NET-1 (RFC 5737): no machine has it. Where the port does not matter it is the system's
+        // choice (0), and what is said names it as it was given.
         var ct = TestContext.Current.CancellationToken;
-        // A socket holds the port from when the system names it, on the first address localhost resolves to: the one
-        // the listener of Linux and macOS binds. On Windows a socket on any address holds the port from http.sys.
-        using var holder = new TcpListener(Dns.GetHostAddresses("localhost")[0], 0);
+        // A socket holds the port from when the system names it, on one of localhost's addresses
+        using var holder = new TcpListener(IPAddress.Loopback, 0);
         string[] args = failure switch
         {
             "the address is not the machine's" => ["--listen", "192.0.2.1"],
@@ -279,7 +298,7 @@ public sealed class MercurydTests : IDisposable
         var ct = TestContext.Current.CancellationToken;
         using var first = await ServeTheStore(ct);
 
-        using var second = Mercuryd.Start(_environment, "-d", _store, "-p", FreePort.Name().ToString());
+        using var second = Mercuryd.Start(_environment, "-d", _store, "-p", "0");
 
         Assert.Equal(1, await second.Ended(ct));
         Assert.Contains("A store is served by one process.", second.Errors);
@@ -292,9 +311,7 @@ public sealed class MercurydTests : IDisposable
     [Fact]
     public async Task ASecondProcessOnThePort_SaysThePortIsInUse_AndTheFirstServesOn()
     {
-        // The second serves a store of its own on the first's port. On Windows http.sys holds the URIs of every
-        // process and refuses the second's with ERROR_ALREADY_EXISTS (183), not as a port that a socket holds (32); on
-        // Linux and macOS the first's socket holds the port.
+        // The second serves a store of its own on the first's port, which the first's sockets hold.
         var ct = TestContext.Current.CancellationToken;
         using var first = await ServeTheStore(ct);
         var anotherStore = Path.Combine(_dir.FullPath, $"s{Guid.NewGuid():N}"[..9]);

@@ -222,6 +222,7 @@ SkyOmega.sln
 │   └── validations/         # Measurement records (substrate-grade evidence)
 ├── src/
 │   ├── Mercury/             # Knowledge substrate - RDF storage and SPARQL (BCL only)
+│   │   ├── Http/            # Mercury's own HTTP/1.1 server on sockets (ADR-070), under SparqlHttpServer and SolidServer
 │   │   ├── NTriples/        # Streaming N-Triples parser
 │   │   ├── Rdf/             # Triple data structures
 │   │   ├── RdfXml/          # Streaming RDF/XML parser
@@ -274,6 +275,7 @@ SkyOmega.sln
 │   ├── Mercury.Tests/       # Mercury xUnit tests
 │   │   ├── Diagnostics/     # Diagnostic system tests
 │   │   ├── Fixtures/        # Test fixtures and helpers
+│   │   ├── Http/            # HTTP server tests (bytes sent to its socket)
 │   │   ├── Infrastructure/  # Cross-cutting tests (allocation, concurrency, buffers)
 │   │   ├── Owl/             # OWL/RDFS reasoning tests
 │   │   ├── Rdf/             # RDF format parser/writer tests

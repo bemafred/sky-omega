@@ -42,10 +42,12 @@ public sealed class ServiceAcrossEndpointsTests : IDisposable
     public async Task AQueryToOneEndpoint_ReadsAnothersStoreWithService()
     {
         var ct = TestContext.Current.CancellationToken;
-        using var shared = FreePort.Start(port => new SparqlHttpServer(() => _shared, $"http://localhost:{port}/"),
-            server => server.Start(), out var sharedPort);
-        using var local = FreePort.Start(port => new SparqlHttpServer(() => _local, $"http://localhost:{port}/"),
-            server => server.Start(), out var localPort);
+        using var shared = new SparqlHttpServer(() => _shared, "http://localhost:0/");
+        shared.Start();
+        var sharedPort = new Uri(shared.BaseUris[0]).Port;
+        using var local = new SparqlHttpServer(() => _local, "http://localhost:0/");
+        local.Start();
+        var localPort = new Uri(local.BaseUris[0]).Port;
         using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
         var query = "PREFIX ex: <http://ex/> SELECT ?here ?there WHERE { ?s ex:local ?here . " +
                     $"SERVICE <http://localhost:{sharedPort}/sparql> {{ ?s ex:shared ?there }} }}";

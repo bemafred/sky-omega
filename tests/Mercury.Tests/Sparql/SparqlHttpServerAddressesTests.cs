@@ -12,14 +12,13 @@ using Xunit;
 namespace SkyOmega.Mercury.Tests.Sparql;
 
 /// <summary>
-/// A SPARQL endpoint on several addresses (ADR-065 D4): one listener, one port, every address answered; the service
-/// description names the address a request reached; a start fails whole, never on some of the addresses.
+/// A SPARQL endpoint on several addresses (ADR-065 D4): one port, every address answered; the service description
+/// names the address a request reached; a start fails whole, never on some of the addresses.
 /// </summary>
 /// <remarks>
 /// The two addresses every machine has are <c>localhost</c> and <c>127.0.0.1</c>. A request names its address in its
-/// Host, and a listener answers only the names it listens on (measured on Linux, 2026-11-20, ADR-065 Context), so the
-/// two are two addresses to the listener although they reach the same interface. On Windows a listener on
-/// <c>127.0.0.1</c> needs a URL reservation or an administrator; without either, those tests are skipped.
+/// Host, and the endpoint answers only the names it listens on (ADR-070 D6), so the two are two addresses to it
+/// although they reach the same interface. The port is the system's choice, one for both (port 0).
 /// </remarks>
 public sealed class SparqlHttpServerAddressesTests : IDisposable
 {
@@ -40,19 +39,20 @@ public sealed class SparqlHttpServerAddressesTests : IDisposable
         _dir.Cleanup();
     }
 
-    private static string[] BothAddresses(int port) => [$"http://localhost:{port}/", $"http://127.0.0.1:{port}/"];
+    private static readonly string[] BothAddresses = ["http://localhost:0/", "http://127.0.0.1:0/"];
 
     [Fact]
     public async Task OneServer_AnswersOnEveryAddress()
     {
         var ct = TestContext.Current.CancellationToken;
-        using var server = FreePort.Start(port => new SparqlHttpServer(() => _store, BothAddresses(port)),
-            StartOrSkipWithoutAReservation, out var port);
+        using var server = new SparqlHttpServer(() => _store, BothAddresses);
+        server.Start();
         try
         {
             using var http = new HttpClient();
             var query = Uri.EscapeDataString("SELECT ?o WHERE { <urn:s> <urn:p> ?o }");
-            foreach (var address in BothAddresses(port))
+            Assert.Equal(new Uri(server.BaseUris[0]).Port, new Uri(server.BaseUris[1]).Port);
+            foreach (var address in server.BaseUris)
             {
                 var response = await http.GetAsync($"{address}sparql?query={query}", ct);
                 Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -69,12 +69,12 @@ public sealed class SparqlHttpServerAddressesTests : IDisposable
     public async Task TheServiceDescription_NamesTheEndpointTheRequestReached()
     {
         var ct = TestContext.Current.CancellationToken;
-        using var server = FreePort.Start(port => new SparqlHttpServer(() => _store, BothAddresses(port)),
-            StartOrSkipWithoutAReservation, out var port);
+        using var server = new SparqlHttpServer(() => _store, BothAddresses);
+        server.Start();
         try
         {
             using var http = new HttpClient();
-            foreach (var address in BothAddresses(port))
+            foreach (var address in server.BaseUris)
             {
                 var description = await http.GetStringAsync($"{address}sparql", ct);
                 Assert.Contains($"<{address}sparql> a sd:Service", description);
@@ -90,15 +90,14 @@ public sealed class SparqlHttpServerAddressesTests : IDisposable
     public async Task AnAddressGivenTwice_IsListenedOnOnce()
     {
         var ct = TestContext.Current.CancellationToken;
-        using var server = FreePort.Start(
-            port => new SparqlHttpServer(() => _store, [$"http://localhost:{port}/", $"http://localhost:{port}"]),
-            server => server.Start(), out var port);
+        using var server = new SparqlHttpServer(() => _store, ["http://localhost:0/", "http://localhost:0"]);
+        server.Start();
 
-        Assert.Equal([$"http://localhost:{port}/"], server.BaseUris);
+        var address = Assert.Single(server.BaseUris);
         try
         {
             using var http = new HttpClient();
-            Assert.Equal(HttpStatusCode.OK, (await http.GetAsync($"http://localhost:{port}/sparql", ct)).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await http.GetAsync($"{address}sparql", ct)).StatusCode);
         }
         finally
         {
@@ -115,27 +114,52 @@ public sealed class SparqlHttpServerAddressesTests : IDisposable
     [Fact]
     public async Task AnAddressThatCannotBeListenedOn_FailsTheStart_AndNoAddressIsLeftListening()
     {
-        // 192.0.2.1 is TEST-NET-1 (RFC 5737), no machine's own address. The managed listener of Linux and macOS binds
-        // each address and fails on that one; Windows' http.sys registers the name without binding it, so there it
-        // starts, and nothing ever reaches it.
-        if (OperatingSystem.IsWindows())
-            Assert.Skip("http.sys registers an address that is not the machine's without binding it.");
-        var ct = TestContext.Current.CancellationToken;
-        // A localhost port another took first would refuse the start too, and the request below could reach the taker:
-        // the start is made again on another port while its refusal says that.
-        SparqlHttpServer? server = null;
-        Assert.Throws<HttpListenerException>(() => FreePort.Start(
-            port => server = new SparqlHttpServer(
-                () => _store, [$"http://localhost:{port}/", $"http://192.0.2.1:{port}/"]),
-            made => made.Start(), out _));
+        // 192.0.2.1 is TEST-NET-1 (RFC 5737), no machine's own address. The port is the system's choice, so no other
+        // holds it: localhost is bound on it, and then the start fails on the address that is not the machine's.
+        var server = new SparqlHttpServer(() => _store, ["http://localhost:0/", "http://192.0.2.1:0/"]);
 
-        Assert.False(server!.IsListening);
-        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
-        await Assert.ThrowsAnyAsync<HttpRequestException>(() => http.GetAsync($"{server.BaseUris[0]}sparql", ct));
+        var refused = Assert.Throws<IOException>(server.Start);
+
+        Assert.Equal("The address 192.0.2.1 is not this machine's.", refused.Message);
+        Assert.False(server.IsListening);
+        Assert.Equal(["http://localhost:0/", "http://192.0.2.1:0/"], server.BaseUris);
         // A server whose start failed is stopped and disposed without a further exception, so the start's is the one
         // its process reports.
         await server.StopAsync();
         server.Dispose();
+    }
+
+    [Fact]
+    public async Task ARequestUnderAnotherName_IsRefused_UnlessTheEndpointHasTheName()
+    {
+        // What stands in front of an endpoint passes the Host on as its client wrote it (ADR-070 D6)
+        var ct = TestContext.Current.CancellationToken;
+        using var plain = new SparqlHttpServer(() => _store, "http://localhost:0/");
+        using var named = new SparqlHttpServer(() => _store, "http://localhost:0/",
+            new SparqlHttpServerOptions { Names = ["demo.example.org"] });
+        plain.Start();
+        named.Start();
+        try
+        {
+            using var http = new HttpClient();
+            using var toPlain = new HttpRequestMessage(HttpMethod.Get, $"{plain.BaseUris[0]}sparql");
+            toPlain.Headers.Host = "demo.example.org";
+            using var toNamed = new HttpRequestMessage(HttpMethod.Get, $"{named.BaseUris[0]}sparql");
+            toNamed.Headers.Host = "demo.example.org";
+
+            using var refused = await http.SendAsync(toPlain, ct);
+            using var answered = await http.SendAsync(toNamed, ct);
+
+            Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+            Assert.Contains("This endpoint is not demo.example.org", await refused.Content.ReadAsStringAsync(ct));
+            Assert.Equal(HttpStatusCode.OK, answered.StatusCode);
+            Assert.Contains("<http://demo.example.org/sparql> a sd:Service", await answered.Content.ReadAsStringAsync(ct));
+        }
+        finally
+        {
+            await plain.StopAsync();
+            await named.StopAsync();
+        }
     }
 
     [Theory]
@@ -157,17 +181,5 @@ public sealed class SparqlHttpServerAddressesTests : IDisposable
     {
         Assert.Equal("http://localhost:3031/", MercuryPorts.GetBaseUrl(3031));
         Assert.Equal("http://localhost:3031/sparql", MercuryPorts.GetEndpoint(3031));
-    }
-
-    private static void StartOrSkipWithoutAReservation(SparqlHttpServer server)
-    {
-        try
-        {
-            server.Start();
-        }
-        catch (HttpListenerException ex) when (OperatingSystem.IsWindows() && ex.ErrorCode == 5)
-        {
-            Assert.Skip("A listener on 127.0.0.1 needs a URL reservation or an administrator on Windows.");
-        }
     }
 }

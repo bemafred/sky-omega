@@ -5,16 +5,15 @@
 // No external dependencies, only BCL.
 // .NET 10 / C# 14
 
-using System.Net;
+using SkyOmega.Mercury.Http;
 using SkyOmega.Mercury.Solid.AccessControl;
 using SkyOmega.Mercury.Solid.Http;
-using SkyOmega.Mercury.Sparql.Protocol;
 using SkyOmega.Mercury.Storage;
 
 namespace SkyOmega.Mercury.Solid;
 
 /// <summary>
-/// Solid Protocol HTTP server using BCL HttpListener.
+/// Solid Protocol HTTP server, on Mercury's own HTTP server (<see cref="HttpServer"/>, ADR-070).
 /// Implements W3C Solid Protocol for resource CRUD operations.
 /// </summary>
 /// <remarks>
@@ -32,7 +31,7 @@ namespace SkyOmega.Mercury.Solid;
 /// </remarks>
 public sealed class SolidServer : IDisposable, IAsyncDisposable
 {
-    private readonly HttpListenerLoop _loop;
+    private readonly HttpServer _server;
     private readonly QuadStore _store;
     private readonly SolidServerOptions _options;
     private readonly IAccessPolicy _accessPolicy;
@@ -50,7 +49,7 @@ public sealed class SolidServer : IDisposable, IAsyncDisposable
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         // One address: a resource's IRI is built from it.
-        _loop = new HttpListenerLoop([baseUri], RespondAsync);
+        _server = new HttpServer([baseUri], RespondAsync);
         _options = options ?? new SolidServerOptions();
 
         // Create access policy
@@ -65,32 +64,29 @@ public sealed class SolidServer : IDisposable, IAsyncDisposable
     /// <summary>
     /// Start the HTTP server and begin accepting requests.
     /// </summary>
-    public void Start() => _loop.Start();
+    public void Start() => _server.Start();
 
     /// <summary>
     /// Stop the HTTP server gracefully.
     /// </summary>
-    public Task StopAsync() => _loop.StopAsync();
+    public Task StopAsync() => _server.StopAsync();
 
     /// <summary>
     /// Whether the server is currently running.
     /// </summary>
-    public bool IsListening => _loop.IsListening;
+    public bool IsListening => _server.IsListening;
 
     /// <summary>
     /// The base URI the server is listening on.
     /// </summary>
-    public string BaseUri => _loop.BaseUris[0];
+    public string BaseUri => _server.BaseUris[0];
 
     /// <summary>
-    /// One request, routed by its path and method. It returns the response's body, which the loop writes; the loop
-    /// answers an exception with 500.
+    /// One request, routed by its path and method. It returns the response's body, which the HTTP server writes; the
+    /// HTTP server answers an exception with 500.
     /// </summary>
-    private async Task<byte[]> RespondAsync(HttpListenerContext context, CancellationToken ct)
+    private async Task<byte[]> RespondAsync(HttpRequest request, HttpResponse response, CancellationToken ct)
     {
-        var request = context.Request;
-        var response = context.Response;
-
         // Add CORS headers if enabled
         if (_options.EnableCors)
         {
@@ -107,7 +103,7 @@ public sealed class SolidServer : IDisposable, IAsyncDisposable
             return [];
         }
 
-        var path = request.Url?.AbsolutePath ?? "/";
+        var path = request.Url.AbsolutePath;
 
         // Route to SPARQL endpoints if enabled
         if (_options.EnableSparql && path.EndsWith("/sparql", StringComparison.OrdinalIgnoreCase))
@@ -193,14 +189,14 @@ public sealed class SolidServer : IDisposable, IAsyncDisposable
                 break;
 
             default:
-                return HttpListenerLoop.ErrorResponse(response, 405, "Method Not Allowed",
+                return response.Error(405, "Method Not Allowed",
                     $"Method {request.HttpMethod} not supported");
         }
 
         return ResourceResponse(response, result);
     }
 
-    private static byte[] ResourceResponse(HttpListenerResponse response, ResourceResult result)
+    private static byte[] ResourceResponse(HttpResponse response, ResourceResult result)
     {
         response.StatusCode = result.StatusCode;
         response.StatusDescription = result.StatusDescription ?? "OK";
@@ -230,12 +226,12 @@ public sealed class SolidServer : IDisposable, IAsyncDisposable
         }
 
         if (result.ErrorMessage != null)
-            return HttpListenerLoop.ErrorResponse(response, result.StatusCode, result.StatusDescription ?? "Error", result.ErrorMessage);
+            return response.Error(result.StatusCode, result.StatusDescription ?? "Error", result.ErrorMessage);
 
         return result.Body ?? [];
     }
 
-    private string? ExtractAgentWebId(HttpListenerRequest request)
+    private string? ExtractAgentWebId(HttpRequest request)
     {
         // Simplified authentication - real implementation needs Solid-OIDC
         // For now, check for a WebID header or Bearer token
@@ -262,21 +258,21 @@ public sealed class SolidServer : IDisposable, IAsyncDisposable
         return null;
     }
 
-    private static byte[] SparqlRequest(HttpListenerResponse response)
+    private static byte[] SparqlRequest(HttpResponse response)
     {
         // Delegate to SPARQL endpoint handling
         // This is a simplified implementation - real implementation would use SparqlHttpServer
 
-        return HttpListenerLoop.ErrorResponse(response, 501, "Not Implemented",
+        return response.Error(501, "Not Implemented",
             "SPARQL endpoint not yet implemented - use dedicated SparqlHttpServer");
     }
 
-    private static byte[] SparqlUpdateRequest(HttpListenerResponse response) =>
-        HttpListenerLoop.ErrorResponse(response, 501, "Not Implemented", "SPARQL Update endpoint not yet implemented");
+    private static byte[] SparqlUpdateRequest(HttpResponse response) =>
+        response.Error(501, "Not Implemented", "SPARQL Update endpoint not yet implemented");
 
-    public void Dispose() => _loop.Dispose();
+    public void Dispose() => _server.Dispose();
 
-    public ValueTask DisposeAsync() => _loop.DisposeAsync();
+    public ValueTask DisposeAsync() => _server.DisposeAsync();
 }
 
 /// <summary>

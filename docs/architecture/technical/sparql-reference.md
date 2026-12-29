@@ -270,10 +270,34 @@ D8). The store's own read of the same times is `QuadStore.QueryMemories` (see [A
 
 ## SPARQL HTTP Server (`SkyOmega.Mercury.Sparql.Protocol`)
 
-`SparqlHttpServer` implements W3C SPARQL 1.1 Protocol using BCL HttpListener. It and Mercury.Solid's `SolidServer` run on
-one listener lifecycle, the internal `HttpListenerLoop`: it starts and stops the listener, accepts each request
-without waiting for the one before, answers an exception with 500 and a JSON body (`{"error": …, "message": …}`, the
-body of every error either server sends), and closes each response.
+`SparqlHttpServer` implements W3C SPARQL 1.1 Protocol. It and Mercury.Solid's `SolidServer` run on Mercury's own
+HTTP/1.1 server, the internal `HttpServer` (`SkyOmega.Mercury.Http`, BCL sockets only,
+[ADR-070](../../adrs/mercury/ADR-070-mercurys-own-http-server.md)). It is the same on Linux, macOS and Windows, and
+needs no administrator and no URL reservation.
+
+- **Requests** are read as RFC 9112 describes them: a body by `Content-Length` or chunked, `Expect: 100-continue`
+  answered. A request the RFC does not describe is refused with a status and the reason in words, and its connection
+  is closed: both a length and chunked, or two lengths that differ, 400; another HTTP version, 505; another coding,
+  501.
+- **Limits:** a request line and headers of 16 KiB (431 past it), a body of 16 MiB (413), 30 s for a request to
+  arrive once it has begun (408), 30 s for a client to take each 64 KiB of a response in, and an idle connection
+  closed after 2 minutes.
+- **Responses** carry their length, a `HEAD` the length and no body, and connections are kept. An exception is
+  answered with 500 and a JSON body (`{"error": …, "message": …}`, the body of every error either server sends).
+- **A client that leaves** cancels its request's token.
+- **Addresses and names:** each host to listen on is bound at the start: `localhost` is 127.0.0.1 and ::1, an address
+  is itself, another name is the machine's addresses it stands for, `+` and `*` are every address. Port 0 is a port
+  the system chooses, one for all the addresses, and `BaseUris` says which. A request is answered when its `Host`
+  names a host the server listens on, or one of `SparqlHttpServerOptions.Names` (mercuryd's `--name`), which are the
+  names of what stands in front: a site in a web server, a cluster's ingress. Any other `Host` is refused with 400;
+  under `+` and `*` every name is answered.
+- **A start that fails** throws `IOException` in Mercury's words ("The port is in use.", "The address 192.0.2.1 is
+  not this machine's.", "The name … is not known."), and leaves no address listening.
+  Whether a port is in use is the system's judgement: Linux and Windows refuse every address (`+`) beside another
+  program that holds one address of the port, and macOS lets both listen and gives that address's connections to its
+  holder.
+- **The stop** takes no new connection, lets the responses in progress finish, answers 503 to a request that comes
+  on a kept connection meanwhile, and returns when its connections are closed.
 
 **Endpoints:**
 - `GET/POST /sparql` - Query endpoint

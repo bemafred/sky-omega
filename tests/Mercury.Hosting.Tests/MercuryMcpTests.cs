@@ -52,9 +52,9 @@ public sealed class MercuryMcpTests : IDisposable
         Assert.SkipWhen(OperatingSystem.IsWindows(), "The stores' directory on Windows is the user's.");
         var ct = TestContext.Current.CancellationToken;
         var other = $"s{Guid.NewGuid():N}"[..9];
-        var (mcp, mcpPort) = await MercuryMcp.Serve(_environment, port => ["-p", port.ToString()], ct);
+        var (mcp, mcpPort) = await MercuryMcp.Serve(_environment, [], ct);
         using var _ = mcp;
-        var (otherServer, otherPort) = await MercuryMcp.Serve(_environment, port => ["--store", other, "--port", port.ToString()], ct);
+        var (otherServer, otherPort) = await MercuryMcp.Serve(_environment, ["--store", other], ct);
         using var __ = otherServer;
         await mcp.Initialize(ct);
         await otherServer.Initialize(ct);
@@ -106,9 +106,9 @@ public sealed class MercuryMcpTests : IDisposable
         var ct = TestContext.Current.CancellationToken;
         var x = Path.Combine(_dir.FullPath, "x", "kb");
         var y = Path.Combine(_dir.FullPath, "y", "kb");
-        var (serverOfX, _) = await MercuryMcp.Serve(_environment, port => ["-d", x, "-p", port.ToString()], ct);
+        var (serverOfX, _) = await MercuryMcp.Serve(_environment, ["-d", x], ct);
         using var _ = serverOfX;
-        var (serverOfY, _) = await MercuryMcp.Serve(_environment, port => ["-d", y, "-p", port.ToString()], ct);
+        var (serverOfY, _) = await MercuryMcp.Serve(_environment, ["-d", y], ct);
         using var __ = serverOfY;
 
         // Five attaches to each: of evidence 6's twenty, each reached the store asked for half the time.
@@ -130,12 +130,12 @@ public sealed class MercuryMcpTests : IDisposable
     {
         var ct = TestContext.Current.CancellationToken;
         var store = Path.Combine(_dir.FullPath, $"s{Guid.NewGuid():N}"[..9]);
-        var (first, port) = await MercuryMcp.Serve(_environment, port => ["-d", store, "-p", port.ToString()], ct);
+        var (first, port) = await MercuryMcp.Serve(_environment, ["-d", store], ct);
         using var _ = first;
         await first.Initialize(ct);
         await first.CallTool("mercury_update", new JsonObject { ["update"] = "INSERT DATA { <urn:marker> <urn:of> \"the first's marker\" }" }, ct);
 
-        using var second = MercuryMcp.Start(_environment, "-d", store, "-p", FreePort.Name().ToString());
+        using var second = MercuryMcp.Start(_environment, "-d", store, "-p", "0");
 
         Assert.Equal(1, await second.Ended(ct));
         Assert.Contains("Another mercury-mcp or mercury process is using this store.", second.Errors);
@@ -150,7 +150,7 @@ public sealed class MercuryMcpTests : IDisposable
         var ct = TestContext.Current.CancellationToken;
         var store = Path.Combine(_dir.FullPath, $"s{Guid.NewGuid():N}"[..9]);
         var secondStore = Path.Combine(_dir.FullPath, $"s{Guid.NewGuid():N}"[..9]);
-        var (first, port) = await MercuryMcp.Serve(_environment, port => ["-d", store, "-p", port.ToString()], ct);
+        var (first, port) = await MercuryMcp.Serve(_environment, ["-d", store], ct);
         using var _ = first;
 
         using var second = MercuryMcp.Start(_environment, "-d", secondStore, "-p", port.ToString());
@@ -171,14 +171,14 @@ public sealed class MercuryMcpTests : IDisposable
     {
         var ct = TestContext.Current.CancellationToken;
         var store = Path.Combine(_dir.FullPath, $"s{Guid.NewGuid():N}"[..9]);
-        var (killed, _) = await MercuryMcp.Serve(_environment, port => ["-d", store, "-p", port.ToString()], ct);
+        var (killed, _) = await MercuryMcp.Serve(_environment, ["-d", store], ct);
         using var _ = killed;
         killed.Kill();
         await killed.Ended(ct);
         // A pipe on Windows goes with its process; a socket on Linux and macOS is a file, and stays.
         Assert.Equal(!OperatingSystem.IsWindows(), File.Exists(Path.Combine(store, "mercury.sock")));
 
-        var (next, port) = await MercuryMcp.Serve(_environment, port => ["-d", store, "-p", port.ToString()], ct);
+        var (next, port) = await MercuryMcp.Serve(_environment, ["-d", store], ct);
         using var __ = next;
 
         await next.Initialize(ct);
@@ -196,7 +196,7 @@ public sealed class MercuryMcpTests : IDisposable
         var store = Path.Combine(_dir.FullPath, $"s{Guid.NewGuid():N}"[..9]);
         var socket = Directory.CreateDirectory(Path.Combine(store, "mercury.sock")).FullName;
 
-        using var server = MercuryMcp.Start(_environment, "-d", store, "-p", FreePort.Name().ToString());
+        using var server = MercuryMcp.Start(_environment, "-d", store, "-p", "0");
 
         Assert.Equal(1, await server.Ended(ct));
         Assert.Contains($"Error: The attach pipe {socket} cannot be made: ", server.Errors);
@@ -214,7 +214,7 @@ public sealed class MercuryMcpTests : IDisposable
         if (!OperatingSystem.IsWindows())
             Directory.CreateDirectory(Path.Combine(store, "mercury.sock"));
 
-        var (server, port) = await MercuryMcp.Serve(_environment, port => ["-d", store, "-p", port.ToString(), "--no-pipe"], ct);
+        var (server, port) = await MercuryMcp.Serve(_environment, ["-d", store, "--no-pipe"], ct);
         using var _ = server;
         await server.Initialize(ct);
 

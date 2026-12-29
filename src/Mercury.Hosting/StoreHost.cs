@@ -14,8 +14,11 @@ public sealed class StoreEndpointOptions
     /// <summary>The hosts the HTTP endpoint listens on (<see cref="StoreArguments.Hosts"/>).</summary>
     public required IReadOnlyList<string> Hosts { get; init; }
 
-    /// <summary>The HTTP endpoint's port.</summary>
+    /// <summary>The HTTP endpoint's port; 0 for a port the system chooses at the start.</summary>
     public required int Port { get; init; }
+
+    /// <summary>The names the HTTP endpoint answers to beside its hosts (<see cref="StoreArguments.Names"/>).</summary>
+    public IReadOnlyList<string> Names { get; init; } = [];
 
     /// <summary>Whether the HTTP endpoint takes updates (<c>POST /sparql/update</c>).</summary>
     public bool EnableUpdates { get; init; }
@@ -65,7 +68,8 @@ public static class StoreHost
     public static HostApplicationBuilder AddStoreEndpoints(this HostApplicationBuilder builder, StoreEndpointOptions options)
     {
         builder.Services.AddSingleton(sp =>
-            new HttpServerHostedService(sp.GetRequiredService<StoreSession>(), options.Hosts, options.Port, options.EnableUpdates));
+            new HttpServerHostedService(sp.GetRequiredService<StoreSession>(), options.Hosts, options.Port, options.EnableUpdates,
+                options.Names));
         builder.Services.AddHostedService(sp => sp.GetRequiredService<HttpServerHostedService>());
         if (options.PipeName is not { } pipeName)
             return builder;

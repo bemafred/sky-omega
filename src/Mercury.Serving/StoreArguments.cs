@@ -32,6 +32,10 @@ public enum StoreOptions
     /// <summary><c>--service-connect-timeout</c> with the seconds a SERVICE call waits to connect to its endpoint, for
     /// the process (ADR-066 D5).</summary>
     ServiceConnectTimeout = 32,
+
+    /// <summary><c>--name</c> with a name the HTTP endpoint answers to beside the hosts it listens on, as often as
+    /// there are names: the name of what stands in front of it (ADR-070 D6).</summary>
+    EndpointName = 64,
 }
 
 /// <summary>What <see cref="StoreArguments.Read"/> did with an argument.</summary>
@@ -62,6 +66,7 @@ public enum ArgumentRead
 public sealed class StoreArguments(StoreOptions takes)
 {
     private readonly List<string> _hosts = [];
+    private readonly List<string> _names = [];
 
     /// <summary>The store's directory, from <c>-d</c>, <c>--data</c> or the argument given with no option.</summary>
     public string? Path { get; private set; }
@@ -80,6 +85,13 @@ public sealed class StoreArguments(StoreOptions takes)
     /// given. Each is a name, an IP address, or <c>+</c> or <c>*</c> for every network (ADR-065 D4).
     /// </summary>
     public IReadOnlyList<string> Hosts => _hosts.Count > 0 ? _hosts : ["localhost"];
+
+    /// <summary>
+    /// The names the HTTP endpoint answers to beside its hosts, from <c>--name</c>, in the order given: the names of
+    /// what stands in front of it, a site in a web server or a cluster's ingress, which pass a request's Host on as
+    /// its client wrote it (ADR-070 D6).
+    /// </summary>
+    public IReadOnlyList<string> Names => _names;
 
     /// <summary>
     /// How long a SERVICE call waits to connect to its endpoint, from <c>--service-connect-timeout</c>; null when it is
@@ -122,6 +134,10 @@ public sealed class StoreArguments(StoreOptions takes)
             case "--listen" when Takes(StoreOptions.Listen):
                 if (i + 1 < args.Length)
                     _hosts.Add(args[++i]);
+                return ArgumentRead.Read;
+            case "--name" when Takes(StoreOptions.EndpointName):
+                if (i + 1 < args.Length)
+                    _names.Add(args[++i]);
                 return ArgumentRead.Read;
             case "--profile" when Takes(StoreOptions.Profile):
                 if (i + 1 < args.Length && Enum.TryParse<StoreProfile>(args[++i], ignoreCase: true, out var profile))

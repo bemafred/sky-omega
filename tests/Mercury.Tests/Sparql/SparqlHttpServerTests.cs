@@ -13,8 +13,8 @@ using Xunit;
 namespace SkyOmega.Mercury.Tests.Sparql;
 
 /// <summary>
-/// Tests for SPARQL HTTP Server, each on a port of its own (<see cref="FreePort"/>). A server that does not start fails
-/// its test.
+/// Tests for SPARQL HTTP Server, each on a port the system chooses for it. A server that does not start fails its
+/// test.
 /// </summary>
 public class SparqlHttpServerTests : IDisposable
 {
@@ -43,9 +43,13 @@ public class SparqlHttpServerTests : IDisposable
         TempPath.SafeCleanup(_testDir);
     }
 
-    private SparqlHttpServer StartServer(SparqlHttpServerOptions? options = null) => FreePort.Start(
-        port => new SparqlHttpServer(_store, $"http://localhost:{port}/", options),
-        server => server.Start(), out _port);
+    private SparqlHttpServer StartServer(SparqlHttpServerOptions? options = null)
+    {
+        var server = new SparqlHttpServer(_store, "http://localhost:0/", options);
+        server.Start();
+        _port = new Uri(server.BaseUris[0]).Port;
+        return server;
+    }
 
     #region Server Lifecycle Tests
 
@@ -687,10 +691,10 @@ public class SparqlHttpServerTests : IDisposable
     {
         // The store factory throws while the request is answered; the loop that accepts the requests answers 500
         // with the exception's message, and closes the response.
-        await using var server = FreePort.Start(
-            port => new SparqlHttpServer(
-                () => throw new InvalidOperationException("no store \"here\""), $"http://localhost:{port}/"),
-            server => server.Start(), out _port);
+        await using var server = new SparqlHttpServer(
+            () => throw new InvalidOperationException("no store \"here\""), "http://localhost:0/");
+        server.Start();
+        _port = new Uri(server.BaseUris[0]).Port;
         using var client = new HttpClient();
 
         var query = "SELECT ?s WHERE { ?s ?p ?o }";

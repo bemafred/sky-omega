@@ -420,9 +420,10 @@ public sealed class ServiceForwardProgressTests : IDisposable
         _closeLast.Add(pool);
         var store = pool.EnsureActive("primary");
         store.AddCurrent("<urn:s>", "<urn:p>", "\"held\"");
-        var server = FreePort.Start(port => new SparqlHttpServer(() => pool.Active, $"http://localhost:{port}/"),
-            server => server.Start(), out var port);
+        var server = new SparqlHttpServer(() => pool.Active, "http://localhost:0/");
         _closeLast.Add(server);
+        server.Start();
+        var port = new Uri(server.BaseUris[0]).Port;
         using var gate = new GatedSparqlEndpoint();
         var clock = Stopwatch.StartNew();
         var query = Task.Run(() => SparqlEngine.Query(store,
@@ -488,10 +489,10 @@ public sealed class ServiceForwardProgressTests : IDisposable
         var ct = TestContext.Current.CancellationToken;
         var store = NewStore("h");
         store.AddCurrent("<urn:s>", "<urn:p>", "\"held\"");
-        var server = FreePort.Start(port => new SparqlHttpServer(() => store, $"http://localhost:{port}/"),
-            server => server.Start(), out var port);
-        var self = $"http://localhost:{port}/sparql";
+        var server = new SparqlHttpServer(() => store, "http://localhost:0/");
         _closeLast.Add(server);
+        server.Start();
+        var self = $"{server.BaseUris[0]}sparql";
         using var gate = new GatedSparqlEndpoint();
         using var http = new HttpClient();
         var query = $"SELECT * WHERE {{ SERVICE <{gate.Url}> {{ ?gate ?gp ?go }} SERVICE <{self}> {{ ?s ?p ?o }} }}";
@@ -500,7 +501,7 @@ public sealed class ServiceForwardProgressTests : IDisposable
         try
         {
             await gate.Asked.WaitAsync(Progress, ct);
-            // ADR-065 D3: the stop waits for the requests in progress, and answers 503 to one that comes meanwhile.
+            // ADR-065 D3, ADR-070 D7: the stop waits for the responses in progress, and takes no connection meanwhile.
             stop = server.StopAsync();
             await Task.WhenAny(stop, Task.Delay(TimeSpan.FromSeconds(1), ct)); // time: room for a fault, a stop that does not wait
             Assert.False(stop.IsCompleted);
@@ -509,9 +510,12 @@ public sealed class ServiceForwardProgressTests : IDisposable
             using var response = await asked.WaitAsync(Progress, ct);
             await stop.WaitAsync(Progress, ct);
 
-            // The query's SERVICE back to its stopping endpoint was refused, so the query failed and said why.
+            // The query's SERVICE back to its stopping endpoint got no connection, so the query failed and said why:
+            // that the request to the endpoint failed, in Mercury's words, and to which address, in the system's.
             Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-            Assert.Contains("503", await response.Content.ReadAsStringAsync(ct));
+            var why = await response.Content.ReadAsStringAsync(ct);
+            Assert.Contains("HTTP request to SPARQL endpoint failed", why);
+            Assert.Contains(new Uri(self).Authority, why);
         }
         finally
         {
@@ -661,10 +665,10 @@ public sealed class ServiceForwardProgressTests : IDisposable
     /// <summary>Serves <paramref name="store"/> over HTTP until the test ends; its SPARQL endpoint.</summary>
     private string Serve(QuadStore store)
     {
-        var server = FreePort.Start(port => new SparqlHttpServer(() => store, $"http://localhost:{port}/"),
-            server => server.Start(), out var port);
+        var server = new SparqlHttpServer(() => store, "http://localhost:0/");
         _closeLast.Add(server);
-        return $"http://localhost:{port}/sparql";
+        server.Start();
+        return $"{server.BaseUris[0]}sparql";
     }
 
     /// <summary>

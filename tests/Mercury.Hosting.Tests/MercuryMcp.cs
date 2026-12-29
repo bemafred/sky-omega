@@ -3,6 +3,7 @@
 
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Globalization;
 using System.Text.Json.Nodes;
 using Xunit;
 
@@ -61,23 +62,21 @@ internal sealed class MercuryMcp : IDisposable
         new(environment, args);
 
     /// <summary>
-    /// Starts mercury-mcp with the arguments <paramref name="args"/> gives for a free port, with
-    /// <paramref name="environment"/> over this process's, waits until it is ready, and gives it and the port. When it
-    /// ends saying that the port is in use, which another took after the system named it, it is started again on another
-    /// port (<see cref="FreePort"/>). Fails, with what it said, when it ends for another reason.
+    /// Starts mercury-mcp with <paramref name="args"/> on a port the system chooses (<c>-p 0</c>), with
+    /// <paramref name="environment"/> over this process's, waits until it is ready, and gives it and the port, which it
+    /// said at its start. Fails, with what it said, when it ends before it is ready.
     /// </summary>
-    public static Task<(MercuryMcp Server, int Port)> Serve(IReadOnlyDictionary<string, string> environment,
-        Func<int, string[]> args, CancellationToken ct) => FreePort.Start(async port =>
+    public static async Task<(MercuryMcp Server, int Port)> Serve(IReadOnlyDictionary<string, string> environment,
+        string[] args, CancellationToken ct)
     {
-        var server = new MercuryMcp(environment, args(port));
-        if (await server.ReadyOrEnded(ct))
-            return server;
-        var (exitCode, errors) = (server._process.ExitCode, server.Errors);
-        server.Dispose();
-        if (!errors.Contains(": The port is in use."))
-            Assert.Fail($"mercury-mcp ended with {exitCode} before it was ready:{Environment.NewLine}{errors}");
-        return null;
-    });
+        var server = new MercuryMcp(environment, [.. args, "-p", "0"]);
+        if (!await server.ReadyOrEnded(ct))
+            Assert.Fail($"mercury-mcp ended with {server._process.ExitCode} before it was ready:{Environment.NewLine}{server.Errors}");
+        // "  HTTP: http://localhost:43121/sparql"
+        var said = server._errorLines.First(line => line.StartsWith("  HTTP: ", StringComparison.Ordinal));
+        var port = said[(said.LastIndexOf(':') + 1)..said.LastIndexOf('/')];
+        return (server, int.Parse(port, CultureInfo.InvariantCulture));
+    }
 
     /// <summary>The process's id.</summary>
     public int Id => _process.Id;

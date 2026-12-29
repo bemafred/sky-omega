@@ -87,6 +87,8 @@ ExecStart=/opt/sky-omega/mercuryd -d /var/lib/mercuryd/shared --profile Graph --
   where everybody may: a private one, such as a VPN's. `--read-only` takes no updates over HTTP.
 - **`--listen` is an address or a name of this machine**, given once for each. A request is answered only when it uses
   one of them, so give both to use both. With `--listen`, `localhost` is no longer listened on unless it is given too.
+- **`--name <host>` is a name mercuryd answers to beside those:** the name of what stands in front of it, a web server
+  or an ingress that passes requests on to it under its own name. A request under any other name is refused with 400.
 - **When the address comes from a service**, such as a VPN's, add an `[Unit]` section with `After=<its unit>`.
   mercuryd then starts after it, and stops before it. Without it a start before the address is up fails, and systemd
   starts it again 5 seconds later.

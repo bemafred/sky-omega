@@ -81,7 +81,7 @@ public sealed class AStoreGivenByItsNameTests : IDisposable
         Assert.SkipWhen(OperatingSystem.IsWindows(), "The stores' directory on Windows is the user's.");
         var ct = TestContext.Current.CancellationToken;
         var elsewhere = Path.Combine(_dir.FullPath, "elsewhere");
-        using var mercuryd = (await Mercuryd.Serve(_environment, port => ["-d", elsewhere, "-p", port.ToString()], ct)).Mercuryd;
+        using var mercuryd = (await Mercuryd.Serve(_environment, ["-d", elsewhere], ct)).Mercuryd;
         Directory.CreateDirectory(Path.GetDirectoryName(Store)!);
         Directory.CreateSymbolicLink(Store, elsewhere);
 
@@ -106,7 +106,7 @@ public sealed class AStoreGivenByItsNameTests : IDisposable
         var ct = TestContext.Current.CancellationToken;
         var path = Path.Combine(_dir.FullPath, _name);
         string[] given = [.. form.Split(' ').Select(arg => arg switch { "<name>" => _name, "<path>" => path, _ => arg })];
-        using var mercuryd = (await Mercuryd.Serve(_environment, port => [.. given, "-p", port.ToString()], ct)).Mercuryd;
+        using var mercuryd = (await Mercuryd.Serve(_environment, [.. given], ct)).Mercuryd;
 
         if (byName)
         {

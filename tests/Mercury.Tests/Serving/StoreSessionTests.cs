@@ -144,8 +144,9 @@ public sealed class StoreSessionTests : IDisposable
         var ct = TestContext.Current.CancellationToken;
         using var session = Open();
         SparqlEngine.Update(session.Pool.Active, "INSERT DATA { <urn:s> <urn:p> \"from the session\" }", ct);
-        using var server = FreePort.Start(port => session.CreateHttpServer(["localhost"], port, enableUpdates),
-            server => server.Start(), out var port);
+        using var server = session.CreateHttpServer(["localhost"], 0, enableUpdates);
+        server.Start();
+        var port = new Uri(server.BaseUris[0]).Port;
         try
         {
             using var http = new HttpClient();
