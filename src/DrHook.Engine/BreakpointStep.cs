@@ -14,21 +14,27 @@ namespace SkyOmega.DrHook.Engine;
 /// returns to; a step out is the one at that place. The stepped thread's hit, in the frame the step began in or in a caller, is the
 /// step's end, and every other hit is run on from. They stay set until the step ends, or a stop is told to the caller: a breakpoint
 /// taken away and set again while the stepped thread is at it is passed without a hit, and the step ends late (probes 172 and 177).
+/// While the stepped thread is in a call that came back into the method, a recursion, the one breakpoint is where that call returns to.
 /// A step into, and a step in a method with no source, are .NET's, with <paramref name="besideRuntimeStep"/> beside them. The other
 /// arguments are <see cref="StatementGuard"/>'s.</summary>
 internal sealed class BreakpointStep(Func<string, SymbolReader?> symbolsFor, Func<nint, bool> hasQueued, Action<string, int> refused, Func<bool> isLost, IStepBreakpoints besideRuntimeStep) : IStepBreakpoints
 {
     private readonly UnlistedBreakpoints _made = new(hasQueued, refused, isLost);
+    private readonly UnlistedBreakpoints _wayBack = new(hasQueued, refused, isLost); // where the frame the step began in stands, while _inside
     private int _threadId;   // the stepped thread; 0 when no step is made
     private int _depth;      // of its stack when the step began, by Frames.Depth
     private int _methods;    // and by the frames Frames.WalkManagedFrames gives
+    private bool _over;      // a step over: the method's statements have breakpoints
+    private bool _inside;    // the stepped thread is in a call the statement made, which came back into the method: _made is taken away
     private bool _reached;   // the thread is at the step's end, and what is queued behind the hit has not come
 
     public bool Make(nint thread, ResumeKind kind)
     {
         _made.TakeAway();
+        _wayBack.TakeAway();
         End();
         _made.Unname();
+        _wayBack.Unname();
         if (kind is not (ResumeKind.StepOver or ResumeKind.StepOut)) return false;
         List<FrameInfo> frames = Frames.WalkManagedFrames(thread);
         if (frames.Count == 0) return false;
@@ -37,6 +43,7 @@ internal sealed class BreakpointStep(Func<string, SymbolReader?> symbolsFor, Fun
         _threadId = RuntimeNavigation.ThreadId(thread);
         _depth = Frames.Depth(thread);
         _methods = frames.Count;
+        _over = kind == ResumeKind.StepOver;
         // The statement the thread stands at is the last that begins at or before its offset. It gets none, as .NET's step has none
         // there: a step over a one-line lambda that a library calls in a loop ends after the loop (probe 175).
         int stoodAt = own.Where(offset => offset <= frames[0].IlOffset).DefaultIfEmpty(-1).Max();
@@ -57,13 +64,13 @@ internal sealed class BreakpointStep(Func<string, SymbolReader?> symbolsFor, Fun
     public void SetAgain()
     {
         _reached = false;
-        if (_threadId != 0) _made.Set();
+        if (_threadId != 0) (_inside ? _wayBack : _made).Set();
         besideRuntimeStep.SetAgain();
     }
 
     public StopInfo? Judge(in CallbackEvent e, StopInfo stop)
     {
-        if (e.Kind != CallbackKind.BreakpointHit || _made.DepthOf(e.Breakpoint) is not int endsAt)
+        if (e.Kind != CallbackKind.BreakpointHit || (_made.DepthOf(e.Breakpoint) ?? _wayBack.DepthOf(e.Breakpoint)) is not int endsAt)
         {
             // A stop that is not the step's. Its breakpoints stay: the session takes them away if the stop is told to the caller (TakeAway).
             // The runtime has found the handler of an exception on the stepped thread, and nothing is unwound yet. If the handler is in a
@@ -73,14 +80,28 @@ internal sealed class BreakpointStep(Func<string, SymbolReader?> symbolsFor, Fun
             {
                 List<FrameInfo> thrown = Frames.WalkManagedFrames(e.Thread);
                 if (thrown.Count < Frames.MostWalked) NameCallers(e.Thread, thrown, Math.Max(0, thrown.Count - _methods + 1));
-                _made.Set();
+                ComeBack(); // the call may be left without a return
             }
             return besideRuntimeStep.Judge(e, stop);
         }
         if (_threadId == 0) return null; // the step is over, or given up: a hit that was still to come
         // Another thread's hit, or a deeper frame's: a recursion. Run on from, without a limit: there is no step of .NET's to fall back on.
-        if (RuntimeNavigation.ThreadId(e.Thread) != _threadId || Frames.Depth(e.Thread) > endsAt) return null;
+        if (RuntimeNavigation.ThreadId(e.Thread) != _threadId) return null;
+        int depth = Frames.Depth(e.Thread);
+        if (_wayBack.DepthOf(e.Breakpoint) is not null)
+        {
+            // Back in the frame the step began in, inside the statement: the statements are where it stops next. A deeper call's return
+            // to the same address is not that.
+            if (_inside && depth <= _depth) ComeBack();
+            return null;
+        }
+        if (depth > endsAt)
+        {
+            if (_over && !_inside && depth > _depth) GoInside(e.Thread);
+            return null;
+        }
         _made.TakeAway();
+        _wayBack.TakeAway();
         // The user's breakpoint at the same place queues behind this hit, and is then the stop. The Continue delivers it, and the target does not run.
         _reached = true;
         return AfterDecline(e.Thread);
@@ -97,6 +118,7 @@ internal sealed class BreakpointStep(Func<string, SymbolReader?> symbolsFor, Fun
     public void TakeAway()
     {
         _made.TakeAway();
+        _wayBack.TakeAway();
         besideRuntimeStep.TakeAway();
     }
 
@@ -110,6 +132,7 @@ internal sealed class BreakpointStep(Func<string, SymbolReader?> symbolsFor, Fun
     {
         End();
         _made.Forget();
+        _wayBack.Forget();
         besideRuntimeStep.Forget();
     }
 
@@ -117,6 +140,33 @@ internal sealed class BreakpointStep(Func<string, SymbolReader?> symbolsFor, Fun
     {
         _threadId = 0;
         _reached = false;
+        _inside = false;
+    }
+
+    /// <summary>The stepped thread has hit one of the step's breakpoints in a deeper frame: the statement it steps over made a call that
+    /// came back into the method. Until that call returns, or an exception leaves it, no statement is the step's end, and each would stop
+    /// the program at every call of the recursion: 1,600 stops for 400 calls. So they are taken away, for one breakpoint at the address
+    /// the step's own frame stands at, where the call returns to.</summary>
+    private void GoInside(nint thread)
+    {
+        List<FrameInfo> frames = Frames.WalkManagedFrames(thread);
+        int began = frames.Count - _methods; // the frame the step began in
+        if (frames.Count >= Frames.MostWalked || began <= 0 || Frames.DepthAt(thread, began) != _depth) return; // not found for sure: the statements stay
+        _wayBack.Unname();
+        _wayBack.NameWhereItStands(thread, began, _depth);
+        _wayBack.Set();
+        if (!_wayBack.AnySet) return;
+        _made.TakeAway();
+        _inside = true;
+    }
+
+    /// <summary>The stepped thread is back in the frame the step began in, or may leave the call another way: the statements, the place the
+    /// method returns to and the callers' statements are where it can stop next.</summary>
+    private void ComeBack()
+    {
+        _wayBack.TakeAway();
+        _inside = false;
+        _made.Set();
     }
 
     /// <summary>The statements of every method with source that <paramref name="frames"/> has from <paramref name="from"/> down: the callers

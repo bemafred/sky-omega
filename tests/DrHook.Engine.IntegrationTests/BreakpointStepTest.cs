@@ -137,6 +137,37 @@ public sealed class BreakpointStepTest
         finally { session.Dispose(); }
     }
 
+    // 400 calls deep, and each call passes four statements that have a breakpoint: 1,600 stops of the program, were they left there. From the
+    // first of them on, the one breakpoint is where the stepped call returns to, which each call below passes once.
+    [TestMethod]
+    public void AStepOverADeepRecursion_StopsTheProgramOnceForEachCallBelow_AndEndsInItsOwnFrame()
+    {
+        string source = IntegrationTargetPaths.SnapshotTargetSource();
+        DebugSession session = DebugSession.Launch(IntegrationTargetPaths.DotnetHost(), [IntegrationTargetPaths.SnapshotTargetDll(), "steps"],
+            workingDirectory: null, sink: new BoundedAnomalySink(256), entryModule: "DrHookSnapshotTarget");
+        try
+        {
+            Counted counted = null!;
+            session.StepByBreakpoints(step => counted = new Counted(step));
+            Assert.AreEqual(StopReason.EntryModuleLoaded, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The first stop is the entry-module hold.");
+            int call = session.SetBreakpointAtLine(source, Line("COUNTDOWN_CALL"));
+            session.Resume();
+            Assert.AreEqual(StopReason.Breakpoint, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The outermost call is at its recursion.");
+            session.RemoveBreakpoint(call);
+            int depth = session.GetStackFrames().Count;
+
+            session.StepOver();
+            StopInfo? stop = session.WaitForStop(TimeSpan.FromSeconds(120));
+
+            Assert.AreEqual(StopReason.Step, stop?.Reason, "The step ends.");
+            Assert.AreEqual(depth, session.GetStackFrames().Count, "In the frame it began in.");
+            Assert.AreEqual($"Steps.Countdown @ Program.cs:{Line("COUNTDOWN_RETURN")}", session.GetStackFrames()[0], "At the next statement.");
+            Assert.IsTrue(counted.RunOnFrom is >= 399 and <= 420, $"The program stopped once for each of the 399 calls below as it returned, and a few times more, not at each of their statements: {counted.RunOnFrom} times.");
+            Assert.AreEqual(0, counted.OfDotNet, "No step of .NET's was armed.");
+        }
+        finally { session.Dispose(); }
+    }
+
     // The same statements with .NET's step and with breakpoints: from the throw, through the finally of the method between, to the handler two calls up.
     [TestMethod]
     public void AStepOverAThrow_GoesWhereDotNetsStepGoes_ThroughTheFinallyToTheCallersHandler()
@@ -174,6 +205,39 @@ public sealed class BreakpointStepTest
         StringAssert.Contains(walks[0], $"Steps.Passes @ Program.cs:{Line("PASSES_FINALLY")}, ", "A step of .NET's goes through the finally on the way.");
         StringAssert.Contains(walks[0], $"Steps.Caught @ Program.cs:{Line("CAUGHT_HANDLER")}, ", "And through the handler two calls up.");
         Assert.AreEqual(walks[0], walks[1], "The steps made of breakpoints end where .NET's end, each one.");
+    }
+
+    // A step over an await whose task is not done leaves the method: its thread goes back to the caller, and the rest of the method runs later,
+    // on another thread. The step ends in the caller with source, at the statement that called. .NET's step ends in the method the compiler
+    // made to start the async one, which has no line (2026-12-29, .NET 11.0.1). Neither goes on to the statement after the await.
+    [TestMethod]
+    public void AStepOverAnAwaitThatIsNotDone_EndsInTheCallerWithSource()
+    {
+        string source = Path.Combine(Path.GetDirectoryName(IntegrationTargetPaths.SnapshotTargetSource())!, "Written.cs");
+        int first = Array.FindIndex(File.ReadAllLines(source), l => l.Contains("var shop = new Shop(", StringComparison.Ordinal)) + 1;
+        int calls = Array.FindIndex(s_source, l => l.Contains("Written.RunAsync().GetAwaiter().GetResult();", StringComparison.Ordinal)) + 1;
+        DebugSession session = DebugSession.Launch(IntegrationTargetPaths.DotnetHost(), [IntegrationTargetPaths.SnapshotTargetDll(), "as-written"],
+            workingDirectory: null, sink: new BoundedAnomalySink(256), entryModule: "DrHookSnapshotTarget");
+        try
+        {
+            session.StepByBreakpoints(step => step);
+            Assert.AreEqual(StopReason.EntryModuleLoaded, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The first stop is the entry-module hold.");
+            int start = session.SetBreakpointAtLine(source, first);
+            session.Resume();
+            Assert.AreEqual(StopReason.Breakpoint, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The breakpoint at the method's first line is hit.");
+            session.RemoveBreakpoint(start);
+            int thread = session.StoppedThreadId ?? 0;
+
+            session.StepOver();
+            Assert.AreEqual(StopReason.Step, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The step to the await ends.");
+            Assert.AreEqual($"<RunAsync>d__0.MoveNext @ Written.cs:{first + 1}", session.GetStackFrames()[0], "At the await.");
+
+            session.StepOver();
+            Assert.AreEqual(StopReason.Step, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The step over the await ends.");
+            Assert.AreEqual($"Program.<Main>$ @ Program.cs:{calls}", session.GetStackFrames()[0], "In the caller with source, at the statement that called.");
+            Assert.AreEqual(thread, session.StoppedThreadId, "On the thread it began on.");
+        }
+        finally { session.Dispose(); }
     }
 
     // The step's breakpoint and the user's at one statement are one stop, and the user's breakpoint names it.

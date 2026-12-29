@@ -179,6 +179,9 @@ internal sealed class UnlistedBreakpoints(Func<nint, bool> hasQueued, Action<str
     private readonly Dictionary<nint, (nint Function, int Depth)> _set = []; // the breakpoints in the target, each with the function it holds
     private readonly Dictionary<nint, (nint Function, int Depth)> _takenAway = []; // others: held while a hit may be queued, which is known by the address
 
+    /// <summary>Whether any is in the target.</summary>
+    public bool AnySet => _set.Count > 0;
+
     /// <summary>Name the statements at <paramref name="offsets"/> of the method <paramref name="token"/>, which the frame that
     /// <see cref="Frames.WalkManagedFrames"/> gives at <paramref name="frame"/> runs. A place named already keeps its depth.</summary>
     public void Name(nint thread, int frame, int token, IEnumerable<int> offsets, int depth)
