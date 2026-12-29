@@ -379,7 +379,7 @@ public sealed class HttpServerAddressesTests
     }
 
     [Theory]
-    [InlineData("https://localhost:3031/", "HTTPS")]
+    [InlineData("https://localhost:3031/", "an https address needs a certificate")]
     [InlineData("ftp://localhost:3031/", "not an http address")]
     [InlineData("localhost:3031", "not an http address")]
     [InlineData("http://localhost:3031/sparql", "no path")]

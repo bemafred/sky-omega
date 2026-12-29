@@ -6,6 +6,8 @@
 
 using System.Globalization;
 using System.Net;
+using System.Net.Security;
+using System.Security.Authentication;
 using System.Net.Sockets;
 
 namespace SkyOmega.Mercury.Http;
@@ -23,6 +25,11 @@ namespace SkyOmega.Mercury.Http;
 /// given beside them, which are the names of what stands in front (a site in IIS, a cluster's ingress). Under
 /// <c>+</c> and <c>*</c> every name is answered. A request under another name is refused with 400: a web page of
 /// another site that points its own name at this machine reaches the socket, and not the store.
+/// </para>
+/// <para>
+/// <b>HTTPS (D9).</b> A server given a certificate serves HTTPS on every address, and no HTTP beside it: each
+/// connection begins with a TLS handshake, which is .NET's and the system's, and what is read and written after it is
+/// the same. The server serves TLS 1.2 and TLS 1.3 and no older version, chooses no cipher, and offers HTTP/1.1 alone.
 /// </para>
 /// <para>
 /// <b>Loopback has one name in three spellings.</b> A server that listens on a loopback address answers to
@@ -43,6 +50,7 @@ internal sealed class HttpServer : IDisposable, IAsyncDisposable
     private string[] _baseUris;
     private readonly HashSet<string> _names = new(StringComparer.OrdinalIgnoreCase);
     private readonly bool _everyName;
+    private readonly string _scheme;
     private static readonly string[] Loopback = ["localhost", "127.0.0.1", "[::1]"];
     private readonly List<Socket> _listening = [];
     private readonly List<Task> _accepting = [];
@@ -64,10 +72,13 @@ internal sealed class HttpServer : IDisposable, IAsyncDisposable
     /// client closes the connection (D5), and when the server is disposed; not when it stops.</param>
     /// <param name="names">Names the server answers to beside the hosts it listens on (D6).</param>
     /// <param name="limits">The limits of a request and a connection (D3); the defaults when null.</param>
-    /// <exception cref="ArgumentException">No address, or one that is not an http address of a host and a port.
-    /// </exception>
+    /// <param name="certificate">The certificate the server serves HTTPS with, with its key and the authority's
+    /// intermediate certificates (D9); null, and it serves HTTP. Every address is then <c>https://host:port/</c>.
+    /// </param>
+    /// <exception cref="ArgumentException">No address, or one that is not an address of a host and a port, or one
+    /// that is http where the server has a certificate, or https where it has none.</exception>
     public HttpServer(IEnumerable<string> baseUris, Func<HttpRequest, HttpResponse, CancellationToken, Task<byte[]>> respond,
-        IEnumerable<string>? names = null, HttpLimits? limits = null)
+        IEnumerable<string>? names = null, HttpLimits? limits = null, SslStreamCertificateContext? certificate = null)
     {
         ArgumentNullException.ThrowIfNull(baseUris);
         ArgumentNullException.ThrowIfNull(respond);
@@ -78,7 +89,21 @@ internal sealed class HttpServer : IDisposable, IAsyncDisposable
             .ToArray();
         if (_baseUris.Length == 0)
             throw new ArgumentException("A server needs an address to listen on.", nameof(baseUris));
+        _scheme = certificate is null ? "http" : "https";
         _addresses = _baseUris.Select(HostAndPort).ToArray();
+        if (certificate is not null)
+        {
+            Tls = new SslServerAuthenticationOptions
+            {
+                ServerCertificateContext = certificate,
+                // The two versions in service. TLS 1.0 and 1.1 are withdrawn (RFC 8996), and a system left to choose
+                // serves them still: macOS and Windows do, and Linux does where its OpenSSL is set to (ADR-070 Q8)
+                EnabledSslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13,
+                // HTTP/1.1 is what the server speaks; a client that offers only another protocol is told so in the handshake
+                ApplicationProtocols = [SslApplicationProtocol.Http11],
+                AllowRenegotiation = false,
+            };
+        }
         foreach (var (host, _) in _addresses)
         {
             if (host is "+" or "*")
@@ -107,6 +132,17 @@ internal sealed class HttpServer : IDisposable, IAsyncDisposable
     internal Func<HttpRequest, HttpResponse, CancellationToken, Task<byte[]>> Respond { get; }
 
     internal HttpLimits Limits { get; }
+
+    /// <summary>
+    /// What the server's addresses begin with, and its requests' addresses: <c>https</c> with a certificate (D9),
+    /// <c>http</c> without.
+    /// </summary>
+    internal string Scheme => _scheme;
+
+    /// <summary>
+    /// What a connection's TLS handshake is made with (D9); null when the server serves HTTP.
+    /// </summary>
+    internal SslServerAuthenticationOptions? Tls { get; }
 
     /// <summary>
     /// Whether the stop has begun.
@@ -181,13 +217,16 @@ internal sealed class HttpServer : IDisposable, IAsyncDisposable
         return colon > 0 && host.AsSpan(colon + 1).IndexOfAnyExceptInRange('0', '9') < 0 ? host[..colon] : host;
     }
 
-    private static (string Host, int Port) HostAndPort(string uri)
+    private (string Host, int Port) HostAndPort(string uri)
     {
-        if (uri.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
-            throw new ArgumentException($"'{uri}': Mercury does not serve HTTPS itself yet (ADR-070 D9).");
-        if (!uri.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+        var https = uri.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
+        if (!https && !uri.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
             throw new ArgumentException($"'{uri}' is not an http address.");
-        var authority = uri["http://".Length..^1];
+        if (https && _scheme == "http")
+            throw new ArgumentException($"'{uri}': an https address needs a certificate, and the server was given none.");
+        if (!https && _scheme == "https")
+            throw new ArgumentException($"'{uri}': a server with a certificate serves https alone, on every address.");
+        var authority = uri[(_scheme.Length + "://".Length)..^1];
         if (authority.Contains('/'))
             throw new ArgumentException($"'{uri}': an address to listen on has a host and a port, and no path.");
 
@@ -245,7 +284,7 @@ internal sealed class HttpServer : IDisposable, IAsyncDisposable
                         continue;
                     }
                     chosen = Bind(host, chosen, bound);
-                    baseUris[i] = $"http://{host}:{chosen.ToString(CultureInfo.InvariantCulture)}/";
+                    baseUris[i] = $"{_scheme}://{host}:{chosen.ToString(CultureInfo.InvariantCulture)}/";
                 }
                 foreach (var socket in bound)
                 {

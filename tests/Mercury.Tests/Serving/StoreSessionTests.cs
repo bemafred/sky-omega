@@ -163,4 +163,100 @@ public sealed class StoreSessionTests : IDisposable
             await server.StopAsync();
         }
     }
+
+    [Fact]
+    public async Task CreateHttpServer_WithACertificate_ServesHttpsAlone_AndSaysOfItselfThatItIsHttps()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var authority = new TestAuthority(["localhost"]);
+        using var certificate = new EndpointCertificate(authority.CertificateFile, authority.KeyFile);
+        using var session = Open();
+        using var server = session.CreateHttpServer(["localhost"], 0, enableUpdates: false, certificate: certificate);
+        server.Start();
+        var port = new Uri(server.BaseUris[0]).Port;
+        try
+        {
+            using var https = authority.Client();
+            using var http = new HttpClient();
+
+            // The service description is what the endpoint says of itself
+            var description = await https.GetStringAsync($"https://localhost:{port}/sparql", ct);
+            var plain = await Assert.ThrowsAnyAsync<HttpRequestException>(() => http.GetStringAsync($"http://localhost:{port}/sparql", ct));
+
+            Assert.StartsWith("https://localhost:", server.BaseUris[0]);
+            Assert.Contains($"<https://localhost:{port}/sparql> a sd:Service", description);
+            Assert.NotNull(plain);
+            Assert.DoesNotContain(LogLines(), line => line.Contains(" WRN ", StringComparison.Ordinal));
+        }
+        finally
+        {
+            await server.StopAsync();
+        }
+    }
+
+    [Fact]
+    public async Task OverHttps_AnotherName_AndAPageOfAnotherSite_AreRefusedAsOverHttp()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        // The certificate is for two names, and the endpoint answers to one: what a certificate names decides what
+        // a client accepts, and never what the endpoint answers to. (.NET's client asks for the Host's name in TLS.)
+        using var authority = new TestAuthority(["localhost", "another.example"]);
+        using var certificate = new EndpointCertificate(authority.CertificateFile, authority.KeyFile);
+        using var session = Open();
+        using var server = session.CreateHttpServer(["localhost"], 0, enableUpdates: false, certificate: certificate);
+        server.Start();
+        var endpoint = $"{server.BaseUris[0]}sparql?query=ASK%20%7B%7D";
+        try
+        {
+            using var https = authority.Client();
+            using var underAnotherName = new HttpRequestMessage(HttpMethod.Get, endpoint);
+            underAnotherName.Headers.Host = "another.example";
+            using var fromAnotherSite = new HttpRequestMessage(HttpMethod.Get, endpoint);
+            fromAnotherSite.Headers.Add("Origin", "https://another.example");
+            using var fromItsOwnPage = new HttpRequestMessage(HttpMethod.Get, endpoint);
+            fromItsOwnPage.Headers.Add("Origin", server.BaseUris[0].TrimEnd('/'));
+
+            using var notThisEndpoint = await https.SendAsync(underAnotherName, ct);
+            using var refused = await https.SendAsync(fromAnotherSite, ct);
+            using var answered = await https.SendAsync(fromItsOwnPage, ct);
+
+            Assert.Equal(HttpStatusCode.BadRequest, notThisEndpoint.StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+            Assert.Equal(HttpStatusCode.OK, answered.StatusCode);
+        }
+        finally
+        {
+            await server.StopAsync();
+        }
+    }
+
+    [Fact]
+    public async Task CreateHttpServer_WithACertificatePastItsLastDay_ServesWithIt_AndTheLogSaysWhyClientsRefuseIt()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var authority = new TestAuthority(["localhost"],
+            from: new DateTimeOffset(2025, 1, 1, 0, 0, 0, TimeSpan.Zero), until: new DateTimeOffset(2025, 4, 1, 0, 0, 0, TimeSpan.Zero));
+        using var certificate = new EndpointCertificate(authority.CertificateFile, authority.KeyFile);
+        using var session = Open();
+        using var server = session.CreateHttpServer(["localhost"], 0, enableUpdates: false, certificate: certificate);
+        server.Start();
+        var port = new Uri(server.BaseUris[0]).Port;
+        try
+        {
+            using var trusting = authority.Client();
+            using var takingAny = authority.Client(whateverTheCertificate: true);
+
+            await Assert.ThrowsAnyAsync<HttpRequestException>(() => trusting.GetStringAsync($"https://localhost:{port}/sparql", ct));
+            var served = await takingAny.GetStringAsync($"https://localhost:{port}/sparql", ct);
+
+            Assert.Contains("a sd:Service", served);
+            Assert.Contains(LogLines(), line => line.EndsWith(
+                " WRN The certificate's last day was 2025-04-01: clients refuse it. Give the endpoint a renewed one, and restart.",
+                StringComparison.Ordinal));
+        }
+        finally
+        {
+            await server.StopAsync();
+        }
+    }
 }

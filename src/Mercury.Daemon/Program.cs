@@ -49,10 +49,16 @@ if (options.ShowHelp)
                                  server or an ingress. Give it once for each name.
           -p, --port <port>      The HTTP port (default: {MercuryPorts.Daemon}); 0 for a port the system
                                  chooses, which mercuryd says when it has started
+          --certificate <file>   Serve HTTPS, and no HTTP, with the certificate in this PEM file;
+                                 the authority's intermediate certificates follow it in the file
+          --certificate-key <file>
+                                 The certificate's key, in a PEM file, under no passphrase. A
+                                 renewed certificate takes effect when mercuryd is started again.
           --read-only            Take no updates over HTTP
           --iis                  Started by IIS's module for ASP.NET Core: listen on 127.0.0.1
                                  at the port IIS gives, and answer only what IIS passes on.
-                                 Not with --listen or --port. Give the site's name with --name.
+                                 Not with --listen, --port or --certificate. Give the site's
+                                 name with --name.
           --service-connect-timeout <seconds>
                                  How long a SERVICE call waits to connect to its endpoint (default: 5)
           -v, --version          Show version information
@@ -95,6 +101,21 @@ if (options.ShowHelp)
 // A SERVICE call's connect timeout is one for the process, set before the store opens (ADR-066 D5)
 if (options.Store.ServiceConnectTimeout is { } serviceConnectTimeout)
     SparqlEngine.ServiceConnectTimeout = serviceConnectTimeout;
+
+// The certificate is read before the store opens: with files that cannot serve HTTPS nothing is started (ADR-070 D9)
+EndpointCertificate? certificate;
+try
+{
+    certificate = options.Store.ReadCertificate();
+}
+catch (IOException unservable)
+{
+    Console.Error.WriteLine($"Error: {unservable.Message}");
+    return 1;
+}
+
+// Held until the tool has stopped: on Windows its key is in the user's key store meanwhile (ADR-070 Q7)
+using var heldCertificate = certificate;
 
 var storePath = options.Store.ResolvePath()!;
 var version = ToolVersion.Of(typeof(Program).Assembly);
@@ -143,6 +164,7 @@ builder.AddStoreEndpoints(new StoreEndpointOptions
     Hosts = options.Hosts,
     Names = options.Store.Names,
     Port = options.Port,
+    Certificate = certificate,
     PassedOn = options.Iis is { } iis ? iis.PassedOn : null,
     EnableUpdates = !options.ReadOnly,
     PipeName = MercuryPorts.StorePipeName(session.Path),

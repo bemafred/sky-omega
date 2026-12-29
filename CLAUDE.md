@@ -97,7 +97,7 @@ dotnet tool install -g SkyOmega.Mercury.Mcp --prerelease --source ./nupkg
 |---------|-------------|
 | `mercury` | SPARQL CLI with persistent store at `<stores>/cli/` |
 | `mercury-mcp` | MCP server for Claude with persistent store at `<stores>/mcp/`, or `--store <name>` for another individual's store, on a port of its own ([ADR-068](docs/adrs/mercury/ADR-068-one-cognitive-store-per-individual-on-a-shared-host.md)); `mercury --attach` reaches the default store's server, `--attach --store <name>` another's |
-| `mercuryd` | One store served until it is stopped, as a service: SPARQL over HTTP on port 3032 and the REPL at the store's attach socket ([ADR-065](docs/adrs/mercury/ADR-065-mercuryd.md)); `mercury --attach --store <name>` attaches to it. On Linux it runs as a systemd unit ([runbook](docs/operations/runbook-mercuryd-linux.md)) |
+| `mercuryd` | One store served until it is stopped, as a service: SPARQL over HTTP on port 3032 and the REPL at the store's attach socket ([ADR-065](docs/adrs/mercury/ADR-065-mercuryd.md)); `mercury --attach --store <name>` attaches to it. On Linux it runs as a systemd unit ([runbook](docs/operations/runbook-mercuryd-linux.md)). With `--certificate` and `--certificate-key` it serves HTTPS and no HTTP, and so do `mercury` and `mercury-mcp` ([ADR-070](docs/adrs/mercury/ADR-070-mercurys-own-http-server.md) D9) |
 | `mercury-sparql` | SPARQL query engine demo |
 | `mercury-turtle` | Turtle parser demo |
 | `drhook-mcp` | MCP server for .NET runtime inspection (EventPipe + ICorDebug via `DrHook.Engine`, BCL + P/Invoke + per-RID `libdbgshim`); each session runs in a debugger worker, `drhook-worker`, carried in `worker/` beside it |
@@ -238,7 +238,7 @@ SkyOmega.sln
 │   │   └── Turtle/          # Streaming RDF Turtle parser
 │   ├── Mercury.Abstractions/ # Shared interfaces and types (RdfFormat, Results)
 │   ├── Mercury.Runtime/     # Runtime utilities (BTreeFile, CrossProcessStoreGate, DiskSpaceGuard, ProcessMemoryProbe, SparseFile, TempPath, ToolVersion; IO: MercuryPorts, PipeServer, PipeClient, ReplSession)
-│   ├── Mercury.Serving/     # What a process that holds one store does (ADR-065 D11), BCL only: StoreSession, StoreArguments, ReplSessions, AttachClient. Used by mercury, mercury-mcp, mercuryd, mercury-sparql, mercury-turtle
+│   ├── Mercury.Serving/     # What a process that holds one store does (ADR-065 D11), BCL only: StoreSession, StoreArguments, ReplSessions, AttachClient, EndpointCertificate. Used by mercury, mercury-mcp, mercuryd, mercury-sparql, mercury-turtle
 │   ├── Mercury.Hosting/     # A store served until it is stopped, on the Generic Host (ADR-065 D11): StoreHost, the HTTP and attach-pipe hosted services, StopSignals, IisModule (what IIS's module for ASP.NET Core gives mercuryd). Used by mercury-mcp, mercuryd
 │   ├── Mercury.Daemon/      # mercuryd: one store served until it is stopped, as a service (ADR-065); a minimal host over Mercury.Hosting
 │   ├── Mercury.Cli/         # Mercury CLI tool (persistent store)

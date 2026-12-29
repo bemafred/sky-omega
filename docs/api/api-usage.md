@@ -663,6 +663,32 @@ catch (IOException refused)
 }
 ```
 
+### HTTPS
+
+```csharp
+// The certificate with its key, and after it the authority's intermediate certificates, from two PEM files.
+// offline: no certificate is fetched from the network to fill the chain in.
+var certificate = X509Certificate2.CreateFromPemFile("certificate.pem", "key.pem");
+// Windows' TLS serves with a key from a Windows key store alone: there the certificate is given to the system once more
+if (OperatingSystem.IsWindows())
+    certificate = X509CertificateLoader.LoadPkcs12(certificate.Export(X509ContentType.Pkcs12), password: null);
+// On Windows, .NET puts the intermediates into the system's store of intermediate authorities, where they stay
+var intermediates = new X509Certificate2Collection();
+intermediates.ImportFromPemFile("certificate.pem");
+var options = new SparqlHttpServerOptions
+{
+    Certificate = SslStreamCertificateContext.Create(certificate, intermediates, offline: true)
+};
+
+// With a certificate the server serves HTTPS alone, and every address is an https address
+var server = new SparqlHttpServer(store, "https://localhost:8443/", options);
+server.Start();
+```
+
+The tools read the two files with `EndpointCertificate` (Mercury.Serving), which says in words why a file cannot
+serve, and gives the certificate's names and last day. Dispose of the certificate when the server has stopped: on
+Windows that takes its key out of the user's key store.
+
 The server is Mercury's own, on BCL sockets ([ADR-070](../adrs/mercury/ADR-070-mercurys-own-http-server.md)): the same on
 Linux, macOS and Windows, with no administrator and no URL reservation. Its limits and what it refuses are in the
 [SPARQL reference](../architecture/technical/sparql-reference.md#sparql-http-server-skyomegamercurysparqlprotocol).

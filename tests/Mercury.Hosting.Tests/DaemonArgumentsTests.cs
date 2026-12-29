@@ -90,6 +90,28 @@ public sealed class DaemonArgumentsTests
     }
 
     [Theory]
+    [InlineData("--certificate")]
+    [InlineData("--certificate-key")]
+    public void UnderIis_ACertificateOfItsOwn_IsRefused(string option)
+    {
+        var read = DaemonArguments.Read(["--store", "shared", "--iis", option, "/etc/mercury/one.pem"], FromIis);
+
+        Assert.Equal(
+            "With --iis the site in IIS has the certificate, and IIS passes requests on to mercuryd on this machine alone. " +
+            "Leave out --certificate and --certificate-key.",
+            read.Error);
+    }
+
+    [Fact]
+    public void ACertificateAndItsKey_AreTheStoresOptions()
+    {
+        var read = DaemonArguments.Read(["--store", "shared", "--certificate", "c.pem", "--certificate-key", "k.pem"]);
+
+        Assert.Null(read.Error);
+        Assert.Equal(("c.pem", "k.pem"), (read.Store.CertificateFile, read.Store.CertificateKeyFile));
+    }
+
+    [Theory]
     [InlineData("--listen", "localhost")]
     [InlineData("--port", "4000")]
     public void UnderIis_AnAddressOrAPortOfItsOwn_IsRefused(string option, string value)

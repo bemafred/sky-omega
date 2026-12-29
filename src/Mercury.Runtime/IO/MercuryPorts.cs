@@ -56,7 +56,7 @@ public static class MercuryPorts
     /// <summary>
     /// Get the SPARQL endpoint URL for a host and a port.
     /// </summary>
-    public static string GetEndpoint(string host, int port) => GetBaseUrl(host, port) + "sparql";
+    public static string GetEndpoint(string host, int port, bool https = false) => GetBaseUrl(host, port, https) + "sparql";
 
     /// <summary>
     /// Get the base URL for a port, on localhost.
@@ -65,8 +65,9 @@ public static class MercuryPorts
 
     /// <summary>
     /// Get the base URL a listener listens on for a host and a port (ADR-065 D4). The host is a name, an IP address,
-    /// or <c>+</c> or <c>*</c> for every network; an IPv6 address is put in brackets, as a URL has it.
+    /// or <c>+</c> or <c>*</c> for every network; an IPv6 address is put in brackets, as a URL has it. With
+    /// <paramref name="https"/> the listener serves HTTPS there, with a certificate (ADR-070 D9).
     /// </summary>
-    public static string GetBaseUrl(string host, int port) =>
-        host.Contains(':') && !host.StartsWith('[') ? $"http://[{host}]:{port}/" : $"http://{host}:{port}/";
+    public static string GetBaseUrl(string host, int port, bool https = false) =>
+        $"{(https ? "https" : "http")}://{(host.Contains(':') && !host.StartsWith('[') ? $"[{host}]" : host)}:{port}/";
 }

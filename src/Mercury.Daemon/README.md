@@ -11,6 +11,11 @@ mercuryd --store shared --profile Graph
 
 Without `--listen <address>` it is reached from its own machine alone. There is no authentication.
 
+With `--certificate <file>` and `--certificate-key <file>`, two PEM files, it serves HTTPS and no HTTP, at
+`https://<host>:<port>/sparql`
+([ADR-070](https://github.com/bemafred/sky-omega/blob/main/docs/adrs/mercury/ADR-070-mercurys-own-http-server.md) D9).
+Where the certificate comes from is the operator's, and a renewed one takes effect at a restart.
+
 On Linux it runs as a systemd unit, [`Service/mercuryd.service`](Service/mercuryd.service), which the
 [Linux runbook](../../docs/operations/runbook-mercuryd-linux.md) installs.
 

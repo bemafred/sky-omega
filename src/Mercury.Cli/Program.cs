@@ -17,7 +17,7 @@ using SkyOmega.Mercury.Storage;
 
 // Parse command line arguments
 var store = new StoreArguments(StoreOptions.Path | StoreOptions.Name | StoreOptions.Profile | StoreOptions.Port |
-                               StoreOptions.ServiceConnectTimeout);
+                               StoreOptions.Certificate | StoreOptions.ServiceConnectTimeout);
 bool inMemory = false;
 bool showHelp = false;
 bool showVersion = false;
@@ -194,6 +194,8 @@ if (showHelp)
           --create                   Make the store --store names, if it does not exist, without asking: for a script
           -p, --port <port>          HTTP port (default: 3031)
           --no-http                  Disable HTTP endpoint
+          --certificate <file>       Serve HTTPS, and no HTTP, with the certificate in this PEM file
+          --certificate-key <file>   The certificate's key, in a PEM file, under no passphrase
           --service-connect-timeout <seconds>  How long a SERVICE call waits to connect to its endpoint (default: 5)
           --list                     List the stores --store and --attach know by name, and which are in use
           -a, --attach [name]        Attach to the server of the store of that name, mercury-mcp or mercuryd, or of
@@ -339,6 +341,21 @@ if (convertInput != null && convertOutput != null)
     return 0;
 }
 
+// The certificate is read before the store opens: with files that cannot serve HTTPS nothing is started (ADR-070 D9)
+EndpointCertificate? certificate;
+try
+{
+    certificate = store.ReadCertificate();
+}
+catch (IOException unservable)
+{
+    Console.Error.WriteLine($"Error: {unservable.Message}");
+    return 1;
+}
+
+// Held until the tool has stopped: on Windows its key is in the user's key store meanwhile (ADR-070 Q7)
+using var heldCertificate = certificate;
+
 // Open the store, with the log Mercury owns (ADR-061 M7) for a persistent store: what a store reports is there
 // after a failure. A temporary session has none.
 StoreSession session;
@@ -471,10 +488,16 @@ if (enableHttp)
 {
     try
     {
-        httpServer = session.CreateHttpServer(store.Hosts, httpPort, enableUpdates: true);
+        httpServer = session.CreateHttpServer(store.Hosts, httpPort, enableUpdates: true, certificate: certificate);
 
         httpServer.Start();
         Console.WriteLine($"HTTP endpoint: {httpServer.BaseUris[0]}sparql");
+        if (certificate is not null)
+        {
+            Console.WriteLine($"Certificate: {certificate}");
+            if (certificate.WhyClientsRefuseIt(DateTime.UtcNow) is { } outOfDate)
+                Console.WriteLine($"Warning: {outOfDate}");
+        }
 
         // Whether the default store is served on its port (ADR-068 D4)
         if (await IsEndpointAlive(MercuryPorts.GetEndpoint(MercuryPorts.Mcp)))

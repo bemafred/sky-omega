@@ -2,7 +2,10 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.Net;
+using System.Net.Security;
 using System.Net.Sockets;
+using System.Security.Authentication;
+using System.Security.Cryptography.X509Certificates;
 using System.Text;
 
 namespace SkyOmega.Mercury.Tests.Fixtures;
@@ -20,16 +23,125 @@ internal sealed record WireResponse(int Status, string Reason, IReadOnlyDictiona
 /// <remarks>
 /// A read that gets nothing for <see cref="Patience"/> fails its test, so a server that does not answer fails a test
 /// and does not hang it.
+/// <para>
+/// Over TLS (<see cref="ConnectEncryptedAsync"/>) the same bytes go through .NET's TLS, as a client's do, and the
+/// client keeps the kind of each TLS record the server sent (<see cref="RecordsFromTheServer"/>).
+/// </para>
 /// </remarks>
 internal sealed class WireClient : IDisposable
 {
     public static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
 
     private readonly Socket _socket;
+    private readonly SslStream? _encrypted;
+    private readonly RecordKinds? _records;
     private readonly List<byte> _held = [];
     private readonly byte[] _chunk = new byte[64 * 1024];
 
-    private WireClient(Socket socket) => _socket = socket;
+    private WireClient(Socket socket, SslStream? encrypted = null, RecordKinds? records = null)
+    {
+        _socket = socket;
+        _encrypted = encrypted;
+        _records = records;
+    }
+
+    /// <summary>
+    /// What reads the server's bytes under TLS and keeps the kind of each TLS record among them: its first byte,
+    /// which is not encrypted. 22 is a handshake record, 23 data, 21 an alert, which is how TLS 1.2 shows its end.
+    /// </summary>
+    private sealed class RecordKinds(Socket socket) : NetworkStream(socket, ownsSocket: false)
+    {
+        private readonly List<byte> _kinds = [];
+        private readonly byte[] _header = new byte[5];
+        private int _inHeader;
+        private int _leftOfRecord;
+
+        public IReadOnlyList<byte> Kinds
+        {
+            get
+            {
+                lock (_kinds)
+                    return [.. _kinds];
+            }
+        }
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            var read = await base.ReadAsync(buffer, cancellationToken);
+            Note(buffer.Span[..read]);
+            return read;
+        }
+
+        public override int Read(Span<byte> buffer)
+        {
+            var read = base.Read(buffer);
+            Note(buffer[..read]);
+            return read;
+        }
+
+        private void Note(ReadOnlySpan<byte> bytes)
+        {
+            foreach (var one in bytes)
+            {
+                if (_leftOfRecord > 0)
+                {
+                    _leftOfRecord--;
+                    continue;
+                }
+                _header[_inHeader++] = one;
+                if (_inHeader < 5)
+                    continue;
+                lock (_kinds)
+                    _kinds.Add(_header[0]);
+                _leftOfRecord = (_header[3] << 8) | _header[4];
+                _inHeader = 0;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Connects to a port of this machine and makes the TLS handshake, as a client that trusts
+    /// <paramref name="root"/> and no other authority, and that asks for <paramref name="name"/>.
+    /// </summary>
+    /// <param name="offers">The protocols the client offers in the handshake; none when null.</param>
+    /// <param name="versions">The TLS versions the client takes; the system's when null.</param>
+    /// <exception cref="AuthenticationException">The handshake failed: the client does not accept the server's
+    /// certificate, or the two agree on no protocol.</exception>
+    public static async Task<WireClient> ConnectEncryptedAsync(int port, CancellationToken ct, string name, X509Certificate2 root,
+        IPAddress? address = null, List<SslApplicationProtocol>? offers = null, SslProtocols? versions = null)
+    {
+        var plain = await ConnectAsync(port, ct, address);
+        var records = new RecordKinds(plain._socket);
+        var encrypted = new SslStream(records, leaveInnerStreamOpen: true);
+        try
+        {
+            var trust = new X509ChainPolicy { TrustMode = X509ChainTrustMode.CustomRootTrust, RevocationMode = X509RevocationMode.NoCheck };
+            trust.CustomTrustStore.Add(root);
+            await encrypted.AuthenticateAsClientAsync(new SslClientAuthenticationOptions
+            {
+                TargetHost = name,
+                CertificateChainPolicy = trust,
+                ApplicationProtocols = offers,
+                EnabledSslProtocols = versions ?? SslProtocols.None,
+            }, ct).WaitAsync(Patience, ct);
+        }
+        catch
+        {
+            encrypted.Dispose();
+            plain.Dispose();
+            throw;
+        }
+        return new WireClient(plain._socket, encrypted, records);
+    }
+
+    /// <summary>The protocol the handshake agreed on; empty when the client offered none.</summary>
+    public SslApplicationProtocol Protocol => _encrypted!.NegotiatedApplicationProtocol;
+
+    /// <summary>The TLS version the handshake agreed on.</summary>
+    public SslProtocols Version => _encrypted!.SslProtocol;
+
+    /// <summary>The kind of each TLS record the server has sent so far, in order.</summary>
+    public IReadOnlyList<byte> RecordsFromTheServer => _records!.Kinds;
 
     /// <summary>
     /// Connects to a port of this machine, on 127.0.0.1 unless another address is given.
@@ -57,6 +169,11 @@ internal sealed class WireClient : IDisposable
 
     public async Task SendAsync(byte[] bytes, CancellationToken ct)
     {
+        if (_encrypted is not null)
+        {
+            await _encrypted.WriteAsync(bytes, ct);
+            return;
+        }
         var sent = 0;
         while (sent < bytes.Length)
             sent += await _socket.SendAsync(bytes.AsMemory(sent), ct);
@@ -68,7 +185,9 @@ internal sealed class WireClient : IDisposable
     /// <exception cref="SocketException">The connection was reset.</exception>
     private async Task<bool> MoreAsync(CancellationToken ct)
     {
-        var read = await _socket.ReceiveAsync(_chunk.AsMemory(), ct).AsTask().WaitAsync(Patience, ct);
+        var read = _encrypted is not null
+            ? await _encrypted.ReadAsync(_chunk.AsMemory(), ct).AsTask().WaitAsync(Patience, ct)
+            : await _socket.ReceiveAsync(_chunk.AsMemory(), ct).AsTask().WaitAsync(Patience, ct);
         _held.AddRange(_chunk.AsSpan(0, read));
         return read > 0;
     }
@@ -119,5 +238,10 @@ internal sealed class WireClient : IDisposable
     /// </summary>
     public void Leave() => _socket.Shutdown(SocketShutdown.Send);
 
-    public void Dispose() => _socket.Dispose();
+    public void Dispose()
+    {
+        _encrypted?.Dispose();
+        _records?.Dispose();
+        _socket.Dispose();
+    }
 }

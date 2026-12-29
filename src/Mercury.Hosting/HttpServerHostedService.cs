@@ -15,16 +15,20 @@ public sealed class HttpServerHostedService : IHostedService, IDisposable, IAsyn
     private readonly StoreSession _store;
     private readonly SparqlHttpServer _httpServer;
     private readonly IReadOnlyList<string> _endpoints;
+    private readonly EndpointCertificate? _certificate;
 
     /// <summary>The endpoint over <paramref name="store"/> at <c>http://{host}:{port}/</c> for each host, which
     /// answers to its hosts and to each of <paramref name="names"/> beside them, and with
-    /// <paramref name="passedOn"/> only a request that what stands in front passed on.</summary>
+    /// <paramref name="passedOn"/> only a request that what stands in front passed on. With
+    /// <paramref name="certificate"/> it is at <c>https://{host}:{port}/</c>, and serves HTTPS alone.</summary>
     public HttpServerHostedService(StoreSession store, IReadOnlyList<string> hosts, int port, bool enableUpdates,
-        IReadOnlyList<string>? names = null, Func<Func<string, string?>, bool>? passedOn = null)
+        IReadOnlyList<string>? names = null, Func<Func<string, string?>, bool>? passedOn = null,
+        EndpointCertificate? certificate = null)
     {
         _store = store;
-        _httpServer = store.CreateHttpServer(hosts, port, enableUpdates, names, passedOn);
-        _endpoints = [.. hosts.Select(host => MercuryPorts.GetEndpoint(host, port))];
+        _certificate = certificate;
+        _httpServer = store.CreateHttpServer(hosts, port, enableUpdates, names, passedOn, certificate);
+        _endpoints = [.. hosts.Select(host => MercuryPorts.GetEndpoint(host, port, https: certificate is not null))];
     }
 
     /// <inheritdoc />
@@ -46,6 +50,13 @@ public sealed class HttpServerHostedService : IHostedService, IDisposable, IAsyn
         {
             Console.Error.WriteLine($"  HTTP: {address}sparql");
             _store.Log?.Log(LogLevel.Info, $"Serving SPARQL at {address}sparql");
+        }
+        if (_certificate is not null)
+        {
+            // What the certificate is for stands beside what the endpoint is reached at: Mercury does not compare them
+            Console.Error.WriteLine($"  Certificate: {_certificate}");
+            if (_certificate.WhyClientsRefuseIt(DateTime.UtcNow) is { } outOfDate)
+                Console.Error.WriteLine($"  Warning: {outOfDate}");
         }
         return Task.CompletedTask;
     }

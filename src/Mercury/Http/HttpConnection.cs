@@ -5,7 +5,9 @@
 
 using System.Diagnostics;
 using System.Globalization;
+using System.Net.Security;
 using System.Net.Sockets;
+using System.Security.Authentication;
 using System.Text;
 
 namespace SkyOmega.Mercury.Http;
@@ -27,12 +29,16 @@ namespace SkyOmega.Mercury.Http;
 /// end, at a limit or at the stop, and the read stays, and gives its bytes to whoever waits for it next. While a
 /// response is made the read is what sees the client leave (D5).
 /// </para>
+/// <para>
+/// <b>HTTPS (D9).</b> Under a server that has a certificate the connection begins with a TLS handshake, and reads
+/// and writes through it from then on. Everything above is the same.
+/// </para>
 /// </remarks>
 internal sealed class HttpConnection
 {
     private readonly HttpServer _server;
     private readonly Socket _socket;
-    private readonly NetworkStream _stream;
+    private Stream _stream;
     private readonly byte[] _buffer;
     private int _start;
     private int _end;
@@ -69,6 +75,8 @@ internal sealed class HttpConnection
     {
         try
         {
+            if (_server.Tls is { } tls && !await HandshakeAsync(tls).ConfigureAwait(false))
+                return;
             var refusedARequest = false;
             while (await NextRequestComesAsync().ConfigureAwait(false))
             {
@@ -123,6 +131,37 @@ internal sealed class HttpConnection
     }
 
     private const string Stopping = "The server is stopping.";
+
+    /// <summary>
+    /// The TLS handshake that an HTTPS connection begins with (D9). It has the time a request's headers have, and it
+    /// ends when the stop begins. False when there is no encrypted connection after it: the client spoke something
+    /// else, plain HTTP among it, or offered nothing the system's TLS accepts, or was too slow, or the server stops.
+    /// There is nobody to say so to.
+    /// </summary>
+    private async Task<bool> HandshakeAsync(SslServerAuthenticationOptions tls)
+    {
+        var encrypted = new SslStream(_stream, leaveInnerStreamOpen: false);
+        _stream = encrypted;
+        using var arrival = new CancellationTokenSource(_server.Limits.Arrival);
+        var handshake = encrypted.AuthenticateAsServerAsync(tls, arrival.Token);
+        if (await Task.WhenAny(handshake, _server.StopBegun).ConfigureAwait(false) != handshake)
+        {
+            // The handshake ends with the connection, and its exception is nobody's
+            encrypted.Dispose();
+            _ = handshake.ContinueWith(static ended => _ = ended.Exception, TaskContinuationOptions.OnlyOnFaulted);
+            return false;
+        }
+        try
+        {
+            await handshake.ConfigureAwait(false);
+            return true;
+        }
+        catch (Exception refused) when (refused is AuthenticationException or IOException or SocketException
+            or ObjectDisposedException or OperationCanceledException)
+        {
+            return false;
+        }
+    }
 
     private static bool SaysClose(string? connection)
     {
@@ -269,18 +308,20 @@ internal sealed class HttpConnection
         if (headers.Count("Host") != 1)
             throw new Refused(400, "Bad Request", "A request has one Host header.");
         var host = headers["Host"]!;
-        if (target.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+        // An address of the server's own kind: https where it serves HTTPS (D9)
+        var kind = _server.Scheme + "://";
+        if (target.StartsWith(kind, StringComparison.OrdinalIgnoreCase))
         {
-            var path = target.IndexOf('/', "http://".Length);
-            host = path < 0 ? target["http://".Length..] : target["http://".Length..path];
+            var path = target.IndexOf('/', kind.Length);
+            host = path < 0 ? target[kind.Length..] : target[kind.Length..path];
             target = path < 0 ? "/" : target[path..];
         }
         if (!target.StartsWith('/'))
-            throw new Refused(400, "Bad Request", "A request's target is a path that begins with a slash, or an http address.");
+            throw new Refused(400, "Bad Request", $"A request's target is a path that begins with a slash, or an {_server.Scheme} address.");
         if (!_server.Answers(host))
             throw new Refused(400, "Bad Request", $"This endpoint is not {host}: the request's Host names another.");
         if (host.Length == 0 || host.AsSpan().IndexOfAny("/?#@ \t") >= 0
-            || !Uri.TryCreate($"http://{host}{target}", UriKind.Absolute, out var url))
+            || !Uri.TryCreate($"{kind}{host}{target}", UriKind.Absolute, out var url))
             throw new Refused(400, "Bad Request", "A request's Host is a name or an address, with or without a port.");
 
         // The body's length (RFC 9112 6): a Content-Length, or the chunked coding, and never both.
@@ -507,6 +548,18 @@ internal sealed class HttpConnection
     /// </summary>
     private async Task CloseInOrderAsync(bool afterARefusal)
     {
+        // TLS has an end of its own, which tells the client that nothing was cut off
+        if (_stream is SslStream encrypted)
+        {
+            try
+            {
+                await encrypted.ShutdownAsync().WaitAsync(_server.Limits.Close).ConfigureAwait(false);
+            }
+            catch (TimeoutException)
+            {
+                return;
+            }
+        }
         _socket.Shutdown(SocketShutdown.Send);
         if (!afterARefusal)
             return;

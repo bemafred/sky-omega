@@ -36,6 +36,10 @@ public enum StoreOptions
     /// <summary><c>--name</c> with a name the HTTP endpoint answers to beside the hosts it listens on, as often as
     /// there are names: the name of what stands in front of it (ADR-070 D6).</summary>
     EndpointName = 64,
+
+    /// <summary><c>--certificate</c> and <c>--certificate-key</c>, each with a PEM file: the certificate the HTTP
+    /// endpoint serves HTTPS with, and its key (ADR-070 D9).</summary>
+    Certificate = 128,
 }
 
 /// <summary>What <see cref="StoreArguments.Read"/> did with an argument.</summary>
@@ -103,6 +107,28 @@ public sealed class StoreArguments(StoreOptions takes)
     /// </summary>
     public TimeSpan? ServiceConnectTimeout { get; private set; }
 
+    /// <summary>The file of the certificate the HTTP endpoint serves HTTPS with, from <c>--certificate</c>.</summary>
+    public string? CertificateFile { get; private set; }
+
+    /// <summary>The file of that certificate's key, from <c>--certificate-key</c>.</summary>
+    public string? CertificateKeyFile { get; private set; }
+
+    /// <summary>Whether <c>--certificate</c> or <c>--certificate-key</c> was given.</summary>
+    public bool CertificateGiven => CertificateFile is not null || CertificateKeyFile is not null;
+
+    /// <summary>
+    /// The certificate the HTTP endpoint serves HTTPS with, read from the two files (ADR-070 D9); null when neither
+    /// option was given, and the endpoint is HTTP. A tool reads it before it opens its store.
+    /// </summary>
+    /// <exception cref="IOException">One option was given without the other, or a file cannot serve
+    /// (<see cref="EndpointCertificate"/>). The message is the line that follows <c>Error: </c>.</exception>
+    public EndpointCertificate? ReadCertificate() => (CertificateFile, CertificateKeyFile) switch
+    {
+        (null, null) => null,
+        ({ } certificate, { } key) => new EndpointCertificate(certificate, key),
+        _ => throw new IOException("--certificate and --certificate-key go together: the certificate's file, and its key's."),
+    };
+
     /// <summary>Why the last argument refused was refused, as the line or lines that follow <c>Error: </c>.</summary>
     public string? Error { get; private set; }
 
@@ -142,6 +168,14 @@ public sealed class StoreArguments(StoreOptions takes)
             case "--name" when Takes(StoreOptions.EndpointName):
                 if (i + 1 < args.Length)
                     _names.Add(args[++i]);
+                return ArgumentRead.Read;
+            case "--certificate" when Takes(StoreOptions.Certificate):
+                if (i + 1 < args.Length)
+                    CertificateFile = args[++i];
+                return ArgumentRead.Read;
+            case "--certificate-key" when Takes(StoreOptions.Certificate):
+                if (i + 1 < args.Length)
+                    CertificateKeyFile = args[++i];
                 return ArgumentRead.Read;
             case "--profile" when Takes(StoreOptions.Profile):
                 if (i + 1 < args.Length && Enum.TryParse<StoreProfile>(args[++i], ignoreCase: true, out var profile))

@@ -105,19 +105,27 @@ public sealed class StoreSession : IDisposable
     /// to its hosts, and to each of <paramref name="names"/> beside them (ADR-070 D6). Port 0 is a port the system
     /// chooses at the start, which the endpoint's <see cref="SparqlHttpServer.BaseUris"/> then say. With
     /// <paramref name="passedOn"/> it answers only a request that what stands in front passed on
-    /// (<see cref="SparqlHttpServerOptions.PassedOn"/>).
+    /// (<see cref="SparqlHttpServerOptions.PassedOn"/>). With <paramref name="certificate"/> it is at
+    /// <c>https://{host}:{port}/</c> and serves HTTPS alone (ADR-070 D9); a certificate that is out of date serves
+    /// all the same, and the store's log says why clients refuse it (Q6).
     /// </summary>
     public SparqlHttpServer CreateHttpServer(IReadOnlyList<string> hosts, int port, bool enableUpdates,
-        IReadOnlyList<string>? names = null, Func<Func<string, string?>, bool>? passedOn = null) =>
-        new(() => Pool.Active, hosts.Select(host => MercuryPorts.GetBaseUrl(host, port)),
+        IReadOnlyList<string>? names = null, Func<Func<string, string?>, bool>? passedOn = null,
+        EndpointCertificate? certificate = null)
+    {
+        if (certificate?.WhyClientsRefuseIt(DateTime.UtcNow) is { } outOfDate)
+            Log?.Log(LogLevel.Warning, outOfDate);
+        return new(() => Pool.Active, hosts.Select(host => MercuryPorts.GetBaseUrl(host, port, https: certificate is not null)),
             new SparqlHttpServerOptions
             {
                 EnableUpdates = enableUpdates,
                 Names = names ?? [],
                 PassedOn = passedOn,
+                Certificate = certificate?.Context,
                 Server = _version is null ? _tool : $"{_tool} {_version}",
                 StoreName = System.IO.Path.GetFileName(Path),
             });
+    }
 
     /// <summary>Closes the store, then writes the stop to its log.</summary>
     public void Dispose()

@@ -25,6 +25,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The certificate authority a test makes for itself: one source, with Mercury.Tests (ADR-070 D9). -->
+    <Compile Include="..\Mercury.Tests\Fixtures\TestAuthority.cs" Link="TestAuthority.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="xunit.v3" Version="4.0.2" />
   </ItemGroup>
 

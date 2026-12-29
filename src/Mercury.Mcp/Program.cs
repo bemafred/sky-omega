@@ -15,7 +15,7 @@ using SkyOmega.Mercury.Serving;
 // The host of mercury-mcp: its options, its words, and the MCP server. Opening the store, the HTTP endpoint, the
 // attach pipe and the stop handling are in Mercury.Serving and Mercury.Hosting (ADR-065 D11).
 
-var store = new StoreArguments(StoreOptions.Path | StoreOptions.Name | StoreOptions.Port |
+var store = new StoreArguments(StoreOptions.Path | StoreOptions.Name | StoreOptions.Port | StoreOptions.Certificate |
                                StoreOptions.ServiceConnectTimeout);
 bool enableHttpUpdates = false;
 bool noPipe = false;
@@ -82,6 +82,9 @@ if (showHelp)
           -d, --data <path>       Path to data directory
           -p, --port <port>       HTTP port (default: 3030)
           --enable-http-updates   Allow SPARQL UPDATE via HTTP
+          --certificate <file>    Serve HTTPS, and no HTTP, with the certificate in this PEM file
+          --certificate-key <file>
+                                  The certificate's key, in a PEM file, under no passphrase
           --no-pipe               Make no attach socket, for a launcher whose sandbox refuses one;
                                   mercury --attach does not reach the server then
           --service-connect-timeout <seconds>
@@ -125,6 +128,21 @@ if (store.ServiceConnectTimeout is { } serviceConnectTimeout)
 var storePath = store.ResolvePath("mcp");
 int httpPort = store.Port ?? MercuryPorts.Mcp;
 var toolVersion = ToolVersion.Of(typeof(Program).Assembly);
+
+// The certificate is read before the store opens: with files that cannot serve HTTPS nothing is started (ADR-070 D9)
+EndpointCertificate? certificate;
+try
+{
+    certificate = store.ReadCertificate();
+}
+catch (IOException unservable)
+{
+    Console.Error.WriteLine($"Error: {unservable.Message}");
+    return 1;
+}
+
+// Held until the tool has stopped: on Windows its key is in the user's key store meanwhile (ADR-070 Q7)
+using var heldCertificate = certificate;
 
 Console.Error.WriteLine("Mercury MCP Server starting...");
 Console.Error.WriteLine($"  Store: {Path.GetFullPath(storePath)}");
@@ -188,6 +206,7 @@ builder.AddStoreEndpoints(new StoreEndpointOptions
 {
     Hosts = store.Hosts,
     Port = httpPort,
+    Certificate = certificate,
     EnableUpdates = enableHttpUpdates,
     PipeName = noPipe ? null : MercuryPorts.StorePipeName(session.Path),
     NoPipeOption = "--no-pipe",

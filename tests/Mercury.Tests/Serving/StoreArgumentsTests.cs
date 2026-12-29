@@ -13,7 +13,7 @@ public sealed class StoreArgumentsTests
 {
     private const StoreOptions All =
         StoreOptions.Path | StoreOptions.Name | StoreOptions.Profile | StoreOptions.Port | StoreOptions.Listen |
-        StoreOptions.ServiceConnectTimeout;
+        StoreOptions.ServiceConnectTimeout | StoreOptions.Certificate;
 
     /// <summary>Reads every argument as a tool would, stopping at the first not read.</summary>
     private static (StoreArguments Store, ArgumentRead Last, int Index) ReadAll(StoreOptions takes, params string[] args)
@@ -167,6 +167,42 @@ public sealed class StoreArgumentsTests
     }
 
     [Fact]
+    public void Certificate_AndItsKey_AreTheTwoFiles_AndWithNeitherThereIsNoCertificate()
+    {
+        var (store, last, _) = ReadAll(All, "--certificate", "/etc/mercury/c.pem", "--certificate-key", "/etc/mercury/k.pem");
+        var (without, _, _) = ReadAll(All, "-d", "/stores/x");
+
+        Assert.Equal(ArgumentRead.Read, last);
+        Assert.Equal(("/etc/mercury/c.pem", "/etc/mercury/k.pem", true), (store.CertificateFile, store.CertificateKeyFile, store.CertificateGiven));
+        Assert.False(without.CertificateGiven);
+        Assert.Null(without.ReadCertificate());
+    }
+
+    [Theory]
+    [InlineData("--certificate")]
+    [InlineData("--certificate-key")]
+    public void Certificate_OneFileWithoutTheOther_IsRefusedWhenItIsRead(string option)
+    {
+        var (store, _, _) = ReadAll(All, option, "/etc/mercury/one.pem");
+
+        var refused = Assert.Throws<IOException>(() => store.ReadCertificate());
+
+        Assert.True(store.CertificateGiven);
+        Assert.Equal("--certificate and --certificate-key go together: the certificate's file, and its key's.", refused.Message);
+    }
+
+    [Fact]
+    public void Certificate_IsReadFromItsTwoFiles()
+    {
+        using var authority = new SkyOmega.Mercury.Tests.Fixtures.TestAuthority(["demo.example.org"]);
+        var (store, _, _) = ReadAll(All, "--certificate-key", authority.KeyFile, "--certificate", authority.CertificateFile);
+
+        using var certificate = store.ReadCertificate()!;
+
+        Assert.Equal(["demo.example.org"], certificate.Names);
+    }
+
+    [Fact]
     public void AnArgumentWithNoOption_IsThePath()
     {
         Assert.Equal("./mydata", ReadAll(All, "./mydata").Store.Path);
@@ -199,6 +235,8 @@ public sealed class StoreArgumentsTests
     [InlineData("--enable-http-updates")]
     [InlineData("--listen", "+")]
     [InlineData("--service-connect-timeout", "5")]
+    [InlineData("--certificate", "c.pem")]
+    [InlineData("--certificate-key", "k.pem")]
     [InlineData("-x")]
     public void AnOptionNotTaken_IsLeftToTheTool(params string[] args)
     {

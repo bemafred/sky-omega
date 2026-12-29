@@ -98,6 +98,8 @@ Options:
   --list                   List the named stores, and which are in use
   -p, --port <port>        HTTP port (default: 3031)
   --no-http                Disable HTTP endpoint
+  --certificate <file>     Serve HTTPS, and no HTTP, with the certificate in this PEM file
+  --certificate-key <file> The certificate's key, in a PEM file, under no passphrase
   -a, --attach [name]      Attach to the server of the store of that name, mercury-mcp or mercuryd,
                            or of the store --store or -d gives; with none, the default store's (mcp)
 ```

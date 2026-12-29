@@ -186,6 +186,14 @@ Override the port with `--port` (or `-p`):
 mercury -p 8080
 ```
 
+Each of the three serves HTTPS, and no HTTP, when it is given a certificate and its key, each in a PEM file; the
+endpoint is then `https://`. `mercury` and `mercury-mcp` listen on `localhost` alone, with or without one. The
+[Linux runbook](../operations/runbook-mercuryd-linux.md#https-with-a-certificate) says what the files hold.
+
+```bash
+mercuryd --store shared --listen store.example.org --certificate certificate.pem --certificate-key key.pem
+```
+
 What `mercury --attach` attaches to is the server of a store, mercury-mcp or mercuryd, at the store's attach socket:
 `<store>/mercury.sock` on Linux and macOS, the pipe `mercury-<full path of the store>` on Windows
 ([ADR-068](../adrs/mercury/ADR-068-one-cognitive-store-per-individual-on-a-shared-host.md) D3).

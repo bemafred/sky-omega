@@ -9,6 +9,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Net;
+using System.Net.Security;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
@@ -89,13 +90,14 @@ public sealed class SparqlHttpServer : IDisposable, IAsyncDisposable
     /// <param name="storeFactory">Factory function that returns the current QuadStore.</param>
     /// <param name="baseUris">Base URIs to listen on, at least one (e.g., "http://localhost:3032/",
     /// "http://192.0.2.1:3032/"). A URI given twice is listened on once. Port 0 is a port the system chooses at the
-    /// start; <see cref="BaseUris"/> then says which.</param>
+    /// start; <see cref="BaseUris"/> then says which. With <see cref="SparqlHttpServerOptions.Certificate"/> every
+    /// URI is <c>https://</c>, and without it none is.</param>
     /// <param name="options">Server configuration options.</param>
     public SparqlHttpServer(Func<QuadStore> storeFactory, IEnumerable<string> baseUris, SparqlHttpServerOptions? options = null)
     {
         _storeFactory = storeFactory ?? throw new ArgumentNullException(nameof(storeFactory));
         _options = options ?? new SparqlHttpServerOptions();
-        _server = new HttpServer(baseUris, RespondAsync, _options.Names);
+        _server = new HttpServer(baseUris, RespondAsync, _options.Names, certificate: _options.Certificate);
     }
 
     /// <summary>
@@ -586,6 +588,15 @@ public sealed class SparqlHttpServerOptions
     /// Default: none.
     /// </summary>
     public IReadOnlyList<string> Names { get; set; } = [];
+
+    /// <summary>
+    /// The certificate the endpoint serves HTTPS with, with its key and the authority's intermediate certificates
+    /// (ADR-070 D9). With it the endpoint is HTTPS alone, on every address, and each base URI is <c>https://</c>.
+    /// The encryption is .NET's and the system's. The endpoint serves TLS 1.2 and TLS 1.3 and no older version, and
+    /// chooses no cipher.
+    /// Default: null, and the endpoint is HTTP.
+    /// </summary>
+    public SslStreamCertificateContext? Certificate { get; set; }
 
     /// <summary>
     /// Whether what stands in front of the endpoint passed a request on, asked of every request before anything is

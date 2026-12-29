@@ -23,11 +23,12 @@ public sealed class DaemonArguments
 
     /// <summary>
     /// The store and where it is served: <c>--store</c> or <c>-d</c> (one of them is needed), <c>--profile</c>,
-    /// <c>--listen</c>, <c>--name</c> and <c>--port</c>; and <c>--service-connect-timeout</c>.
+    /// <c>--listen</c>, <c>--name</c> and <c>--port</c>, <c>--certificate</c> and <c>--certificate-key</c>; and
+    /// <c>--service-connect-timeout</c>.
     /// </summary>
     public StoreArguments Store { get; } = new(
         StoreOptions.Path | StoreOptions.Name | StoreOptions.Profile | StoreOptions.Listen | StoreOptions.Port |
-        StoreOptions.EndpointName | StoreOptions.ServiceConnectTimeout);
+        StoreOptions.EndpointName | StoreOptions.Certificate | StoreOptions.ServiceConnectTimeout);
 
     /// <summary><c>--iis</c>: IIS's module for ASP.NET Core, which started mercuryd. mercuryd listens where the module
     /// says and answers only what the module passes on. Null without the option.</summary>
@@ -118,6 +119,12 @@ public sealed class DaemonArguments
         {
             read.Error = "With --iis mercuryd listens where IIS says: on 127.0.0.1, at the port IIS gives it. " +
                          "Leave out --listen and --port.";
+            return read;
+        }
+        if (read.Store.CertificateGiven)
+        {
+            read.Error = "With --iis the site in IIS has the certificate, and IIS passes requests on to mercuryd on " +
+                         "this machine alone. Leave out --certificate and --certificate-key.";
             return read;
         }
         var port = environment(IisModule.PortVariable);

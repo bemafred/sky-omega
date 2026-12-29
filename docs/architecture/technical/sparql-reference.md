@@ -292,6 +292,13 @@ needs no administrator and no URL reservation.
   names of what stands in front: a site in a web server, a cluster's ingress. A server that listens on loopback
   answers to `localhost`, `127.0.0.1` and `[::1]` alike, whichever it was given. Any other `Host` is refused with 400;
   under `+` and `*` every name is answered.
+- **HTTPS** ([ADR-070](../../adrs/mercury/ADR-070-mercurys-own-http-server.md) D9): with
+  `SparqlHttpServerOptions.Certificate` (the tools' `--certificate` and `--certificate-key`, two PEM files) the server
+  serves HTTPS alone, on every address, each given as `https://`; a request in plain HTTP gets no answer. Without one
+  it serves HTTP. The encryption is the system's, through .NET's `SslStream`: Mercury serves TLS 1.2 and TLS 1.3
+  and no older version, chooses no cipher, offers HTTP/1.1 alone, and gives the handshake the time a request has to
+  arrive. Everything above is the same over both: the limits, the names, the refusals, the stop, which ends each
+  connection with TLS's own end. The endpoint says `https://` of itself, in its service description too.
 - **A start that fails** throws `IOException` in Mercury's words ("The port is in use.", "The address 192.0.2.1 is
   not this machine's.", "The name … is not known."), and leaves no address listening.
   Whether a port is in use is the system's judgement: Linux and Windows refuse every address (`+`) beside another

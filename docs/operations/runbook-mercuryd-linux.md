@@ -94,6 +94,47 @@ ExecStart=/opt/sky-omega/mercuryd -d /var/lib/mercuryd/shared --profile Graph --
   starts it again 5 seconds later.
 - **A firewall** that is on (`sudo ufw status`) must let that network reach the port, 3032.
 
+### HTTPS, with a certificate
+
+From Sky Omega 1.14.0 mercuryd serves HTTPS itself when it is given a certificate and its key
+([ADR-070](../adrs/mercury/ADR-070-mercurys-own-http-server.md) D9). `mercury` and `mercury-mcp` take the same two
+options, on `localhost`.
+
+```ini
+[Service]
+ExecStart=
+ExecStart=/opt/sky-omega/mercuryd -d /var/lib/mercuryd/shared --profile Graph --listen <name> --certificate /etc/mercuryd/certificate.pem --certificate-key /etc/mercuryd/key.pem
+```
+
+- **Where the certificate comes from is yours:** your organisation's authority, a public one, or one you make. Mercury
+  fetches none and renews none.
+- **Two PEM files.** The certificate's file holds the certificate first and, after it, the authority's intermediate
+  certificates: a client needs them to follow the certificate to a root it trusts. The key's file holds the
+  certificate's key, RSA or elliptic-curve (ECDSA), under no passphrase. The user `mercury` must be able to read both,
+  and nobody else the key.
+- **HTTPS alone, on the same port.** With a certificate there is no HTTP beside it: a client uses
+  `https://<name>:3032/sparql`, and a request in plain HTTP gets no answer.
+- **The name a client uses** must be one of the certificate's names, or the client refuses the certificate, and one
+  that mercuryd answers to (`--listen`, `--name`), or mercuryd refuses the request. The start says both, and mercuryd
+  does not compare them:
+
+  ```
+    HTTP: https://store.example.org:3032/sparql
+    Certificate: store.example.org, until 2027-03-01
+  ```
+- **A renewed certificate takes effect at a restart:** `sudo systemctl restart mercuryd`, once what renews it has
+  written the files. A certificate past its last day is served all the same, since a refused start would take the
+  attach socket down with it; the start and the store's log then say `The certificate's last day was <day>: clients
+  refuse it.`
+- **Files that cannot serve HTTPS fail the start:** mercuryd says which file and why, exits 1, and has opened no
+  store.
+- **HTTPS is not a login.** It keeps what is sent from being read or changed on the way, and shows a client that the
+  server is the one its certificate names. Whoever reaches the address may still query the store and update it.
+- **The encryption is the system's,** OpenSSL on Linux, through .NET. Mercury chooses no cipher, and speaks
+  HTTP/1.1 only.
+- **TLS 1.2 and TLS 1.3 are served, and no older version.** TLS 1.0 and 1.1 are withdrawn (RFC 8996), and mercuryd
+  refuses them whatever the system's OpenSSL configuration allows (ADR-070 D9 and Q8).
+
 ### As yourself, on your own machine
 
 With the tools that [`install-tools`](../tutorials/installation-and-tools.md#installing-a-release) put in your home
@@ -224,6 +265,25 @@ on a transient user unit (`systemd-run --user`) and a store of its own:
   path may be, so it was `mercury-store` in the temporary directory (ADR-065 D6); on elite it is
   `~/.local/share/SkyOmega/stores/shared/mercuryd.sock`. From 1.10.0 (ADR-068 D3) it is `<store>/mercury.sock`,
   on elite `~/.local/share/SkyOmega/stores/shared/mercury.sock`, and a path too long fails the start, naming it.
+
+Measured on zbook, 2026-12-29, as a process and not as a unit, on a port the system chose: a Debug build of the
+change, on .NET 11.0.1, with certificates made with OpenSSL 3.5.5 under a root and an intermediate of its own, for
+`localhost` and `127.0.0.1`:
+
+- **An RSA key** (2048 bits, `BEGIN RSA PRIVATE KEY`) and **an elliptic-curve key** (P-256, `BEGIN EC PRIVATE KEY`)
+  each served. curl 8.18.0, given the root, got 200 under `https://localhost` and under `https://127.0.0.1`; without
+  the root it refused the certificate; in plain HTTP it got `Empty reply from server`.
+- **TLS 1.3 and TLS 1.2** were each served (`openssl s_client`), and HTTP/1.1 was chosen for a client that offered
+  HTTP/2 as well. **TLS 1.1 and TLS 1.0 were refused,** to a client set to offer them. That run was before
+  Mercury named its versions, so it was this system's OpenSSL that refused. Since then mercuryd refuses them
+  itself, and a test starts it under an OpenSSL configuration that allows them (ADR-070 Q8).
+- **A certificate's file without the intermediate** served, and a client that trusts the root alone refused it.
+- **An Ed25519 key** and **a key under a passphrase** each failed the start, with `Error: <file> holds no key that
+  Mercury reads for the certificate in <file>` and exit 1.
+- **SIGTERM** stopped it in order, exit 0.
+
+Not yet run: the unit itself with a certificate, and the certificate's files under `/etc/mercuryd` as the user
+`mercury`.
 
 Measured on zbook, 2026-12-16, with `Type=notify` and `TimeoutStartSec=infinity` (Q6), on a transient user unit and
 a store of its own, a Debug build of the change on `5135317e`, on .NET 10.0.16:

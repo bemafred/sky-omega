@@ -24,6 +24,10 @@ public sealed class StoreEndpointOptions
     /// (<see cref="IisModule.PassedOn"/>); a request it did not pass on is refused. Null, and nothing is asked.</summary>
     public Func<Func<string, string?>, bool>? PassedOn { get; init; }
 
+    /// <summary>The certificate the HTTP endpoint serves HTTPS with (<see cref="StoreArguments.ReadCertificate"/>);
+    /// null, and it serves HTTP.</summary>
+    public EndpointCertificate? Certificate { get; init; }
+
     /// <summary>Whether the HTTP endpoint takes updates (<c>POST /sparql/update</c>).</summary>
     public bool EnableUpdates { get; init; }
 
@@ -73,7 +77,7 @@ public static class StoreHost
     {
         builder.Services.AddSingleton(sp =>
             new HttpServerHostedService(sp.GetRequiredService<StoreSession>(), options.Hosts, options.Port, options.EnableUpdates,
-                options.Names, options.PassedOn));
+                options.Names, options.PassedOn, options.Certificate));
         builder.Services.AddHostedService(sp => sp.GetRequiredService<HttpServerHostedService>());
         if (options.PipeName is not { } pipeName)
             return builder;
