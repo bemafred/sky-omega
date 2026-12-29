@@ -1,9 +1,9 @@
 # ADR-024: A Step Made of Breakpoints — on Windows arm64 DrHook Steps Without .NET's Step
 
 **Status:** Accepted — 2026-12-28. Martin asked for it the same day ("Let's make it work"), after
-[finding 177](../../../poc/drhook-engine/findings/177-a-step-among-threads-ends-the-program.md), and approved it that evening. The step over
-and the step out are built (2026-12-29); the step into is not, and stays .NET's with ADR-021's guards until it is. What was to be shown before
-it is built is shown (probes 174 to 177), and decisions 2 to 6 and 8 are worded by what that showed: 5 and 8 were changed while the step was built.
+[finding 177](../../../poc/drhook-engine/findings/177-a-step-among-threads-ends-the-program.md), and approved it that evening. The step over,
+the step out and the step into are built (2026-12-29). What was to be shown before it is built is shown (probes 174 to 177), and decisions 2 to 6
+and 8 are worded by what that showed: 5 and 8 were changed while the step was built, and 4 says what the step into is as built.
 The numbers 022 and 023 are held by two drafts that are not in the repository yet (a step at an `await`, and an evaluation that runs alone).
 
 ## The question
@@ -63,7 +63,13 @@ No setting of .NET turns the APC off.
    caller with source, or, when there is none, lets the program run.
 4. **A step into** is a step over that also stops in a method the thread goes into: breakpoints at the first statement of every method that has
    source, and at every statement of an iterator's or an `async` method's body, which is entered again where it left off (the PDB names those
-   methods). The stepped thread's hit there, in a deeper frame, is the step's end. This is the costly one, see "What it costs", and it is built last.
+   methods). They are set in every module that is loaded and has a PDB, and in one that loads while the step is under way: a statement
+   may load the code it calls. The stepped thread's hit at one is the step's end in whatever frame it comes: the method may be called
+   by a library that the statement called. At the statement the thread stands at it is the end only in a deeper frame, which is the method
+   calling itself. In a Debug build a method's first statement is its opening brace, and that is where the step ends.
+   **Code that DrHook runs for an evaluation is not stepped into.** While the step is under way a breakpoint's condition or log message
+   may be evaluated on the stepped thread, and the getter it calls has a first statement too. A hit under an evaluation's frame, above the
+   frame the step began in, is not the step's. This is the costly one, see "What it costs".
 5. **Every other hit is run on from, without a limit.** Another thread's hit, and the stepped thread's in a deeper frame of the same method (a
    recursion), stop the program, are judged, and the program runs on. ADR-021's limit of 10 goes: there is no step of .NET's to fall back on.
    **In a recursion one breakpoint is kept.** The stepped thread's first hit in a deeper frame shows that the statement it steps over made a call
@@ -85,7 +91,8 @@ No setting of .NET turns the APC off.
 9. **Only on Windows arm64**, on every such machine, as a class of its own chosen when the session starts. Elsewhere .NET's step stays: it has not failed
    there, and a step made of breakpoints stops the whole program at every hit of another thread.
 10. **Tested on every platform.** The tests can choose this step on any platform, as they choose the guards today.
-11. **ADR-021 is superseded by this one when the step into is built.** Until then its guards stay, beside .NET's step, for a step into alone.
+11. **ADR-021 is superseded by this one when the step into is built.** It is built. The guards are still in the code, beside .NET's step
+    where a step is not made of breakpoints, which is in a method with no source; taking them out is a change of its own.
 
 ## What it costs
 
@@ -96,6 +103,12 @@ No setting of .NET turns the APC off.
   3 to 20 ms (probe 176). And while such a step is under way, a thread that goes into any method of the program's is a stop: 30 to 55 ms each on
   omega-windows. A step over 20 ms of the library's work took 1.2 to 2.1 s there with four threads that call methods as fast as they can, and
   0.4 to 1.0 s with four that call one each millisecond. It ended every time.
+  These were measured with the probe's own step, before decision 4 was built. The step as built costs the same: on omega 0.15 to 0.19 s
+  for each step into, and 1.3 s for the step beside four fast threads, with 80 stops run on from, as the probe's own; on omega-ubuntu
+  0.33 to 0.43 s and 1.0 s; on omega-windows 0.38 to 0.41 s, and 1.6 to 1.7 s beside the four fast threads with 37 to 41 stops run on
+  from. So a stop beside busy threads costs what the runtime takes to stop them and let them go, about 30 ms on omega-windows and 14 ms on
+  omega, and not the way the hit is judged. The first step into of a session is slower, since the runtime sets a breakpoint in a method
+  for the first time: 1.8 s on omega, 0.8 s on omega-ubuntu and 0.5 s on omega-windows.
 - **A step over costs what DrHook's step costs there today**, which sets guards: 38 to 44 ms in a method of 300 statements against 42 to 49 ms,
   and 9 ms against 10 ms in one of 60 (probe 175).
 - **A step over a recursion stops the program once for each call below** (probe 178). Over a call 400 calls deep that is 400 stops: 0.7 s on
@@ -124,7 +137,7 @@ No setting of .NET turns the APC off.
   choice there.
 - **Keep .NET's step for a step into**, since only .NET knows where a call goes. A step into a method of the program's own did not fail in 200 runs:
   .NET's traps are there for microseconds. But a step into a line that calls nothing of the program's own is a step over made of .NET's traps, and as
-  exposed as a step over is today. DrHook cannot tell the two apart beforehand. This is how a step into stays until decision 4 is built.
+  exposed as a step over is today. DrHook cannot tell the two apart beforehand. This is how a step into was until decision 4 was built.
 - **Find the called method from the statement's code**, and set a breakpoint only there. It works for a plain call. For a virtual call, an interface, a
   delegate or code of the program's that a library calls back, the statement does not say where it goes.
 - **Leave it, and wait for .NET.** A debugger that can end the program it looks at is not one to rely on, and when a fix would come is not known.
@@ -159,9 +172,10 @@ results were the same on all six.
    where the threads call 5,000 different methods, and it would let the stepped thread pass a method it goes into.
 5. **Probe 173 with the step as built**, on omega-windows, 300 runs of each, half on .NET 10.0.16 and half on 11.0.1, by turns: the step over made
    of breakpoints, no wrong run; .NET's step alone, 23 wrong, each with the fatal error 0x80131506. The step out made of a breakpoint: no fatal
-   error in 2,900 runs, where .NET's step out had it in 5 and 6 of 100 (finding 177). In one of the 2,900 a step out was answered with a
-   condition-error stop in place of its end, and the program then ran to its end. That is not explained: it did not come again in 2,600 runs
-   that tell what such a stop said, nor in 1,000 on omega.
+   error in 3,800 runs, where .NET's step out had it in 5 and 6 of 100 (finding 177). In one of the 3,800 a step out was answered with a
+   condition-error stop in place of its end, and the program then ran to its end. That is not explained: it did not come again in 3,500 runs
+   that tell what such a stop said, nor in 1,000 on omega. A hit told for a thread that has moved on would explain it. With no step under
+   way that was not seen: a breakpoint whose condition is never true, hit 420,000 times by 30 threads in 140 runs, gave no such stop.
 6. **Among other threads' stops** (probe 177): the main thread steps over 30 statements, lap after lap, while four threads make stops that are told
    to nobody. With decision 8 as accepted, 8 of 62 steps ended a statement late while the four threw and caught exceptions, and 2 of 261 while
    they passed a breakpoint whose condition calls a getter; .NET's step, 0 of 290 in each. The stepped thread was at its breakpoint when another
@@ -177,10 +191,21 @@ results were the same on all six.
    .NET's step ends in the method the compiler made to start the async one, which has no line. Neither goes on to the statement after the
    `await`, which the draft of ADR-022 is about.
 
+10. **The step into as built** (probe 175): of its walk's 482 steps, 473 ended where .NET's step into ends, on all three machines and both
+    versions. Of the 9 others, 6 are of the second kind under 2, where .NET's step ends at the first instruction of code the compiler
+    made, with no line (an iterator's first method, its `MoveNext` three times, the method that gives its enumerator, and a method that
+    begins by making a closure): this one ends at the first statement with a line, or at the next statement. The other 3 are of the first
+    kind, a `finally` twice and a `catch` with a filter. The walk has 483 stops where .NET's has 594.
+    Probe 173 on omega-windows, 300 runs of each by turns: the step into made of breakpoints, no wrong run; the step over and the step
+    out, none; .NET's step alone, 29 wrong, each with the fatal error.
+    Two things were found by tests and are in decision 4. A getter that a breakpoint's condition calls was stepped into, when the
+    condition was evaluated on the stepped thread while the step was under way; and a module that loaded during the step had none of the
+    step's breakpoints, so that a step into a program started by reflection, which .NET's step ends in, did not end.
+
 ## Consequences
 
 - A step on Windows arm64 no longer leaves a trap that another thread passes silently.
-- The lost step of finding 154 cannot happen to a step over or a step out: no step of .NET's is armed. A thread can still get stuck while it passes a
-  breakpoint (finding 169).
+- The lost step of finding 154 cannot happen to a step in a method that has source: no step of .NET's is armed. A thread can still get stuck
+  while it passes a breakpoint (finding 169).
 - Steps there are slower where other threads run the same code.
 - DrHook has two kinds of step: .NET's on five platforms, its own on one.

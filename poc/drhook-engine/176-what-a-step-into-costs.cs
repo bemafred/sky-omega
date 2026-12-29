@@ -17,7 +17,7 @@
 //   3  a += C0.F0(a);        a method of the program's is called: the step ends in it
 // with no other thread, with 4 that call a method and sleep 1 ms in turn (calm), and with 4 that call the 5,000 methods as fast as they can (fast).
 // Three kinds of step:
-//   steps   .NET's step into, as DrHook steps today
+//   steps   .NET's step into alone, asked for: on Windows arm64 the session's own step is the one made of breakpoints
 //   made    breakpoints alone (probe 175), 5,000 and some; another thread's hit is run on from
 //   shed    as made, and a breakpoint at a method's first statement that another thread hits is taken away for the rest of the step
 //   built   the engine's own step into made of breakpoints (BreakpointStep, ADR-024 decision 4), which judges each hit where the callback
@@ -120,6 +120,7 @@ static string Steps(string kind, string target, string source, int first, int th
     var told = new List<string>();
     Counted counted = null!;
     if (kind == "built") session.StepByBreakpoints(step => counted = new Counted(step));
+    if (kind == "steps") session.GuardSteps(_ => new NoStepBreakpoints());
     try
     {
         if (session.WaitForStop(TimeSpan.FromSeconds(30))?.Reason != StopReason.EntryModuleLoaded) return "no start";
