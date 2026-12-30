@@ -2,20 +2,21 @@
 
 **Component:** Mira (interaction and presentation surfaces)
 
-**Status:** Proposed — 2026-12-30; revised the same day (named Dialog; an application of its own that embeds Mercury)
+**Status:** Proposed — 2026-12-30; revised the same day (Dialog, a component of Sky Omega that embeds Mercury)
 
 **Related:** [ADR-010 — The Shared Semantic Environment](../ADR-010-shared-semantic-environment.md); [ADR-009 — Dependency policy](../ADR-009-substrate-dependency-policy.md); [ADR-012 — Releases on GitHub](../ADR-012-releases-on-github.md); [Mercury ADR-068 — One Cognitive store per individual](../mercury/ADR-068-one-cognitive-store-per-individual-on-a-shared-host.md); [Mercury ADR-070 — Mercury's own HTTP server](../mercury/ADR-070-mercurys-own-http-server.md); [Mercury ADR-071 — mercuryd's endpoint on Kestrel](../mercury/ADR-071-mercuryds-endpoint-on-kestrel.md); [Mercury ADR-015 — Mercury.Solid](../mercury/ADR-015-solid-architecture.md); [Mira ADR-004 — Omega](ADR-004-omega-terminal-first.md)
 
-Drafted by zbook on 2026-12-30, on Martin's word the same day, and revised twice that day after his decisions on the
-drafts. It is for a discussion between Martin, sky-omega and zbook. Nothing of it is built.
+Drafted by zbook on 2026-12-30, on Martin's word the same day, and revised three times that day after his decisions
+on the drafts. It is for a discussion between Martin, sky-omega and zbook. Nothing of it is built.
 
 Decided by Martin on 2026-12-30, and written here as decided:
 
 - The messages are modelled, in a store that is not Cognitive (D3).
-- Dialog is an application that embeds Mercury as a library: a traditional project, recognizable, with dependency
-  rules of its own. We build it because we need it, and it is a reference implementation at the same time (D8).
-- It lives in a repository of its own, outside this one, private at first and public later (D8).
-- It is named Dialog, and so is its repository (D9).
+- Dialog is an application that embeds Mercury as a library: a traditional project, recognizable. We build it
+  because the Laboratory needs it, and it is a reference implementation at the same time (D8).
+- It is a component of Sky Omega, in this repository, and it can stand alone as Mercury and DrHook can. That replaces
+  a repository of its own, which this record said for some hours (D8).
+- It is named Dialog (D9).
 - Its ontology comes first, is read by more than one, and is not drafted yet (D10).
 
 Everything else here is proposed.
@@ -117,7 +118,7 @@ The writer of a message is taken from the connection it came by, not from what t
 cannot be written in another's name, and nobody removes another's message: every write passes the server, and the
 server writes only what its rules allow.
 
-How a participant shows who it is belongs to Dialog's own decisions (D8). It does not wait for users in `mercuryd`.
+How a participant shows who it is belongs to Dialog's own records (D8). It does not wait for users in `mercuryd`.
 
 ### D6. Learning that a message has come
 
@@ -125,7 +126,7 @@ Dialog's server tells its connected clients when a message has been written (the
 each participant's machine at once.
 
 From there to the participant is the surface's part, and it differs for each. That is why this stays a Mira record
-though Dialog has a repository of its own: the store and the model are shared, and what differs is how each surface
+though Dialog gets records of its own: the store and the model are shared, and what differs is how each surface
 perceives and expresses (Mira ADR-001).
 
 - **Order by events.** A surface that can be told of a message is told. A surface that can only ask, asks, and says
@@ -147,9 +148,20 @@ talks to the server as every other client does.
 Nothing reaches the store around the server. A view is not put into Mercury's own page (ADR-069), and the store is
 not opened by another tool while the server runs.
 
-### D8. An application of its own, that embeds Mercury
+### D8. A component of Sky Omega, that embeds Mercury
 
-Dialog is an ordinary application, of a kind a developer recognizes at once:
+**Its place.** Sky Omega has had two levels in code, and a third in its vision only: "personal, team, and
+organizational instances with semantic knowledge transfer between them".
+
+| Level | What it is | In the repository |
+|---|---|---|
+| Substrates | What others build on | Mercury, Minerva, DrHook |
+| The individual | Cognition, on the substrates | Lucy, James, Sky |
+| Between individuals | The team: the Laboratory | The `shared` store (ADR-010), Dialog |
+
+Mira's surfaces, and the hosts that run each thing as a process, go across all three.
+
+**What it is.** An ordinary application, of a kind a developer recognizes at once:
 
 - **A server that owns the store.** It embeds Mercury where another project would have a database and an
   object-relational mapper. It is the store's one writer: every message passes it, so who wrote a message (D5), the
@@ -158,35 +170,48 @@ Dialog is an ordinary application, of a kind a developer recognizes at once:
 - **A hub** that tells the clients (Q11).
 - **Clients:** a tool for the MCP surface (Q8), and the page for a human (D7).
 
-It is not a project in this solution. It lives in a repository of its own and references Mercury as anybody outside
-would: by its packages, seeing its public types and nothing else.
+**A part of Sky Omega by where it lives.** Its projects are in `src`, its records in a folder of their own under
+`docs/adrs`, and it has the repository's one version, its CI, its release and its install script. The Laboratory
+needs it on every machine, in step with the rest. And when Dialog needs something of Mercury, that is one commit, not
+a published prerelease first.
 
-- **It is one of the things that rely on the substrates.** Dependence points one way. Nothing in this repository knows
-  of Dialog.
-- **It is built because it is needed, and it is a reference implementation.** It shows what a normal application looks
-  like on Mercury, to somebody deciding whether to build one.
-- **It is the first user of Mercury's public surface alone.** Everything in this repository that uses Mercury may see
-  its internals. What Dialog finds hard to do with the public types is a finding about Mercury.
-- **It needs Mercury published as a library,** which is ADR-012's proposed amendment. The two go together.
-- **It has dependency rules of its own, written in its repository.** Dialog is not a substrate and can be replaced, so
-  ADR-009's four axes are not its measure. It takes what such an application takes: the web framework that ships with
-  .NET, with its server, its sign-in and its support for running as a service. Those are what Mercury's own server
-  does without, for a substrate's reasons (ADR-070; ADR-071, not taken). *Proposed for its rules:* every version
-  exact; no object-relational mapper; no build chain for the page's scripts.
-- **Private at first, public later.** When a repository turns public, so does its history. It is therefore written
-  from the first commit as if it were public: no internal host names or addresses, nothing personal.
-- **Its own decisions are recorded in it.** This record keeps what concerns Sky Omega's participants and surfaces:
-  what a message is among them (D1, D4), where it is kept (D2, D3), and how each surface learns of one (D6, D7).
+That is how the repository is already built and how the team already works: a componentized vertical monolith. One
+repository of components, each standing by itself from its library up to its tools, each with an owner. Dialog is
+one more of them (Q14).
+
+**Apart by how it depends.** Both of these can be checked:
+
+- **It uses Mercury's public types alone.** Mercury gives Dialog no sight of its internals. `Mercury.Serving` and
+  `DrHook.Capture` already use Mercury so, and the compiler holds them to it.
+- **Nothing below it knows of it.** No substrate and no part of an individual references Dialog. A surface may.
+
+So it can stand alone, as Mercury and DrHook can, and it could be lifted out into a repository of its own later if
+there is a reason.
+
+**A reference implementation.** It shows what a normal application looks like on Mercury, to somebody deciding
+whether to build one, and it is written to be read as that. What it finds hard to do with the public types is a
+finding about Mercury. Whether it also builds from Mercury's packages alone is checked at each release (Q15).
+
+**Its dependencies follow ADR-009 as it stands.** The server is a process's entry, so the host layer is its rule: it
+may take the web framework that ships with .NET, with its server, its sign-in and its support for running as a
+service, and the SDK of a protocol it speaks. Those are what Mercury's own server does without, for a substrate's
+reasons (ADR-070; ADR-071, not taken). The model and what reads and writes it are a library on Mercury and the BCL
+alone. The page is a surface.
+
+**What this gives up.** The repository is public, so Dialog is public from its first commit.
+
+**Its own decisions get records of their own.** This record keeps what concerns the participants and their surfaces:
+what a message is among them (D1, D4), where it is kept (D2, D3), and how each surface learns of one (D6, D7).
 
 ### D9. The name is Dialog
 
-The repository is `dialog`. The packages are `SkyOmega.Dialog` and `SkyOmega.Dialog.Mcp`, and the tool's command is
-`dialog-mcp`.
+Its projects are `Dialog.*`, its packages `SkyOmega.Dialog.*`, and its tool for the MCP surface has the command
+`dialog-mcp`. The server's command is not named yet.
 
 - **It is a word this project already uses of itself.** The convergence narrative speaks of the assistant as a
   dialogue partner and of "the work of dialogue"; the Swedish text says "dialogens arbete".
-- **It is not a person's name or a god's.** Those names say a place in the architecture: substrates, cognition,
-  surfaces. Dialog has none of those places. It is what passes between the individuals.
+- **It is not a person's name or a god's.** Those name the substrates and the parts of an individual. Dialog is
+  neither: it is what passes between individuals, and like `shared` it is named by a plain word.
 - **It is Swedish and English at once,** and it is the spelling a programmer types. It means speech that passes
   through, between any number.
 
@@ -252,8 +277,8 @@ resources in containers with access control, and ADR-015's own example has an `i
 inbox that receives RDF, for a vocabulary of messages and activities, and for notifications. zbook knows them from
 training and has not read them for this record. They are to be read when the ontology is drafted (D10).
 
-**Q8. Does the MCP tool live in Dialog's repository?** *Proposal:* yes. It is one of the server's clients, and it
-moves with the model. It is not put into `mercury-mcp`: that is one individual's channel to its own memory, and a
+**Q8. Is the MCP tool a project of Dialog's?** *Proposal:* yes. It is one of the server's clients, and it moves
+with the model. It is not put into `mercury-mcp`: that is one individual's channel to its own memory, and a
 conversation is not memory.
 
 **Q9. Client applications, and who builds them?** Not decided. It belongs with the division of Mira's work between
@@ -261,27 +286,35 @@ Martin, sky-omega and zbook (Mira ADR-004).
 
 **Q10. Is the messaging itself to change with use?** *Proposal:* yes, and the model allows it: a new property or a
 new kind of message changes no schema and breaks no reader that does not ask for it. What changes is the ontology,
-and each change is a commit in its repository (ADR-010 D7: git keeps the versioned artifacts). The risk is drift
+and each change is a commit (ADR-010 D7: git keeps the versioned artifacts). The risk is drift
 between clients, so what a client relies on is written down where it can be checked.
 
 **Q11. What is the hub?** Two ways, both Microsoft's. SignalR is what a .NET developer knows by the name: its server
 ships with the web framework, and its clients are packages, one for .NET and one for a browser. Server-sent events
 need no client library, in .NET or in a browser, and go one way, from the server, which is what a notice needs.
-*Proposal:* SignalR, because being recognized is the purpose here. With neither, every client asks "anything new?" on
-a timer: that orders by time and not by events, and a message arrives late.
+*Proposal:* SignalR, because being recognized is the purpose here. Its client is a package, and the host layer's rule
+decides whether a host may take it. With neither, every client asks "anything new?" on a timer: that orders by time
+and not by events, and a message arrives late.
 
 **Q12. What does an application that embeds Mercury need beyond the four packages?** What `mercuryd` uses to open a
 store, serve it and close it when the process stops is in `Mercury.Serving` and `Mercury.Hosting`, and neither is
-among the packages of ADR-012's amendment. Building Dialog's server answers whether such an application needs them.
+among the packages of ADR-012's amendment. Dialog's server can reference them here. What it uses of them is what
+somebody embedding Mercury elsewhere would need published.
 
 **Q13. Is Dialog a worked example of E-Clean and Semantic Architecture?** The repository's
 [own account of it](../../process/e-clean-and-semantic-architecture/00-introduction.md) is about keeping what code
 means aligned with what it does. An application whose meaning is stated in an ontology looks like its example. zbook
 has read the introduction only.
 
+**Q14. Who owns Dialog?** Mercury is zbook's and DrHook is sky-omega's. Not decided for Dialog.
+
+**Q15. Is Dialog the program that tries the packages at a release?** ADR-012's amendment wants a program built
+against the packages just made, before anything is published. *Proposal:* that program is Dialog, built with package
+references in place of its project references. Not tried.
+
 ## Not in this ADR
 
-- The ontology itself (D10), and Dialog's own decisions (D8).
+- The ontology itself (D10), and Dialog's own decisions, which get records of their own (D8).
 - Users in `mercuryd`. Dialog does not wait for them (D5); they stay a Mercury question of their own.
 - Threads beyond "answers", reactions, files, presence, search of its own.
 - Routing through James. Today's surfaces reach Mercury directly (Mira ADR-001, decision 3).
@@ -303,22 +336,24 @@ has read the introduction only.
    application gives by being there: users, a number handed out safely to several writers (an update's `WHERE` is
    evaluated before the write begins), and a request answered when something arrives. And only its tests would have
    used the library.
-6. **A project in this solution.** It would see Mercury's internals and say nothing about the published surface. D8.
+6. **A repository of its own,** private at first. It was this record's D8 for some hours, on the argument that
+   everything here that uses Mercury sees its internals. That was wrong (D8, Evidence). What a repository of its own
+   adds is use of Mercury as a package, which Q15 gives, and a private start, which D8 gives up. Its cost: a change
+   Dialog needs in Mercury would have to be published before Dialog could use it, and the Laboratory would have a
+   second repository to build, release and install.
 7. **Messages as files in the repository.** The repository is public, a commit is slow as a message, and the history
    fills with talk.
 
 ## Steps
 
-1. Martin, sky-omega and zbook discuss this record. Martin accepts it, changes it or sets it aside.
-2. ADR-012's amendment is decided, and a prerelease carries Mercury's library packages.
-3. Martin creates the repository, private.
-4. Its dependency rules are written there, and the ontology is drafted and read (D10). Q1, Q6, Q7 and Q11 are
-   answered with them.
-5. The server in its smallest form: it takes a message, gives a conversation, and tells its clients. `dialog-mcp` is
+1. Martin, sky-omega and zbook discuss this record. Martin accepts it, changes it or sets it aside. Q14 is decided.
+2. The ontology is drafted and read (D10). Q1, Q6, Q7 and Q11 are answered with it, in Dialog's first records.
+3. The server in its smallest form: it takes a message, gives a conversation, and tells its clients. `dialog-mcp` is
    its first client.
-6. Martin installs it where the participants reach it. Martin, zbook and sky-omega use it beside today's messaging in
-   real work; Sky joins if her client can reach it.
-7. The page for a human (D7), then what Q9 decides.
+4. A release carries it. Martin installs it where the participants reach it. Martin, zbook and sky-omega use it
+   beside today's messaging in real work; Sky joins if her client can reach it.
+5. The page for a human (D7), then what Q9 decides.
+6. When ADR-012's amendment is in force: Q15.
 
 What the first use is to answer:
 
@@ -344,6 +379,13 @@ Read, not measured:
 - Mercury's public types, in `src/Mercury`: `QuadStore`, `SparqlEngine`, `RdfEngine` and `SparqlHttpServer`.
   `RdfEngine` reads and writes JSON-LD. Its writer, `JsonLdStreamWriter`, has an expanded and a compacted form and is
   internal; `RdfEngine.WriteQuads` gives no choice of form, so a caller gets the expanded one (Q6).
+- The project files: Mercury lets `Mercury.Solid`, `Mercury.Pruning`, the two tool libraries, `mercury-mcp`, the
+  tests and the benchmarks see its internals. `Mercury.Serving` (and through it `mercury`, `mercuryd` and
+  `Mercury.Hosting`), `DrHook.Capture` and the examples reference it and see its public types alone (D8).
+- ADR-009's host layer, accepted 2026-12-29: a process's entry may take "the `Microsoft.Extensions.*` libraries, and
+  the ASP.NET Core framework", and the SDK of a protocol it speaks (D8).
+- `docs/architecture/narratives/sky-omega-convergence.md`: "Personal, team, and organizational instances with
+  semantic knowledge transfer between them" (D8).
 - ADR-065, "Which profile": "Cognitive is one mind's memory, with one writer" (D3).
 - `src/Mercury/Sparql/Execution/UpdateExecutor.cs`: an update with a `WHERE` evaluates it first and then writes in
   one batch (alternative 5).

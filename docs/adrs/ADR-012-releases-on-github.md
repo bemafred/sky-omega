@@ -102,9 +102,11 @@ had from nuget.org, for a program that embeds it. zbook wrote this down.
 A release holds the tools. Somebody who wants Mercury inside a program of their own has nothing to reference: no
 release has the library, and "Not chosen" left nuget.org out because nobody had asked.
 
-Now somebody does. A project of ours outside this repository is to be built on Mercury, and it will reference Mercury
-as any stranger would. It is also the first user of Mercury's public types alone: everything in this repository that
-uses Mercury, the tools included, may see its internals.
+Now somebody does. Dialog ([Mira ADR-005](Mira/ADR-005-messages-between-participants-kept-in-a-store.md)) is to be
+built on Mercury as an application that embeds it. Wherever Dialog lives, it shows the need: nothing uses Mercury as
+a package today. Some projects here already use its public types alone, through a project reference
+(`Mercury.Serving`, and through it `mercury` and `mercuryd`; `DrHook.Capture`; the examples). Others may see its
+internals (`Mercury.Solid`, `Mercury.Pruning`, the two tool libraries, `mercury-mcp`, the tests and benchmarks).
 
 ### Decisions (proposed)
 
@@ -144,6 +146,10 @@ uses Mercury, the tools included, may see its internals.
   [ADR-003](ADR-003-mercury-encapsulation-and-api-surface.md)'s list of public types is what is counted.
 - **Q4. Do the tools go to nuget.org as well?** Not by this amendment. `install-tools` installs from its own
   directory alone, and that stays. With the prefix reserved, the tools could follow later without a new risk.
+- **Q6. Is the program of A4 Dialog?** Dialog is a component of this repository
+  ([Mira ADR-005](Mira/ADR-005-messages-between-participants-kept-in-a-store.md), Proposed) and uses Mercury's
+  public types alone. *Proposal:* at a release it is built with package references in place of its project
+  references, and that build is A4's program. Until Dialog exists, A4's program is a few lines. Not tried.
 - **Q5. Can a debugger step into Mercury from the package?** As packed today, no. The package holds the library and
   no symbols: no project sets how symbols are written, so the build puts them in a file of their own, and the pack
   leaves that file out. The library names it by its path on the machine that built it. DrHook looks for symbols in
