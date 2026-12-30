@@ -179,13 +179,18 @@ jobs:
       # On macOS at most two test modules run at once. With every module at once the macOS x64 runner was starved:
       # where DrHook.Engine.Tests took 26-41 s and Mercury.Tests 6m42-9m13, the runs that failed DrHook's timed tests
       # took 1m05-2m39 and 8m45-11m56 (main, 2026-12-12 to 12-14; CI 49307818300 waited ~3 s for a 350 ms slice).
+      # Linux arm64 runs its first pass without tiered compilation. .NET 10's runtime ends a debugged program there with a
+      # segmentation fault at a thread's first call, on this runner in 5 of 600 launches of DrHook's snapshot target and in
+      # none of 300 with the setting (finding 178, dotnet/runtime issue 139287; probe run 52703716665). The setting moves the
+      # program's precodes and mends nothing: it goes when a .NET 10 with the read mended is what the runner installs.
+      # Every test of the pass runs with it, Mercury's too. The second pass, with the debug targets on .NET 11, runs without.
       - name: Test, with the DrHook hang watcher
         if: runner.os != 'Windows'
         run: |
           tools/watch-drhook-hang.sh "$RUNNER_TEMP/drhook-hang" 90 "$HOME/.dotnet/tools/dotnet-stack" > "$RUNNER_TEMP/drhook-hang.log" 2>&1 &
           watcher=$!
           status=0
-          dotnet test ${{ runner.os == 'macOS' && '--max-parallel-test-modules 2' || '' }} || status=$?
+          env ${{ matrix.platform == 'Linux arm64' && 'DOTNET_TieredCompilation=0' || '' }} dotnet test ${{ runner.os == 'macOS' && '--max-parallel-test-modules 2' || '' }} || status=$?
           if [ -z "${{ matrix.dotnet }}" ]; then
             DOTNET_ROLL_FORWARD=LatestMajor dotnet test --no-build --project tests/DrHook.Engine.IntegrationTests || status=$?
           fi
