@@ -37,4 +37,5 @@ Foundational decisions affecting the entire repository:
 | Lucy — semantic memory | [ADR-001](Lucy/ADR-001-semantic-memory-architecture.md) | Semantic Memory Architecture | Proposed |
 | Mira — interaction surface | [ADR-001](Mira/ADR-001-interaction-surface-architecture.md) | Interaction Surface Architecture | Proposed |
 | Mira | [ADR-004](Mira/ADR-004-omega-terminal-first.md) | Omega — Terminal-First Mira Application and Under-Engineering | Proposed |
+| Mira | [ADR-005](Mira/ADR-005-messages-between-participants-kept-in-a-store.md) | Messages Between Participants, Kept in a Store of Our Own | Proposed |
 | Sky — language and LLM interaction | [ADR-001](Sky/ADR-001-llm-pool-architecture.md) | LLM Pool Architecture | Proposed |
