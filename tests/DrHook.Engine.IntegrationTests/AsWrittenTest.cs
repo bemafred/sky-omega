@@ -38,7 +38,11 @@ public sealed class AsWrittenTest
         var tools = new DrHookTools(supervisor);
         int first = Array.FindIndex(text, l => l.Contains("await shop.SellAsync(2", StringComparison.Ordinal)) + 1;
         string launch = await tools.Launch(IntegrationTargetPaths.DotnetHost(), ["exec", optimized ? IntegrationTargetPaths.OptimizedTargetDll() : IntegrationTargetPaths.SnapshotTargetDll(), "as-written"],
-            source, first, "stops before the first of the marked lines");
+            source, first, "stops before the first of the marked lines",
+            // The optimized build is one the runtime compiles in tiers, as it does unless told otherwise: a small method's first code is its own, and its
+            // lines are reached. Compiled without tiers it is built into its caller at once, and of that the runtime says nothing. The Linux arm64
+            // test job runs without tiers (finding 178), so the launch says which it is about.
+            env: optimized ? ["DOTNET_TieredCompilation=1"] : null);
         StringAssert.Contains(launch, "\"stoppedReason\": \"breakpoint\"", launch);
         await tools.BreakClear("source");
 

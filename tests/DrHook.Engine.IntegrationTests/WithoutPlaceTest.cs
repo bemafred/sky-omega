@@ -122,6 +122,8 @@ public sealed class WithoutPlaceTest
     }
 
     // The first code has the place, and the optimized code that replaces it has not. A logpoint there would go silent in the middle of its log.
+    // A method is compiled again only when the runtime compiles in tiers, so the launch says that it does: the Linux arm64 test job runs without
+    // them (finding 178).
     [TestMethod]
     public async Task AHotMethodCompiledAgainWithoutThePlace_StopsTheProgramOnce_OnNoThread()
     {
@@ -131,7 +133,8 @@ public sealed class WithoutPlaceTest
         using var supervisor = new Supervisor(Path.Combine(AppContext.BaseDirectory, "worker"), Path.Combine(Path.GetTempPath(), $"drhook-test-{Guid.NewGuid():N}.ndjson"));
         var tools = new DrHookTools(supervisor);
         string rounds = Path.Combine(Path.GetTempPath(), $"drhook-rounds-{Guid.NewGuid():N}.txt");
-        string launch = await tools.Launch(IntegrationTargetPaths.DotnetHost(), ["exec", IntegrationTargetPaths.OptimizedTargetDll(), "compiled-again", rounds], source, half, "stops at the half");
+        string launch = await tools.Launch(IntegrationTargetPaths.DotnetHost(), ["exec", IntegrationTargetPaths.OptimizedTargetDll(), "compiled-again", rounds], source, half, "stops at the half",
+            env: ["DOTNET_TieredCompilation=1"]);
         StringAssert.Contains(launch, "\"stoppedReason\": \"breakpoint\"", launch);
         await tools.BreakClear("source");
         StringAssert.Contains(await tools.BreakSource(source, half, logMessage: "x={x}", suspend: "none"), "\"status\": \"added\"");
