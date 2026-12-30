@@ -564,6 +564,10 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
                     // (the controller's Stop is the sole counterpart of Continue, both owned by this
                     // worker), then surface a Pause stop and park at _resume.Take like any other stop.
                     if (Volatile.Read(ref _lostStop) is not null) break;
+                    // Read before Detaching, so that a pause is served only if the attach was answered before the teardown began. Read after
+                    // it, a teardown and an answer that both came between the two reads had the pause served, and a Pause stop published,
+                    // after ContinueUntilDetached had returned (CI 52680369503, macOS arm64; 4 of 690,426 rounds on omega, 2026-12-30).
+                    bool answered = _processCreated.IsSet;
                     // Detaching (ADR-016 6.6): the session has synchronized the target itself, and a request is not a
                     // callback, so there is nothing to continue.
                     if (Detaching) continue;
@@ -573,7 +577,7 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
                     // Finding 172: mscordbi sends its attach message without waiting until the target has read it, and on Windows the next request is written over it.
                     // The target can then read the pause twice, and the session's first breakpoint is never hit. So no pause is sent before the attach is answered:
                     // the answer halts the target, and the pause holds it there (CreateProcess, above).
-                    if (!_processCreated.IsSet) { pauseBeforeTheAnswer = e.Detail; continue; }
+                    if (!answered) { pauseBeforeTheAnswer = e.Detail; continue; }
                     _pauseHandler!();
                     _stopThread = 0;
                     ResumeKind kind;

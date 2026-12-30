@@ -180,19 +180,29 @@ public sealed class CallbackPumpTests
         Assert.Equal(StopReason.ProcessExited, pump.WaitForStop(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken)?.Reason);
     }
 
+    // The teardown begins, and then the attach is answered. The callback after the answer shows the pump got past it. Nothing was held on the way: the
+    // answer was continued, once, and nothing before it; no pause was sent; no stop was published. Until 2026-12-30 the pump read the teardown before
+    // the answer. A teardown and an answer that both came between its two reads had the pause sent and a Pause stop published, two Continues, and
+    // this test waited for a count of exactly one that had passed (CI 52680369503, macOS arm64; 5 of 838,588 rounds of these calls on omega).
     [Fact]
     public void APauseAskedBeforeTheAttachIsAnswered_HoldsNothing_OnceTheSessionDetaches()
     {
-        using var pump = new CallbackPump(new RecordingSink());
-        int continues = 0;
-        pump.Start((_, _) => { Interlocked.Increment(ref continues); return 0; }, () => { });
+        var sink = new RecordingSink();
+        using var pump = new CallbackPump(sink);
+        int pauseCalls = 0;
+        var toldAtEachContinue = new List<int>(); // how many callbacks the pump had told of when it continued
+        pump.Start((_, _) => { lock (sink.Events) toldAtEachContinue.Add(sink.Events.Count); return 0; }, () => Interlocked.Increment(ref pauseCalls));
 
         pump.RequestPause();
         pump.ContinueUntilDetached();
         pump.OnCallback(CallbackKind.Informational, "CreateProcess", 0, 0, 0);
+        pump.OnCallback(CallbackKind.Informational, "AfterTheAnswer", 0, 0, 0);
 
-        Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref continues) == 1, TimeSpan.FromSeconds(2)), "The CreateProcess callback should be continued.");
-        Assert.Null(pump.WaitForStop(TimeSpan.FromMilliseconds(100), TestContext.Current.CancellationToken));
+        Assert.True(SpinWait.SpinUntil(() => { lock (sink.Events) return sink.Events.Contains("AfterTheAnswer"); }, TimeSpan.FromSeconds(10)),
+            "The pump should get past the answer to the callback after it.");
+        lock (sink.Events) Assert.Equal([1], toldAtEachContinue.Where(told => told < 2)); // the answer's Continue alone; the callback's after it may not have come
+        Assert.Equal(0, Volatile.Read(ref pauseCalls));
+        Assert.Null(pump.WaitForStop(TimeSpan.Zero, TestContext.Current.CancellationToken));
     }
 
     // A pause asked while the target runs can lose the race to a breakpoint: the breakpoint's stop reaches the caller,
