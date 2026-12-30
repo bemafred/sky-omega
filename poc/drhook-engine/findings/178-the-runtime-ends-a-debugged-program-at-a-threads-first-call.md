@@ -1,8 +1,9 @@
 # Finding 178 — on Linux arm64 .NET's runtime can end a debugged program with a segmentation fault at a thread's first call into managed code
 
 **Status:** cause found 2026-12-30, in .NET's runtime; the line is the same in `release/10.0`, `release/11.0` and `main` as fetched that day.
-Seen on .NET 10.0.16 on Linux arm64 alone. DrHook cannot prevent it, and says how the program ended. Not reported to Microsoft: Martin has not
-decided.
+Seen on .NET 10.0.16 on Linux arm64 alone. DrHook cannot prevent it, and says how the program ended. Microsoft has it as
+[dotnet/runtime issue 139287](https://github.com/dotnet/runtime/issues/139287), opened on 2026-12-14 by others who met it under netcoredbg; found
+on 2026-12-30, when our own report was written and about to be posted. It was not posted.
 
 ## What was seen
 
@@ -80,11 +81,26 @@ runtime's preparation of a method.
 
 - **That .NET 11 is free of it.** No launch of 300 failed on 11.0.1, and the line is there unchanged. Which precode is first in its page, and
   what lies before that page, can differ from one version to the next.
-- **Linux x64, Windows, and other levels of .NET 10.** Not measured. `FixupCodeOffset` is 6 on x64.
+- **Windows and macOS on arm64, and other levels of .NET 10.** Windows is not measured, and macOS only by the 300 launches above. Linux x64 is
+  not measured either, and need not be: `FixupCodeOffset` is 6 there, so the address fails the alignment check (`PRECODE_ALIGNMENT`, 8) that comes
+  before the read. Issue 139287 says so, and `vm/precode.h` agrees.
 - **Which other calls can meet it.** `TraceStub` is also what .NET's own step into asks at a call. Here it was the thread starter, and the
   finalizer thread; any new managed thread has a first call.
 - **Whether Visual Studio, Rider or VS Code meet it.** The code that faults runs in the program for any debugger.
-- **Whether Microsoft knows it.** Two web searches on 2026-12-30 found no issue that names these functions.
+
+## What the other report adds
+
+Issue 139287 is the same fault: the same stack on the finalizer thread, the same read at the call's target minus 8, in 47 dumps, under netcoredbg
+3.1.3 on GitHub's `ubuntu-24.04-arm` machines, in under 1 to about 9 launches of 100. That is the machine DrHook's Linux arm64 tests run on in CI.
+What it says beyond this finding, none of it checked here but where noted:
+
+- the call's target is the precode of `GC.RunFinalizers`, the first of a precode page aligned to 64 KB, and the page before it is reserved and not
+  committed (this finding's dump has a target that ends in `0000` too);
+- .NET 9 has the read as well;
+- with `DOTNET_TieredCompilation=0` they saw 0 of 200 launches fail against 6 of 200, and with `DOTNET_TC_QuickJitForLoops=0` 0 of 300, which they
+  read as another layout of the precodes, not as a fix.
+
+Two web searches for the functions' names on 2026-12-30 did not find the issue. A search of the repository's own issues for `DoTraceStub` found it at once.
 
 ## What DrHook does about it
 
