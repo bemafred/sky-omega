@@ -84,13 +84,15 @@
 #   164-a-pause-before-the-attach-is-answered   Windows only: does a pause asked right after an attach overwrite the attach message (finding 172)? 6 minutes.
 #   166-an-anomaly-not-named   SnapshotAnswerTest's session, which left one anomaly on the macOS x64 test runner and did not name it (CI run 52113578212): which
 #                       one is it, and what is the target then? Beside the same without its snapshot, three at a time, 10 minutes.
+#   179-does-the-runtime-end-a-debugged-program   Finding 178: is DrHook's snapshot target killed by SIGSEGV when it runs under the debugger with no
+#                       breakpoint set? 300 launches with the probe on .NET 10, 300 with it on .NET 11, 300 with the target on .NET 11 too, and 300 alone.
 #   pause-flood-loop    Not a probe, Linux only: DrHook's integration test
 #                       AttachAndOwn_MtpTarget_PauseDuringStoppingFlood_PauseStopSurfaces, which hung in its session's
 #                       Dispose on the Linux x64 test runner (CI runs 45120151564 and 46346200592, 2 of about 29) and not
 #                       on elite in 130 runs, run alone 200 times, each in a test host of its own. Outcomes only (ADR-016
 #                       Step 0): each run's exit code and time, a failed run's output with the test's own timeline, and
 #                       the processes left after it.
-# Each runner uploads the probe's facts as JSON (probes 100, 106, 113, 117, 121, 122, 123, 124, 125, 126, 129, 149, 150, 153, 154, 156, 157, 158, 159, 160, 162, 163, 164 and 166, and the
+# Each runner uploads the probe's facts as JSON (probes 100, 106, 113, 117, 121, 122, 123, 124, 125, 126, 129, 149, 150, 153, 154, 156, 157, 158, 159, 160, 162, 163, 164, 166 and 179, and the
 # loop: their output as text; 121 and 122 also drhook-mcp's stderr). A Windows-only probe's step is skipped on macOS
 # and Linux, and probes 123's, 124's, 125's and 162's on Windows. Its own concurrency group, so a push never cancels it and it
 # never cancels a test run.
@@ -138,6 +140,7 @@ on:
           - 163-a-breakpoint-after-an-attach
           - 164-a-pause-before-the-attach-is-answered
           - 166-an-anomaly-not-named
+          - 179-does-the-runtime-end-a-debugged-program
           - pause-flood-loop
 
 permissions:
@@ -151,7 +154,7 @@ jobs:
   probe:
     name: ${{ inputs.probe }} on ${{ matrix.platform }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: ${{ (inputs.probe == '100-crash-boundary' || inputs.probe == '106-worker-process') && 120 || (inputs.probe == '120-freeze' || inputs.probe == '123-dispose-in-the-flood' || inputs.probe == '124-exception-flood-pace' || inputs.probe == '125-teardown-order-loop' || inputs.probe == '129-gc-stall' || inputs.probe == '130-eventpipe-session' || inputs.probe == '131-133-monitor' || inputs.probe == '149-a-step-that-does-not-arrive' || inputs.probe == '150-an-end-after-the-detach' || inputs.probe == 'pause-flood-loop') && 75 || 30 }}
+    timeout-minutes: ${{ (inputs.probe == '100-crash-boundary' || inputs.probe == '106-worker-process') && 120 || (inputs.probe == '120-freeze' || inputs.probe == '123-dispose-in-the-flood' || inputs.probe == '124-exception-flood-pace' || inputs.probe == '125-teardown-order-loop' || inputs.probe == '129-gc-stall' || inputs.probe == '130-eventpipe-session' || inputs.probe == '131-133-monitor' || inputs.probe == '149-a-step-that-does-not-arrive' || inputs.probe == '150-an-end-after-the-detach' || inputs.probe == '179-does-the-runtime-end-a-debugged-program' || inputs.probe == 'pause-flood-loop') && 75 || 30 }}
     strategy:
       fail-fast: false
       matrix:
@@ -511,6 +514,18 @@ jobs:
           status=0
           dotnet run --no-cache 166-an-anomaly-not-named.cs -- 10 3 2>&1 | tee "probe-$PROBE-$FILE.txt" || status=$?
           exit $status
+
+      - name: Probe 179, does the runtime end a debugged program
+        if: inputs.probe == '179-does-the-runtime-end-a-debugged-program'
+        shell: bash
+        working-directory: poc/drhook-engine
+        run: |
+          dotnet build ../../tests/DrHook.Engine.IntegrationTargets.Snapshot -v quiet -nologo
+          target=../../tests/DrHook.Engine.IntegrationTargets.Snapshot/bin/Debug/net10.0/DrHookSnapshotTarget.dll
+          { DOTNET_ROLL_FORWARD=Minor dotnet run --no-cache 179-does-the-runtime-end-a-debugged-program.cs -- 300 debugged $target as-written
+            dotnet run 179-does-the-runtime-end-a-debugged-program.cs -- 300 debugged $target as-written
+            DOTNET_ROLL_FORWARD=LatestMajor dotnet run 179-does-the-runtime-end-a-debugged-program.cs -- 300 debugged $target as-written
+            DOTNET_ROLL_FORWARD=Minor dotnet run 179-does-the-runtime-end-a-debugged-program.cs -- 300 alone $target as-written; } 2>&1 | tee "probe-$PROBE-$FILE.txt"
 
       - name: Probe 154, build the program
         if: inputs.probe == '154-single-step-flag' && runner.os == 'Windows'
