@@ -144,7 +144,18 @@ uses Mercury, the tools included, may see its internals.
   [ADR-003](ADR-003-mercury-encapsulation-and-api-surface.md)'s list of public types is what is counted.
 - **Q4. Do the tools go to nuget.org as well?** Not by this amendment. `install-tools` installs from its own
   directory alone, and that stays. With the prefix reserved, the tools could follow later without a new risk.
-- **Q5. Can a debugger step into Mercury's source from the package?** Not looked at.
+- **Q5. Can a debugger step into Mercury from the package?** As packed today, no. The package holds the library and
+  no symbols: no project sets how symbols are written, so the build puts them in a file of their own, and the pack
+  leaves that file out. The library names it by its path on the machine that built it. DrHook looks for symbols in
+  the library, beside it and at that path, and finds none; other debuggers fare the same unless given symbols from
+  elsewhere. Mercury's frames then have no file and no line, and a breakpoint set in one of its source files does not
+  bind (sky-omega, 2026-12-30, from the package's contents and DrHook's code; not tried in a running program).
+  *Proposal:* the four libraries carry their symbols inside them. Every debugger then finds them with no server to
+  ask, DrHook as it is today among them. The cost, measured on zbook: `SkyOmega.Mercury.dll` grows from 1,013 KB to
+  1,187 KB, and its package from 390 KB to 564 KB. *The other way:* a symbol package beside each package at
+  nuget.org, which keeps the libraries small, is fetched by debuggers set up to ask nuget.org, and is not fetched by
+  DrHook. *Not answered by either:* showing Mercury's source text. The symbols name files by the building machine's
+  paths, and DrHook reads source from the disk of the machine it shows it on.
 
 ### Steps
 
