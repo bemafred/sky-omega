@@ -204,19 +204,20 @@ public sealed class BreakpointStepTest
     // A step over an await whose task is not done leaves the method: its thread goes back to the caller, and the rest of the method runs later,
     // on another thread. The step ends in the caller with source, at the statement that called. .NET's step ends in the method the compiler
     // made to start the async one, which has no line (2026-12-29, .NET 11.0.1). Neither goes on to the statement after the await.
+    // The target sets the awaited task done only after the method has returned to it, so the await is not done when it is reached. Until 2026-12-30
+    // this test stepped over the await of a method that yields to the thread pool. On a busy machine that method had ended there before the await
+    // was reached, and the step ended at the next statement, as it should (CI 52680369503, Linux x64).
     [TestMethod]
     public void AStepOverAnAwaitThatIsNotDone_EndsInTheCallerWithSource()
     {
-        string source = Path.Combine(Path.GetDirectoryName(IntegrationTargetPaths.SnapshotTargetSource())!, "Written.cs");
-        int first = Array.FindIndex(File.ReadAllLines(source), l => l.Contains("var shop = new Shop(", StringComparison.Ordinal)) + 1;
-        int calls = Array.FindIndex(s_source, l => l.Contains("Written.RunAsync().GetAwaiter().GetResult();", StringComparison.Ordinal)) + 1;
-        DebugSession session = DebugSession.Launch(IntegrationTargetPaths.DotnetHost(), [IntegrationTargetPaths.SnapshotTargetDll(), "as-written"],
+        string source = IntegrationTargetPaths.SnapshotTargetSource();
+        DebugSession session = DebugSession.Launch(IntegrationTargetPaths.DotnetHost(), [IntegrationTargetPaths.SnapshotTargetDll(), "awaits", "later"],
             workingDirectory: null, sink: new BoundedAnomalySink(256), entryModule: "DrHookSnapshotTarget");
         try
         {
             session.StepByBreakpoints(step => step);
             Assert.AreEqual(StopReason.EntryModuleLoaded, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The first stop is the entry-module hold.");
-            int start = session.SetBreakpointAtLine(source, first);
+            int start = session.SetBreakpointAtLine(source, Line("AWAITS_FIRST"));
             session.Resume();
             Assert.AreEqual(StopReason.Breakpoint, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The breakpoint at the method's first line is hit.");
             session.RemoveBreakpoint(start);
@@ -224,11 +225,40 @@ public sealed class BreakpointStepTest
 
             session.StepOver();
             Assert.AreEqual(StopReason.Step, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The step to the await ends.");
-            Assert.AreEqual($"<RunAsync>d__0.MoveNext @ Written.cs:{first + 1}", session.GetStackFrames()[0], "At the await.");
+            StringAssert.EndsWith(session.GetStackFrames()[0], $".MoveNext @ Program.cs:{Line("AWAITS_AWAIT")}", "At the await.");
 
             session.StepOver();
             Assert.AreEqual(StopReason.Step, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The step over the await ends.");
-            Assert.AreEqual($"Program.<Main>$ @ Program.cs:{calls}", session.GetStackFrames()[0], "In the caller with source, at the statement that called.");
+            Assert.AreEqual($"Program.<Main>$ @ Program.cs:{Line("CALLS_AWAITS_HERE")}", session.GetStackFrames()[0], "In the caller with source, at the statement that called.");
+            Assert.AreEqual(thread, session.StoppedThreadId, "On the thread it began on.");
+        }
+        finally { session.Dispose(); }
+    }
+
+    // Over an await whose task is done the method goes on, and the step ends at the statement after the await, as over any other statement.
+    [TestMethod]
+    public void AStepOverAnAwaitThatIsDone_EndsAtTheNextStatement()
+    {
+        string source = IntegrationTargetPaths.SnapshotTargetSource();
+        DebugSession session = DebugSession.Launch(IntegrationTargetPaths.DotnetHost(), [IntegrationTargetPaths.SnapshotTargetDll(), "awaits", "done"],
+            workingDirectory: null, sink: new BoundedAnomalySink(256), entryModule: "DrHookSnapshotTarget");
+        try
+        {
+            session.StepByBreakpoints(step => step);
+            Assert.AreEqual(StopReason.EntryModuleLoaded, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The first stop is the entry-module hold.");
+            int start = session.SetBreakpointAtLine(source, Line("AWAITS_FIRST"));
+            session.Resume();
+            Assert.AreEqual(StopReason.Breakpoint, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The breakpoint at the method's first line is hit.");
+            session.RemoveBreakpoint(start);
+            int thread = session.StoppedThreadId ?? 0;
+
+            session.StepOver();
+            Assert.AreEqual(StopReason.Step, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The step to the await ends.");
+            StringAssert.EndsWith(session.GetStackFrames()[0], $".MoveNext @ Program.cs:{Line("AWAITS_AWAIT")}", "At the await.");
+
+            session.StepOver();
+            Assert.AreEqual(StopReason.Step, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The step over the await ends.");
+            StringAssert.EndsWith(session.GetStackFrames()[0], $".MoveNext @ Program.cs:{Line("AWAITS_AFTER")}", "At the statement after the await.");
             Assert.AreEqual(thread, session.StoppedThreadId, "On the thread it began on.");
         }
         finally { session.Dispose(); }

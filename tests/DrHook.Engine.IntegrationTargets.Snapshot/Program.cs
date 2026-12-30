@@ -239,6 +239,18 @@ if (args is ["as-written"])
     return;
 }
 
+// `awaits later` and `awaits done`: the BreakpointStepTest modes for a step over an await. Later: the awaited task is set done only after the
+// method has returned its own task here, so the await is not done when it is reached. Done: it is done before the call.
+if (args is ["awaits", "later" or "done"])
+{
+    var asked = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+    if (args[1] == "done") asked.SetResult(4);
+    Task<int> answer = Steps.Awaits(asked.Task);   // CALLS_AWAITS_HERE
+    asked.TrySetResult(4);
+    Console.WriteLine(answer.GetAwaiter().GetResult());
+    return;
+}
+
 // `steps`: the BreakpointStepTest mode. One method after another to step through, each named for what a step meets there.
 // `steps-beside-a-thread`: the same while a second thread runs the first of them all the time.
 // `steps-and-a-throw`: the same with a recursion of 8 calls for the 400, and an exception that is thrown two calls down and caught.
@@ -482,6 +494,14 @@ internal static class Steps
         int[] numbers = [1, 2, 3];
         return numbers.Count(each =>   // ASKS_EACH_CALL
             each + asked.GetHashCode() != 0);   // ASKS_EACH
+    }
+
+    // An await between two statements. The one after it runs at once if the task is done; if not, later and on another thread.
+    public static async Task<int> Awaits(Task<int> asked)
+    {
+        int before = 1;   // AWAITS_FIRST
+        int got = await asked;   // AWAITS_AWAIT
+        return before + got;   // AWAITS_AFTER
     }
 }
 
