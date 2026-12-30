@@ -214,7 +214,11 @@ public sealed class HttpServerHttpsTests : IDisposable
             letGo.Wait(ct);
             return true;
         });
-        var handshake = tls.AuthenticateAsClientAsync(new SslClientAuthenticationOptions { TargetHost = "localhost" }, ct);
+        // On a thread of its own: the handshake goes on, on the thread that began it, for as long as the server's
+        // bytes are there when it reads, and that can be all the way into the wait above. Begun here, it would then
+        // hold the thread that is to let it go.
+        var handshake = Task.Run(
+            () => tls.AuthenticateAsClientAsync(new SslClientAuthenticationOptions { TargetHost = "localhost" }, ct), ct);
         try
         {
             await hasTheCertificate.Task.WaitAsync(WireClient.Patience, ct);
@@ -230,8 +234,8 @@ public sealed class HttpServerHttpsTests : IDisposable
         var gone = false;
         try
         {
-            await handshake;
-            gone = await tls.ReadAsync(new byte[1], ct) == 0;
+            await handshake.WaitAsync(WireClient.Patience, ct);
+            gone = await tls.ReadAsync(new byte[1], ct).AsTask().WaitAsync(WireClient.Patience, ct) == 0;
         }
         catch (Exception ended) when (ended is IOException or AuthenticationException)
         {
