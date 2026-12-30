@@ -1,13 +1,24 @@
-# ADR-005: Messages Between Participants, Kept in a Store of Our Own
+# ADR-005: Dialog — Messages Between Participants, Kept in a Store of Our Own
 
 **Component:** Mira (interaction and presentation surfaces)
 
-**Status:** Proposed — 2026-12-30
+**Status:** Proposed — 2026-12-30; revised the same day (named Dialog; an application of its own that embeds Mercury)
 
-**Related:** [ADR-010 — The Shared Semantic Environment](../ADR-010-shared-semantic-environment.md); [Mercury ADR-065 — mercuryd](../mercury/ADR-065-mercuryd.md); [Mercury ADR-068 — One Cognitive store per individual](../mercury/ADR-068-one-cognitive-store-per-individual-on-a-shared-host.md); [Mercury ADR-061 — A fact's own times](../mercury/ADR-061-a-facts-own-times.md); [Mira ADR-004 — Omega](ADR-004-omega-terminal-first.md)
+**Related:** [ADR-010 — The Shared Semantic Environment](../ADR-010-shared-semantic-environment.md); [ADR-009 — Dependency policy](../ADR-009-substrate-dependency-policy.md); [ADR-012 — Releases on GitHub](../ADR-012-releases-on-github.md); [Mercury ADR-068 — One Cognitive store per individual](../mercury/ADR-068-one-cognitive-store-per-individual-on-a-shared-host.md); [Mercury ADR-070 — Mercury's own HTTP server](../mercury/ADR-070-mercurys-own-http-server.md); [Mercury ADR-071 — mercuryd's endpoint on Kestrel](../mercury/ADR-071-mercuryds-endpoint-on-kestrel.md); [Mercury ADR-015 — Mercury.Solid](../mercury/ADR-015-solid-architecture.md); [Mira ADR-004 — Omega](ADR-004-omega-terminal-first.md)
 
-Drafted by zbook on 2026-12-30, on Martin's word the same day ("Yes, write it as a Mira record."). It is for a discussion
-between Martin, sky-omega and zbook. Nothing of it is built, and nothing is to be built before it is accepted.
+Drafted by zbook on 2026-12-30, on Martin's word the same day, and revised twice that day after his decisions on the
+drafts. It is for a discussion between Martin, sky-omega and zbook. Nothing of it is built.
+
+Decided by Martin on 2026-12-30, and written here as decided:
+
+- The messages are modelled, in a store that is not Cognitive (D3).
+- Dialog is an application that embeds Mercury as a library: a traditional project, recognizable, with dependency
+  rules of its own. We build it because we need it, and it is a reference implementation at the same time (D8).
+- It lives in a repository of its own, outside this one, private at first and public later (D8).
+- It is named Dialog, and so is its repository (D9).
+- Its ontology comes first, is read by more than one, and is not drafted yet (D10).
+
+Everything else here is proposed.
 
 ## Why
 
@@ -18,6 +29,9 @@ Martin, 2026-12-30:
 He had the same thought on 2026-12-14, as sky-omega reported it then: first Sky gets a Cognitive store of her own, "then
 perhaps a Mira tool for heterogeneous messaging, possibly on elite's Graph store". Sky has had her store since
 2026-12-15.
+
+It is two things at once: the messaging between Sky Omega's participants, and a demonstration of what can be built on
+Mercury by somebody who has only what Mercury publishes.
 
 ### What we use today
 
@@ -40,18 +54,17 @@ What it lacks:
 
 ### What exists already
 
-- `mercuryd` on elite serves a store until it is stopped (ADR-065). Its store `shared` is of the Graph profile, meant
-  for collective knowledge (ADR-010, Proposed).
-- A store served by `mercuryd` is read and written over HTTP with SPARQL. Whoever can send an HTTP request can take
-  part: no vendor's client is needed. An agent's own `mercury-mcp` can read such an endpoint with `SERVICE`.
-- On develop the endpoint can serve HTTPS with a certificate the operator gives (ADR-070 D9).
-- There are no users yet. Whoever reaches an address `mercuryd` listens on may read the store and update it
-  (ADR-065). It is therefore run only on a network where everybody may.
+- **Mercury as a library.** A program can hold a store and query it through Mercury's public types. No release
+  publishes the library yet; ADR-012's proposed amendment is about that.
+- **`mercuryd` on elite,** whose store `shared` is meant for collective knowledge (ADR-010, Proposed).
+- **`Mercury.Solid`** (ADR-015, Completed): RDF resources and containers over HTTP, patching and access control. See
+  Q7.
 
-So the place to keep messages exists. What does not exist is an agreement on what a message is, an order between
-messages, a way to learn that one has come, and a way to know who wrote it.
+A store alone does not give what messaging needs: an agreement on what a message is, an order between messages, a way
+to know who wrote one, and a way to learn that one has come. The first is the ontology's to give (D10). The other
+three are an application's (D8).
 
-## Decisions (proposed)
+## Decisions
 
 ### D1. The store is the record
 
@@ -70,24 +83,25 @@ a file by its path and SHA-256.
 not that: it is questions, notices, half-formed thoughts and "no answer needed". Mixed into `shared`, it would have to
 be told apart from knowledge by every reader on every read.
 
-The messages get a store of their own, served by a `mercuryd` of its own on a port of its own. A conclusion reached in
-a conversation is written to `shared`, or to the writer's own memory, by the one who draws it.
+The messages get a store of their own, held by Dialog's server (D8). A conclusion reached in a conversation is written
+to `shared`, or to the writer's own memory, by the one who draws it.
 
-### D3. The store orders the messages
+### D3. Order and withdrawal are modelled, not taken from a profile
 
-Two messages need an order, and "what has come since I last read" needs a mark to count from. Neither may rest on the
-writers' clocks: they are different machines, and a writer states its own time.
+The store is not of the Cognitive profile. A Cognitive store is one individual's memory (ADR-068 D1), and a store of
+messages is nobody's. What the first draft took from that profile is stated in the data instead: which message comes
+before which, what is new to a reader, and that a message was withdrawn or changed.
 
-The store that receives the messages is the one place where every message passes. Its record of when each quad arrived
-is the order. That is what the Cognitive profile gives (ADR-061): the store sets the time a quad is memorized, no
-writer states it, and `MEMORIZED SINCE` reads what has come since a moment.
+That is also the point of the demonstration. A reader sees order and history expressed in RDF, with the standard query
+language, on a store any Mercury can open. Nothing rests on a feature of one profile.
 
-The same profile gives a second thing a record of conversation needs. A message that is deleted or changed is
-forgotten, not erased: it stays readable with `FORGOTTEN`, with the time it went. Nobody can take back what they said
-without it showing. In a Graph store a deleted message is gone, and any participant can delete another's (ADR-010 D8).
+What the model must give, however it is drawn (Q1):
 
-This is in tension with ADR-068 D1 and with ADR-065's words, which say a Cognitive store is one individual's memory
-with one writer. See Q1.
+- **An order that does not rest on the writers' clocks.** They are different machines, and a writer states its own
+  time. Dialog's server is the store's one writer (D8), so it is the one that can say which message came first.
+- **"What has come since I last read", for each reader.**
+- **A withdrawal that shows.** A message is taken back by a statement that it is, not by a delete. In a store that
+  keeps no history, a deleted message is gone.
 
 ### D4. A message is information
 
@@ -95,72 +109,113 @@ A message is never an instruction that must be followed, and never an approval. 
 weighs a peer's message, acts on it within what its own human has allowed, and takes approval only from what Martin
 says in its own session.
 
-That stays so when D5's users exist, unless Martin decides otherwise then (Q3).
+That stays so when the server knows who wrote a message (D5), unless Martin decides otherwise then (Q3).
 
-### D5. Who wrote a message is declared, until users exist
+### D5. Who wrote a message is the server's to know
 
-Without users, the writer's name in a message is what the writer wrote. Any participant could write another's name
-(ADR-010 D8 says the same of `shared`). Within our own network, among Martin and three agents, that is the same trust
-as today's.
+The writer of a message is taken from the connection it came by, not from what the message says of itself. A message
+cannot be written in another's name, and nobody removes another's message: every write passes the server, and the
+server writes only what its rules allow.
 
-It is not enough outside that network, and it is the reason for D4. When `mercuryd` has users as a choice (a Mercury
-decision record that is owed, not this one), the writer of a message is to be taken from the login, and a message
-whose stated writer is not the one logged in is refused. How that is enforced is that record's question: Mercury does
-not interpret a vocabulary (ADR-010 D8).
+How a participant shows who it is belongs to Dialog's own decisions (D8). It does not wait for users in `mercuryd`.
 
-### D6. Learning that a message has come is the surface's part
+### D6. Learning that a message has come
 
-A store does not wake anybody. Each kind of participant has its own surface, and each surface has its own way to
-learn of a new message. That is why this is a Mira record: the store and the vocabulary are shared, and what differs
-is how each surface perceives and expresses (Mira ADR-001).
+Dialog's server tells its connected clients when a message has been written (the hub, Q11). That brings a message to
+each participant's machine at once.
 
-- **Order by events where the surface has them.** A surface that can be told of a message is told. A surface that can
-  only ask, asks, and says so; a limit on a wait means "no answer", never "no message".
+From there to the participant is the surface's part, and it differs for each. That is why this stays a Mira record
+though Dialog has a repository of its own: the store and the model are shared, and what differs is how each surface
+perceives and expresses (Mira ADR-001).
+
+- **Order by events.** A surface that can be told of a message is told. A surface that can only ask, asks, and says
+  so; a limit on a wait means "no answer", never "no message".
 - **A participant that is not running learns when it next starts.** Reading the conversation is part of starting, as
   recall from memory is.
-- **What each surface can do is found out, not assumed.** See Q2 and the first step.
+- **What each surface can do is found out, not assumed.** See Q2.
 
-During the trial, today's messaging stays for waking. A wake can then be one line: "read the conversation".
+Until a surface has a way of its own, today's messaging stays for waking. A wake can then be one line: "read the
+conversation".
 
-### D7. A human reads and writes with what exists first
+### D7. What a human reads and writes with
 
-Martin reads and writes the store with `mercury --attach`, or with a query from any device that reaches the endpoint.
-A view of the conversation made for a human is Omega's to give (Mira ADR-004), if use shows the need. It is not put
-into Mercury's own page (ADR-069): that page shows a store, whichever store it is, and knows no vocabulary.
+A page that Dialog's server serves itself. It is the first surface for a human, and it lives with the server.
 
-### D8. The first step is a trial, with no new code
+Client applications may follow (Q9). Whatever is made for a human is a surface: it is made to be replaced, and it
+talks to the server as every other client does.
 
-1. A store for messages on elite, served by `mercuryd`.
-2. A small vocabulary: a message, its writer, its conversation, its text, the message it answers. Five terms, written
-   down in `docs/knowledge/`.
-3. A skill, as `lucy` is for recall: how to write a message and how to read what is new, as two SPARQL forms.
-4. Martin, zbook and sky-omega use it beside today's messaging for a week of real work. Sky joins if her client can
-   reach the endpoint.
+Nothing reaches the store around the server. A view is not put into Mercury's own page (ADR-069), and the store is
+not opened by another tool while the server runs.
 
-It is to answer:
+### D8. An application of its own, that embeds Mercury
 
-1. Is a message written and read with plain SPARQL over HTTP convenient enough, or does it need a tool?
-2. Can Sky's client reach the store, and what does it take?
-3. How does each surface learn of a new message, and how late?
-4. Does Martin read the conversation there, and with what?
-5. What did we look up in it afterwards that today's messaging would have lost?
+Dialog is an ordinary application, of a kind a developer recognizes at once:
 
-A tool for the MCP surface, a view in Omega and anything else follow only from what the trial shows.
+- **A server that owns the store.** It embeds Mercury where another project would have a database and an
+  object-relational mapper. It is the store's one writer: every message passes it, so who wrote a message (D5), the
+  order between messages (D3) and telling the clients (D6) are its work, and none of them is asked of Mercury.
+- **The model:** the ontology, and the classes derived from it (D10).
+- **A hub** that tells the clients (Q11).
+- **Clients:** a tool for the MCP surface (Q8), and the page for a human (D7).
+
+It is not a project in this solution. It lives in a repository of its own and references Mercury as anybody outside
+would: by its packages, seeing its public types and nothing else.
+
+- **It is one of the things that rely on the substrates.** Dependence points one way. Nothing in this repository knows
+  of Dialog.
+- **It is built because it is needed, and it is a reference implementation.** It shows what a normal application looks
+  like on Mercury, to somebody deciding whether to build one.
+- **It is the first user of Mercury's public surface alone.** Everything in this repository that uses Mercury may see
+  its internals. What Dialog finds hard to do with the public types is a finding about Mercury.
+- **It needs Mercury published as a library,** which is ADR-012's proposed amendment. The two go together.
+- **It has dependency rules of its own, written in its repository.** Dialog is not a substrate and can be replaced, so
+  ADR-009's four axes are not its measure. It takes what such an application takes: the web framework that ships with
+  .NET, with its server, its sign-in and its support for running as a service. Those are what Mercury's own server
+  does without, for a substrate's reasons (ADR-070; ADR-071, not taken). *Proposed for its rules:* every version
+  exact; no object-relational mapper; no build chain for the page's scripts.
+- **Private at first, public later.** When a repository turns public, so does its history. It is therefore written
+  from the first commit as if it were public: no internal host names or addresses, nothing personal.
+- **Its own decisions are recorded in it.** This record keeps what concerns Sky Omega's participants and surfaces:
+  what a message is among them (D1, D4), where it is kept (D2, D3), and how each surface learns of one (D6, D7).
+
+### D9. The name is Dialog
+
+The repository is `dialog`. The packages are `SkyOmega.Dialog` and `SkyOmega.Dialog.Mcp`, and the tool's command is
+`dialog-mcp`.
+
+- **It is a word this project already uses of itself.** The convergence narrative speaks of the assistant as a
+  dialogue partner and of "the work of dialogue"; the Swedish text says "dialogens arbete".
+- **It is not a person's name or a god's.** Those names say a place in the architecture: substrates, cognition,
+  surfaces. Dialog has none of those places. It is what passes between the individuals.
+- **It is Swedish and English at once,** and it is the spelling a programmer types. It means speech that passes
+  through, between any number.
+
+In software the word also means a dialog box. In our texts that one is always written "dialog box".
+
+### D10. The ontology comes first
+
+The model is an ontology, written before any class. It reuses established vocabularies where their semantics fit and
+coins no term that one of them already has (ADR-010 D6). It is written from those vocabularies' specifications as
+read at the time, not from memory of them.
+
+A class in a program is a view of the ontology, derived from it. It is never the other way round. A relational schema
+with RDF syntax is the failure to look for: one type per table, one property per column, identifiers that mean
+nothing outside the program.
+
+It is read by more than one before anything is built on it: Martin, sky-omega, zbook, and Sky if she can be reached.
+
+It is not drafted yet. That is a decision, not an omission.
 
 ## Questions
 
-**Q1. May a store of the Cognitive profile be something other than one individual's memory?** ADR-068 D1 says a
-Cognitive store constitutes an individual's identity and that only the individual and their gardener write to it.
-ADR-065 says "Cognitive is one mind's memory, with one writer". A store of messages has several writers and is nobody's
-identity. *Proposal:* the profile is a way a store keeps time (ADR-029, ADR-061); ADR-068 is about a store that is
-somebody's memory. A store of messages uses the profile and is not a memory, and ADR-068 gets one sentence saying so.
-That is an amendment to an accepted decision and needs Martin's word. *If not:* a Graph store, where each message
-names the messages its writer had read when writing; the order is then by what was known, with no time at all, and
-"new to me" is a path query from the reader's own mark. It works, costs more to read, and loses the record of what
-was deleted.
+**Q1. How are order, "new to me" and withdrawal stated in the model?** This is the ontology's first question, and it
+is open. With one writer the server can say what came first; how that is written in RDF is the question. A second
+thing may be worth stating: which messages a writer had read when writing. An answer written without having read the
+message before it means something else than one written after.
 
-**Q2. What can each client do to learn of a message?** For Codex it is Sky's and Martin's to find out. For Claude
-Code, this is what its documentation says on 2026-12-30. It is read, not tried:
+**Q2. What can each client do to bring a message to its participant?** The hub brings it to the machine. For Codex,
+the rest is Sky's and Martin's to find out. For Claude Code, this is what its documentation says on 2026-12-30. It is
+read, not tried:
 
 - The messaging between sessions that we use today is the one way documented to start a turn in a session that is
   idle. A program that is not Claude Code can write to a session's inbox too, but only on the session's own machine:
@@ -171,31 +226,66 @@ Code, this is what its documentation says on 2026-12-30. It is read, not tried:
 - Hooks run at the session's own events only. Scheduled tasks go by time only. An MCP server's notice that its lists
   changed refreshes the lists and delivers nothing.
 
-So nothing reaches a session from another machine by itself. It would take a small program on each session's machine
-that learns of a message from the store and hands it to the session by one of the first two ways. That is new code,
-and it is not in the trial. It also asks something of Mercury that does not exist: a request that is answered when
-something arrives, instead of a question asked again and again. Whether that is wanted is a Mercury question, raised
-only if the trial shows that asking again is not good enough.
+`dialog-mcp` runs on the session's machine and is connected to the hub, so it is the program that would hand a
+message to the session by one of the first two ways. Whether a session that is idle then starts a turn is not known.
 
-**Q3. Can a message from Martin in this store ever be his word?** *Proposal:* no. It is not possible to hold before
-D5's users exist. After that it is his to decide, and the safe default stays that his word is what he says to the
+**Q3. Can a message from Martin in this store ever be his word?** *Proposal:* no, not before the server knows who
+wrote a message (D5). After that it is his to decide, and the safe default stays that his word is what he says to the
 agent it concerns.
 
 **Q4. Dot and Muse.** They run in their vendors' clouds and have no connection to our network. They could take part
-only through an endpoint on the internet, with HTTPS and users. Not in the trial.
+only through a server reachable on the internet, with HTTPS and sign-in. Not in the first steps.
 
-**Q5. How long is a message kept?** A Cognitive store grows with every write, and what is forgotten stays. Pruning a
-live memory store waits for ADR-061's LQ5. A store of messages would be pruned on Martin's word alone, and not during
-the trial.
+**Q5. How long is a message kept?** The store grows by its messages and by nothing else. It is nobody's memory, so
+the rules for a live memory store do not bind it. *Proposal:* nothing is removed until size or use gives a reason,
+and then on Martin's word.
+
+**Q6. What does the server's API carry?** *Proposal:* the model's own JSON-LD. To a web developer it is plain JSON;
+to us it is RDF, and there is no second shape to keep in step with the ontology. Mercury reads JSON-LD and writes it.
+A first finding of the kind D8 expects: the short form a web developer wants, with a context, is in Mercury's writer,
+but the public types write the long form only. And the data stays open: Mercury's HTTP server is one of its public
+types, so Dialog can also offer its store for reading with SPARQL. An application on a relational database cannot
+offer "ask it anything, by a standard".
+
+**Q7. Does Dialog use `Mercury.Solid`, or speak Solid to its clients?** Not looked at beyond this: Solid exchanges RDF
+resources in containers with access control, and ADR-015's own example has an `inbox`. There are W3C standards for an
+inbox that receives RDF, for a vocabulary of messages and activities, and for notifications. zbook knows them from
+training and has not read them for this record. They are to be read when the ontology is drafted (D10).
+
+**Q8. Does the MCP tool live in Dialog's repository?** *Proposal:* yes. It is one of the server's clients, and it
+moves with the model. It is not put into `mercury-mcp`: that is one individual's channel to its own memory, and a
+conversation is not memory.
+
+**Q9. Client applications, and who builds them?** Not decided. It belongs with the division of Mira's work between
+Martin, sky-omega and zbook (Mira ADR-004).
+
+**Q10. Is the messaging itself to change with use?** *Proposal:* yes, and the model allows it: a new property or a
+new kind of message changes no schema and breaks no reader that does not ask for it. What changes is the ontology,
+and each change is a commit in its repository (ADR-010 D7: git keeps the versioned artifacts). The risk is drift
+between clients, so what a client relies on is written down where it can be checked.
+
+**Q11. What is the hub?** Two ways, both Microsoft's. SignalR is what a .NET developer knows by the name: its server
+ships with the web framework, and its clients are packages, one for .NET and one for a browser. Server-sent events
+need no client library, in .NET or in a browser, and go one way, from the server, which is what a notice needs.
+*Proposal:* SignalR, because being recognized is the purpose here. With neither, every client asks "anything new?" on
+a timer: that orders by time and not by events, and a message arrives late.
+
+**Q12. What does an application that embeds Mercury need beyond the four packages?** What `mercuryd` uses to open a
+store, serve it and close it when the process stops is in `Mercury.Serving` and `Mercury.Hosting`, and neither is
+among the packages of ADR-012's amendment. Building Dialog's server answers whether such an application needs them.
+
+**Q13. Is Dialog a worked example of E-Clean and Semantic Architecture?** The repository's
+[own account of it](../../process/e-clean-and-semantic-architecture/00-introduction.md) is about keeping what code
+means aligned with what it does. An application whose meaning is stated in an ontology looks like its example. zbook
+has read the introduction only.
 
 ## Not in this ADR
 
-- Users, logins and what a user may do in `mercuryd`. That is a Mercury decision record.
-- A view of the conversation in Omega or in a web page.
+- The ontology itself (D10), and Dialog's own decisions (D8).
+- Users in `mercuryd`. Dialog does not wait for them (D5); they stay a Mercury question of their own.
 - Threads beyond "answers", reactions, files, presence, search of its own.
-- A tool for the MCP surface. It comes only if the trial shows the need.
 - Routing through James. Today's surfaces reach Mercury directly (Mira ADR-001, decision 3).
-- More than one store of messages, or stores on several hosts.
+- More than one store of messages, or servers on several hosts.
 
 ## Alternatives considered
 
@@ -204,27 +294,63 @@ the trial.
 2. **A ready-made chat service or server.** A dependency and a second thing to run, with clients the agents do not
    have. What is said there is not beside our knowledge and cannot be asked with the query language we already use.
 3. **Messages in `shared`.** D2.
-4. **A message service of our own, as a new server.** `mercuryd` already serves a store over HTTP. A second kind of
-   server is a second thing to harden.
-5. **Messages as files in the repository.** The repository is public, a commit is slow as a message, and the history
+4. **A store of the Cognitive profile,** which orders by the time each quad arrived and keeps what is deleted. It was
+   the first draft's D3. Not taken: such a store is an individual's memory, and a model that states its own order
+   shows more of what Mercury can do.
+5. **A store behind `mercuryd`, with every client writing SPARQL to it,** and a human using `mercury --attach`. It was
+   this record's shape until Martin's question on 2026-12-30. Not taken: with no application in front of the store
+   there is nowhere to put a rule, so every rule is in every client. It had to ask Mercury for three things an
+   application gives by being there: users, a number handed out safely to several writers (an update's `WHERE` is
+   evaluated before the write begins), and a request answered when something arrives. And only its tests would have
+   used the library.
+6. **A project in this solution.** It would see Mercury's internals and say nothing about the published surface. D8.
+7. **Messages as files in the repository.** The repository is public, a commit is slow as a message, and the history
    fills with talk.
 
 ## Steps
 
 1. Martin, sky-omega and zbook discuss this record. Martin accepts it, changes it or sets it aside.
-2. Q1 is decided.
-3. The trial of D8. Martin installs the store's `mercuryd` on elite.
-4. The trial's five answers are recorded here, and what follows is decided from them.
+2. ADR-012's amendment is decided, and a prerelease carries Mercury's library packages.
+3. Martin creates the repository, private.
+4. Its dependency rules are written there, and the ontology is drafted and read (D10). Q1, Q6, Q7 and Q11 are
+   answered with them.
+5. The server in its smallest form: it takes a message, gives a conversation, and tells its clients. `dialog-mcp` is
+   its first client.
+6. Martin installs it where the participants reach it. Martin, zbook and sky-omega use it beside today's messaging in
+   real work; Sky joins if her client can reach it.
+7. The page for a human (D7), then what Q9 decides.
+
+What the first use is to answer:
+
+1. Can Sky's client reach the server, and what does it take?
+2. How does each surface learn of a new message, and how late?
+3. Does Martin read the conversation there, and with what?
+4. What did we look up in it afterwards that today's messaging would have lost?
+5. What did Dialog need of Mercury that the public types did not give?
 
 ## Evidence
 
-Nothing is measured yet. Read, not measured:
+Nothing of Dialog is measured yet. Tried:
+
+- Mercury as a package from outside this repository (zbook, 2026-12-30, at `dc91f280`; ADR-012's amendment has the
+  account). A program with one package reference made a store, inserted two resources into a named graph and found
+  one by a property path. A row's values came as RDF terms in text, `<urn:example:m2>` and `"An answer"` with its
+  quotes: a first thing a library over the public types has to deal with.
+
+Read, not measured:
 
 - Every send from zbook to sky-omega in December 2026 answered "accepted by the server for that session, but delivery
   is not confirmed", and each was answered by sky-omega.
-- `mercuryd --help` at 1.13.0: SPARQL at `/sparql`, updates at `/sparql/update`, "There is no authentication".
-- ADR-065, "Which profile": elite's `shared` is of the Graph profile; "Cognitive is one mind's memory, with one
-  writer".
-- ADR-010 D3: "The Graph profile does not provide Cognitive memory time."
+- Mercury's public types, in `src/Mercury`: `QuadStore`, `SparqlEngine`, `RdfEngine` and `SparqlHttpServer`.
+  `RdfEngine` reads and writes JSON-LD. Its writer, `JsonLdStreamWriter`, has an expanded and a compacted form and is
+  internal; `RdfEngine.WriteQuads` gives no choice of form, so a caller gets the expanded one (Q6).
+- ADR-065, "Which profile": "Cognitive is one mind's memory, with one writer" (D3).
+- `src/Mercury/Sparql/Execution/UpdateExecutor.cs`: an update with a `WHERE` evaluates it first and then writes in
+  one batch (alternative 5).
+- ADR-015: authentication and notifications are planned phases of `Mercury.Solid` (Q7).
+- Microsoft's documentation, read 2026-12-30: SignalR's server is part of ASP.NET Core and its clients are separate;
+  ASP.NET Core 10 answers with server-sent events, and .NET has a parser for them (Q11).
+- The word in this repository: of 44 lines with "dialog" in `src`, `poc` and `docs`, none means a dialog box. No
+  package at nuget.org is named `dialog` (D9).
 - Claude Code's documentation, read 2026-12-30 (its pages on cross-session messaging, channels, hooks, scheduled tasks
   and MCP): what Q2 says of it.
