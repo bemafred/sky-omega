@@ -1,0 +1,119 @@
+# Finding 178 — on Linux arm64 .NET's runtime can end a debugged program with a segmentation fault at a thread's first call into managed code
+
+**Status:** cause found 2026-12-30, in .NET's runtime; the line is the same in `release/10.0`, `release/11.0` and `main` as fetched that day.
+Seen on .NET 10.0.16 on Linux arm64 alone. DrHook cannot prevent it, and says how the program ended. Not reported to Microsoft: Martin has not
+decided.
+
+## What was seen
+
+On omega-ubuntu (Linux arm64, kernel 7.0.0-56, 4 KiB pages) a test of DrHook's integration suite failed once at `6e64bb79`:
+`BreakpointStepTest.AStepIntoACallTheLibraryMakes_EndsInTheLambda_AndInTheIteratorsBody`, "expected: Breakpoint, actual: ProcessExited", at its
+first stop. Run alone it failed 3 of 150 times at `564581c8` and 6 of 150 at `6e64bb79`, each time the same way.
+
+The test's calls up to that stop, many times: the snapshot target in its mode `as-written`, launched under `DebugSession` and held at its entry
+module, two line breakpoints set, and run on. When the program ended without a stop, both breakpoints were bound and neither had been hit, DrHook
+had recorded no anomaly, and the program had been killed by signal 11 (SIGSEGV). So the breakpoint is not missed: the program is dead before it
+comes to it.
+
+| Way, on omega-ubuntu | Launches | Killed by SIGSEGV |
+|---|---|---|
+| under DrHook, the two breakpoints set, program on .NET 10.0.16 | 300 | 7 (6 read as SIGSEGV, 1 whose exit status was not read) |
+| under DrHook, no breakpoint set, .NET 10.0.16 | 300 | 14 |
+| under DrHook, no breakpoint set, .NET 10.0.16, `DOTNET_EnableWriteXorExecute=0` | 300 | 8 |
+| no debugger, .NET 10.0.16 | 400 | 0 |
+| under DrHook, the two breakpoints set, probe and program on .NET 11.0.1 | 300 | 0 |
+
+On omega (macOS arm64), under DrHook with no breakpoint set and the program on .NET 10.0.16: 0 of 300.
+
+## Why
+
+Read from one dump of the crashed program, written by the runtime itself (`DOTNET_DbgEnableMiniDump=1`, type 2), and from .NET's source at the
+build that crashed: runtime 10.0.1626.57010, commit `70751fcf866e05a69b085a8d9e233b5da81aef80` of `dotnet/dotnet`, `src/runtime/src/coreclr`.
+
+1. **The thread that faults is the finalizer thread, at its first call into managed code.** Its stack, walked by frame pointers from the signal
+   frame and named with Microsoft's symbols for `libcoreclr.so` (build id `ad29d30a734935d80c77e984ce4a06a5db11525d`):
+
+   ```
+   StubPrecode::IsStubPrecodeByASM(unsigned long)                  vm/precode.cpp        the fault
+   PrecodeStubManager::DoTraceStub(unsigned long, TraceDestination*)   vm/stubmgr.cpp    (Precode::GetPrecodeFromEntryPoint, inlined)
+   StubManager::TraceStub(unsigned long, TraceDestination*)        vm/stubmgr.cpp
+   EEDbgInterfaceImpl::TraceStub(unsigned char const*, TraceDestination*)   vm/eedbginterfaceimpl.cpp:1171
+   DebuggerThreadStarter::TriggerTraceCall(Thread*, unsigned char const*)   debug/ee/controller.cpp:8515
+   DebuggerController::DispatchTraceCall(Thread*, unsigned char const*)     debug/ee/controller.cpp
+   DispatchCallSimple(unsigned long*, unsigned int, unsigned long, unsigned int)   vm/callhelpers.cpp
+   FinalizerThread::FinalizeAllObjects()                           vm/finalizerthread.cpp:257
+   FinalizerThread::FinalizerThreadStart(void*)                    vm/finalizerthread.cpp
+   CorUnix::CPalThread::ThreadEntry(void*)                         pal/src/thread/thread.cpp
+   ```
+
+2. **With a debugger attached, the runtime traces every new managed thread's first call.** It does so to tell the debugger of the thread at a
+   place where the thread can be stopped (`DebuggerThreadStarter`). `TriggerTraceCall` asks the stub managers what the call's target is
+   (`TraceStub`). No debugger asks for this, and none can turn it off.
+
+3. **For a fixup precode the runtime reads before the target, without a guard.** `PrecodeStubManager::DoTraceStub`, `vm/stubmgr.cpp`:
+
+   ```cpp
+   // When the target slot points to the fixup part of the fixup precode, we need to compensate
+   // for that to get the actual stub address
+   Precode* pPrecode = NULL;
+   if (RangeSectionStubManager::GetStubKind(stubStartAddress) == STUB_CODE_BLOCK_FIXUPPRECODE)
+   {
+       pPrecode = Precode::GetPrecodeFromEntryPoint(stubStartAddress - FixupPrecode::FixupCodeOffset, TRUE /* speculative */);
+   ```
+
+   `FixupCodeOffset` is 8 on arm64 (`vm/precode.h`). The speculative check compares the bytes at that address with the stub's template
+   (`StubPrecode::IsStubPrecodeByASM`), so it reads at the target minus 8.
+
+4. **The target was the first precode of its page, and the page before it could not be read.** In the dump the call's target, carried down the
+   stack in saved registers, is `0xe013f19f0000`, at the start of a page. The fault is the first byte the compare reads: `ldrb w10, [x0]` at
+   `libcoreclr+0x3eaf34` with `x0 = 0xe013f19efff8`, the signal's address the same, its code `SEGV_ACCERR`: memory that is mapped and may not be
+   read. The template's pointer (`x8`) still stood at the template's first byte.
+
+5. **The check beside it is guarded; this read is not.** `StubManager::TraceStub` asks each manager whether the address is a stub of its own
+   inside a guard for a bad address (`CheckIsStub_Worker`: `PAL_TRY`, `AVInRuntimeImplOkayHolder`, "may AV. That's ok"), and then calls
+   `DoTraceStub` outside it. On Linux the fault in `DoTraceStub` ends the process.
+
+The thread holds a lock of the runtime's at the fault; in the dump the main thread and three thread-pool threads wait for it, each in the
+runtime's preparation of a method.
+
+## What is not shown
+
+- **That .NET 11 is free of it.** No launch of 300 failed on 11.0.1, and the line is there unchanged. Which precode is first in its page, and
+  what lies before that page, can differ from one version to the next.
+- **Linux x64, Windows, and other levels of .NET 10.** Not measured. `FixupCodeOffset` is 6 on x64.
+- **Which other calls can meet it.** `TraceStub` is also what .NET's own step into asks at a call. Here it was the thread starter, and the
+  finalizer thread; any new managed thread has a first call.
+- **Whether Visual Studio, Rider or VS Code meet it.** The code that faults runs in the program for any debugger.
+- **Whether Microsoft knows it.** Two web searches on 2026-12-30 found no issue that names these functions.
+
+## What DrHook does about it
+
+Nothing prevents it. The runtime arms the thread starter itself for every new managed thread while a debugger is attached, and `ICorDebug` has
+no switch for it. Turning the runtime's write-xor-execute mapping off for the program did not help (8 of 300 above). A launch cannot be made
+again by DrHook either: the program's own code has run.
+
+DrHook says what happened. The session's next stop is the program's end, and how it ended is told with it: `targetExit`, "was killed by signal
+11 (SIGSEGV), core dumped", with `SentByDrHook` false.
+
+A test of DrHook's on Linux arm64 whose program runs on .NET 10 can fail by it, at whatever stop it waited for when the program died.
+
+## The probe
+
+`179-does-the-runtime-end-a-debugged-program.cs`. It runs a program a number of times, under `DebugSession` with no breakpoint set or with
+no debugger, and counts how it ended. On omega-ubuntu at `7dc8787d`, 300 launches each:
+
+| Program | Way | Killed by SIGSEGV |
+|---|---|---|
+| the snapshot target, `as-written`, on .NET 10.0.16 | debugged, the probe on .NET 10.0.16 | 5 |
+| the snapshot target, `as-written`, on .NET 10.0.16 | debugged, the probe on .NET 11.0.1 | 1 |
+| the probe's own: four tasks through the thread pool, 100 finalizers run | debugged, probe and program on .NET 10.0.16 | 0 |
+| the probe's own | debugged, probe and program on .NET 11.0.1 | 0 |
+| the probe's own | alone, on .NET 10.0.16 | 0 |
+
+So the fault is met with the snapshot target, 1 to 14 times in 300 launches over the four runs of it on .NET 10, and those counts are too small
+to say that one way meets it more than another. The probe's own program, written to make the finalizer thread call managed code early, did not
+meet it: a new thread's first call is not enough, the call's target has to be the first precode of a page with an unreadable page before it.
+What makes that so in the one program and not in the other is not known.
+
+The dump, the crash report, Microsoft's symbol file, the stack listings and the outputs of the runs above are on omega-ubuntu,
+`~/diag/ci-52680369503/`. The dump holds local paths; it is given on request.

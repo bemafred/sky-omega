@@ -456,6 +456,7 @@ The substrate is backed by a probe corpus in `poc/drhook-engine/` — `NN-name-s
 - **176**: what a step into made of breakpoints costs in a program of 5,000 methods, and what it does to the other threads (ADR-024).
 - **177**: whether a step made of breakpoints ends at the next statement while four other threads make stops that are told to nobody: caught exceptions, and a breakpoint whose condition is false, with and without code in it (ADR-024, decision 8).
 - **178**: what a step over a call that recurses into the stepped method costs, 10, 100 and 400 calls deep: with .NET's step and made of breakpoints (ADR-024, decision 5). Until ADR-021's guards were taken out it measured .NET's step with them too.
+- **179**: whether .NET's runtime ends a program with a segmentation fault because a debugger is attached to it. On Linux arm64 with the program on .NET 10.0.16 it does, in 1 to 14 of 300 launches of the snapshot target, and never without a debugger ([finding 178](poc/drhook-engine/findings/178-the-runtime-ends-a-debugged-program-at-a-threads-first-call.md)).
 
 Most probes call `DrHook.Engine.DebugSession` directly (not the MCP tool layer), so the ADR-010 Tier 1 rename does not affect them.
 
