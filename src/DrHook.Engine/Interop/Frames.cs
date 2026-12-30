@@ -77,6 +77,16 @@ internal static unsafe class Frames
     /// below the native one.</summary>
     public static nint NewestFrame(nint pThread) => FrameAt(pThread, 0);
 
+    /// <summary>What <see cref="WalkManagedFrames"/> gives first, without the rest of the walk; null for a thread with no frame.</summary>
+    public static FrameInfo? Newest(nint pThread)
+    {
+        nint frame = NewestFrame(pThread);
+        if (frame == 0) return null;
+        FrameInfo told = Describe(frame);
+        RuntimeNavigation.Release(frame);
+        return told;
+    }
+
     /// <summary>The frame that <see cref="WalkManagedFrames"/> gives at <paramref name="index"/>, OWNED by the caller; 0 if the
     /// thread has no such frame.</summary>
     public static nint FrameAt(nint pThread, int index)

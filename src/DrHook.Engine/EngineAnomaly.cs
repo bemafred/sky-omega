@@ -20,6 +20,7 @@
 //   - GoneTargetAlive          — Detach said the target is gone (terminated / neutered), but it is still running
 //   - DebuggerError            — mscordbi disabled debugging services for the process (ICorDebugManagedCallback.DebuggerError)
 //   - ConsoleControlEvent      — CTRL+C or CTRL+BREAK reached a debugged Windows target and was passed on to it (ADR-016 6.4)
+//   - HitAwayFromItsBreakpoint — a breakpoint's hit was told for a thread whose newest frame does not run the breakpoint's method
 //
 // New kinds are added as new substrate surprises surface. The discipline rule: each kind is a
 // named concept, not "Generic / Other" — and each emission site documents what would have to be
@@ -200,6 +201,16 @@ public enum AnomalyKind
     /// opened, or its events ended while the session went on. The debug session is not affected, but its replies have no
     /// numbers of collections, and a target that starts threads as it collects can stall for longer (finding 129).</summary>
     MonitorNotRunning,
+
+    /// <summary>A breakpoint's hit was told for a thread whose newest frame does not run the breakpoint's method (<see cref="HitThread"/>).
+    /// The runtime tells a hit when a thread reaches the breakpoint and holds the program with the thread there, so this should not be.
+    /// Seen twice before it was looked for, without the thread's frames: a condition read in a frame of no method (Windows arm64, .NET
+    /// 10.0.16, 2026-12-29) and a step that ended at a place with no line (Linux x64, .NET 11, 2026-12-30). Why is not known. The stop is
+    /// told, with what the frames show, and a breakpoint's condition, hit count and message are not evaluated at it: they read the newest
+    /// frame. Context: <c>thread</c>, <c>stands</c> (<see cref="HitThreadStands"/>), <c>method</c>, <c>module</c>, <c>token</c> and
+    /// <c>offset</c> of the breakpoint, <c>newestOffset</c> (the IL offset of the thread's newest frame), <c>framesAbove</c>,
+    /// <c>lastSteppedThread</c> (0 if the session has made no step). Actionable: the anomaly's frames are the evidence; report them.</summary>
+    HitAwayFromItsBreakpoint,
 }
 
 /// <summary>A structured record of a substrate-correctness anomaly. Surfaced through

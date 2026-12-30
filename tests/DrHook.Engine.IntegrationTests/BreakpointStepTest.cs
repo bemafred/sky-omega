@@ -70,7 +70,11 @@ public sealed class BreakpointStepTest
                 Assert.AreEqual(StopReason.Step, stop?.Reason, $"Step {step} ends.");
                 Assert.IsNull(stop!.Detail, $"Step {step} has nothing more to say.");
                 Assert.AreEqual(1, session.ListBreakpoints().Count, "The step's breakpoints are in no list.");
-                lines.Add(session.GetStackFrameLocations()[0].Line ?? 0);
+                // A step ends at a statement, which has a line. Where one did not (Linux x64, .NET 11, 2026-12-30) the test had only said "0": now it says where the thread stood.
+                int? line = session.GetStackFrameLocations()[0].Line;
+                Assert.IsNotNull(line, $"Step {step} ends at a statement with a line. It ended in {string.Join(" < ", session.GetStackFrames())}, after the lines {string.Join(" ", lines)}; "
+                    + $"{counted.Made} steps made of breakpoints, {counted.OfDotNet} of .NET's. Anomalies: {string.Join("; ", anomalies.Drain().Anomalies.Select(a => $"{a.Kind} at {a.Operation}: {a.Observed}"))}");
+                lines.Add(line.Value);
             }
 
             int first = Line("BRANCHES_1"), test = Line("BRANCHES_IF"), brace = test - 1, loop = test - 2;
@@ -327,8 +331,9 @@ public sealed class BreakpointStepTest
     public void WhileAnotherThreadRunsTheSteppedMethod_EveryStepEndsOnItsOwnThread()
     {
         string source = IntegrationTargetPaths.SnapshotTargetSource();
+        var anomalies = new BoundedAnomalySink(256);
         DebugSession session = DebugSession.Launch(IntegrationTargetPaths.DotnetHost(), [IntegrationTargetPaths.SnapshotTargetDll(), "steps-beside-a-thread"],
-            workingDirectory: null, sink: new BoundedAnomalySink(256), entryModule: "DrHookSnapshotTarget");
+            workingDirectory: null, sink: anomalies, entryModule: "DrHookSnapshotTarget");
         try
         {
             Counted counted = null!;
@@ -352,12 +357,18 @@ public sealed class BreakpointStepTest
                 StopInfo? stop = session.WaitForStop(TimeSpan.FromSeconds(20));
                 Assert.AreEqual(StopReason.Step, stop?.Reason, $"Step {step} ends; {counted.RunOnFrom} hits were run on from.");
                 Assert.AreEqual(main, session.StoppedThreadId, $"Step {step} ends on the thread it began on.");
-                lines.Add(session.GetStackFrameLocations()[0].Line ?? 0);
+                // A step ends at a statement, which has a line. Where one did not (Linux x64, .NET 11, 2026-12-30) the test had only said "0": now it says where the thread stood.
+                int? line = session.GetStackFrameLocations()[0].Line;
+                Assert.IsNotNull(line, $"Step {step} ends at a statement with a line. It ended in {string.Join(" < ", session.GetStackFrames())}, after the lines {string.Join(" ", lines)}; "
+                    + $"{counted.Made} steps made of breakpoints, {counted.OfDotNet} of .NET's. Anomalies: {string.Join("; ", anomalies.Drain().Anomalies.Select(a => $"{a.Kind} at {a.Operation}: {a.Observed}"))}");
+                lines.Add(line.Value);
                 runOnFrom += counted.RunOnFrom;
             }
             Assert.AreEqual(1, lines.Count(l => l == Line("BRANCHES_THEN")), $"The steps have gone through the loop's second turn, once: {string.Join(" ", lines)}");
             Assert.IsTrue(runOnFrom > 0, "The other thread's hits were run on from.");
             Assert.AreEqual(0, counted.OfDotNet, "No step of .NET's was armed.");
+            Assert.AreEqual("", string.Join("; ", anomalies.Drain().Anomalies.Where(a => a.Kind == AnomalyKind.HitAwayFromItsBreakpoint).Select(a => $"{a.Operation}: {a.Observed}")),
+                "Every hit that was told found its thread at the breakpoint.");
         }
         finally { session.Dispose(); }
         Assert.IsNull(session.DetachRefused, "The detach is not refused.");
@@ -370,8 +381,9 @@ public sealed class BreakpointStepTest
     public void WhileOtherThreadsMakeStopsThatAreToldToNobody_EveryStepEndsAtTheNextStatement()
     {
         string source = IntegrationTargetPaths.SnapshotTargetSource();
+        var anomalies = new BoundedAnomalySink(256);
         DebugSession session = DebugSession.Launch(IntegrationTargetPaths.DotnetHost(), [IntegrationTargetPaths.SnapshotTargetDll(), "steps-beside-throwers"],
-            workingDirectory: null, sink: new BoundedAnomalySink(256), entryModule: "DrHookSnapshotTarget");
+            workingDirectory: null, sink: anomalies, entryModule: "DrHookSnapshotTarget");
         try
         {
             Counted counted = null!;
@@ -391,11 +403,17 @@ public sealed class BreakpointStepTest
                 {
                     session.StepOver();
                     Assert.AreEqual(StopReason.Step, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, $"Walk {walk}, step {step} ends.");
-                    lines.Add(session.GetStackFrameLocations()[0].Line ?? 0);
+                    // A step ends at a statement, which has a line. Where one did not (Linux x64, .NET 11, 2026-12-30) the test had only said "0": now it says where the thread stood.
+                    int? line = session.GetStackFrameLocations()[0].Line;
+                    Assert.IsNotNull(line, $"Walk {walk}, step {step} ends at a statement with a line. It ended in {string.Join(" < ", session.GetStackFrames())}, after the lines {string.Join(" ", lines)}; "
+                        + $"{counted.Made} steps made of breakpoints, {counted.OfDotNet} of .NET's. Anomalies: {string.Join("; ", anomalies.Drain().Anomalies.Select(a => $"{a.Kind} at {a.Operation}: {a.Observed}"))}");
+                    lines.Add(line.Value);
                 }
                 Assert.AreEqual(string.Join(" ", expected), string.Join(" ", lines), $"Walk {walk}: the steps go through every statement, in order.");
             }
             Assert.AreEqual(0, counted.OfDotNet, "No step of .NET's was armed.");
+            Assert.AreEqual("", string.Join("; ", anomalies.Drain().Anomalies.Where(a => a.Kind == AnomalyKind.HitAwayFromItsBreakpoint).Select(a => $"{a.Operation}: {a.Observed}")),
+                "Every hit that was told found its thread at the breakpoint.");
         }
         finally { session.Dispose(); }
     }
@@ -530,8 +548,9 @@ public sealed class BreakpointStepTest
     public void AStepIntoBesideThreadsThatCallMethods_EndsOnItsOwnThread_InTheMethodItsOwnThreadCalls()
     {
         string source = IntegrationTargetPaths.SnapshotTargetSource();
+        var anomalies = new BoundedAnomalySink(256);
         DebugSession session = DebugSession.Launch(IntegrationTargetPaths.DotnetHost(), [IntegrationTargetPaths.SnapshotTargetDll(), "steps-beside-throwers"],
-            workingDirectory: null, sink: new BoundedAnomalySink(256), entryModule: "DrHookSnapshotTarget");
+            workingDirectory: null, sink: anomalies, entryModule: "DrHookSnapshotTarget");
         try
         {
             Counted counted = null!;
@@ -555,11 +574,17 @@ public sealed class BreakpointStepTest
                     session.StepInto();
                     Assert.AreEqual(StopReason.Step, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, $"Walk {walk}, step {step} ends.");
                     Assert.AreEqual(thread, session.StoppedThreadId, $"Walk {walk}, step {step} ends on the thread it began on.");
-                    lines.Add(session.GetStackFrameLocations()[0].Line ?? 0);
+                    // A step ends at a statement, which has a line. Where one did not (Linux x64, .NET 11, 2026-12-30) the test had only said "0": now it says where the thread stood.
+                    int? line = session.GetStackFrameLocations()[0].Line;
+                    Assert.IsNotNull(line, $"Walk {walk}, step {step} ends at a statement with a line. It ended in {string.Join(" < ", session.GetStackFrames())}, after the lines {string.Join(" ", lines)}; "
+                        + $"{counted.Made} steps made of breakpoints, {counted.OfDotNet} of .NET's. Anomalies: {string.Join("; ", anomalies.Drain().Anomalies.Select(a => $"{a.Kind} at {a.Operation}: {a.Observed}"))}");
+                    lines.Add(line.Value);
                 }
                 Assert.AreEqual(string.Join(" ", expected), string.Join(" ", lines), $"Walk {walk}: into Branches, through it, back, and into Countdown.");
             }
             Assert.AreEqual(0, counted.OfDotNet, "No step of .NET's was armed.");
+            Assert.AreEqual("", string.Join("; ", anomalies.Drain().Anomalies.Where(a => a.Kind == AnomalyKind.HitAwayFromItsBreakpoint).Select(a => $"{a.Operation}: {a.Observed}")),
+                "Every hit that was told found its thread at the breakpoint.");
         }
         finally { session.Dispose(); }
     }

@@ -975,6 +975,9 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                 // Count EVERY hit here, policy or not (dogfood finding 2026-10-03: a policy-less breakpoint read
                 // hits=0 on the dashboard while stopped at it — the count was only kept inside policy evaluation).
                 entry.HitCount++;
+                // The thread stands at the breakpoint, or the stop says where it stands. A policy reads the newest frame, and is not asked then.
+                if (AwayFromItsHit(_pump.StopThread, _pump.LastBreakpointPointer, "a breakpoint's hit", "mcp-request") is { } away)
+                    return stop with { Detail = entry.Policy is null ? away : away + " Its condition, hit count and message were not evaluated: they read the newest frame." };
                 if (entry.Policy is null) return stop;
 
                 // Each of several breakpoints at one place has a hit of its own, queued behind this one, and an evaluation lets those come: they
@@ -1418,6 +1421,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
         {
             if (_stepsEnded) return; // the session is detaching: the worker only continues the target
             CancelUnfinishedStep();
+            Volatile.Write(ref _lastSteppedThread, RuntimeNavigation.ThreadId(pThread));
             if (_stepBreakpoints.Make(pThread, kind)) return;
             bool inUserCode = false;
             IlRange[]? statement = kind is ResumeKind.StepInto or ResumeKind.StepOver ? StepRangesOf(pThread, out inUserCode) : null;
@@ -1495,7 +1499,51 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                 if (FindBreakpointEntry(e.Breakpoint) is not { WithoutPlace: false } entry) return null;
                 entry.WithoutPlace = true;
             }
-        lock (_stepGate) return _stepBreakpoints.Judge(e, stop);
+        lock (_stepGate)
+        {
+            StopInfo? judged = _stepBreakpoints.Judge(e, stop);
+            // The stepped thread's hit of one of the step's own breakpoints is the step's end: the thread stands there, or the stop says where it stands.
+            if (e.Kind == CallbackKind.BreakpointHit && judged is { Reason: StopReason.Step } && AwayFromItsHit(e.Thread, e.Breakpoint, "a step's end", "pump-worker") is { } away)
+                return judged with { Detail = away };
+            return judged;
+        }
+    }
+
+    // The thread of the last step armed; 0 before the first.
+    private int _lastSteppedThread;
+
+    /// <summary>What to say of a thread that does not stand at the breakpoint whose hit was told for it, and the anomaly is raised; null
+    /// when it stands there, as it should (<see cref="HitThread"/>), or when the runtime does not say where the breakpoint is. With the
+    /// target synchronized.</summary>
+    private string? AwayFromItsHit(nint thread, nint breakpoint, string operation, string source)
+    {
+        (string modulePath, int token, int offset, _) = Breakpoints.PlaceOf(breakpoint, named: false);
+        if (token == 0) return null;
+        FrameInfo? newest = Frames.Newest(thread);
+        if (newest is { } top && top.Token == token && top.ModulePath == modulePath) return null;
+
+        List<FrameInfo> frames = Frames.WalkManagedFrames(thread);
+        HitThreadStands stands = HitThread.WhereItStands(frames, modulePath, token, out int above);
+        if (stands == HitThreadStands.AtTheBreakpoint) return null;
+        string method = Breakpoints.PlaceOf(breakpoint, named: true).Method;
+        int threadId = RuntimeNavigation.ThreadId(thread);
+        _sink.OnAnomaly(new EngineAnomaly(
+            DateTimeOffset.UtcNow, AnomalyKind.HitAwayFromItsBreakpoint, source, operation,
+            Observed: $"thread {threadId}: {(frames.Count == 0 ? "no frame" : string.Join(" < ", frames.Take(32).Select(f => f.Method)))}{(frames.Count > 32 ? $" < ({frames.Count - 32} more)" : "")}",
+            Expected: $"its newest frame runs {method}, the breakpoint's method",
+            Context: new Dictionary<string, string>
+            {
+                ["thread"] = threadId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ["stands"] = stands.ToString(),
+                ["method"] = method,
+                ["module"] = modulePath,
+                ["token"] = $"0x{token:X8}",
+                ["offset"] = offset.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ["newestOffset"] = (newest?.IlOffset ?? -1).ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ["framesAbove"] = above.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ["lastSteppedThread"] = Volatile.Read(ref _lastSteppedThread).ToString(System.Globalization.CultureInfo.InvariantCulture),
+            }));
+        return HitThread.Says(stands, threadId, method, frames, above);
     }
 
     /// <summary>Cancel the last step if it has not completed: a breakpoint inside the call it steps over came first, or the

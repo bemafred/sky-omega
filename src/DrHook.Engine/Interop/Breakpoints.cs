@@ -18,6 +18,10 @@ internal static unsafe class Breakpoints
     private const int CodeCreateBreakpoint = 7;       // ICorDebugCode (IsIL3, GetFunction4, GetAddress5, GetSize6, CreateBreakpoint7)
     private const int BreakpointActivate = 3;         // ICorDebugBreakpoint (Activate3, IsActive4)
     private const int Module2GetJITCompilerFlags = 6; // ICorDebugModule2 (SetJMCStatus3, ApplyChanges4, SetJITCompilerFlags5, GetJITCompilerFlags6)
+    private const int FunctionBreakpointGetFunction = 5; // ICorDebugFunctionBreakpoint (ICorDebugBreakpoint 3-4, GetFunction5, GetOffset6)
+    private const int FunctionBreakpointGetOffset = 6;
+    private const int FunctionGetModule = 3;
+    private const int FunctionGetToken = 5;
     private const uint JitDisableOptimization = 0x2;  // the bit CORDEBUG_JIT_DISABLE_OPTIMIZATION (0x3) and CORDEBUG_JIT_ENABLE_ENC (0x7) have, and CORDEBUG_JIT_DEFAULT (0x1) has not
 
     /// <summary><c>CORDBG_E_UNABLE_TO_SET_BREAKPOINT</c>: the runtime has compiled the method, and no version of its code has a place at the offset.</summary>
@@ -72,6 +76,28 @@ internal static unsafe class Breakpoints
     /// HRESULT. Caller still owns the reference and must <c>Release</c> after.</summary>
     public static int Deactivate(nint pBreakpoint)
         => ((delegate* unmanaged[Cdecl]<nint, int, int>)Slot(pBreakpoint, BreakpointActivate))(pBreakpoint, 0);
+
+    /// <summary>Where a breakpoint is: its method, by the name of its module and its token, and its offset, in the method's IL or, for one
+    /// set in compiled code, in that code. With <paramref name="named"/>, the method's name too. An empty module name and token 0 if the
+    /// runtime does not say.</summary>
+    public static (string ModulePath, int Token, int Offset, string Method) PlaceOf(nint pBreakpoint, bool named)
+    {
+        nint function = 0, module = 0;
+        uint token = 0, offset = 0;
+        if (pBreakpoint == 0) return ("", 0, 0, "");
+        // ICorDebugFunctionBreakpoint.GetFunction(ICorDebugFunction**), and for a breakpoint in compiled code the function that code is of.
+        if (((delegate* unmanaged[Cdecl]<nint, nint*, int>)Slot(pBreakpoint, FunctionBreakpointGetFunction))(pBreakpoint, &function) < 0 || function == 0) return ("", 0, 0, "");
+        try
+        {
+            // ICorDebugFunctionBreakpoint.GetOffset(ULONG32*), ICorDebugFunction.GetToken(mdMethodDef*), ICorDebugFunction.GetModule(ICorDebugModule**)
+            if (((delegate* unmanaged[Cdecl]<nint, uint*, int>)Slot(pBreakpoint, FunctionBreakpointGetOffset))(pBreakpoint, &offset) < 0) offset = 0;
+            if (((delegate* unmanaged[Cdecl]<nint, uint*, int>)Slot(function, FunctionGetToken))(function, &token) < 0) return ("", 0, 0, "");
+            if (((delegate* unmanaged[Cdecl]<nint, nint*, int>)Slot(function, FunctionGetModule))(function, &module) < 0 || module == 0) return ("", 0, 0, "");
+            try { return (RuntimeNavigation.ModuleName(module), (int)token, (int)offset, named ? MetadataResolver.MethodName(module, token) : ""); }
+            finally { RuntimeNavigation.Release(module); }
+        }
+        finally { RuntimeNavigation.Release(function); }
+    }
 
     /// <summary>Whether the runtime may optimize the module's code, as it may a Release build's (<c>ICorDebugModule2::GetJITCompilerFlags</c>).</summary>
     public static bool MayBeOptimized(nint pModule)
