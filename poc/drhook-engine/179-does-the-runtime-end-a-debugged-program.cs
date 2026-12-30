@@ -10,15 +10,17 @@
 // under DrHook and in none of 400 without a debugger. The dump shows the finalizer thread's first call into managed code: the runtime traces that
 // call to tell the debugger of the thread, and reads 8 bytes before the call's target without a guard (PrecodeStubManager::DoTraceStub).
 //
-// What it does: the program is this file's own `target` mode. Four tasks go through the thread pool, 100 objects with a finalizer are made and
-// collected, and the program waits for their finalizers: so its finalizer thread calls managed code while the thread pool starts. Then it writes
-// "done" and ends with exit code 0.
+// What it does: a program is run `rounds` times, and how it ended is counted.
 //   debugged: launched under DebugSession and held at its entry module, as every launch of DrHook's is; no breakpoint is set; run on to its end.
 //   alone:    started with no debugger.
-// Each way is run `rounds` times, and how the program ended is counted.
+// The program is the one named after the way, with its arguments: the fault was found with DrHook's snapshot target in its mode `as-written`.
+// With none named it is this file's own `target` mode: four tasks go through the thread pool, 100 objects with a finalizer are made and
+// collected, and the program waits for their finalizers, so its finalizer thread calls managed code while the thread pool starts. That program
+// did not meet the fault in 300 launches on omega-ubuntu: which call target is the first of its page is not the same in every program.
 //
-// Usage:  dotnet run 179-does-the-runtime-end-a-debugged-program.cs -- <rounds> debugged|alone
-//         The probe and the program run on the newest .NET installed; with DOTNET_ROLL_FORWARD=Minor before it, on .NET 10.
+// Usage:  dotnet run 179-does-the-runtime-end-a-debugged-program.cs -- <rounds> debugged|alone [<program.dll> <its arguments>]
+//         The probe runs on the newest .NET installed, and its own program with it; with DOTNET_ROLL_FORWARD=Minor before it, on .NET 10.
+//         The snapshot target runs on .NET 10 either way, and on the newest with DOTNET_ROLL_FORWARD=LatestMajor.
 
 using System;
 using System.Collections.Generic;
@@ -41,24 +43,24 @@ if (args is ["target"])
 }
 
 (int rounds, string way) = (int.Parse(args[0]), args[1]);
-string self = Path.Combine(AppContext.BaseDirectory, "DrHook.Engine.IntegrationTests.dll");
+string[] program = args.Length > 2 ? [Path.GetFullPath(args[2]), .. args[3..]] : [Path.Combine(AppContext.BaseDirectory, "DrHook.Engine.IntegrationTests.dll"), "target"];
 string dotnet = Path.Combine(Environment.GetEnvironmentVariable("DOTNET_ROOT") is { Length: > 0 } root ? root : Path.GetFullPath(Path.Combine(System.Runtime.InteropServices.RuntimeEnvironment.GetRuntimeDirectory(), "..", "..", "..")), OperatingSystem.IsWindows() ? "dotnet.exe" : "dotnet");
-Console.WriteLine($"{way}, {rounds} rounds, probe and program on .NET {Environment.Version}, {System.Runtime.InteropServices.RuntimeInformation.OSDescription}, {System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture}");
+Console.WriteLine($"{way}, {rounds} rounds of {Path.GetFileName(program[0])} {string.Join(' ', program[1..])}, probe on .NET {Environment.Version}, {System.Runtime.InteropServices.RuntimeInformation.OSDescription}, {System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture}");
 var ends = new SortedDictionary<string, int>(StringComparer.Ordinal);
 for (int round = 1; round <= rounds; round++)
 {
     string end;
     if (way == "alone")
     {
-        using Process alone = Process.Start(new ProcessStartInfo(dotnet, [self, "target"]) { RedirectStandardOutput = true })!;
-        string said = alone.StandardOutput.ReadToEnd().Trim();
+        using Process alone = Process.Start(new ProcessStartInfo(dotnet, program) { RedirectStandardOutput = true })!;
+        alone.StandardOutput.ReadToEnd();
         alone.WaitForExit();
-        end = $"exit code {alone.ExitCode}{(said.StartsWith("done", StringComparison.Ordinal) ? ", said done" : ", did not say done")}";
+        end = $"exit code {alone.ExitCode}";
     }
     else
     {
         var anomalies = new BoundedAnomalySink(256);
-        DebugSession session = DebugSession.Launch(dotnet, [self, "target"], workingDirectory: null, sink: anomalies, entryModule: "DrHook.Engine.IntegrationTests");
+        DebugSession session = DebugSession.Launch(dotnet, program, workingDirectory: null, sink: anomalies, entryModule: Path.GetFileNameWithoutExtension(program[0]));
         try
         {
             StopInfo? hold = session.WaitForStop(TimeSpan.FromSeconds(30));
@@ -76,7 +78,7 @@ for (int round = 1; round <= rounds; round++)
         finally { session.Dispose(); }
     }
     ends[end] = ends.GetValueOrDefault(end) + 1;
-    if (!end.StartsWith("exit code 0, said done", StringComparison.Ordinal) && end != "exited with code 0") Console.WriteLine($"round {round}: {end}");
+    if (end != "exit code 0" && end != "exited with code 0") Console.WriteLine($"round {round}: {end}");
 }
 foreach ((string end, int count) in ends) Console.WriteLine($"RESULT {way}: {count} of {rounds} {end}");
 return 0;
