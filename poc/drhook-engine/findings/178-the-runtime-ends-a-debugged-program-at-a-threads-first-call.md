@@ -104,9 +104,13 @@ Two web searches for the functions' names on 2026-12-30 did not find the issue. 
 
 ## What DrHook does about it
 
-Nothing prevents it. The runtime arms the thread starter itself for every new managed thread while a debugger is attached, and `ICorDebug` has
-no switch for it. Turning the runtime's write-xor-execute mapping off for the program did not help (8 of 300 above). A launch cannot be made
-again by DrHook either: the program's own code has run.
+DrHook cannot prevent it. The runtime arms the thread starter itself for every new managed thread while a debugger is attached, and `ICorDebug`
+has no switch for it. A launch cannot be made again by DrHook either: the program's own code has run.
+
+A setting of the program's can keep it from happening. With `DOTNET_TieredCompilation=0` in the program's environment, probe 179 on omega-ubuntu
+(the snapshot target on .NET 10.0.16, `7dc8787d`): 0 of 600 launches killed, in two runs of 300, against 7 of 450 in the three runs of 150 before,
+between and after them. Issue 139287 saw the same with it (0 of 200 against 6 of 200). It changes how the program's code is compiled, and so where
+its precodes lie; it does not mend the read. Turning the runtime's write-xor-execute mapping off did not help (8 of 300 above).
 
 DrHook says what happened. The session's next stop is the program's end, and how it ended is told with it: `targetExit`, "was killed by signal
 11 (SIGSEGV), core dumped", with `SentByDrHook` false.

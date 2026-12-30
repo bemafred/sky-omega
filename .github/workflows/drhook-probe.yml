@@ -85,7 +85,8 @@
 #   166-an-anomaly-not-named   SnapshotAnswerTest's session, which left one anomaly on the macOS x64 test runner and did not name it (CI run 52113578212): which
 #                       one is it, and what is the target then? Beside the same without its snapshot, three at a time, 10 minutes.
 #   179-does-the-runtime-end-a-debugged-program   Finding 178: is DrHook's snapshot target killed by SIGSEGV when it runs under the debugger with no
-#                       breakpoint set? 300 launches with the probe on .NET 10, 300 with it on .NET 11, 300 with the target on .NET 11 too, and 300 alone.
+#                       breakpoint set? 300 launches with the probe on .NET 10, 300 more with tiered compilation off, 300 with the probe on .NET 11, 300 with the
+#                       target on .NET 11 too, and 300 alone.
 #   pause-flood-loop    Not a probe, Linux only: DrHook's integration test
 #                       AttachAndOwn_MtpTarget_PauseDuringStoppingFlood_PauseStopSurfaces, which hung in its session's
 #                       Dispose on the Linux x64 test runner (CI runs 45120151564 and 46346200592, 2 of about 29) and not
@@ -523,6 +524,7 @@ jobs:
           dotnet build ../../tests/DrHook.Engine.IntegrationTargets.Snapshot -v quiet -nologo
           target=../../tests/DrHook.Engine.IntegrationTargets.Snapshot/bin/Debug/net10.0/DrHookSnapshotTarget.dll
           { DOTNET_ROLL_FORWARD=Minor dotnet run --no-cache 179-does-the-runtime-end-a-debugged-program.cs -- 300 debugged $target as-written
+            echo 'tiered compilation off:'; DOTNET_ROLL_FORWARD=Minor DOTNET_TieredCompilation=0 dotnet run 179-does-the-runtime-end-a-debugged-program.cs -- 300 debugged $target as-written
             dotnet run 179-does-the-runtime-end-a-debugged-program.cs -- 300 debugged $target as-written
             DOTNET_ROLL_FORWARD=LatestMajor dotnet run 179-does-the-runtime-end-a-debugged-program.cs -- 300 debugged $target as-written
             DOTNET_ROLL_FORWARD=Minor dotnet run 179-does-the-runtime-end-a-debugged-program.cs -- 300 alone $target as-written; } 2>&1 | tee "probe-$PROBE-$FILE.txt"
