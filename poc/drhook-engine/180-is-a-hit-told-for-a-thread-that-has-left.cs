@@ -91,7 +91,7 @@ int steps = 0;
 var told = new List<string>();
 var namedAtTheLine = new Dictionary<int, int>();
 var timesNamed = new Dictionary<int, int>(); // in the way `notify` each of the 12 threads passes the line the same number of times: a hit given to the wrong thread shows as one thread too many and another too few
-int hit = 0, follow = 0;
+int hit = 0, follow = 0, previous = 0; // previous: the thread of the hit before, to say whether it still stands at the line (then the program has not run between the two)
 while (told.Count < 400)
 {
     if (how is "runs" or "burst" or "told" or "notify") session.Resume(); else session.StepOver();
@@ -108,11 +108,14 @@ while (told.Count < 400)
         if (stop.Detail is null)
         {
             namedAtTheLine[thread] = hit;
+            previous = thread;
             if (follow > 0) { follow--; told.Add($"hit {hit}: thread {thread}, at the line"); }
             continue;
         }
-        string atTheLine = string.Join(",", session.GetThreads().Threads.Where(t => t.Frames.Count > 0 && (t.Frames[0].Display.Contains("CrowdAsync", StringComparison.Ordinal) || t.Frames[0].Display.Contains("Pass", StringComparison.Ordinal))).Select(t => t.Id));
-        told.Add($"hit {hit}: thread {thread} HAS LEFT, it is in {(stack.Count == 0 ? "no frame" : stack[0])}; it was last named at the line at hit {namedAtTheLine.GetValueOrDefault(thread)}; newest frame at the line: {atTheLine}");
+        int[] standing = [.. session.GetThreads().Threads.Where(t => t.Frames.Count > 0 && (t.Frames[0].Display.Contains("CrowdAsync", StringComparison.Ordinal) || t.Frames[0].Display.Contains("Pass", StringComparison.Ordinal))).Select(t => t.Id)];
+        string atTheLine = string.Join(",", standing);
+        told.Add($"hit {hit}: thread {thread} HAS LEFT, it is in {(stack.Count == 0 ? "no frame" : stack[0])}; it was last named at the line at hit {namedAtTheLine.GetValueOrDefault(thread)}; the hit before named thread {previous}, which {(standing.Contains(previous) ? "STILL STANDS at the line" : "has LEFT the line")}; newest frame at the line: {atTheLine}");
+        previous = thread;
         follow = 20;
         continue;
     }
