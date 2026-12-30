@@ -260,9 +260,9 @@ mercuryd.
 
 ## Amendment (2026-12-30): the surface layer
 
-**Proposed by zbook on 2026-12-30. Not in force until Martin accepts it.** It came up when Martin proposed to move the
-terminal proof of concept, `poc/avalonia-term`, into the solution as Mira code
-([Mira ADR-004](Mira/ADR-004-omega-terminal-first.md) D8).
+**Proposed on 2026-12-30. Not in force until Martin accepts it.** The principle is Martin's, stated that day; zbook
+wrote it down, and sky-omega read it. It came up when Martin proposed to move the terminal proof of concept,
+`poc/avalonia-term`, into the solution as Mira code ([Mira ADR-004](Mira/ADR-004-omega-terminal-first.md) D8).
 
 ### What is
 
@@ -273,23 +273,50 @@ terminal proof of concept, `poc/avalonia-term`, into the solution as Mira code
   is not rewritten from a public specification in two to six weeks (Axis 4). .NET MAUI, named for iPhone and iPad in
   Mira ADR-004 D7, is Microsoft's but an application team's, and fails the same three.
 - Yet Avalonia is decided. DrHook [ADR-012](drhook/ADR-012-debug-state-surfaces.md), 2026-06: "The views are
-  application-layer surfaces and may use view frameworks: Avalonia for the GUI is settled (Martin)." Martin's reason,
-  2026-12-30: one experience over macOS, Linux and Windows.
+  application-layer surfaces and may use view frameworks: Avalonia for the GUI is settled (Martin)." The reason for
+  it is one experience over macOS, Linux and Windows.
 - It has not met this policy before, because nothing with a window was in the solution. The proof of concept has its
   own build rules under `poc/`, and the Avalonia programs beside it are targets for DrHook's tests.
 
-So two things Martin has decided disagree in writing, and nothing says how a graphical surface may be built.
+So two decisions disagree in writing, and nothing says how a graphical surface may be built.
+
+### The principle
+
+Sky Omega builds substrates, and a few things that rely on them.
+
+- **Sovereignty belongs to the substrate level.** That is storage and query, inference and runtime observation
+  (Mercury, Minerva, DrHook), and it is cognition: Lucy, James and Sky, which are what make the parts one system.
+  What others build on must not itself be held by a third party. The chain of dependencies stops here: every
+  package is a supply chain, a supply chain is a security risk, and where it is in our power to have none, we have
+  none. There the four axes are the rule.
+- **.NET makes the operating systems one platform, up to the user interface.** Below it, the same code runs on
+  macOS, Linux and Windows. At the user interface the systems part ways: each desktop system draws in its own way,
+  Linux distributions differ among themselves, and iPhone and iPad differ from all of them. This difference is what
+  separates one interaction surface from another. .NET does not close it.
+- **A surface therefore relies on a toolkit, and that is not a lapse.** It is reliance of the same kind as the
+  reliance on .NET, taken on purpose, in order to offer a surface at all.
+- **Dependence points upward.** A surface depends on the substrates, as will anyone who builds on Sky Omega. The
+  substrates depend on no surface.
+- **A surface is made to be replaced.** When a toolkit has to go, the surface is written again and the substrates
+  are untouched. That is what keeps the reliance from binding us.
+
+The user interface is not substrate level. Its measure is not the four axes but how easily it is replaced.
 
 ### The rule
 
 - **A surface application** is a project that is a process's entry and draws for a human: a window on a desktop, a
   screen on a phone or tablet. Today there is none in the solution; `Mira.Desktop` would be the first.
-- **It may take one user interface toolkit:** the one that draws it on the systems it runs on. Avalonia on the
-  desktop. MAUI on iPhone and iPad, if Mira ADR-004 D7 is accepted.
-- **Why the toolkit is not weighed on the four axes.** The axes ask whether a package extends a primitive we could
-  otherwise reach ourselves in bounded effort. Drawing on three desktop systems is not one primitive: it is each
-  system's whole way of making windows. Writing our own is not a choice we weigh, and a package that can never pass
-  is not usefully tested. What can be held to account is our own code: how much of it the toolkit touches.
+- **It may take what its device's system does not give and it cannot be a surface there without.**
+  - Everywhere that is one user interface toolkit: the one that draws it on the systems it runs on. Avalonia on the
+    desktop. MAUI on iPhone and iPad, if Mira ADR-004 D7 is accepted.
+  - On iPhone and iPad it is also the ssh protocol. A desktop system has `ssh` as a program, and a terminal there
+    starts it like any other. An iPhone or iPad gives an application neither other programs nor ssh, so every
+    terminal for them brings its own. The device is a surface, and what it withholds is part of what makes it one.
+    The desktop application takes no ssh library.
+  - The test for anything further is the same: a system we run on gives it, this one does not, and the surface cannot
+    exist there without it. What the BCL gives, or what only makes our own work shorter, does not pass.
+- **The toolkit is not weighed on the four axes.** They are the substrates' rule, and the user interface is not
+  substrate level. What is held to account is our own code: how much of it the toolkit touches.
 - **Nothing of it reaches down:**
   - no type of the toolkit appears in a library below the application;
   - what is not drawing or input lives in libraries that follow the four axes. The terminal's screen, its parser and
@@ -297,14 +324,27 @@ So two things Martin has decided disagree in writing, and nothing says how a gra
 - **The application stays small enough to write again.** This is Axis 4 turned on ourselves. Were the toolkit
   withdrawn, what we would write again is the application's drawing and input, on another toolkit, in weeks. The
   record of each toolkit says how much code that is.
+- **Every line that names a type of the toolkit is in the application's own project.** That holds for every
+  component's view: the terminal's, DrHook's, Mercury's. There are no view libraries beside it. Should they be wanted
+  later, that is a change to this rule, and the count below still covers them.
 - **Each is recorded** in the ADR that brings it in: the packages, pinned to an exact version; what it is for; how
   much of our code depends on it; what we would do were it withdrawn.
-- **Any other package in a surface application faces the four axes,** or its own recorded decision. This amendment
-  admits the toolkit and nothing else. The ssh library of Mira ADR-004 D7 is not admitted by it.
+- **The count is kept.** "How much of our code" is all of our code that names a type of the toolkit. An ADR that
+  adds a view to the application states the new count, and that is when "small enough to write again" is looked at.
+  No number is set as a limit now.
+- **Any other package in a surface application faces the four axes.** This amendment admits what the test above
+  admits and nothing else.
+- **What speaks a protocol to another machine sits behind a seam of ours.** The terminal is given its connection
+  (Mira ADR-004 D7) and does not know the library behind it. A library that handles keys and checks a host's identity
+  is recorded with who maintains it and how its faults are made known.
 
 ### What it does not change
 
 - The substrates' rule, and Mercury's and Minerva's zero packages.
+- **The rule for Lucy, James and Sky.** Cognition is substrate level, and sovereignty applies. The four axes hold
+  for them as for Mercury, Minerva and DrHook.
+- **The rule for what of Mira is not a surface application.** Of the components this ADR's scope names, Mira alone
+  has a layer the axes do not weigh, and only in the project that draws. Her libraries follow the four axes.
 - The host layer's rule above.
 - Test projects and the programs under `poc/`, which were never in scope.
 

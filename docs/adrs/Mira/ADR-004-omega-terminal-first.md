@@ -134,14 +134,14 @@ Blink already does the terminal's part well. As with any existing terminal, Omeg
 
 ### D8 — Names, and the POC's move into the solution
 
-*Added 2026-12-30, from a discussion between Martin and zbook that day. Nothing of it is done.*
+*Added 2026-12-30. The names and the direction are Martin's, from a discussion with zbook that day. Nothing of it is done.*
 
-**`omega` is not this application's name.** Martin, 2026-12-30: "the name omega is for the command line version, like
-claude or codex." That is the agent's client. It runs in any terminal (D3) and is not this ADR's subject. Where this
-ADR says "Omega", read: Mira's desktop application. The file keeps its name, so that links to it hold.
+**`omega` is not this application's name.** `omega` is the command of the agent's client for the command line, as
+`claude` and `codex` are for theirs. It runs in any terminal (D3) and is not this ADR's subject. Where this ADR says
+"Omega", read: Mira's desktop application. The file keeps its name, so that links to it hold.
 
-**The application is Mira.** Martin's reason for it is one place to work that is the same on macOS, Linux and
-Windows, and where it is going is showing what DrHook and Mercury are doing. That is Mira as
+**The application is Mira.** The reason for it is one place to work that is the same on macOS, Linux and Windows,
+and where it is going is showing what DrHook and Mercury are doing. That is Mira as
 [Mira ADR-001](ADR-001-interaction-surface-architecture.md) defines her: the surfaces through which the system is
 perceived, and (its decision 5) what makes the system's behaviour observable. A bare terminal is not that yet. It is
 Mira by what it is for. It is one of Mira's surfaces, not Mira herself.
@@ -188,8 +188,27 @@ asks. That amendment is Proposed; the move waits for it.
 - The program's command. *Proposal:* `mira`, as `mercury` is both the substrate and the command of its main surface
   for a human. It also sets the window title, `TERM_PROGRAM` and the settings folder.
 - Who builds what. Martin, sky-omega and zbook are to discuss it.
-- sky-omega has not read this D8. Its stake is the Avalonia view of DrHook ADR-012's Phase 6, which this application
-  may come to hold.
+
+**What DrHook's view would need of the application.** sky-omega read D8 on 2026-12-30 and agreed with the names and
+with the move. Its stake is the Avalonia view of DrHook ADR-012's Phase 6, which this application may come to hold.
+It named these, none of them a reason to hold the move, and Phase 6 is not next in DrHook's order of work:
+
+- **What the application may reference of DrHook:** `DrHook.Wire` and `DrHook.Viz`, and nothing else. Never
+  `DrHook.Engine` or the worker. The view is a client of a session's socket. The session is the agent's, and closing
+  the view ends nothing.
+- **Which session.** Today there is one socket path for each user and machine, for one session at a time. An
+  application with several terminals has several agents, each with its own debugger. A view beside a terminal should
+  show that terminal's session. It needs a meeting place for each session from DrHook, and from the application
+  something that ties a terminal to its sessions. Not designed.
+- **Other machines.** The stream is a socket of the machine the debugger runs on, and the source pane reads files
+  from the view's own disk. When the terminal in the application is an ssh session, the debug session is on the far
+  machine, and the view reaches neither it nor its source. D7 notes this for iPhone and iPad; it holds on the desktop
+  too, and it is Martin's daily way of working. Not designed.
+- **Windows.** Whether the existing views connect there is not verified.
+- **The application debugged by DrHook.** While it stands at a breakpoint its window stands still, so a session that
+  debugs the application cannot be watched in it. `drhook-viz-tui` stays.
+
+What a view of a Mercury store would need of the application is not looked at yet.
 
 ## Existing DrHook visualization boundary — an emergent opportunity
 
