@@ -2,7 +2,7 @@
 
 **Component:** Mira (interaction and presentation surfaces)
 
-**Status:** Proposed — 2026-11-12; D7 (iPhone and iPad) added 2026-12-26
+**Status:** Proposed — 2026-11-12; D7 (iPhone and iPad) added 2026-12-26; D8 (names, and the move into the solution) added 2026-12-30
 
 **Related:** [Mira ADR-001 — Interaction Surface Architecture](ADR-001-interaction-surface-architecture.md); [DrHook ADR-012 — Debug-State Surfaces](../drhook/ADR-012-debug-state-surfaces.md)
 
@@ -132,6 +132,65 @@ If typing or drawing turns out badly in MAUI, the fallback is an app written dir
 
 Blink already does the terminal's part well. As with any existing terminal, Omega on iPhone and iPad earns its place only by giving something Blink does not. The trial shows whether it can be built, not that it should be.
 
+### D8 — Names, and the POC's move into the solution
+
+*Added 2026-12-30, from a discussion between Martin and zbook that day. Nothing of it is done.*
+
+**`omega` is not this application's name.** Martin, 2026-12-30: "the name omega is for the command line version, like
+claude or codex." That is the agent's client. It runs in any terminal (D3) and is not this ADR's subject. Where this
+ADR says "Omega", read: Mira's desktop application. The file keeps its name, so that links to it hold.
+
+**The application is Mira.** Martin's reason for it is one place to work that is the same on macOS, Linux and
+Windows, and where it is going is showing what DrHook and Mercury are doing. That is Mira as
+[Mira ADR-001](ADR-001-interaction-surface-architecture.md) defines her: the surfaces through which the system is
+perceived, and (its decision 5) what makes the system's behaviour observable. A bare terminal is not that yet. It is
+Mira by what it is for. It is one of Mira's surfaces, not Mira herself.
+
+**No technology in a name, and "terminal" only where it stays true:**
+
+| In the POC | In the solution | Why the name lasts |
+|---|---|---|
+| `AvaloniaTerm.Core` | `Mira.Terminal` | It is a terminal and stays one. It is what the iPhone and iPad application shares (D7). |
+| `AvaloniaTerm.Pty` | `Mira.Terminal.Pty` | A process of the same machine behind the terminal. |
+| `AvaloniaTerm.App` | `Mira.Desktop` | Named by where it runs. It is the part that grows views. |
+| `AvaloniaTerm.Tests` | `Mira.Terminal.Tests` | |
+
+The application for iPhone and iPad is named when it exists.
+
+**The move.** D4's last paragraph foresaw it. Once done, D4's "standalone experiment" no longer holds.
+
+1. The files are moved with their history, and `poc/avalonia-term` is no more. There is one copy.
+2. The commit that moves them changes names only: projects, namespaces, the program's name, its window title,
+   `TERM_PROGRAM` and its settings folder. What the program does is unchanged.
+3. The projects follow the solution's build rules: C# 14, warnings as errors. *Tried 2026-12-30 on a copy: 0
+   warnings, 0 errors, tests 30 passed, 0 failed, 1 skipped.*
+4. The POC's console test runner becomes xunit tests, check for check, the PTY checks among them. The two
+   comparisons with tmux's rendering are skipped where tmux is not installed, as now.
+5. Avalonia is pinned to an exact version (below).
+6. `Mira.Desktop` is not packed, not installed by `install-tools` and not in a release, until the question of how a
+   windowed application is installed is answered.
+7. CI builds it and runs the tests in every job. No job starts the window.
+
+The first change after the move is the friction recorded in the validation list: a selection that has to scroll.
+
+**The toolkit's record**, as the surface-layer amendment of [ADR-009](../ADR-009-substrate-dependency-policy.md)
+asks. That amendment is Proposed; the move waits for it.
+
+| | |
+|---|---|
+| Packages | `Avalonia`, `Avalonia.Desktop`, `Avalonia.Themes.Fluent`, all at 11.3.24 (the POC said `11.3.*`) |
+| For | Windows, drawing, fonts, keyboard, pointer and clipboard on macOS, Linux and Windows, from one code base |
+| Our code that depends on it | `Mira.Desktop` alone: 1,224 lines in six files. `Mira.Terminal` and `Mira.Terminal.Pty` use the BCL only. |
+| Were it withdrawn | The application's drawing and input are written again on another toolkit. The terminal, its parser, its tests and the PTY are untouched. |
+
+**Not decided here:**
+
+- The program's command. *Proposal:* `mira`, as `mercury` is both the substrate and the command of its main surface
+  for a human. It also sets the window title, `TERM_PROGRAM` and the settings folder.
+- Who builds what. Martin, sky-omega and zbook are to discuss it.
+- sky-omega has not read this D8. Its stake is the Avalonia view of DrHook ADR-012's Phase 6, which this application
+  may come to hold.
+
 ## Existing DrHook visualization boundary — an emergent opportunity
 
 [DrHook ADR-012](../drhook/ADR-012-debug-state-surfaces.md) already establishes a surface-agnostic debugging-state contract, independently of Omega. This is implemented evidence, not a newly proposed Omega subsystem:
@@ -169,9 +228,12 @@ Acceptance of this ADR should be based on recorded evidence, not on the attracti
 - [ ] Run the POC and its tests on Windows, Ubuntu, and macOS; record the commands, environment, outcomes, and known gaps.
   - **Ubuntu, 2026-11-14, from `poc/avalonia-term/`:** zbook, Ubuntu 26.04.1 LTS x86_64, .NET SDK 10.0.403, bash, tmux 3.6. `dotnet build AvaTerm.slnx` gave 0 warnings and 0 errors. `dotnet run --project tests/AvaTerm.Tests` gave 30 passed, 0 failed, 1 skipped (the comparison with tmux's rendering of vim; vim is not installed). The application itself was not started in this run.
 - [ ] Verify basic shell operation and terminal interaction on each platform, including keyboard layout, resizing, copy/paste, process exit, and common full-screen terminal applications.
+  - **Ubuntu, 2026-12-30, the application run and looked at by Martin:** zbook, Ubuntu 26.04.1 LTS x86_64, GNOME 50 on Wayland, at `1ad2ed88`. Started with `dotnet run --project src/AvaloniaTerm.App` from `poc/avalonia-term/` (.NET SDK 11.0.101; the program is built for net10.0 and ran on .NET 10.0.16, with Avalonia 11.3). Martin sat at a Mac and saw zbook's desktop over RDP, so every key he typed also passed through the RDP client. His report, point by point: typing arrives right, å, ä, ö and the symbols included ("Yes, no problem."); resizing works; `nano` works; copy and paste work; Claude Code works in it; `exit` works. From zbook's side: the program started `/bin/bash` with `TERM=xterm-256color`, `COLORTERM=truecolor` and `TERM_PROGRAM=avalonia-term`. Not looked at in this run: a keyboard directly at the machine, other full-screen programs than `nano`, and how fast a full redraw is drawn.
+  - **The first friction, reported by Martin the same day:** selecting with the mouse does not work properly when the selection has to scroll. Read from the code, not yet confirmed by him: while a selection is dragged, the view scrolls one line for each pointer movement beyond the top or bottom edge (`TerminalControl.OnPointerMoved`), so it does not scroll while the pointer rests there, and its speed is that of the pointer's events. He also said that selection by mouse is poor in terminals in general, and that this terminal should behave more like a text editor in its navigation keys and in inserting. What that asks for is not yet written down.
 - [x] Verify Claude Code or Codex can run as an ordinary terminal process where installed, without special Omega integration.
   - **Reported by Martin, 2026-11-14:** Claude Code runs in avalonia-term on Windows, Ubuntu and macOS. The hosts, versions and any defects seen were not recorded. Codex was not reported.
 - [ ] Verify tmux behavior on supported hosts, including a reconnect workflow if one is exercised; distinguish local, WSL, and SSH cases.
+  - **Reported by Martin, 2026-12-30:** Claude Code also works in tmux inside avalonia-term; he tried it when he ran the POC on the three platforms in November. Which cases (local, WSL, ssh) and whether a reconnect was tried were not recorded.
 - [ ] Characterize security boundaries (including OSC 52 clipboard writes and untrusted escape sequences), process cleanup, and PTY lifecycle before claiming production suitability.
 - [ ] Determine the minimal install/run approach for a first Omega application. Assess .NET tool packaging for a graphical desktop application on all three OSes rather than treating packaging as already solved.
 - [ ] Compare the POC with the relevant parts of Mira ADR-001 and DrHook ADR-012; document any actual conflict before restructuring components.

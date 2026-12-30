@@ -258,6 +258,56 @@ mercuryd.
   said of Mercury and Minerva.
 - DrHook.Engine's admissions above.
 
+## Amendment (2026-12-30): the surface layer
+
+**Proposed by zbook on 2026-12-30. Not in force until Martin accepts it.** It came up when Martin proposed to move the
+terminal proof of concept, `poc/avalonia-term`, into the solution as Mira code
+([Mira ADR-004](Mira/ADR-004-omega-terminal-first.md) D8).
+
+### What is
+
+- This ADR's scope names Mira. Yesterday's amendment says that a third party's package in the host layer "faces the
+  four axes".
+- Avalonia does not pass them. It is a third party's (Axis 1). It is a user interface framework, with its own model of
+  controls, styling and an application's life (Axis 2). A toolkit that draws windows, text and input on three systems
+  is not rewritten from a public specification in two to six weeks (Axis 4). .NET MAUI, named for iPhone and iPad in
+  Mira ADR-004 D7, is Microsoft's but an application team's, and fails the same three.
+- Yet Avalonia is decided. DrHook [ADR-012](drhook/ADR-012-debug-state-surfaces.md), 2026-06: "The views are
+  application-layer surfaces and may use view frameworks: Avalonia for the GUI is settled (Martin)." Martin's reason,
+  2026-12-30: one experience over macOS, Linux and Windows.
+- It has not met this policy before, because nothing with a window was in the solution. The proof of concept has its
+  own build rules under `poc/`, and the Avalonia programs beside it are targets for DrHook's tests.
+
+So two things Martin has decided disagree in writing, and nothing says how a graphical surface may be built.
+
+### The rule
+
+- **A surface application** is a project that is a process's entry and draws for a human: a window on a desktop, a
+  screen on a phone or tablet. Today there is none in the solution; `Mira.Desktop` would be the first.
+- **It may take one user interface toolkit:** the one that draws it on the systems it runs on. Avalonia on the
+  desktop. MAUI on iPhone and iPad, if Mira ADR-004 D7 is accepted.
+- **Why the toolkit is not weighed on the four axes.** The axes ask whether a package extends a primitive we could
+  otherwise reach ourselves in bounded effort. Drawing on three desktop systems is not one primitive: it is each
+  system's whole way of making windows. Writing our own is not a choice we weigh, and a package that can never pass
+  is not usefully tested. What can be held to account is our own code: how much of it the toolkit touches.
+- **Nothing of it reaches down:**
+  - no type of the toolkit appears in a library below the application;
+  - what is not drawing or input lives in libraries that follow the four axes. The terminal's screen, its parser and
+    its connection to a process use the BCL only, and so do `DrHook.Wire` and `DrHook.Viz` already.
+- **The application stays small enough to write again.** This is Axis 4 turned on ourselves. Were the toolkit
+  withdrawn, what we would write again is the application's drawing and input, on another toolkit, in weeks. The
+  record of each toolkit says how much code that is.
+- **Each is recorded** in the ADR that brings it in: the packages, pinned to an exact version; what it is for; how
+  much of our code depends on it; what we would do were it withdrawn.
+- **Any other package in a surface application faces the four axes,** or its own recorded decision. This amendment
+  admits the toolkit and nothing else. The ssh library of Mira ADR-004 D7 is not admitted by it.
+
+### What it does not change
+
+- The substrates' rule, and Mercury's and Minerva's zero packages.
+- The host layer's rule above.
+- Test projects and the programs under `poc/`, which were never in scope.
+
 ## Alternatives considered
 
 **Strict BCL-only (`System.*` literally).** Rejected: too brittle. Forces reimplementation of substrate-irrelevant infrastructure (e.g., the Diagnostic IPC client) for the sake of a categorical line. Engineering effort is spent without measurable improvement in substrate independence. Mercury and Minerva have implemented this line; DrHook v1 did not, and the resulting anomaly produced 6 weeks of latent churn (the original DrHook.Engine concept, the routing asymmetry between Mercury and DrHook MCP servers, the ADR-006 draft).
