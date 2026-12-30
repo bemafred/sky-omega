@@ -1,6 +1,6 @@
 # ADR-012: Releases on GitHub — One Version, One Build
 
-**Status:** Completed — 2026-12-28
+**Status:** Completed — 2026-12-28; an amendment is proposed, 2026-12-30 (the libraries as packages, and nuget.org)
 
 **Revised 2026-12-24,** proposed and accepted by Martin the same day: the work goes to `develop`, main holds releases
 only, and a prerelease can be made from `develop` (decisions 2, 3, 4 and 6). Later that day Martin made `develop` the
@@ -64,7 +64,8 @@ What stands in the way today:
   [a token](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-nuget-registry)
   even to install a public package.
 - **nuget.org:** the shortest install for others, and it would hold our names. But a version there cannot be taken back,
-  and nobody has asked for it. It can be added to the same workflow later.
+  and nobody has asked for it. It can be added to the same workflow later. *2026-12-30: it is asked for now, for the
+  libraries; see the proposed amendment below.*
 - **A prerelease started by hand on GitHub,** which could number it by itself. GitHub does not let a workflow
   [make a tag](https://docs.github.com/en/rest/releases/releases#create-a-release) on a commit whose workflow files
   differ from the default branch's, which ruled it out while that was main. Now it could be done, but a release starts
@@ -90,6 +91,82 @@ What stands in the way today:
 
 The rest comes after ADR-011's revision, so the first release runs on .NET 11. C# 15 comes after elite has installed
 a release.
+
+## Amendment (proposed 2026-12-30): the libraries as packages, and nuget.org
+
+**Proposed. Not in force until Martin accepts it.** The direction is Martin's, given on 2026-12-30: Mercury is to be
+had from nuget.org, for a program that embeds it. zbook wrote this down.
+
+### Why
+
+A release holds the tools. Somebody who wants Mercury inside a program of their own has nothing to reference: no
+release has the library, and "Not chosen" left nuget.org out because nobody had asked.
+
+Now somebody does. A project of ours outside this repository is to be built on Mercury, and it will reference Mercury
+as any stranger would. It is also the first user of Mercury's public types alone: everything in this repository that
+uses Mercury, the tools included, may see its internals.
+
+### Decisions (proposed)
+
+- **A1. The libraries a program needs to embed Mercury are part of a release:** `SkyOmega.Mercury`, and the three it
+  rests on, `SkyOmega.Mercury.Abstractions`, `SkyOmega.Mercury.Runtime` and `SkyOmega.Bcl`. They are packed in the
+  same job as the tools, with the same version, and are in `SHA256SUMS`. No other library is published until somebody
+  needs it.
+- **A2. Each of the four depends on the others at exactly its own version.** They are one thing in four files:
+  Mercury sees the internals of `SkyOmega.Bcl`. A mix of versions is not something we build or test.
+- **A3. One build, two places.** The release is published on GitHub as today, after every platform has tried the
+  packages. Then the same files go to nuget.org. The GitHub release stays the record, with the checksums; nuget.org
+  is where `dotnet add package` finds them. If the second step fails, the release stands and the step is run again.
+- **A4. The libraries are tried as the tools are.** Before anything is published, each platform builds a program
+  that is not part of this repository and follows none of its build rules, with one reference to `SkyOmega.Mercury`
+  from the packages just made. It writes a store and reads it back.
+- **A5. The workflow publishes without a stored key.** nuget.org's trusted publishing gives the workflow a key that
+  lasts an hour, on the strength of GitHub's statement of which repository and which workflow file is running. No
+  secret is kept in the repository. Only the job that publishes may ask for that statement.
+- **A6. A package says what it is.** Each has its own description, a short readme of its own (what it is, a few
+  lines of use, where the rest is), the repository's address, the licence and an icon. Today all carry the
+  repository's whole README and one general description.
+- **A7. Our names are reserved.** The prefix `SkyOmega` is applied for at nuget.org, so that nobody else can publish
+  under it. That also closes, for good, the risk in this ADR's Context: a package of somebody else's under one of our
+  tools' names.
+- **A8. A tag still starts it, on Martin's word.** What a tag sets going is larger now, and one part of it cannot be
+  taken back: a version on nuget.org can be hidden from search but not removed, and a name once used stays used.
+
+### Questions
+
+- **Q1. Do prereleases go to nuget.org?** *Proposal:* yes. `1.14.0-preview.1` is a prerelease to nuget.org too, and is
+  not offered unless asked for. It is how the project outside uses what is on `develop` before a release. The cost:
+  every preview stays there.
+- **Q2. Four packages, or one that holds all four files?** *Proposal:* four, as the build gives them. One package
+  would need the packing bent to carry other projects' files, and would hide what A2 states.
+- **Q3. What do the public types promise?** *Proposal:* a preview promises nothing. From the first release on
+  nuget.org, a change that breaks a public type of the four is a new major version, and
+  [ADR-003](ADR-003-mercury-encapsulation-and-api-surface.md)'s list of public types is what is counted.
+- **Q4. Do the tools go to nuget.org as well?** Not by this amendment. `install-tools` installs from its own
+  directory alone, and that stays. With the prefix reserved, the tools could follow later without a new risk.
+- **Q5. Can a debugger step into Mercury's source from the package?** Not looked at.
+
+### Steps
+
+1. Martin's part, since it is his account: an account at nuget.org, the application for the prefix, and the trusted
+   publishing policy that names this repository and `release.yml`.
+2. A2 and A6 in the projects, and A1 and A4 in the workflow. A prerelease then has the libraries on GitHub, and
+   nothing has gone to nuget.org yet.
+3. A3 and A5 in the workflow. The first push is a prerelease.
+4. The README and the API document say how to reference Mercury from a program, with the `using` lines.
+
+### Tried
+
+On zbook, 2026-12-30, at `dc91f280`: `dotnet pack` of the four projects gave four packages at `1.14.0-preview`,
+without a warning. A console project in a directory outside the repository, with a `nuget.config` naming only the
+folder that held them and one reference to `SkyOmega.Mercury`, built with 0 warnings. It made a store, inserted two
+resources into a named graph and found one by a property path. What it met as a stranger: a row's values are RDF
+terms as text (`<urn:example:m2>`, and `"An answer"` with its quotes), and the API document shows no `using` lines.
+
+Read, not tried: [trusted publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing) and
+[prefix reservation](https://learn.microsoft.com/en-us/nuget/nuget-org/id-prefix-reservation) at nuget.org. The
+reservation is applied for by e-mail and looks at whether a package names its author, its licence and an icon. That
+a version cannot be removed is as this ADR already had it; it was not looked up again.
 
 ## Measured
 
