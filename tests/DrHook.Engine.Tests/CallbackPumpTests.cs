@@ -9,8 +9,13 @@
 //
 // Determinism: Dispose() completes both queues and Joins the worker, and GetConsumingEnumerable
 // drains every buffered item before ending, so once Dispose returns the worker has provably
-// processed the queue and the Join barrier publishes its writes. No sleeps for the drain tests;
-// the stopping tests SpinUntil on a bounded deadline for the cross-thread resume.
+// processed the queue and the Join barrier publishes its writes. No sleeps for the drain tests.
+//
+// The stopping tests show what the worker did, and what it did not, by a callback sent after it: the worker takes its queue in
+// order, so once it tells of that callback, everything before it is done and nothing can be added to it. Each Continue (and each
+// pause sent, breakpoint bound, hold asked) is written into the sink's list, among the callbacks told of: one history in the
+// worker's order, and the part before the later callback is compared whole. A count waited for can be passed, and says nothing of
+// what comes after it; a short wait without a stop says only that none came yet (CI 52680369503). A wait's limit means "no answer".
 
 using System.Threading;
 using SkyOmega.DrHook.Engine;
@@ -82,8 +87,7 @@ public sealed class CallbackPumpTests
         var sink = new RecordingSink();
         using var pump = new CallbackPump(sink);
 
-        int continues = 0;
-        pump.Start((_, _) => { Interlocked.Increment(ref continues); return 0; }, () => { });
+        pump.Start((_, _) => { lock (sink.Events) sink.Events.Add("continued"); return 0; }, () => { });
 
         // A breakpoint hit must NOT be auto-continued — the worker parks at the stop.
         pump.OnCallback(CallbackKind.BreakpointHit, "Breakpoint", 0, 0x1234, 0);
@@ -91,12 +95,13 @@ public sealed class CallbackPumpTests
         StopInfo? stop = pump.WaitForStop(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
         Assert.NotNull(stop);
         Assert.Equal(StopReason.Breakpoint, stop!.Reason);
-        Assert.Equal(0, Volatile.Read(ref continues));      // parked — not resumed
-        Assert.DoesNotContain("Breakpoint", sink.Events);   // a stop, not part of the informational firehose
+        lock (sink.Events) Assert.Empty(sink.Events);   // parked: not continued, and a stop is no part of the informational firehose
 
         pump.Resume();
-        Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref continues) == 1, TimeSpan.FromSeconds(2)),
-            "worker should Continue exactly once after Resume");
+        pump.OnCallback(CallbackKind.Informational, "AfterTheResume", 0, 0, 0);
+        Assert.True(SpinWait.SpinUntil(() => { lock (sink.Events) return sink.Events.Contains("AfterTheResume"); }, TimeSpan.FromSeconds(10)),
+            "The pump should get past the Resume to the callback after it.");
+        lock (sink.Events) Assert.Equal(new[] { "continued" }, sink.Events.TakeWhile(told => told != "AfterTheResume").ToArray()); // the Resume continued the stop, once
     }
 
     [Fact]
@@ -127,11 +132,9 @@ public sealed class CallbackPumpTests
         var sink = new RecordingSink();
         using var pump = new CallbackPump(sink);
 
-        int pauseCalls = 0;
-        int continues = 0;
         pump.Start(
-            (_, _) => { Interlocked.Increment(ref continues); return 0; },
-            () => Interlocked.Increment(ref pauseCalls));
+            (_, _) => { lock (sink.Events) sink.Events.Add("continued"); return 0; },
+            () => { lock (sink.Events) sink.Events.Add("pause sent"); });
 
         pump.OnCallback(CallbackKind.Informational, "CreateProcess", 0, 0, 0); // the attach is answered
         pump.RequestPause();
@@ -139,12 +142,13 @@ public sealed class CallbackPumpTests
         StopInfo? stop = pump.WaitForStop(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
         Assert.NotNull(stop);
         Assert.Equal(StopReason.Pause, stop!.Reason);
-        Assert.Equal(1, Volatile.Read(ref pauseCalls));       // pause handler fired
-        Assert.Equal(1, Volatile.Read(ref continues));        // CreateProcess's own; the pause is not yet resumed
+        lock (sink.Events) Assert.Equal(new[] { "CreateProcess", "continued", "pause sent" }, sink.Events.ToArray()); // CreateProcess's own Continue; the pause is sent, and not yet resumed
 
         pump.Resume();
-        Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref continues) == 2, TimeSpan.FromSeconds(2)),
-            "worker should Continue exactly once after Resume from the Pause stop");
+        pump.OnCallback(CallbackKind.Informational, "AfterTheResume", 0, 0, 0);
+        Assert.True(SpinWait.SpinUntil(() => { lock (sink.Events) return sink.Events.Contains("AfterTheResume"); }, TimeSpan.FromSeconds(10)),
+            "The pump should get past the Resume to the callback after it.");
+        lock (sink.Events) Assert.Equal(new[] { "CreateProcess", "continued", "pause sent", "continued" }, sink.Events.TakeWhile(told => told != "AfterTheResume").ToArray()); // the Resume continued the Pause stop, once
     }
 
     // Finding 172: mscordbi sends the attach without waiting until the target has read it, and on Windows the next request is written over it. A pause sent then can be read twice,
@@ -152,20 +156,28 @@ public sealed class CallbackPumpTests
     [Fact]
     public void APauseAskedBeforeTheAttachIsAnswered_HoldsTheTargetAtTheAnswer_AndSendsNothing()
     {
-        using var pump = new CallbackPump(new RecordingSink());
-        int pauseCalls = 0, continues = 0;
-        pump.Start((_, _) => { Interlocked.Increment(ref continues); return 0; }, () => Interlocked.Increment(ref pauseCalls));
+        var sink = new RecordingSink();
+        using var pump = new CallbackPump(sink);
+        pump.Start((_, _) => { lock (sink.Events) sink.Events.Add("continued"); return 0; }, () => { lock (sink.Events) sink.Events.Add("pause sent"); });
 
+        // The callback after the request shows that the worker has read the request, while the attach is not answered. A real target sends none before
+        // CreateProcess; the pump tells of this one and continues it as any other. Until 2026-12-30 the test took 300 ms without a stop for it: a worker
+        // later than that read the request after the answer, and sent the pause.
         pump.RequestPause();
-        Assert.Null(pump.WaitForStop(TimeSpan.FromMilliseconds(300), TestContext.Current.CancellationToken));
+        pump.OnCallback(CallbackKind.Informational, "BeforeTheAnswer", 0, 0, 0);
+        Assert.True(SpinWait.SpinUntil(() => { lock (sink.Events) return sink.Events.Contains("BeforeTheAnswer"); }, TimeSpan.FromSeconds(10)),
+            "The pump should get past the pause request to the callback after it.");
+        Assert.Null(pump.WaitForStop(TimeSpan.Zero, TestContext.Current.CancellationToken)); // the request held nothing
 
         pump.OnCallback(CallbackKind.Informational, "CreateProcess", 0, 0, 0);
         Assert.Equal(StopReason.Pause, pump.WaitForStop(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken)?.Reason);
-        Assert.Equal(0, Volatile.Read(ref continues));
+        lock (sink.Events) Assert.Equal(new[] { "BeforeTheAnswer", "continued", "CreateProcess" }, sink.Events.ToArray()); // held at the answer: it is not continued
 
         pump.Resume();
-        Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref continues) == 1, TimeSpan.FromSeconds(2)), "The Resume should continue the CreateProcess callback.");
-        Assert.Equal(0, Volatile.Read(ref pauseCalls));
+        pump.OnCallback(CallbackKind.Informational, "AfterTheResume", 0, 0, 0);
+        Assert.True(SpinWait.SpinUntil(() => { lock (sink.Events) return sink.Events.Contains("AfterTheResume"); }, TimeSpan.FromSeconds(10)),
+            "The pump should get past the Resume to the callback after it.");
+        lock (sink.Events) Assert.Equal(new[] { "BeforeTheAnswer", "continued", "CreateProcess", "continued" }, sink.Events.TakeWhile(told => told != "AfterTheResume").ToArray()); // the Resume continued the answer, once; no pause was sent
     }
 
     [Fact]
@@ -232,7 +244,7 @@ public sealed class CallbackPumpTests
         Assert.True(SpinWait.SpinUntil(() => { lock (sink.Events) return sink.Events.Contains("AfterThePause"); }, TimeSpan.FromSeconds(2)),
             "The pump should get past the pause request to the event after it.");
         Assert.Equal(0, Volatile.Read(ref pauseCalls));
-        Assert.Null(pump.WaitForStop(TimeSpan.FromMilliseconds(100), TestContext.Current.CancellationToken));
+        Assert.Null(pump.WaitForStop(TimeSpan.Zero, TestContext.Current.CancellationToken)); // a pause served would have held the worker before that event
     }
 
     // A Pause stop names no thread: every thread is halted, and no thread stopped the process. A step there is refused
@@ -245,8 +257,7 @@ public sealed class CallbackPumpTests
         var sink = new RecordingSink();
         using var pump = new CallbackPump(sink);
 
-        var resumed = new List<ResumeKind>();
-        pump.Start((kind, _) => { lock (resumed) resumed.Add(kind); return 0; }, () => { });
+        pump.Start((kind, _) => { lock (sink.Events) sink.Events.Add($"continued as {kind}"); return 0; }, () => { });
 
         pump.OnCallback(CallbackKind.Informational, "CreateProcess", 0, 0, 0); // the attach is answered
         pump.RequestPause();
@@ -260,9 +271,11 @@ public sealed class CallbackPumpTests
         Assert.True(pump.IsParked, "The refused steps leave the worker parked at the Pause stop.");
 
         pump.Resume();
-        Assert.True(SpinWait.SpinUntil(() => { lock (resumed) return resumed.Count == 2; }, TimeSpan.FromSeconds(2)),
-            "The Resume should continue the Pause stop.");
-        lock (resumed) Assert.Equal(new[] { ResumeKind.Continue, ResumeKind.Continue }, resumed.ToArray()); // CreateProcess's own, and the Pause stop's
+        pump.OnCallback(CallbackKind.Informational, "AfterTheResume", 0, 0, 0);
+        Assert.True(SpinWait.SpinUntil(() => { lock (sink.Events) return sink.Events.Contains("AfterTheResume"); }, TimeSpan.FromSeconds(10)),
+            "The pump should get past the Resume to the callback after it.");
+        // CreateProcess's own Continue, and the Pause stop's: none of the refused steps reached the handler.
+        lock (sink.Events) Assert.Equal(new[] { "CreateProcess", "continued as Continue", "continued as Continue" }, sink.Events.TakeWhile(told => told != "AfterTheResume").ToArray());
         lock (sink.Anomalies) Assert.Empty(sink.Anomalies);
     }
 
@@ -326,26 +339,24 @@ public sealed class CallbackPumpTests
     {
         var sink = new RecordingSink();
         using var pump = new CallbackPump(sink);
-        int continues = 0;
-        pump.Start((_, _) => { Interlocked.Increment(ref continues); return 0; }, () => { });
+        pump.Start((_, _) => { lock (sink.Events) sink.Events.Add("continued"); return 0; }, () => { });
 
         pump.OnCallback(CallbackKind.BreakpointHit, "Breakpoint", 0, 0xABCD, 0);
         Assert.Equal(StopReason.Breakpoint, pump.WaitForStop(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken)?.Reason);
         Assert.True(pump.IsParked);
-        Assert.Equal(0, Volatile.Read(ref continues));
+        lock (sink.Events) Assert.Empty(sink.Events);
 
+        // A callback that comes before the detach: continued, counted with the events, and no stop is published for it. The last of the three shows that
+        // the worker got past the two before it. Only the request can release a parked worker, so the first Continue is the parked stop's.
         pump.ContinueUntilDetached();
-        Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref continues) == 1 && !pump.IsParked, TimeSpan.FromSeconds(2)),
-            "the stop the worker was parked at should be continued, once");
-
-        // A callback that comes before the detach: continued, counted with the events, and no stop is published for it.
         pump.OnCallback(CallbackKind.BreakpointHit, "Breakpoint", 0, 0xABCD, 0);
         pump.OnCallback(CallbackKind.Informational, "CreateThread", 0, 0, 0);
-        Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref continues) == 3, TimeSpan.FromSeconds(2)),
-            "each callback after the request should be continued");
-        Assert.Null(pump.WaitForStop(TimeSpan.FromMilliseconds(200), TestContext.Current.CancellationToken));
+        pump.OnCallback(CallbackKind.Informational, "AfterThem", 0, 0, 0);
+        Assert.True(SpinWait.SpinUntil(() => { lock (sink.Events) return sink.Events.Contains("AfterThem"); }, TimeSpan.FromSeconds(10)),
+            "The pump should get past the callbacks to the one after them.");
+        lock (sink.Events) Assert.Equal(new[] { "continued", "Breakpoint", "continued", "CreateThread", "continued" }, sink.Events.TakeWhile(told => told != "AfterThem").ToArray());
+        Assert.Null(pump.WaitForStop(TimeSpan.Zero, TestContext.Current.CancellationToken));
         Assert.False(pump.IsParked);
-        lock (sink.Events) Assert.Equal(new[] { "Breakpoint", "CreateThread" }, sink.Events.ToArray());
         Assert.Empty(sink.Anomalies);
     }
 
@@ -356,26 +367,24 @@ public sealed class CallbackPumpTests
     {
         var sink = new RecordingSink();
         using var pump = new CallbackPump(sink);
-        int continues = 0, pauses = 0, binds = 0, holds = 0;
         pump.Start(
-            (_, _) => { Interlocked.Increment(ref continues); return 0; },
-            () => Interlocked.Increment(ref pauses),
-            moduleHold: _ => { Interlocked.Increment(ref holds); return true; },
-            moduleLoad: _ => Interlocked.Increment(ref binds));
+            (_, _) => { lock (sink.Events) sink.Events.Add("continued"); return 0; },
+            () => { lock (sink.Events) sink.Events.Add("pause sent"); },
+            moduleHold: _ => { lock (sink.Events) sink.Events.Add("hold asked"); return true; },
+            moduleLoad: _ => { lock (sink.Events) sink.Events.Add("breakpoints bound"); });
 
         pump.ContinueUntilDetached();
         pump.OnCallback(CallbackKind.Informational, "CreateProcess", 0, 0, 0); // the attach is answered
         pump.OnCallback(CallbackKind.Informational, "LoadModule", 0, 0, 0);
         pump.RequestPause();
         pump.OnCallback(CallbackKind.Informational, "ExitThread", 0, 0, 0);
+        pump.OnCallback(CallbackKind.Informational, "AfterThem", 0, 0, 0);
 
-        Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref continues) == 3, TimeSpan.FromSeconds(2)),
-            "the process's creation, the module load and the thread's exit should each be continued");
-        Assert.Null(pump.WaitForStop(TimeSpan.FromMilliseconds(200), TestContext.Current.CancellationToken));
-        Assert.Equal(0, Volatile.Read(ref binds));
-        Assert.Equal(0, Volatile.Read(ref holds));
-        Assert.Equal(0, Volatile.Read(ref pauses));
-        Assert.Equal(3, Volatile.Read(ref continues));
+        Assert.True(SpinWait.SpinUntil(() => { lock (sink.Events) return sink.Events.Contains("AfterThem"); }, TimeSpan.FromSeconds(10)),
+            "The pump should get past the callbacks and the pause request to the callback after them.");
+        // The process's creation, the module load and the thread's exit are each continued, once: nothing is bound, no hold is asked, no pause is sent.
+        lock (sink.Events) Assert.Equal(new[] { "CreateProcess", "continued", "LoadModule", "continued", "ExitThread", "continued" }, sink.Events.TakeWhile(told => told != "AfterThem").ToArray());
+        Assert.Null(pump.WaitForStop(TimeSpan.Zero, TestContext.Current.CancellationToken));
     }
 
     // ADR-016 6.4: a CTRL+C or CTRL+BREAK that reaches a debugged Windows target is passed on to it (ControlCTrap is
@@ -423,10 +432,13 @@ public sealed class CallbackPumpTests
         using var pump = new CallbackPump(sink);
         pump.Start((_, _) => 0, () => { });
 
-        // Only informational traffic — no stop should ever surface.
+        // Only informational traffic: no stop comes of it. The second callback shows that the worker is done with the first.
         pump.OnCallback(CallbackKind.Informational, "LoadModule", 0, 0, 0);
+        pump.OnCallback(CallbackKind.Informational, "AfterIt", 0, 0, 0);
+        Assert.True(SpinWait.SpinUntil(() => { lock (sink.Events) return sink.Events.Contains("AfterIt"); }, TimeSpan.FromSeconds(10)),
+            "The pump should get past the module load to the callback after it.");
 
-        Assert.Null(pump.WaitForStop(TimeSpan.FromMilliseconds(200), TestContext.Current.CancellationToken));
+        Assert.Null(pump.WaitForStop(TimeSpan.Zero, TestContext.Current.CancellationToken));
     }
 
     // A debugger worker cancels the wait of the request it runs when its end is asked for (ADR-016 6.7, finding 116).
@@ -452,6 +464,10 @@ public sealed class CallbackPumpTests
         using var pump = new CallbackPump(sink);
         pump.Start((_, _) => 0, () => { });
         pump.OnCallback(CallbackKind.BreakpointHit, "Breakpoint", 0, 0x1234, 0);
+        // The stop has come once the worker holds the target at it. IsParked is raised one statement before the stop can be taken, and a cancelled
+        // wait still waits one slice of its own (100 ms) for a stop before it throws, which covers that statement. Until 2026-12-30 the test asked at once: a worker that had
+        // not yet read the callback had the wait throw, though nothing was wrong (seen with a worker made 500 ms late).
+        Assert.True(SpinWait.SpinUntil(() => pump.IsParked, TimeSpan.FromSeconds(10)), "The worker should come to the breakpoint's stop.");
         using var ending = new CancellationTokenSource();
         ending.Cancel();
 
