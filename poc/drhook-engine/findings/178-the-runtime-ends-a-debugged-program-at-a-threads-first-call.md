@@ -79,9 +79,9 @@ runtime's preparation of a method.
 
 ## What is not shown
 
-- **That .NET 11 is free of it.** No launch of 300 failed on 11.0.1, and the line is there unchanged. Which precode is first in its page, and
+- **That .NET 11 is free of it.** No launch failed on 11.0.1, of 300 on omega-ubuntu and 300 on GitHub's Linux arm64 runner, and the line is there unchanged. Which precode is first in its page, and
   what lies before that page, can differ from one version to the next.
-- **Windows and macOS on arm64, and other levels of .NET 10.** Windows is not measured, and macOS only by the 300 launches above. Linux x64 is
+- **Windows and macOS on arm64, and other levels of .NET 10.** On those two the runtime makes the same read; none of 600 launches on each of GitHub's runners failed, nor of 300 on omega. Linux x64 is
   not measured either, and need not be: `FixupCodeOffset` is 6 there, so the address fails the alignment check (`PRECODE_ALIGNMENT`, 8) that comes
   before the read. Issue 139287 says so, and `vm/precode.h` agrees.
 - **Which other calls can meet it.** `TraceStub` is also what .NET's own step into asks at a call. Here it was the thread starter, and the
@@ -129,6 +129,15 @@ no debugger, and counts how it ended. On omega-ubuntu at `7dc8787d`, 300 launche
 | the probe's own: four tasks through the thread pool, 100 finalizers run | debugged, probe and program on .NET 10.0.16 | 0 |
 | the probe's own | debugged, probe and program on .NET 11.0.1 | 0 |
 | the probe's own | alone, on .NET 10.0.16 | 0 |
+
+On GitHub's six runners (probe workflow run 52703716665, `1e59c36d`), the snapshot target `as-written`, 300 launches each way:
+
+| Runner | debugged, program on .NET 10.0.16 | the same, `DOTNET_TieredCompilation=0` | debugged, program on .NET 11.0.1 | alone |
+|---|---|---|---|---|
+| Linux arm64 (`ubuntu-24.04-arm`, Ubuntu 24.04.5) | 3 of 300 with the probe on .NET 10, 2 of 300 with it on .NET 11 | 0 | 0 | 0 |
+| Linux x64, macOS arm64, macOS x64, Windows x64, Windows arm64 | 0 and 0, each | 0 | 0 | 0 |
+
+So CI's Linux arm64 machine meets it as omega-ubuntu does, and no other runner did.
 
 So the fault is met with the snapshot target, 1 to 14 times in 300 launches over the four runs of it on .NET 10, and those counts are too small
 to say that one way meets it more than another. The probe's own program, written to make the finalizer thread call managed code early, did not
