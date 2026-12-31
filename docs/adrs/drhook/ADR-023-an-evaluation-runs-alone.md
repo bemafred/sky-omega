@@ -112,18 +112,24 @@ others stand and a stop keeps its turn, 200.
 
 1. **The pool.** When the evaluated code waits for work on the thread pool, and the pool's threads are the ones that came to the
    breakpoint, the work has no thread to run on until the last resort lets all run. Hits are then still missed: 47 to 64 of 80 judged,
-   and 25 to 32 of 80 when every pool thread keeps its work (today 12 to 14 and 8 to 10). *Decided 2026-12-31:* it stays so. The reply says so in
+   and 25 to 32 of 80 when every pool thread keeps its work (today 12 to 14 and 8 to 10); as built 57 to 70 and 20 to 30 (see "As built").
+   *Decided 2026-12-31:* it stays so. The reply says so in
    `passedOver`, and DRHOOK.md says which conditions are safe. It is filed in the limits register
    ([a condition that needs a thread at a stop](../../limits/drhook-condition-that-needs-a-thread-at-a-stop.md)), and looked at
    again when a debugging session of ours meets it, or when the pool's own wait can be told by an event. The other way is to wait longer for the pool to add a thread, and that
    is a wait whose length nothing in the program tells.
 2. **The two limits, 200 ms and one second, are chosen and not measured** on the slower machines. They have to be before this is
-   Completed.
+   Completed. *Measured 2026-12-31, as built:* an evaluation that needs no other thread never took the 200 ms on omega-ubuntu or
+   omega-windows. The test of the plain getter asserts that nothing else ran, and passed there on both runtimes; 200 such hits took
+   0.5 s and 1.2 to 1.6 s. Not measured: a machine under load, where an evaluation alone could take 200 ms; the others would then
+   run, and the reply would say so.
 3. **Windows arm64, a contended lock on .NET 10.** 200 hits took 48 s with the prototype, twice, against 11 s without and 9.5 s on
-   .NET 11. In an earlier run 198 of 200 hits were judged once on .NET 11. Neither is explained.
+   .NET 11. In an earlier run 198 of 200 hits were judged once on .NET 11. Neither is explained. As built: 40 s on .NET 10 and 9.4 s on
+   .NET 11, 200 of 200 judged on both: the whole 200 ms for each hit on .NET 10.
 4. **A condition evaluated on a thread whose own step is under way** (ADR-024, decision 4) was wrong on Windows arm64 and is mended
    (see "Evidence"). It is checked by probe 170's scenarios alone; the tests of ADR-024 have to be run with this before it is
-   Completed.
+   Completed. *Done 2026-12-31:* the whole suite, ADR-024's tests in it, passed on omega-windows with this built, twice, with targets on
+   .NET 10 and on .NET 11.
 5. **One test stated ADR-020's decision 7.** *Done 2026-12-31:* it is `AGetterThatNeedsAThreadAtABreakpoint_LetsItRun_AndItsStopIsPassedOverAndTold`
    now and states the last resort; `EvaluationRunsAloneTest` has the three tests of the rule itself.
 6. **A thread that .NET does not halt.** Decision 3 leans on a thread standing at its stop until its turn. .NET can pass a thread
@@ -133,6 +139,32 @@ others stand and a stop keeps its turn, 200.
    Completed.
 
 ## Evidence
+
+### As built
+
+Measured 2026-12-31 on the engine with decisions 1 to 7 built, on omega (macOS arm64), omega-ubuntu (Linux arm64) and omega-windows
+(Windows arm64), .NET 10.0.16 and 11.0.1.
+
+- **The tests** of `EvaluationRunsAloneTest` fail on the engine without this: a condition that calls a getter judged 33 and 34 of 200
+  hits, one that waits for a task 22 to 25 of 200, and a step beside such a condition saw 3 or 4 hits judged where at least 8 came, and
+  once ended a statement late. With this they pass on the three machines, on both runtimes, as does the rest of the suite (175
+  integration tests).
+- **Probe 171**, hits judged of 200, or of 80 in the last three cases, and the time for them:
+
+| The condition | omega | omega-ubuntu | omega-windows |
+|---|---|---|---|
+| reads locals only | 200; 1.9 and 2.5 s | 200; 0.2 and 0.5 s | 200; 1.0 and 0.9 s |
+| calls a plain getter | 200; 2.3 and 3.0 s | 200; 0.5 and 0.5 s | 200; 1.6 and 1.2 s |
+| waits for a task | 200; 6.5 and 6.9 s | 200; 1.0 and 1.2 s | 200; 2.4 and 1.8 s |
+| takes a lock other threads hold now and then | 200; 6.7 and 3.3 s | 200; 6.4 and 0.7 s | 200; 40.1 and 9.4 s |
+| collects garbage | 200; 2.3 and 3.0 s | 200; 0.8 and 0.7 s | 200; 3.4 and 4.0 s |
+| waits for the finalizers, 80 hits | 80; 20.0 and 20.2 s | 80; 17.0 and 17.2 s | 80; 21.9 and 22.4 s |
+| needs the pool, whose threads give theirs back, 80 hits | 63 and 62 | 57 and 63 | 57 and 70 |
+| needs the pool, whose threads keep theirs, 80 hits | 20 and 23 | 30 and 30 | 29 and 25 |
+
+  Each pair is .NET 10 and .NET 11. Every hit that was not judged was told as passed over.
+
+### The prototype
 
 The prototype is the branch `prototypes-on-develop` (`ea1f0d00`) of a scratch clone on omega: `develop` of 2026-12-30 with both
 prototypes, this one and ADR-022's. The probes are in the repository; the prototype's code is not.
