@@ -9,8 +9,13 @@
 //     and the stop was told as the condition's fault. The thread's other frames were not recorded.
 //   - 2026-12-30, Linux x64, .NET 11, Build and test 52768404010: a step into ended on its own thread five times at a place with no
 //     line. The frames were not recorded.
-// What is not known: whether the thread had gone on from the breakpoint before the hit was told, or stood there under frames of the
+// What was not known then: whether the thread had gone on from the breakpoint before the hit was told, or stood there under frames of the
 // runtime's own. The two look different in the thread's frames, and this names which it is.
+//
+// Since 2026-12-31 it is known for a breakpoint's hit (probe 180, finding 179): the thread had gone on. The hit is real and is that thread's
+// own, and it is told after the thread ran on, to its next wait or into a call made after the line. On macOS, Linux and Windows arm64, with
+// .NET 10.0.16 and 11.0.1, about once in 100 to 800 sessions of many threads passing one breakpoint. Why the program runs on is not known.
+// So the frame the hit came in is gone when the hit is judged, and what a breakpoint's policy would read in it cannot be read (WithoutItsFrame).
 //
 // It is judged by the method, not by the place in it. Measured 2026-12-30 on macOS arm64, over DrHook's integration suite with its targets
 // on .NET 10 and on .NET 11: of 1,348 hits judged, none was away from its method; in the 1,332 of breakpoints at an IL offset, the newest
@@ -37,8 +42,37 @@ internal enum HitThreadStands
     OutsideTheMethod,
 }
 
+/// <summary>What a breakpoint does at a hit whose thread has left the breakpoint: <see cref="HitThread.WithoutItsFrame"/>.
+/// <see cref="NotEvaluated"/> is what a stop says of the policy's parts that were not asked, with a leading space; empty when all were.</summary>
+internal readonly record struct HitWithoutItsFrame(bool Stops, bool LogsItsMessageAsNotRendered, string NotEvaluated);
+
 internal static class HitThread
 {
+    /// <summary>What a breakpoint with <paramref name="policy"/> does at a hit whose thread has left the breakpoint, so that its newest
+    /// frame is not the one the hit came in. Nothing that reads the frame is asked, and everything else is done as at any hit:
+    /// <list type="bullet">
+    /// <item>A condition reads the frame, so whether it held is not known: the hit stops and says so. It is not counted as a match, and
+    /// neither the hit count gate nor the message is asked, since both follow the condition.</item>
+    /// <item>Without a condition every hit is a match: <paramref name="countMatch"/> counts it and the hit count gate judges it as ever.</item>
+    /// <item>A message reads the frame: the log says that the hit came and that its message was not rendered, so a logpoint has one
+    /// record for each hit, and runs on.</item>
+    /// <item>It stops where the policy suspends, as ever.</item>
+    /// </list></summary>
+    public static HitWithoutItsFrame WithoutItsFrame(BreakpointPolicy? policy, Func<int> countMatch)
+    {
+        if (policy is null) return new(Stops: true, LogsItsMessageAsNotRendered: false, "");
+        if (policy.Condition is not null)
+            return new(Stops: true, LogsItsMessageAsNotRendered: false,
+                policy.HitCount is null && policy.LogMessage is null
+                    ? " Its condition was not evaluated: it reads the newest frame."
+                    : " Its condition was not evaluated: it reads the newest frame. What follows the condition was not asked either.");
+        int match = countMatch();
+        if (policy.HitCount is { } gate && !gate.Admits(match)) return new(Stops: false, LogsItsMessageAsNotRendered: false, "");
+        bool stops = policy.Suspend != SuspendPolicy.None;
+        return new(stops, LogsItsMessageAsNotRendered: policy.LogMessage is not null,
+            stops && policy.LogMessage is not null ? " Its message was not rendered: it reads the newest frame." : "");
+    }
+
     /// <summary>Where a thread with <paramref name="frames"/>, newest first as <see cref="Frames.WalkManagedFrames"/> gives them, stands
     /// against the method <paramref name="token"/> of the module <paramref name="modulePath"/>. <paramref name="above"/> is how many
     /// frames it has above its newest frame of that method; all of them when it has none.</summary>

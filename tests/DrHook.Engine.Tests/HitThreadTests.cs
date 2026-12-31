@@ -82,4 +82,97 @@ public sealed class HitThreadTests
 
         Assert.Equal("Thread 7, whose hit this is, does not stand at the breakpoint: it has no frame.", said);
     }
+
+    // A hit whose thread has left the breakpoint: what the breakpoint does without the frame the hit came in.
+
+    [Fact]
+    public void WithoutItsFrame_ABreakpointWithNoPolicy_Stops()
+    {
+        int matches = 0;
+
+        HitWithoutItsFrame hit = HitThread.WithoutItsFrame(null, () => ++matches);
+
+        Assert.Equal(new HitWithoutItsFrame(Stops: true, LogsItsMessageAsNotRendered: false, NotEvaluated: ""), hit);
+        Assert.Equal(0, matches);
+    }
+
+    [Fact]
+    public void WithoutItsFrame_ACondition_Stops_SaysThatItWasNotEvaluated_AndIsNotCountedAsAMatch()
+    {
+        int matches = 0, asked = 0;
+        var policy = new BreakpointPolicy(Condition: _ => { asked++; return false; });
+
+        HitWithoutItsFrame hit = HitThread.WithoutItsFrame(policy, () => ++matches);
+
+        Assert.Equal(new HitWithoutItsFrame(Stops: true, LogsItsMessageAsNotRendered: false, NotEvaluated: " Its condition was not evaluated: it reads the newest frame."), hit);
+        Assert.Equal(0, asked);
+        Assert.Equal(0, matches);
+    }
+
+    [Fact]
+    public void WithoutItsFrame_AConditionOfALogpoint_Stops_AndLogsNothing()
+    {
+        int matches = 0, asked = 0;
+        var policy = new BreakpointPolicy(Condition: _ => { asked++; return true; }, LogMessage: _ => { asked++; return "n"; }, Suspend: SuspendPolicy.None);
+
+        HitWithoutItsFrame hit = HitThread.WithoutItsFrame(policy, () => ++matches);
+
+        Assert.Equal(new HitWithoutItsFrame(Stops: true, LogsItsMessageAsNotRendered: false,
+            NotEvaluated: " Its condition was not evaluated: it reads the newest frame. What follows the condition was not asked either."), hit);
+        Assert.Equal(0, asked);
+        Assert.Equal(0, matches);
+    }
+
+    [Fact]
+    public void WithoutItsFrame_ALogpoint_RunsOn_AndLogsThatItsMessageWasNotRendered()
+    {
+        int matches = 0, asked = 0;
+        var policy = new BreakpointPolicy(LogMessage: _ => { asked++; return "n"; }, Suspend: SuspendPolicy.None);
+
+        HitWithoutItsFrame hit = HitThread.WithoutItsFrame(policy, () => ++matches);
+
+        Assert.Equal(new HitWithoutItsFrame(Stops: false, LogsItsMessageAsNotRendered: true, NotEvaluated: ""), hit);
+        Assert.Equal(0, asked);
+        Assert.Equal(1, matches);
+    }
+
+    [Fact]
+    public void WithoutItsFrame_AMessageOfABreakpointThatSuspends_IsLoggedAsNotRendered_AndTheStopSaysSo()
+    {
+        int matches = 0;
+        var policy = new BreakpointPolicy(LogMessage: _ => "n");
+
+        HitWithoutItsFrame hit = HitThread.WithoutItsFrame(policy, () => ++matches);
+
+        Assert.Equal(new HitWithoutItsFrame(Stops: true, LogsItsMessageAsNotRendered: true, NotEvaluated: " Its message was not rendered: it reads the newest frame."), hit);
+        Assert.Equal(1, matches);
+    }
+
+    [Fact]
+    public void WithoutItsFrame_AHitCountWithoutACondition_IsJudgedAsEver()
+    {
+        int matches = 0;
+        var third = new BreakpointPolicy(HitCount: new HitCountGate(HitCountMode.Equals, 3), LogMessage: _ => "n", Suspend: SuspendPolicy.None);
+
+        HitWithoutItsFrame first = HitThread.WithoutItsFrame(third, () => ++matches);
+        HitWithoutItsFrame second = HitThread.WithoutItsFrame(third, () => ++matches);
+        HitWithoutItsFrame thirdHit = HitThread.WithoutItsFrame(third, () => ++matches);
+
+        Assert.Equal(new HitWithoutItsFrame(Stops: false, LogsItsMessageAsNotRendered: false, NotEvaluated: ""), first);
+        Assert.Equal(new HitWithoutItsFrame(Stops: false, LogsItsMessageAsNotRendered: false, NotEvaluated: ""), second);
+        Assert.Equal(new HitWithoutItsFrame(Stops: false, LogsItsMessageAsNotRendered: true, NotEvaluated: ""), thirdHit);
+        Assert.Equal(3, matches);
+    }
+
+    [Fact]
+    public void WithoutItsFrame_AHitCountThatAdmits_OfABreakpointThatSuspends_Stops()
+    {
+        int matches = 0;
+        var policy = new BreakpointPolicy(HitCount: new HitCountGate(HitCountMode.AtLeast, 1));
+
+        HitWithoutItsFrame hit = HitThread.WithoutItsFrame(policy, () => ++matches);
+
+        Assert.Equal(new HitWithoutItsFrame(Stops: true, LogsItsMessageAsNotRendered: false, NotEvaluated: ""), hit);
+        Assert.Equal(1, matches);
+    }
 }

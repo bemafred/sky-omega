@@ -92,7 +92,8 @@ public enum ExceptionStopKind
 /// evaluation has ended; at a <see cref="StopReason.ProcessExited"/> that the target ended while a condition was
 /// evaluated; at a <see cref="StopReason.BreakpointWithoutPlace"/> which breakpoint, and the lines near it that have a place; at a
 /// <see cref="StopReason.Breakpoint"/> or a <see cref="StopReason.Step"/> whose thread does not stand at the breakpoint that was hit, where it stands
-/// (<see cref="HitThread"/>).</summary>
+/// (<see cref="HitThread"/>), and which parts of the breakpoint's policy were not asked there. A logpoint does not stop at such a hit: its log says that
+/// the message was not rendered.</summary>
 public sealed record StopInfo(StopReason Reason, ExceptionStopKind ExceptionKind = ExceptionStopKind.None, DebuggerErrorInfo? DebuggerError = null, bool ExitNotDelivered = false, string? Detail = null, bool DetachNotAnswered = false)
 {
     /// <summary>True when no further stop can come and the session is over: the debuggee exited

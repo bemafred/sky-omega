@@ -975,9 +975,19 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                 // Count EVERY hit here, policy or not (dogfood finding 2026-10-03: a policy-less breakpoint read
                 // hits=0 on the dashboard while stopped at it — the count was only kept inside policy evaluation).
                 entry.HitCount++;
-                // The thread stands at the breakpoint, or the stop says where it stands. A policy reads the newest frame, and is not asked then.
+                // The thread stands at the breakpoint, or the hit says where it stands. Its newest frame is not the hit's then, and nothing that
+                // reads the frame is asked: a condition stops the hit, a message is logged as not rendered (HitThread.WithoutItsFrame). Until
+                // 2026-12-31 every such hit of a breakpoint with a policy stopped, a logpoint's too.
                 if (AwayFromItsHit(_pump.StopThread, _pump.LastBreakpointPointer, "a breakpoint's hit", "mcp-request") is { } away)
-                    return stop with { Detail = entry.Policy is null ? away : away + " Its condition, hit count and message were not evaluated: they read the newest frame." };
+                {
+                    HitWithoutItsFrame hit = HitThread.WithoutItsFrame(entry.Policy, () => ++entry.Matches);
+                    if (hit.LogsItsMessageAsNotRendered)
+                        _sink.OnLog(new LogRecord(DateTimeOffset.UtcNow, $"<log fault: {away} The message was not rendered: it reads the newest frame.>", IsFault: true));
+                    if (hit.Stops) return stop with { Detail = away + hit.NotEvaluated };
+                    if (StepEndedHere() is { } endedHere) return endedHere;
+                    _pump.RunOn();
+                    continue;
+                }
                 if (entry.Policy is null) return stop;
 
                 // Each of several breakpoints at one place has a hit of its own, queued behind this one, and an evaluation lets those come: they
