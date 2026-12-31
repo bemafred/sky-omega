@@ -200,6 +200,9 @@ results were the same on all six.
     made, with no line (an iterator's first method, its `MoveNext` three times, the method that gives its enumerator, and a method that
     begins by making a closure): this one ends at the first statement with a line, or at the next statement. The other 3 are of the first
     kind, a `finally` twice and a `catch` with a filter. The walk has 483 stops where .NET's has 594.
+    *Since 2026-12-31* a step of .NET's that ends in such code of a method that has lines goes on to the next statement too (a method
+    that begins by making a closure, a `MoveNext`), so the two steps end at one place there. A method with no line at all is
+    [ADR-022](ADR-022-a-step-follows-the-call.md)'s.
     Probe 173 on omega-windows, 300 runs of each by turns: the step into made of breakpoints, no wrong run; the step over and the step
     out, none; .NET's step alone, 29 wrong, each with the fatal error.
     Two things were found by tests and are in decision 4. A getter that a breakpoint's condition calls was stepped into, when the

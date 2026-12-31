@@ -1515,9 +1515,20 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
             // The stepped thread's hit of one of the step's own breakpoints is the step's end: the thread stands there, or the stop says where it stands.
             if (e.Kind == CallbackKind.BreakpointHit && judged is { Reason: StopReason.Step } && AwayFromItsHit(e.Thread, e.Breakpoint, "a step's end", "pump-worker") is { } away)
                 return judged with { Detail = away };
+            // A step of .NET's that ends in code of the compiler's is not at its end: a step ends at a statement, which has a line. It goes
+            // on from there as a step over, whose ranges are that code (StepRangesOf), to the next statement or into the caller. Without
+            // this a step into a method that reads a parameter in a lambda ended before the method's opening brace, in a frame with no line.
+            if (e.Kind == CallbackKind.StepComplete && judged is { Reason: StopReason.Step } && !_stepsEnded && StandsInCompilersCode(e.Thread))
+            {
+                ArmStep(e.Thread, ResumeKind.StepOver);
+                return null;
+            }
             return judged;
         }
     }
+
+    private bool StandsInCompilersCode(nint pThread) =>
+        Frames.Newest(pThread) is { IlOffset: >= 0, ModulePath.Length: > 0 } top && SymbolsFor(top.ModulePath)?.IsCompilersCode(top.Token, top.IlOffset) == true;
 
     // The thread of the last step armed; 0 before the first.
     private int _lastSteppedThread;

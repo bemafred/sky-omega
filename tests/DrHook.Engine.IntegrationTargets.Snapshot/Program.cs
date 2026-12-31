@@ -275,6 +275,20 @@ if (args is ["steps" or "steps-beside-a-thread" or "steps-and-a-throw" or "steps
     return;
 }
 
+// `step-into-a-capture`: a call of a method that begins with code of the compiler's, which has no line: the object that holds the parameter
+// for the method's lambda is made before the method's opening brace.
+if (args is ["step-into-a-capture"])
+{
+    for (int n = 1; n <= 100_000; n++)
+    {
+        int sum = Steps.Captures(n);   // CALLS_CAPTURES_HERE
+        // time: the program's own, its beat
+        Thread.Sleep(20);
+        GC.KeepAlive(sum);
+    }
+    return;
+}
+
 // `step-beside-a-call`: a statement of the main thread's that calls no code of the program's own, and ends only when another thread has
 // gone into a method of the program's and come back: the main thread asks for the call, and waits for it.
 if (args is ["step-beside-a-call"])
@@ -431,6 +445,13 @@ internal static class Steps
         }
         string text = sum.ToString();   // BRANCHES_TEXT
         return text.Length;   // BRANCHES_RETURN
+    }
+
+    // Its first code is the compiler's: the object that holds `start` for the lambda is made before the opening brace.
+    public static int Captures(int start)
+    {   // CAPTURES_BEGINS
+        Func<int, int> add = n => n + start;   // CAPTURES_1
+        return add(1);   // CAPTURES_RETURN
     }
 
     public static int Countdown(int n)

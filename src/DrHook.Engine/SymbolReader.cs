@@ -357,6 +357,21 @@ public sealed class SymbolReader : IDisposable
         return inScope;
     }
 
+    /// <summary>Whether the code at <paramref name="ilOffset"/> in the method <paramref name="methodToken"/> is the compiler's own, with
+    /// no line: its sequence point is a hidden one. Such code is at the start of a method that reads a parameter in a lambda (the object
+    /// that holds the parameter is made there), and at a loop's branch back.</summary>
+    internal bool IsCompilersCode(int methodToken, int ilOffset)
+    {
+        if ((methodToken >> 24) != 0x06) return false; // not an mdMethodDef
+        try
+        {
+            MethodDebugInformation info = _pdb.GetMethodDebugInformation(MetadataTokens.MethodDefinitionHandle(methodToken & 0x00FFFFFF).ToDebugInformationHandle());
+            // A Portable PDB lists a method's sequence points in increasing IL offset. With none at or before the offset this is the default, which is not hidden.
+            return !info.SequencePointsBlob.IsNil && info.GetSequencePoints().LastOrDefault(sp => sp.Offset <= ilOffset).IsHidden;
+        }
+        catch (BadImageFormatException) { return false; }
+    }
+
     public void Dispose()
     {
         _provider.Dispose();

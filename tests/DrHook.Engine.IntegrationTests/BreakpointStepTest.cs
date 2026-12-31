@@ -478,6 +478,47 @@ public sealed class BreakpointStepTest
         finally { session.Dispose(); }
     }
 
+    // A method that reads its parameter in a lambda begins with code of the compiler's, which has no line: the object that holds the
+    // parameter is made before the opening brace. .NET's step into ends in that code, and goes on to the method's first statement, where the
+    // step made of breakpoints ends. The steps after it go on from there.
+    [TestMethod]
+    [DataRow(false, DisplayName = ".NET's step")]
+    [DataRow(true, DisplayName = "the step made of breakpoints")]
+    public void AStepIntoAMethodThatBeginsWithCodeOfTheCompilers_EndsAtItsFirstStatement(bool made)
+    {
+        string source = IntegrationTargetPaths.SnapshotTargetSource();
+        var anomalies = new BoundedAnomalySink(256);
+        DebugSession session = DebugSession.Launch(IntegrationTargetPaths.DotnetHost(), [IntegrationTargetPaths.SnapshotTargetDll(), "step-into-a-capture"],
+            workingDirectory: null, sink: anomalies, entryModule: "DrHookSnapshotTarget");
+        try
+        {
+            if (made) session.StepByBreakpoints(step => step);
+            else session.StepByRuntime();
+            Assert.AreEqual(StopReason.EntryModuleLoaded, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The first stop is the entry-module hold.");
+            session.SetBreakpointAtLine(source, Line("CALLS_CAPTURES_HERE"));
+            session.Resume();
+            Assert.AreEqual(StopReason.Breakpoint, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The breakpoint at the call is hit.");
+            int thread = session.StoppedThreadId ?? 0;
+
+            session.StepInto();
+            Assert.AreEqual(StopReason.Step, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The step into ends.");
+            FrameLocation first = session.GetStackFrameLocations()[0];
+            Assert.AreEqual((source, Line("CAPTURES_BEGINS")), (first.File, first.Line), $"At the method's first statement, its opening brace: {session.GetStackFrames()[0]}.");
+            Assert.AreEqual(thread, session.StoppedThreadId, "On the thread it began on.");
+
+            session.StepOver();
+            Assert.AreEqual(StopReason.Step, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The step over ends.");
+            Assert.AreEqual(Line("CAPTURES_1"), session.GetStackFrameLocations()[0].Line, "At the statement that makes the lambda.");
+
+            session.StepOver();
+            Assert.AreEqual(StopReason.Step, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The second step over ends.");
+            Assert.AreEqual(Line("CAPTURES_RETURN"), session.GetStackFrameLocations()[0].Line, "At the statement that calls the lambda.");
+        }
+        finally { session.Dispose(); }
+
+        Assert.AreEqual("", string.Join("; ", anomalies.Drain().Anomalies.Where(a => a.Kind != AnomalyKind.LaunchRepeated).Select(a => $"{a.Kind} {a.Operation}: {a.Observed}")), "The session ends with no anomaly.");
+    }
+
     // A module that loads while a step into is under way has ways in too: the statement stepped from loads another program of the user's
     // and calls its entry point. .NET's step ends at that program's first statement, and so does the one made of breakpoints.
     [TestMethod]
