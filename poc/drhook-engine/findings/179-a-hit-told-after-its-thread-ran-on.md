@@ -4,7 +4,7 @@
 Cause found 2026-12-31, in .NET's runtime: when it stops the program for the debugger it can pass a thread over, and that thread runs on
 while the debugger is told that all threads are at rest. The lines are the same in `main`, `release/10.0` and `release/11.0` as fetched that
 day. DrHook cannot prevent it. It says where the thread stands, and does at such a hit everything that does not read the thread's frame.
-Not reported to Microsoft.
+Reported to Microsoft on 2026-12-31 as [dotnet/runtime issue 140103](https://github.com/dotnet/runtime/issues/140103).
 
 ## What was seen
 
