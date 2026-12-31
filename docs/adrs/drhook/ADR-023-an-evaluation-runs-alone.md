@@ -65,8 +65,12 @@ tells several stops that came at once.
    evaluated code stood in. That showed, the first time the tests ran with a target on .NET 11, a wait .NET does not tell of: the thread
    that queues a task's work can stand in the thread pool's own semaphore, where it wakes a worker (`LowLevelLifoSemaphore.WakeOneCore`
    under `PortableThreadPool.EnsureWorkerRequested`), until the others run. 1 or 2 of 200 evaluations took the 200 ms for it on omega,
-   none on .NET 10. What it waits for there is not established: .NET 11's code takes that semaphore's lock only if it is free, and
-   the frames below the managed ones were not read. The prototype told only of the stops that were passed over.
+   none on .NET 10. It waits for a mutex of the operating system's, which .NET cannot tell of. Five samples of the target at the
+   200 ms, on omega with .NET 11.0.1 (2026-12-31): each time the evaluation's thread stood in `pthread_mutex_lock`, entered from
+   managed code, and a worker of the pool was held by the runtime where it came back from its wait in that semaphore
+   (`JIT_PInvokeEndRarePath`, `Thread::WaitForDebugSuspendHelper`). A wait on a condition returns with its mutex held, so the held
+   worker has the mutex of the very blocker the evaluation's thread is to wake; that it is the same mutex is concluded from the code,
+   not read. The 200 ms are what ends it. The prototype told only of the stops that were passed over.
 
 The same holds for an evaluation the user asks for at a stop, `drhook_expand` with `evaluateDisplay` for example.
 

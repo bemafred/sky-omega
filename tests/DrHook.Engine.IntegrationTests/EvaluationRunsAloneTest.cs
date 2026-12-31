@@ -106,8 +106,9 @@ public sealed class EvaluationRunsAloneTest
             Assert.IsTrue(othersRan.Any(told => told.StartsWith("work.FromATask: the other threads ran, for .NET said that the evaluated code was about to wait for another thread", StringComparison.Ordinal)),
                 $"The target went on while it was looked at, and the session says so: it names the getter, and that .NET told of its wait for the task: {string.Join(" | ", othersRan)}");
             // .NET does not tell of every wait on the way to that one. On .NET 11 the thread that queues the task's work can stand in the pool's own semaphore, where it
-            // wakes a worker (LowLevelLifoSemaphore.WakeOneCore); the others then run when 200 ms have gone by (1 or 2 of the 200 evaluations on omega, 2026-12-31; what it
-            // waits for there is not established). The threads at a stop never run.
+            // wakes a worker (LowLevelLifoSemaphore.WakeOneCore); the others then run when 200 ms have gone by (1 or 2 of the 200 evaluations on omega, 2026-12-31). It
+            // waits there for a mutex of the operating system's, held by a worker that stands still where it came back from its wait (ADR-023, decision 7). The threads
+            // at a stop never run.
             Assert.IsTrue(othersRan.All(told => told.StartsWith("work.FromATask: the other threads ran, for ", StringComparison.Ordinal)),
                 $"Each telling names the getter and why the other threads ran, and none says that a thread at a stop ran: {string.Join(" | ", othersRan)}");
         }
