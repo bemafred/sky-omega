@@ -75,6 +75,7 @@ string version = Regex.Match(session.EnumerateModules().First(m => m.Contains("S
 int breakpoint = session.SetBreakpointAtLine(source, line, session.Compile(new BreakpointPolicySpec(Condition: condition)));
 var stopped = new List<string>();
 var times = new List<double>();
+var othersRan = new List<string>();
 var faults = new List<string>();
 int passedOver = 0;
 long began = Stopwatch.GetTimestamp();
@@ -85,6 +86,7 @@ while (true)
     times.Add(Stopwatch.GetElapsedTime(began).TotalMilliseconds);
     foreach (string told in session.TakePassedOverStops())
         if (told.StartsWith("breakpoint", StringComparison.Ordinal)) passedOver += Regex.Match(told, @"(\d+) times") is { Success: true } often ? int.Parse(often.Groups[1].Value) : 1;
+    othersRan.AddRange(session.TakeOthersRan());
     if (stop is null) { faults.Add("nothing for 30 s"); break; }
     if (stop.EndsSession) break;
     if (stop.Reason == StopReason.Breakpoint) stopped.Add(session.GetArguments().First(a => a.Name == "which").RawValue!.ToString()!);
@@ -98,6 +100,9 @@ string said = string.Concat(quiet.Output).Trim();
 bool right = stopped.Count == Threads && stopped.Distinct().Count() == Threads && judged == Threads * laps && faults.Count == 0 && quiet.Anomalies.IsEmpty;
 Console.WriteLine($"  .NET {version,-7} {(right ? "right" : "WRONG")}  {name,-17} {judged,3} of {Threads * laps} hits judged, {passedOver,3} told as passed over, stopped for {stopped.Count} of {Threads} threads, {took:F0} ms, the program: {said}"
     + (faults.Count > 0 ? $"; {string.Join("; ", faults)}" : "") + (quiet.Anomalies.IsEmpty ? "" : $"; anomalies: {string.Join("; ", quiet.Anomalies.Distinct())}"));
+// Why the other threads ran for an evaluation, as the session told it, each telling with how many times: where the evaluated code stood says what it waited for.
+foreach (var told in othersRan.GroupBy(t => Regex.Replace(t, @", \d+ times$", "")).OrderByDescending(g => g.Count()))
+    Console.WriteLine($"      the others ran, told {told.Sum(t => Regex.Match(t, @", (\d+) times$") is { Success: true } often ? int.Parse(often.Groups[1].Value) : 1)} times: {told.Key}");
 return right ? 0 : 1;
 
 sealed class Quiet : IDebugEventSink
