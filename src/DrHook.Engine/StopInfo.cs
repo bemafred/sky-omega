@@ -42,7 +42,7 @@ public enum StopReason
     Attached,
     /// <summary>The debuggee exited; no further stops will occur.</summary>
     ProcessExited,
-    /// <summary>The debugger is unusable for the process, for one of three causes (ADR-016 6.8):
+    /// <summary>The debugger is unusable for the process, for one of four causes (ADR-016 6.8):
     /// <list type="bullet">
     /// <item>mscordbi sent <c>ICorDebugManagedCallback.DebuggerError</c>: debugging services for the process are
     /// disabled. Documented: only <c>ICorDebugProcess::GetID</c> may be called afterwards.
@@ -53,6 +53,8 @@ public enum StopReason
     /// <item>The target did not answer the requests of a detach, to stop and to let go, within
     /// <see cref="DebugSession.DetachAnswerBound"/>. It comes only while the session ends.
     /// <see cref="StopInfo.DetachNotAnswered"/> is true.</item>
+    /// <item>The target did not halt within <see cref="DebugSession.HaltAnswerBound"/> when the session asked it to for an evaluation (ADR-023):
+    /// nothing more can be asked of it, for the next request would wait behind that one. <see cref="StopInfo.HaltNotAnswered"/> is true.</item>
     /// </list>
     /// Either way the session makes no further native call (it refuses every operation that would), and its
     /// teardown calls nothing on mscordbi's objects, not even <c>Release</c>. Every later
@@ -85,7 +87,7 @@ public enum ExceptionStopKind
 /// <summary>A synchronized stop surfaced to the caller. While stopped, the debuggee is frozen;
 /// call <see cref="DebugSession.Resume"/> to continue it. <see cref="ExceptionKind"/> is meaningful
 /// only when <see cref="Reason"/> is <see cref="StopReason.Exception"/>. A <see cref="StopReason.DebuggerLost"/> stop
-/// carries its cause: <see cref="DebuggerError"/>'s codes, <see cref="ExitNotDelivered"/>, or <see cref="DetachNotAnswered"/>; exactly one is set.
+/// carries its cause: <see cref="DebuggerError"/>'s codes, <see cref="ExitNotDelivered"/>, <see cref="DetachNotAnswered"/> or <see cref="HaltNotAnswered"/>; exactly one is set.
 /// <see cref="Detail"/> says what the session found at a stop it made itself (ADR-020): at a
 /// <see cref="StopReason.ConditionError"/> why the condition could not be evaluated or the log message not rendered, such as a getter that did not return
 /// and where it was; at an <see cref="StopReason.EvalComplete"/> or <see cref="StopReason.EvalException"/> that a held
@@ -94,7 +96,7 @@ public enum ExceptionStopKind
 /// <see cref="StopReason.Breakpoint"/> or a <see cref="StopReason.Step"/> whose thread does not stand at the breakpoint that was hit, where it stands
 /// (<see cref="HitThread"/>), and which parts of the breakpoint's policy were not asked there. A logpoint does not stop at such a hit: its log says that
 /// the message was not rendered.</summary>
-public sealed record StopInfo(StopReason Reason, ExceptionStopKind ExceptionKind = ExceptionStopKind.None, DebuggerErrorInfo? DebuggerError = null, bool ExitNotDelivered = false, string? Detail = null, bool DetachNotAnswered = false)
+public sealed record StopInfo(StopReason Reason, ExceptionStopKind ExceptionKind = ExceptionStopKind.None, DebuggerErrorInfo? DebuggerError = null, bool ExitNotDelivered = false, string? Detail = null, bool DetachNotAnswered = false, bool HaltNotAnswered = false)
 {
     /// <summary>True when no further stop can come and the session is over: the debuggee exited
     /// (<see cref="StopReason.ProcessExited"/>), or the debugger lost it (<see cref="StopReason.DebuggerLost"/>).</summary>

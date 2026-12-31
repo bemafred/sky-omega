@@ -301,6 +301,34 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
         WakeOnLoss(new CallbackEvent(CallbackKind.Informational, "DetachNotAnswered", 0, 0, 0));
     }
 
+    private long _insideStopSince; // Stopwatch timestamp at which the worker called the pause handler (.NET's Stop), 0 once it has returned
+
+    /// <summary>How long the worker has stood inside the pause handler, .NET's <c>ICorDebugController::Stop</c>, which returns when the target
+    /// has halted; null while it is not there. Every native call of the session's waits behind such a request.</summary>
+    public TimeSpan? InsideStopFor => Volatile.Read(ref _insideStopSince) is var since and not 0 ? System.Diagnostics.Stopwatch.GetElapsedTime(since) : null;
+
+    /// <summary>Record the debugger as lost because the target did not halt when the session asked it to, while an evaluation ran. The
+    /// worker may stand inside the request still (<see cref="InsideStopFor"/>): from here on neither it nor the session makes a native
+    /// call, and a halt that comes later is told to nobody.</summary>
+    public void LoseByUnansweredHalt(int processId, TimeSpan waited)
+    {
+        TimeSpan? insideStop = InsideStopFor;
+        if (Interlocked.CompareExchange(ref _lostStop, new StopInfo(StopReason.DebuggerLost, HaltNotAnswered: true), null) is not null)
+            return; // another loss came first; it is the one kept
+        _userSink.OnAnomaly(new EngineAnomaly(
+            DateTimeOffset.UtcNow, AnomalyKind.HaltNotAnswered, "mcp-request", "Halt",
+            Observed: $"target {processId} did not halt within {waited.TotalSeconds:0} s of the session's request, made while an evaluation ran; "
+                + (insideStop is null ? "the pump's worker had not come to the request" : "the pump's worker stands inside ICorDebugController::Stop, which has not returned"),
+            Expected: "the target's runtime brings its threads to a halt and answers (within milliseconds in probe 138)",
+            Context: new Dictionary<string, string>
+            {
+                ["pid"] = processId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ["boundMs"] = waited.TotalMilliseconds.ToString("0", System.Globalization.CultureInfo.InvariantCulture),
+                ["insideStopMs"] = insideStop?.TotalMilliseconds.ToString("0", System.Globalization.CultureInfo.InvariantCulture) ?? "none",
+            }));
+        WakeOnLoss(new CallbackEvent(CallbackKind.Informational, "HaltNotAnswered", 0, 0, 0));
+    }
+
     /// <summary>How long mscordbi is given to deliver <c>ExitProcess</c> once the target has ended, as the operating
     /// system shows it, while the pump dispatches callbacks (ADR-016 6.8). Once the target was gone, <c>ProcessExited</c>
     /// came within 175 ms or not within 30 s (findings 104, 105); within 0 to 138 ms in finding 106, whose worker called
@@ -655,7 +683,9 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
                     // The target can then read the pause twice, and the session's first breakpoint is never hit. So no pause is sent before the attach is answered:
                     // the answer halts the target, and the pause holds it there (CreateProcess, above).
                     if (!answered) { pauseBeforeTheAnswer = e.Detail; continue; }
-                    _pauseHandler!();
+                    Volatile.Write(ref _insideStopSince, System.Diagnostics.Stopwatch.GetTimestamp());
+                    try { _pauseHandler!(); }
+                    finally { Volatile.Write(ref _insideStopSince, 0); }
                     _stopThread = 0;
                     ResumeKind kind;
                     try { kind = ParkAt(new StopInfo(StopReason.Pause)); }

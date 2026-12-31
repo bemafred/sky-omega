@@ -141,7 +141,7 @@ public sealed class EngineSteppingSession : IDisposable
     /// null when the target was released to run, and the stop's top frame when it could be read.</summary>
     public event Action<StopInfo?, string?>? StopRecorded;
 
-    /// <summary>Why this session's debugger is lost ("DebuggerError", "ExitNotDelivered" or "DetachNotAnswered", ADR-016 6.8), whether
+    /// <summary>Why this session's debugger is lost ("DebuggerError", "ExitNotDelivered", "DetachNotAnswered" or "HaltNotAnswered", ADR-016 6.8), whether
     /// the session is still open or has just ended on the loss; null while the debugger is usable.</summary>
     public string? DebuggerLostCause => _lostCause ?? CauseOf(_session?.End);
     private string? _lostCause;
@@ -149,7 +149,7 @@ public sealed class EngineSteppingSession : IDisposable
     private static string? CauseOf(StopInfo? end) =>
         end is not { Reason: StopReason.DebuggerLost } ? null
         : end.DebuggerError is not null ? "DebuggerError"
-        : end.DetachNotAnswered ? "DetachNotAnswered" : "ExitNotDelivered";
+        : end.DetachNotAnswered ? "DetachNotAnswered" : end.HaltNotAnswered ? "HaltNotAnswered" : "ExitNotDelivered";
 
     /// <summary>True while the session waits for its target (a stop, or an evaluation's end); otherwise it does debugger
     /// work. Read from any thread, for drhook-mcp's health requests (ADR-016 6.8).</summary>
@@ -898,6 +898,8 @@ public sealed class EngineSteppingSession : IDisposable
     private static string LostWhileEnding(StopInfo end, int pid, bool owned) =>
         (end.DetachNotAnswered
             ? $"Target {pid} did not answer the debugger's requests to detach within {DebugSession.DetachAnswerBound.TotalSeconds:0} s. {DebuggerLostException.WhyADetachIsNotAnswered}"
+            : end.HaltNotAnswered
+            ? $"Target {pid} did not halt within {DebugSession.HaltAnswerBound.TotalSeconds:0} s when DrHook asked it to while an evaluation ran. {DebuggerLostException.WhyAHaltIsNotAnswered}"
             : $"The debugger lost target {pid} while the session ended ({CauseOf(end)}).") +
         (owned ? " DrHook launched it, so it is ended through the operating system."
          : OperatingSystem.IsWindows() ? " DrHook only attached to it, but Windows ends a process with the debugger that is attached to it."
@@ -1728,6 +1730,22 @@ public sealed class EngineSteppingSession : IDisposable
                 $"the life of this server). The target (pid {pid}) is {targetState}" +
                 (owned ? ", ended with the OS since DrHook owned it." : ", left as it is since DrHook only attached to it.") +
                 " Drain drhook_drain_anomalies for the DebuggerError record.";
+        }
+        else if (stop.Reason == StopReason.DebuggerLost && stop.HaltNotAnswered)
+        {
+            // ADR-023: the target did not halt when the session asked it to while an evaluation ran. CleanupSession has ended an owned target through the
+            // operating system; an attached one is as LostWhileEnding says.
+            ended["haltNotAnswered"] = new JsonObject { ["boundMs"] = (int)DebugSession.HaltAnswerBound.TotalMilliseconds };
+            ended["target"] = new JsonObject { ["pid"] = pid, ["owned"] = owned };
+            if (stop.Detail is { } found) ended["evaluation"] = found;
+            ended["prompt"] =
+                $"The debugger lost the process: the target (pid {pid}) did not halt within {DebugSession.HaltAnswerBound.TotalSeconds:0} s when DrHook asked it to, " +
+                $"while an evaluation ran. {DebuggerLostException.WhyAHaltIsNotAnswered} " +
+                "The session is over. Nothing more was asked of the debugger, for it would have waited behind that request: no Detach, no Terminate." +
+                (owned ? " DrHook launched the target, so it is ended through the operating system."
+                 : OperatingSystem.IsWindows() ? " DrHook only attached to it, but Windows ends a process with the debugger that is attached to it."
+                 : " DrHook only attached to it, so it is left as it is, still attached: it cannot be debugged again until it restarts.") +
+                " Drain drhook_drain_anomalies for the HaltNotAnswered record.";
         }
         else if (stop.Reason == StopReason.DebuggerLost)
         {

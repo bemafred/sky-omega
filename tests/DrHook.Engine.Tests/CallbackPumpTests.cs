@@ -676,6 +676,63 @@ public sealed class CallbackPumpTests
         Assert.Equal("15000", anomaly.Context!["boundMs"]);
     }
 
+    // The session calls this when the target has not halted for an evaluation (ADR-023). The worker stands inside the pause handler, .NET's Stop, which has not returned.
+    [Fact]
+    public void HaltNotAnswered_IsALossOfItsOwn_AndNothingIsContinuedWhenTheHaltComesTooLate()
+    {
+        var sink = new RecordingSink();
+        using var pump = new CallbackPump(sink);
+        using var insideStop = new ManualResetEventSlim();
+        using var halted = new ManualResetEventSlim();
+        int continues = 0;
+        pump.Start((_, _) => { Interlocked.Increment(ref continues); return 0; }, () => { insideStop.Set(); halted.Wait(); });
+        pump.OnCallback(CallbackKind.Informational, "CreateProcess", 0, 0, 0); // the attach is answered, and continued: the one Continue
+        Assert.Null(pump.InsideStopFor);
+        pump.RequestPause();
+        Assert.True(insideStop.Wait(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken), "The worker should call the pause handler.");
+        Assert.NotNull(pump.InsideStopFor);
+
+        pump.LoseByUnansweredHalt(4711, TimeSpan.FromSeconds(15));
+        pump.LoseByUnansweredHalt(4711, TimeSpan.FromSeconds(15)); // the first loss is the one kept, and told once
+        StopInfo? lost = pump.WaitForStop(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        halted.Set(); // the halt comes, too late
+        Assert.True(SpinWait.SpinUntil(() => pump.InsideStopFor is null, TimeSpan.FromSeconds(30)), "The pause handler should return.");
+        StopInfo? after = pump.WaitForStop(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        pump.Dispose(); // joins the worker
+
+        Assert.Equal(StopReason.DebuggerLost, lost?.Reason);
+        Assert.True(lost!.HaltNotAnswered);
+        Assert.False(lost.DetachNotAnswered);
+        Assert.False(lost.ExitNotDelivered);
+        Assert.Null(lost.DebuggerError);
+        Assert.Same(lost, after);                        // the late halt's Pause stop is told to nobody: the loss is what every wait returns
+        Assert.Equal(1, Volatile.Read(ref continues));   // CreateProcess's own; nothing after the loss
+        EngineAnomaly anomaly = Assert.Single(sink.Anomalies);
+        Assert.Equal(AnomalyKind.HaltNotAnswered, anomaly.Kind);
+        Assert.Contains("stands inside ICorDebugController::Stop", anomaly.Observed);
+        Assert.Equal("4711", anomaly.Context!["pid"]);
+        Assert.Equal("15000", anomaly.Context!["boundMs"]);
+        Assert.NotEqual("none", anomaly.Context!["insideStopMs"]);
+    }
+
+    // The same loss when the worker had not come to the request: the anomaly says which of the two it was.
+    [Fact]
+    public void HaltNotAnswered_BeforeTheWorkerCameToTheRequest_SaysSo()
+    {
+        var sink = new RecordingSink();
+        using var pump = new CallbackPump(sink);
+        pump.Start((_, _) => 0, () => { });
+
+        pump.LoseByUnansweredHalt(4711, TimeSpan.FromSeconds(15));
+        StopInfo? lost = pump.WaitForStop(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        pump.Dispose();
+
+        Assert.True(lost is { Reason: StopReason.DebuggerLost, HaltNotAnswered: true });
+        EngineAnomaly anomaly = Assert.Single(sink.Anomalies);
+        Assert.Contains("had not come to the request", anomaly.Observed);
+        Assert.Equal("none", anomaly.Context!["insideStopMs"]);
+    }
+
     [Fact]
     public void ExitProcess_WithinTheBound_IsProcessExited_AndNoLossIsCalledAfterIt()
     {

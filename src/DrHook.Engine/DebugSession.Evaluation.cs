@@ -10,12 +10,9 @@ namespace SkyOmega.DrHook.Engine;
 // limit is a finding about the target (D2): the session halts the target, reads where the eval's thread is, and asks the
 // runtime to abort it. An abort that ends the eval brings its thread back where the eval began (D3); one that does not
 // leaves the eval held, the target halted and the session knowing it (D4), and a held eval refuses a detach (D5).
+// A target that does not halt when the session asks it to is lost (HaltAnswerBound): nothing more can be asked of it.
 public sealed partial class DebugSession
 {
-    /// <summary>How long the session waits for the target to halt when an eval has not returned, and again when an abort
-    /// has not ended it. A pause of a running target answered within milliseconds in probe 138.</summary>
-    private static readonly TimeSpan EvalHaltBound = TimeSpan.FromSeconds(5);
-
     /// <summary>How long an abort is followed to the eval's end. In probe 138 an abort that ended an eval did so about 0.5 s
     /// after it was asked, on all three platforms: the runtime waits 0.5 s for the thread before it answers.</summary>
     private static readonly TimeSpan EvalAbortBound = TimeSpan.FromSeconds(2);
@@ -142,7 +139,7 @@ public sealed partial class DebugSession
             StopInfo? stop = remaining > TimeSpan.Zero ? _pump.WaitForStop(remaining) : null;
             // .NET can have told of the evaluated code's wait meanwhile, on the pump's worker: the others run since then, and the time they have counts from then.
             if (stop is null && _others != others) continue;
-            if (stop is null && until < deadline && (stop = Halt(threadId)) is { Reason: StopReason.Pause })
+            if (stop is null && until < deadline && (stop = Halt(threadId)).Reason == StopReason.Pause)
             {
                 // The target is halted: how the others stand is settled now, and is read again, for .NET's word can have come before the halt.
                 others = _others;
@@ -293,7 +290,9 @@ public sealed partial class DebugSession
 
     private EvalStatus TargetEnded(string expression)
     {
-        _evalEnd = $"{expression}: the target ended while it was evaluated";
+        _evalEnd = _pump.LostStop is not { } lost ? $"{expression}: the target ended while it was evaluated"
+            : lost.HaltNotAnswered ? $"{expression}: the debugger lost the target while it was evaluated. It did not halt within {HaltAnswerBound.TotalSeconds:0} s when DrHook asked it to. {DebuggerLostException.WhyAHaltIsNotAnswered}"
+            : $"{expression}: the debugger lost the target while it was evaluated";
         return EvalStatus.TargetEnded;
     }
 
@@ -301,14 +300,14 @@ public sealed partial class DebugSession
     /// is; ask for an abort and follow it to the eval's end; if it does not end, halt the target again and hold the eval.</summary>
     private EvalStatus Unreturned(nint eval, nint thread, int threadId, string expression, TimeSpan limit)
     {
-        StopInfo? halted = Halt(threadId);
-        if (halted is not null && EndOfEval(halted, threadId) is { } justInTime) return justInTime;
-        if (halted is { EndsSession: true }) return TargetEnded(expression);
-        IReadOnlyList<string> stack = halted is null ? Array.Empty<string>() : FrameLocationsOf(thread).Select(f => f.Display).ToArray();
+        StopInfo halted = Halt(threadId);
+        if (EndOfEval(halted, threadId) is { } justInTime) return justInTime;
+        if (halted.EndsSession) return TargetEnded(expression);
+        IReadOnlyList<string> stack = FrameLocationsOf(thread).Select(f => f.Display).ToArray();
 
-        if (halted is not null) OthersRun();
+        OthersRun();
         int abortHr = Eval.Abort(eval);
-        if (halted is not null) _pump.Evaluate();
+        _pump.Evaluate();
         DateTimeOffset until = DateTimeOffset.UtcNow + EvalAbortBound;
         while (true)
         {
@@ -322,11 +321,11 @@ public sealed partial class DebugSession
             PassOver(stop, threadId);
         }
 
-        StopInfo? again = Halt(threadId);
-        if (again is not null && EndOfEval(again, threadId) is not null) return Aborted(expression, limit, threadId, stack);
-        if (again is { EndsSession: true }) return TargetEnded(expression);
+        StopInfo again = Halt(threadId);
+        if (EndOfEval(again, threadId) is not null) return Aborted(expression, limit, threadId, stack);
+        if (again.EndsSession) return TargetEnded(expression);
 
-        HeldEvaluation info = new(expression, limit, threadId, stack, DateTimeOffset.UtcNow, Halted: again is not null, AbortHResult: abortHr);
+        HeldEvaluation info = new(expression, limit, threadId, stack, DateTimeOffset.UtcNow, AbortHResult: abortHr);
         RuntimeNavigation.AddRef(eval);
         RuntimeNavigation.AddRef(thread);
         _held = new HeldEval(eval, thread, info);
@@ -342,19 +341,26 @@ public sealed partial class DebugSession
     }
 
     /// <summary>Halt the running target with a pause, passing over the stops of other threads that come first. Returns the
-    /// stop it halted at: the pause, the eval's own end if that came first, or the target's end; null if none came within
-    /// <see cref="EvalHaltBound"/>. A pause still queued behind another stop is dropped, not served later.</summary>
-    private StopInfo? Halt(int evalThreadId)
+    /// stop it halted at: the pause, the eval's own end if that came first, or the session's end. A target that has not halted within
+    /// <see cref="HaltAnswerBound"/> is lost, and that is the session's end: the request is .NET's <c>Stop</c>, which waits for the target without a bound
+    /// of its own, and whatever is asked next waits behind it. Until 2026-12-31 the session went on after 5 s as if the target ran, and the abort it
+    /// asked for then never returned (Build and test 52989088502, Windows arm64). A pause still queued behind another stop is dropped, not served later.</summary>
+    private StopInfo Halt(int evalThreadId)
     {
         _pump.RequestPause();
-        DateTimeOffset until = DateTimeOffset.UtcNow + EvalHaltBound;
+        long asked = System.Diagnostics.Stopwatch.GetTimestamp();
         while (true)
         {
-            TimeSpan remaining = until - DateTimeOffset.UtcNow;
+            TimeSpan remaining = HaltAnswerBound - System.Diagnostics.Stopwatch.GetElapsedTime(asked);
             StopInfo? stop = remaining > TimeSpan.Zero ? _pump.WaitForStop(remaining) : null;
-            if (stop is null || stop.Reason == StopReason.Pause || stop.EndsSession || EndOfEval(stop, evalThreadId) is not null)
+            if (stop is null)
             {
-                if (stop is not null) _pump.AnswerPauses();
+                _pump.LoseByUnansweredHalt(ProcessId, HaltAnswerBound);
+                return _pump.LostStop!; // this loss, or one that came first
+            }
+            if (stop.Reason == StopReason.Pause || stop.EndsSession || EndOfEval(stop, evalThreadId) is not null)
+            {
+                _pump.AnswerPauses();
                 return stop;
             }
             PassOver(stop, evalThreadId);
@@ -467,9 +473,10 @@ public sealed partial class DebugSession
 
 /// <summary>An evaluation that did not return within its limit, which the runtime did not abort (ADR-020 D4): what was
 /// evaluated, the limit, the thread it holds, that thread's frames when the target was halted (top first), and when it was
-/// held. <paramref name="Halted"/> is false when the target did not halt to show where, and runs on.</summary>
+/// held. The target is halted. Until 2026-12-31 a <c>Halted</c> said whether it was: a target that does not halt is now lost
+/// (<see cref="DebugSession.HaltAnswerBound"/>).</summary>
 public sealed record HeldEvaluation(string Expression, TimeSpan Limit, int ThreadId, IReadOnlyList<string> Stack,
-    DateTimeOffset Since, bool Halted, int AbortHResult)
+    DateTimeOffset Since, int AbortHResult)
 {
     /// <summary>Where in the evaluated code a thread is, from its frames: those down to the first with a source line, joined
     /// from the newest. The frames below the evaluation's start are the code it interrupted, and are left out.</summary>
@@ -481,10 +488,8 @@ public sealed record HeldEvaluation(string Expression, TimeSpan Limit, int Threa
     }
 
     /// <summary>What a reply says of it.</summary>
-    public string Describe() => Halted
-        ? $"{Expression} did not return within {Limit.TotalSeconds:0.#} s: thread {ThreadId} is held in {(Stack.Count == 0 ? "code whose frames could not be read" : WhereIn(Stack))}. " +
-          "DrHook asked the runtime to abort it, and it did not end, so the evaluation is held there and the target is halted. " +
-          "It ends if that code returns, which a resume may let it do; ICorDebug cannot detach while it is held."
-        : $"{Expression} did not return within {Limit.TotalSeconds:0.#} s, and the target did not halt within 5 s to show where: " +
-          $"thread {ThreadId} is held in it. DrHook asked the runtime to abort it, and it did not end; ICorDebug cannot detach while it is held.";
+    public string Describe() =>
+        $"{Expression} did not return within {Limit.TotalSeconds:0.#} s: thread {ThreadId} is held in {(Stack.Count == 0 ? "code whose frames could not be read" : WhereIn(Stack))}. " +
+        "DrHook asked the runtime to abort it, and it did not end, so the evaluation is held there and the target is halted. " +
+        "It ends if that code returns, which a resume may let it do; ICorDebug cannot detach while it is held.";
 }

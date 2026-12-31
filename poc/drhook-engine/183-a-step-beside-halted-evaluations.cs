@@ -162,6 +162,14 @@ foreach (bool made in (bool[])[false, true])
                     }
                     longestStepMs = Math.Max(longestStepMs, clock.ElapsedMilliseconds - stepBegan);
                     if (stop is { Reason: StopReason.Breakpoint, Detail: not null }) { outcome = "no verdict: a lap's hit was told after its thread had run on (finding 179)"; break; }
+                    if (stop is { Reason: StopReason.DebuggerLost, HaltNotAnswered: true })
+                    {
+                        // Finding 180: the target did not halt for an evaluation, and the session ended itself. The anomaly says whether the worker stood inside .NET's Stop.
+                        Console.WriteLine($"  {name}, round {round}: the target did not halt for an evaluation during the {which} step. Hits meanwhile: {session.GetBreakpointHits(breakpoint) - hitsBefore}. {stop.Detail} " +
+                            $"Anomalies: {string.Join(" | ", anomalies.Peek().Anomalies.Select(a => $"{a.Kind} {a.Operation}: {a.Observed}"))}");
+                        outcome = $"the target did not halt for an evaluation during the {which} step, and the session ended (finding 180)";
+                        break;
+                    }
                     if (stop.Reason != StopReason.Step) { outcome = $"the {which} step: a stop for {stop.Reason} {stop.Detail}"; break; }
                     string top = session.GetStackFrames()[0];
                     if (!top.Contains($"Program.cs:{line}", StringComparison.Ordinal)) { outcome = $"the {which} step ended at {top}, not at line {line}"; break; }

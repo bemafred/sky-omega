@@ -77,6 +77,15 @@ The same holds for an evaluation the user asks for at a stop, `drhook_expand` wi
 Decisions 1 and 2 are one decision in two halves: without the second, the first would never end where the evaluated code waits for a
 lock that a standing thread holds.
 
+8. **A program that does not halt when DrHook asks it to is lost.** Decisions 2 and 4 halt the program while the evaluation runs, and
+   so does the abort of an evaluation that has not returned (ADR-020). The request is .NET's `Stop`, which waits for the program
+   without a limit of its own, and whatever is asked next waits behind it. So a program that has not halted within 15 s, the time a
+   detach gives the same request, ends the session as a lost debugger does (ADR-016 6.8), with the cause `HaltNotAnswered`: nothing more
+   is asked of .NET, a program DrHook launched is ended, and one it attached to is left. *Added 2026-12-31.* Until then the session
+   went on after 5 s as if the program ran, and asked for the evaluation's abort, which never returned: a session in drhook-mcp
+   was discarded after 45 s with no cause, and a session in a test or a probe stood for ever
+   ([finding 180](../../../poc/drhook-engine/findings/180-a-target-that-does-not-halt-for-an-evaluation.md)).
+
 ## What it costs
 
 Probe 171 on omega, 8 threads at one breakpoint, the time for all hits, .NET 10.0.16 and 11.0.1:
@@ -159,6 +168,12 @@ others stand and a stop keeps its turn, 200.
    300 sessions on each runtime, as built with the mends of 2026-12-31: on omega-ubuntu (tiered compilation off, finding 178) 2 sessions
    with a hit told late on .NET 10.0.16 and 1 on .NET 11.0.1, on omega-windows 1 and none; in all 1,200 sessions the hits were the
    program's passes, and nothing else was told.
+
+7. **A program that does not halt, on GitHub's Windows arm64 runner.** About one session in twenty of probe 183 there, none on the
+   other five runners or on omega-windows. Decision 8 ends such a session and says so; why the program does not halt is not known,
+   and whether DrHook's own freezing of the threads (decision 1) has a part in it is not ruled out
+   ([finding 180](../../../poc/drhook-engine/findings/180-a-target-that-does-not-halt-for-an-evaluation.md)). The program's own
+   threads have to be read where it happens, before this is Completed.
 
 ## Evidence
 

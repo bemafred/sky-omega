@@ -155,6 +155,16 @@ public enum AnomalyKind
     /// Actionable: the debugger process cannot debug again safely; drhook-mcp discards its worker.</summary>
     DetachNotAnswered,
 
+    /// <summary>The target did not halt within <see cref="DebugSession.HaltAnswerBound"/> when the session asked it to while an evaluation ran
+    /// (ADR-023: to let the other threads run, or to abort it). The request is .NET's <c>ICorDebugController::Stop</c>, which waits for the
+    /// target's answer without a bound of its own, and every later request waits behind it. Until 2026-12-31 the session went on after 5 s and asked
+    /// for the evaluation's abort, which never returned (Build and test 52989088502 and probe 183 on GitHub's Windows arm64 runner). Why there
+    /// was no answer is not known. The session calls its debugger lost (<see cref="StopReason.DebuggerLost"/>,
+    /// <see cref="StopInfo.HaltNotAnswered"/>): an owned target is ended through the operating system, a borrowed one is left as it is.
+    /// Context: <c>pid</c>, <c>boundMs</c>, and <c>insideStopMs</c>: how long the pump's worker had stood inside that request, or <c>none</c>
+    /// when it had not come to it. Actionable: the debugger process cannot debug again safely; drhook-mcp discards its worker.</summary>
+    HaltNotAnswered,
+
     /// <summary>A launched target's runtime started and did not answer the debugger, neither its attach nor with its first module within <see cref="DebugSession.LaunchAnswerBound"/> after it. The runtime is known to do so, rarely,
     /// at the start of a debugged process (findings 125 and 171); one that something holds, or that is only slow, looks the same. None of the program's code had run. The process was ended, and the program launched once more;
     /// <see cref="DebugSession.UnansweredLaunch"/> names the first process. Context: <c>pid</c>, <c>step</c> (attach, first message, or first module). Actionable: nothing, if the second launch went well.</summary>

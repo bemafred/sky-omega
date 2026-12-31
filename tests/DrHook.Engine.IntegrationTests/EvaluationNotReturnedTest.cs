@@ -117,7 +117,6 @@ public sealed class EvaluationNotReturnedTest
             HeldEvaluation? held = session.HeldEvaluation;
             Assert.IsNotNull(held, "The evaluation is held.");
             Assert.AreEqual("holder.Sleeps", held.Expression);
-            Assert.IsTrue(held.Halted, "The target halted to show where the thread is.");
             StringAssert.Contains(string.Join(" | ", held.Stack), $"get_Sleeps @ Program.cs:{sleeps}", "The held thread's frames show the getter.");
             Assert.AreEqual($"The log message could not be rendered: {held.Describe()}", stop!.Detail, "The stop says what is held, and where.");
             Assert.AreEqual($"<log fault: {held.Describe()}>", string.Join(" | ", logs.Peek().Records.Where(r => r.IsFault).Select(r => r.Message)),

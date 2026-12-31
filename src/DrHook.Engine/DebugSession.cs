@@ -3129,6 +3129,11 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     /// either bound.</summary>
     public static readonly TimeSpan DetachAnswerBound = TimeSpan.FromSeconds(15);
 
+    /// <summary>How long the session waits for the target to halt when it asks for that itself, while an evaluation runs (ADR-023). The same request as a
+    /// detach's first, .NET's <c>Stop</c>, and so the same time: a running target halts within milliseconds (probe 138), and one that has not within this time
+    /// is lost, as at a detach.</summary>
+    public static readonly TimeSpan HaltAnswerBound = DetachAnswerBound;
+
     /// <summary>How long a detach waits for mscordbi to dispatch the session's CreateProcess callback (finding 110).
     /// A session that has seen any stop has it already; only a session ended right after its attach waits.</summary>
     private const int AttachEventsWaitMs = 5000;
@@ -3701,6 +3706,11 @@ public sealed class DebuggerLostException : InvalidOperationException
         "Why is not known: something may hold the process, such as a signal or a frozen container, its launch may not have got under way (finding 125), " +
         "or its runtime may stand in a stall that ends by itself, which has taken up to 37 s (finding 129).";
 
+    /// <summary>What is known of why a target does not halt when asked, for a reply.</summary>
+    public const string WhyAHaltIsNotAnswered =
+        "Why is not known: something may hold the process, such as a signal or a frozen container, or its runtime may be unable to bring its threads to a halt, " +
+        "or stand in a stall that ends by itself, which has taken up to 37 s (finding 129).";
+
     /// <summary>Why an undelivered exit is given up after so short a time, for a reply.</summary>
     public const string WhyNoLongerWait =
         "Wherever it was measured, it came within 175 ms or not within 30 s (findings 104 to 106), so DrHook waits no longer.";
@@ -3714,6 +3724,9 @@ public sealed class DebuggerLostException : InvalidOperationException
             ? $"{operation} refused: the debugger lost the process. It did not answer the requests of a detach within " +
               $"{DebugSession.DetachAnswerBound.TotalSeconds:0} s. {WhyADetachIsNotAnswered} " +
               "No further native call is made. End the session."
+            : lost.HaltNotAnswered
+            ? $"{operation} refused: the debugger lost the process. It did not halt within {DebugSession.HaltAnswerBound.TotalSeconds:0} s when DrHook asked it to " +
+              $"while an evaluation ran. {WhyAHaltIsNotAnswered} No further native call is made. End the session."
             : $"{operation} refused: the debugger lost the process. It has ended, as the operating system shows it, and " +
               $"mscordbi delivered no ExitProcess within {DebugSession.ExitDeliveryBound.TotalSeconds:0} s. {WhyNoLongerWait} " +
               "No further native call is made. End the session.")
