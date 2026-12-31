@@ -17,12 +17,12 @@ Probe 171, 8 calls on the thread pool of four processors, 10 laps each, 80 hits,
 
 | | develop before ADR-023 | with ADR-023's prototype | as built, 2026-12-31 |
 |---|---|---|---|
-| the calls give their thread back between laps | 12 to 14 | 47 to 64 | 57 to 70 |
-| the calls keep their thread | 8 to 10 | 25 to 32 | 20 to 30 |
+| the calls give their thread back between laps | 12 to 14 | 47 to 64 | 57 to 63 |
+| the calls keep their thread | 8 to 10 | 25 to 32 | 26 to 32 |
 
 The last two columns are from macOS, Linux and Windows arm64, .NET 10.0.16 and 11.0.1.
 
-Each hit that takes the last resort costs more than a second: 200 ms alone, and another second beside the threads at their stops.
+Each hit that takes the last resort costs a second or more: a second beside the threads at their stops, counted from when the others began to run, and before that up to 200 ms alone where .NET does not tell of the wait.
 
 ## Trigger condition
 

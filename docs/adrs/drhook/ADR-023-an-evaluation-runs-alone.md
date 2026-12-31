@@ -54,7 +54,7 @@ tells several stops that came at once.
      200 ms. An evaluation that waited for a task for more than 200 ms had the stops beside it passed over, and the reply said that
      a second had gone by. It showed on a slow machine: 4 of a test's 200 hits on GitHub's macOS arm64 runner (Build and test
      52957971696), and 5 to 29 of 200 in each of 12 runs on omega at background priority, where 12 of 12 runs judged all 200
-     once it was mended (2026-12-31). The numbers under *As built* below were measured before that.
+     once it was mended (2026-12-31). Probe 171 was measured again after that: see *As built*.
 5. A breakpoint inside the evaluated code is passed over and told, as today.
 6. **.NET is asked to tell of such waits only while an evaluation runs.** Each telling halts the program, and an async call sends
    one when it first waits.
@@ -118,7 +118,7 @@ others stand and a stop keeps its turn, 200.
 
 1. **The pool.** When the evaluated code waits for work on the thread pool, and the pool's threads are the ones that came to the
    breakpoint, the work has no thread to run on until the last resort lets all run. Hits are then still missed: 47 to 64 of 80 judged,
-   and 25 to 32 of 80 when every pool thread keeps its work (today 12 to 14 and 8 to 10); as built 57 to 70 and 20 to 30 (see "As built").
+   and 25 to 32 of 80 when every pool thread keeps its work (today 12 to 14 and 8 to 10); as built 57 to 63 and 26 to 32 (see "As built").
    *Decided 2026-12-31:* it stays so. The reply says so in
    `passedOver`, and DRHOOK.md says which conditions are safe. It is filed in the limits register
    ([a condition that needs a thread at a stop](../../limits/drhook-condition-that-needs-a-thread-at-a-stop.md)), and looked at
@@ -168,10 +168,12 @@ Measured 2026-12-31 on the engine with decisions 1 to 7 built, on omega (macOS a
 | takes a lock other threads hold now and then | 200; 6.7 and 3.3 s | 200; 6.4 and 0.7 s | 200; 40.1 and 9.4 s |
 | collects garbage | 200; 2.3 and 3.0 s | 200; 0.8 and 0.7 s | 200; 3.4 and 4.0 s |
 | waits for the finalizers, 80 hits | 80; 20.0 and 20.2 s | 80; 17.0 and 17.2 s | 80; 21.9 and 22.4 s |
-| needs the pool, whose threads give theirs back, 80 hits | 63 and 62 | 57 and 63 | 57 and 70 |
-| needs the pool, whose threads keep theirs, 80 hits | 20 and 23 | 30 and 30 | 29 and 25 |
+| needs the pool, whose threads give theirs back, 80 hits | 57 and 57 | 57 and 63 | 59 and 57 |
+| needs the pool, whose threads keep theirs, 80 hits | 28 and 28 | 30 and 28 | 32 and 26 |
 
-  Each pair is .NET 10 and .NET 11. Every hit that was not judged was told as passed over.
+  Each pair is .NET 10 and .NET 11. Every hit that was not judged was told as passed over. The last two rows are from after the
+  mend of decision 4's second (before it: 63 and 62, 57 and 63, 57 and 70; and 20 and 23, 30 and 30, 29 and 25). The other rows'
+  counts were the same after it, and their times are from before it.
 
 ### The prototype
 
