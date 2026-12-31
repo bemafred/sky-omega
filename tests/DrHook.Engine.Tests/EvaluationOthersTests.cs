@@ -28,7 +28,7 @@ public sealed class EvaluationOthersTests
     [InlineData(nameof(DebugSession.Others.Run), 5000, null)]
     public void TheOthersTimeCountsFromWhenTheyCameToStandSo(string standing, int stoodForMs, string? next)
     {
-        DebugSession.Others? becomes = DebugSession.NextFor(Enum.Parse<DebugSession.Others>(standing), TimeSpan.FromMilliseconds(stoodForMs));
+        DebugSession.Others? becomes = DebugSession.NextFor(Enum.Parse<DebugSession.Others>(standing), TimeSpan.FromMilliseconds(stoodForMs), DebugSession.EvalAlone);
 
         Assert.Equal(next, becomes?.ToString());
     }

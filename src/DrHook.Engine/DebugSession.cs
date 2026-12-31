@@ -857,8 +857,11 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                 },
                 () =>
                 {
+                    // A step made of breakpoints keeps them at a pause. One that is told to the caller takes them away where every told stop does (WaitForStop);
+                    // the session's own halt during an evaluation is told to nobody, and the step goes on beside it. Taken away here and set again at the same
+                    // halt, a hit the stepped thread had come to was lost, and the step ended a statement later (omega-windows, 2026-12-31: 2 of 10 runs of
+                    // the step beside evaluations that are each halted at once, none of 30 since).
                     controller.Stop(0);
-                    session.TakeStepBreakpointsAway();
                 },
                 moduleHold,
                 pModule =>

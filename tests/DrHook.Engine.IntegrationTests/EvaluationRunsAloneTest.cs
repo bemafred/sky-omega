@@ -116,11 +116,16 @@ public sealed class EvaluationRunsAloneTest
 
     // The statement stepped over ends only when the other threads have passed the breakpoint again: twice as many passes as there are threads, so each of them
     // comes to it at least once while the step is under way, and its condition is evaluated then, with the stepped thread standing still for it.
-    // With .NET's own step, and with the step made of breakpoints that Windows arm64 has (ADR-024), here on every platform.
+    // With .NET's own step, and with the step made of breakpoints that Windows arm64 has (ADR-024), here on every platform. And each of them once more with
+    // every evaluation halted at once, so that the other threads run beside each one: what a machine does of itself only where an evaluation is given no 200 ms
+    // (GitHub's macOS x64 runner, Build and test 52976365835). The step's breakpoints were taken away and set again at each such halt, and a hit the stepped
+    // thread had come to was lost: the step ended a statement later (omega-windows, 2026-12-31, in the first or second run of five).
     [TestMethod]
-    [DataRow(false, DisplayName = ".NET's step")]
-    [DataRow(true, DisplayName = "the step made of breakpoints")]
-    public void AStep_WhileOtherThreadsComeToABreakpointWhoseConditionCallsAGetter_EndsAtItsNextStatementOnItsOwnThread(bool made)
+    [DataRow(false, false, DisplayName = ".NET's step")]
+    [DataRow(true, false, DisplayName = "the step made of breakpoints")]
+    [DataRow(false, true, DisplayName = ".NET's step, each evaluation halted at once")]
+    [DataRow(true, true, DisplayName = "the step made of breakpoints, each evaluation halted at once")]
+    public void AStep_WhileOtherThreadsComeToABreakpointWhoseConditionCallsAGetter_EndsAtItsNextStatementOnItsOwnThread(bool made, bool halted)
     {
         string source = IntegrationTargetPaths.FlawedTargetSource();
         string[] lines = File.ReadAllLines(source);
@@ -135,6 +140,7 @@ public sealed class EvaluationRunsAloneTest
         {
             Assert.AreEqual(StopReason.EntryModuleLoaded, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The first stop is the entry-module hold.");
             if (made) session.StepByBreakpoints(step => step);
+            if (halted) session.EvaluationsRunAloneFor(TimeSpan.Zero);
             // At every hit the getter runs, and the condition is false: the breakpoint of the laps stops for nobody.
             int breakpoint = session.SetBreakpointAtLine(source, here, session.Compile(new BreakpointPolicySpec(Condition: "work.Number < 0")));
             session.SetBreakpointAtLine(source, begins);
@@ -163,8 +169,8 @@ public sealed class EvaluationRunsAloneTest
                 int hitsSoFar = session.GetBreakpointHits(breakpoint) - hitsBefore;
                 string passedBy = string.Join(" | ", session.TakePassedOverStops()), ran = string.Join(" | ", session.TakeOthersRan());
                 session.Pause();
-                StopInfo? halted = session.WaitForStop(TimeSpan.FromSeconds(20));
-                string stands = halted is not { Reason: StopReason.Pause } ? $"it did not halt for a pause in 20 s: {halted?.Reason.ToString() ?? "no stop"} {halted?.Detail}"
+                StopInfo? paused = session.WaitForStop(TimeSpan.FromSeconds(20));
+                string stands = paused is not { Reason: StopReason.Pause } ? $"it did not halt for a pause in 20 s: {paused?.Reason.ToString() ?? "no stop"} {paused?.Detail}"
                     : string.Join(" || ", session.GetThreads().Threads.Select(t => $"{t.Id} {t.Name}: {string.Join(" < ", t.Frames.Take(6).Select(f => f.Display))}"));
                 Assert.Fail($"The step over the statement that waits told no end in 60 s. Hits meanwhile: {hitsSoFar}. Passed over: {passedBy}. Others ran: {ran}. " +
                     $"Anomalies: {string.Join(" | ", anomalies.Peek().Anomalies.Select(a => $"{a.Kind} {a.Operation}: {a.Observed}"))}. The threads: {stands}");
@@ -178,9 +184,10 @@ public sealed class EvaluationRunsAloneTest
             IReadOnlyList<string> passedOver = session.TakePassedOverStops(), othersRan = session.TakeOthersRan();
             Assert.IsTrue(hitsDuring >= 8, $"The other threads came to the breakpoint while the step was under way, and their condition was evaluated beside it: {hitsDuring} hits.");
             Assert.AreEqual(0, passedOver.Count, $"No stop was passed over: {string.Join(" | ", passedOver)}");
-            // As in the first test: the getter waits for no thread, and where its 200 ms alone went by the session says so (GitHub's macOS x64 runner, once).
-            Assert.IsTrue(othersRan.All(told => told.StartsWith("work.Number: the other threads ran, for it had not ended alone in 200 ms", StringComparison.Ordinal)),
+            // As in the first test: the getter waits for no thread, and where its time alone went by the session says so (GitHub's macOS x64 runner, once).
+            Assert.IsTrue(othersRan.All(told => told.StartsWith($"work.Number: the other threads ran, for it had not ended alone in {(halted ? 0 : 200)} ms", StringComparison.Ordinal)),
                 $"Nothing else ran for the getter, or the session says that its time alone went by: {string.Join(" | ", othersRan)}");
+            if (halted) Assert.IsTrue(othersRan.Count > 0, "With no time alone the other threads ran beside the evaluations, and the session says so.");
         }
         finally { session.Dispose(); }
     }

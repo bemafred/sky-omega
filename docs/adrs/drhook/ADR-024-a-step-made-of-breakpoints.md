@@ -86,7 +86,10 @@ No setting of .NET turns the APC off.
 8. **Beside the user's breakpoints**: the stops queued at one place are one stop, and the user's breakpoint names it, as in ADR-021 (decision 5).
    **The step's breakpoints stay set until the step ends.** A stop that is told to nobody, such as another thread's caught exception or a
    breakpoint whose condition is false, leaves them where they are, also while a condition or a log message is evaluated: a hit meanwhile is
-   judged as any other. They are taken away when the step ends, when a stop is told to the caller, at a pause, a detach and the session's end.
+   judged as any other. They are taken away when the step ends, when a stop is told to the caller (a pause too), at a detach and the session's
+   end. The session's own halt during an evaluation (ADR-023) is told to nobody, and leaves them. Until 2026-12-31 every pause took them away,
+   and such a halt set them again at once: a hit the stepped thread had come to was then lost, and the step ended a statement later
+   (omega-windows: 2 of 10 runs of a step beside evaluations that are each halted at once, none of 30 with them left in place).
    They are in no list and no reply. As accepted, this decision took ADR-021's rule over and took them away at every stop, to set them again
    when the program ran on. A guard may be lost so, for .NET's step is beside it. Here the step itself was lost: see "What was shown", 6.
 9. **Only on Windows arm64**, on every such machine, as a class of its own chosen when the session starts. Elsewhere .NET's step stays: it has not failed

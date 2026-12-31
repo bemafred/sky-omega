@@ -136,7 +136,7 @@ public sealed partial class DebugSession
         while (true)
         {
             Standing others = _others;
-            DateTimeOffset until = others.How switch { Others.StandStill => others.Since + EvalAlone, Others.StandAtStops => others.Since + EvalBesideStops, _ => deadline };
+            DateTimeOffset until = others.How switch { Others.StandStill => others.Since + _alone, Others.StandAtStops => others.Since + EvalBesideStops, _ => deadline };
             if (until > deadline) until = deadline;
             TimeSpan remaining = until - DateTimeOffset.UtcNow;
             StopInfo? stop = remaining > TimeSpan.Zero ? _pump.WaitForStop(remaining) : null;
@@ -146,11 +146,11 @@ public sealed partial class DebugSession
             {
                 // The target is halted: how the others stand is settled now, and is read again, for .NET's word can have come before the halt.
                 others = _others;
-                Others? next = NextFor(others.How, DateTimeOffset.UtcNow - others.Since);
+                Others? next = NextFor(others.How, DateTimeOffset.UtcNow - others.Since, _alone);
                 if (next == Others.StandAtStops)
                 {
                     OthersStandAtStops();
-                    CountOthersRan($"the other threads ran, for it had not ended alone in {EvalAlone.TotalMilliseconds:F0} ms{WhereItWaits(thread)}");
+                    CountOthersRan($"the other threads ran, for it had not ended alone in {_alone.TotalMilliseconds:F0} ms{WhereItWaits(thread)}");
                 }
                 else if (next == Others.Run)
                 {
@@ -186,9 +186,9 @@ public sealed partial class DebugSession
     /// null while their time is not over. Each time counts from when they came to stand so: the time beside stops from when the others began to run, whether
     /// .NET told of a wait at once or the time alone went by (until 2026-12-31 it counted from the evaluation's start when .NET had told, and the kept stops were passed
     /// over 200 ms after that start: Build and test 52957971696, macOS arm64).</summary>
-    internal static Others? NextFor(Others standing, TimeSpan stoodFor) => standing switch
+    internal static Others? NextFor(Others standing, TimeSpan stoodFor, TimeSpan alone) => standing switch
     {
-        Others.StandStill when stoodFor >= EvalAlone => Others.StandAtStops,
+        Others.StandStill when stoodFor >= alone => Others.StandAtStops,
         Others.StandAtStops when stoodFor >= EvalBesideStops => Others.Run,
         _ => null,
     };
@@ -196,6 +196,12 @@ public sealed partial class DebugSession
     /// <summary>How long an evaluation runs alone. The evaluated code may need another thread, a lock it holds or work it does, and not every such wait is told
     /// (<see cref="OthersNeeded"/>).</summary>
     internal static readonly TimeSpan EvalAlone = TimeSpan.FromMilliseconds(200);
+    private TimeSpan _alone = EvalAlone;
+
+    /// <summary>For the tests and probes: this session's evaluations run alone for <paramref name="time"/>, in place of <see cref="EvalAlone"/>. With no time
+    /// at all each is halted at once and the other threads run beside it, which a machine does of itself only where an evaluation is given no 200 ms.
+    /// Before the first evaluation.</summary>
+    internal void EvaluationsRunAloneFor(TimeSpan time) => _alone = time;
 
     /// <summary>How long then beside threads that stand at a stop: the evaluated code may need one of those.</summary>
     internal static readonly TimeSpan EvalBesideStops = TimeSpan.FromSeconds(1);
