@@ -56,11 +56,16 @@ public sealed class EvaluationRunsAloneTest
                 stoppedFor.Add(session.GetArguments().First(a => a.Name == "which").RawValue!.ToString()!);
             }
             // A hit told after its thread had run on is counted as a hit too, and is a stop that says so (probe 180's way `getter`: 1,200 hits and passes with one such stop).
-            Assert.AreEqual(200, session.GetBreakpointHits(breakpoint), "Each of the 8 threads' 25 hits was judged.");
+            Assert.AreEqual(200, session.GetBreakpointHits(breakpoint),
+                $"Each of the 8 threads' 25 hits was judged. Passed over: {string.Join(" | ", passedOver)}. Others ran: {string.Join(" | ", othersRan)}");
             Assert.IsTrue(stoppedFor.Distinct().Count() == stoppedFor.Count && stoppedFor.Count >= 8 - toldLate && stoppedFor.Count <= 8,
                 $"The condition was true once for each thread, and stopped for it: {string.Join(",", stoppedFor)}; {toldLate} hits were told after their thread had run on.");
             Assert.AreEqual(0, passedOver.Count, $"No stop was passed over: {string.Join(" | ", passedOver)}");
-            Assert.AreEqual(0, othersRan.Count, $"A getter that needs no other thread runs alone: {string.Join(" | ", othersRan)}");
+            // The getter waits for no thread, and .NET tells of no wait. On a machine that does not let an evaluation end in its 200 ms alone the others run then, and the
+            // session says so: the 200 ms say only that no answer came (GitHub's macOS x64 runner, Build and test 52976365835: 1 of 200 evaluations, beside Mercury's
+            // tests). Every hit is judged all the same, for a thread that comes to the breakpoint meanwhile keeps its stop.
+            Assert.IsTrue(othersRan.All(told => told.StartsWith("work.Number: the other threads ran, for it had not ended alone in 200 ms", StringComparison.Ordinal)),
+                $"A getter that needs no other thread runs alone, or the session says that its time alone went by: {string.Join(" | ", othersRan)}");
         }
         finally { session.Dispose(); }
     }
@@ -156,12 +161,12 @@ public sealed class EvaluationRunsAloneTest
                 // No stop and no end in 60 s (Build and test 52976365835, Windows arm64, once; not met in 82 runs on omega-windows). The target is halted and says
                 // where each of its threads stands, with what the session had told: a target that stands still is a finding, and this is where it is read.
                 int hitsSoFar = session.GetBreakpointHits(breakpoint) - hitsBefore;
-                string passedOver = string.Join(" | ", session.TakePassedOverStops()), othersRan = string.Join(" | ", session.TakeOthersRan());
+                string passedBy = string.Join(" | ", session.TakePassedOverStops()), ran = string.Join(" | ", session.TakeOthersRan());
                 session.Pause();
                 StopInfo? halted = session.WaitForStop(TimeSpan.FromSeconds(20));
                 string stands = halted is not { Reason: StopReason.Pause } ? $"it did not halt for a pause in 20 s: {halted?.Reason.ToString() ?? "no stop"} {halted?.Detail}"
                     : string.Join(" || ", session.GetThreads().Threads.Select(t => $"{t.Id} {t.Name}: {string.Join(" < ", t.Frames.Take(6).Select(f => f.Display))}"));
-                Assert.Fail($"The step over the statement that waits told no end in 60 s. Hits meanwhile: {hitsSoFar}. Passed over: {passedOver}. Others ran: {othersRan}. " +
+                Assert.Fail($"The step over the statement that waits told no end in 60 s. Hits meanwhile: {hitsSoFar}. Passed over: {passedBy}. Others ran: {ran}. " +
                     $"Anomalies: {string.Join(" | ", anomalies.Peek().Anomalies.Select(a => $"{a.Kind} {a.Operation}: {a.Observed}"))}. The threads: {stands}");
             }
             Assert.AreEqual(StopReason.Step, stop.Reason, $"The step over the statement that waits ends. {stop.Detail}");
@@ -170,9 +175,12 @@ public sealed class EvaluationRunsAloneTest
 
             // Of the 16 passes the statement waited for, at most 8 were of threads that had passed the line before the step began.
             int hitsDuring = session.GetBreakpointHits(breakpoint) - hitsBefore;
+            IReadOnlyList<string> passedOver = session.TakePassedOverStops(), othersRan = session.TakeOthersRan();
             Assert.IsTrue(hitsDuring >= 8, $"The other threads came to the breakpoint while the step was under way, and their condition was evaluated beside it: {hitsDuring} hits.");
-            Assert.AreEqual(0, session.TakePassedOverStops().Count, "No stop was passed over.");
-            Assert.AreEqual(0, session.TakeOthersRan().Count, "Nothing else ran for the getter.");
+            Assert.AreEqual(0, passedOver.Count, $"No stop was passed over: {string.Join(" | ", passedOver)}");
+            // As in the first test: the getter waits for no thread, and where its 200 ms alone went by the session says so (GitHub's macOS x64 runner, once).
+            Assert.IsTrue(othersRan.All(told => told.StartsWith("work.Number: the other threads ran, for it had not ended alone in 200 ms", StringComparison.Ordinal)),
+                $"Nothing else ran for the getter, or the session says that its time alone went by: {string.Join(" | ", othersRan)}");
         }
         finally { session.Dispose(); }
     }
