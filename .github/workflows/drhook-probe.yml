@@ -87,13 +87,18 @@
 #   179-does-the-runtime-end-a-debugged-program   Finding 178: is DrHook's snapshot target killed by SIGSEGV when it runs under the debugger with no
 #                       breakpoint set? 300 launches with the probe on .NET 10, 300 more with tiered compilation off, 300 with the probe on .NET 11, 300 with the
 #                       target on .NET 11 too, and 300 alone.
+#   183-a-step-beside-halted-evaluations   A step over a statement while the other threads' breakpoint evaluates a getter, each evaluation
+#                       halted at once (ADR-023, ADR-024): the test of it met its limit of 120 s on the Windows arm64 test runner (CI run
+#                       52989088502), not on omega-windows. 25 rounds with .NET's step and 25 with the step made of breakpoints, in one
+#                       process, with the targets on .NET 10 and then on .NET 11; a step with no end has every thread's place printed,
+#                       and a watchdog prints a call that does not return with the probe's own stacks.
 #   pause-flood-loop    Not a probe, Linux only: DrHook's integration test
 #                       AttachAndOwn_MtpTarget_PauseDuringStoppingFlood_PauseStopSurfaces, which hung in its session's
 #                       Dispose on the Linux x64 test runner (CI runs 45120151564 and 46346200592, 2 of about 29) and not
 #                       on elite in 130 runs, run alone 200 times, each in a test host of its own. Outcomes only (ADR-016
 #                       Step 0): each run's exit code and time, a failed run's output with the test's own timeline, and
 #                       the processes left after it.
-# Each runner uploads the probe's facts as JSON (probes 100, 106, 113, 117, 121, 122, 123, 124, 125, 126, 129, 149, 150, 153, 154, 156, 157, 158, 159, 160, 162, 163, 164, 166 and 179, and the
+# Each runner uploads the probe's facts as JSON (probes 100, 106, 113, 117, 121, 122, 123, 124, 125, 126, 129, 149, 150, 153, 154, 156, 157, 158, 159, 160, 162, 163, 164, 166, 179 and 183, and the
 # loop: their output as text; 121 and 122 also drhook-mcp's stderr). A Windows-only probe's step is skipped on macOS
 # and Linux, and probes 123's, 124's, 125's and 162's on Windows. Its own concurrency group, so a push never cancels it and it
 # never cancels a test run.
@@ -142,6 +147,7 @@ on:
           - 164-a-pause-before-the-attach-is-answered
           - 166-an-anomaly-not-named
           - 179-does-the-runtime-end-a-debugged-program
+          - 183-a-step-beside-halted-evaluations
           - pause-flood-loop
 
 permissions:
@@ -528,6 +534,17 @@ jobs:
             dotnet run 179-does-the-runtime-end-a-debugged-program.cs -- 300 debugged $target as-written
             DOTNET_ROLL_FORWARD=LatestMajor dotnet run 179-does-the-runtime-end-a-debugged-program.cs -- 300 debugged $target as-written
             DOTNET_ROLL_FORWARD=Minor dotnet run 179-does-the-runtime-end-a-debugged-program.cs -- 300 alone $target as-written; } 2>&1 | tee "probe-$PROBE-$FILE.txt"
+
+      - name: Probe 183, a step beside evaluations that are each halted at once
+        if: inputs.probe == '183-a-step-beside-halted-evaluations'
+        shell: bash
+        working-directory: poc/drhook-engine
+        run: |
+          set -o pipefail
+          status=0
+          dotnet run --no-cache 183-a-step-beside-halted-evaluations.cs 25 Minor 2>&1 | tee "probe-$PROBE-$FILE.txt" || status=$?
+          dotnet run 183-a-step-beside-halted-evaluations.cs 25 LatestMajor 2>&1 | tee -a "probe-$PROBE-$FILE.txt" || status=$?
+          exit $status
 
       - name: Probe 154, build the program
         if: inputs.probe == '154-single-step-flag' && runner.os == 'Windows'
