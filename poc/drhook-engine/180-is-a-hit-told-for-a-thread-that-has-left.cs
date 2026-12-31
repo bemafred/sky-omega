@@ -22,6 +22,10 @@
 //           times, so the probe counts the hits named per thread: a hit given to the wrong thread shows as one thread too many and another too few.
 //   logs    the program of notify with a logpoint at the line, whose message reads a parameter, and only runs. Expected: no stop, and one log record for each pass. At a hit
 //           whose thread has left, the message cannot be rendered: the record says so, and the session says how many such records it has.
+//   getter  the program of notify with a condition at the line that calls a getter and is never true, and only runs (ADR-023: the other threads stand still while the getter
+//           runs, and a thread that comes to the line meanwhile keeps its stop). Expected: no stop, and as many hits judged as the program passed the line. A hit whose thread
+//           has left is a stop that says so, for its condition cannot be evaluated, and it is counted with the hits: the hits are the passes, no stop is passed over, and
+//           nothing else ran for the getter.
 // Hypothesis: no stop but the steps' ends and the program's end is told. Falsified by a Breakpoint or ConditionError stop, or by the anomaly: each is printed with what it says.
 // A session that is told such a stop goes on to the program's end, and says how many hits the session counted and how many times the program passed the line by its own count: one
 // more hit than passes says the hit was an extra one, as many says it was a real pass. It also names the threads that stood in the breakpoint's method.
@@ -64,6 +68,8 @@ if (args.Length < 4 || args[0] != "one")
             long hits = of.Sum(i => Regex.Match(answers[i], @"(\d+) hits not true") is { Success: true } m ? long.Parse(m.Groups[1].Value) : 0);
             long stepped = of.Sum(i => Regex.Match(answers[i], @"(\d+) steps") is { Success: true } m ? long.Parse(m.Groups[1].Value) : 0);
             long withoutMessage = of.Sum(i => Regex.Match(answers[i], @"(\d+) messages not rendered") is { Success: true } m ? long.Parse(m.Groups[1].Value) : 0);
+            long toldLate = of.Sum(i => Regex.Match(answers[i], @"(\d+) told late") is { Success: true } m ? long.Parse(m.Groups[1].Value) : 0);
+            if (way == "getter") Console.WriteLine($"  {runtime} {way}: {toldLate} hits told late in {of.Count(i => Regex.IsMatch(answers[i], @"[1-9]\d* told late"))} sessions");
             Console.WriteLine($"  {runtime} {way}: {of.Count(i => codes[i] == 0)} of {of.Length} sessions as expected, {hits} hits judged not true and {stepped} steps in all{(way == "logs" ? $", {withoutMessage} messages not rendered in {of.Count(i => answers[i].Contains("; not rendered: ", StringComparison.Ordinal))} sessions" : "")}");
             foreach (int i in of.Where(i => codes[i] != 0 || answers[i].Contains("; not rendered: ", StringComparison.Ordinal))) Console.Write(answers[i]);
         }
@@ -79,7 +85,7 @@ string dotnetHost = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(Pat
     Path.TrimEndingDirectorySeparator(RuntimeEnvironment.GetRuntimeDirectory()))))!, OperatingSystem.IsWindows() ? "dotnet.exe" : "dotnet");
 int LineOf(string place) => Array.FindIndex(text, l => l.EndsWith($"// {place}", StringComparison.Ordinal)) + 1;
 var quiet = new Quiet();
-DebugSession session = DebugSession.Launch(dotnetHost, how is "burst" or "notify" ? ["exec", target, laps, how] : how == "logs" ? ["exec", target, laps, "notify"] : ["exec", target, laps], Path.GetDirectoryName(target), quiet, entryModule: "180-crowd-target", env: new Dictionary<string, string> { ["DOTNET_ROLL_FORWARD"] = rollForward });
+DebugSession session = DebugSession.Launch(dotnetHost, how is "burst" or "notify" ? ["exec", target, laps, how] : how is "logs" or "getter" ? ["exec", target, laps, "notify"] : ["exec", target, laps], Path.GetDirectoryName(target), quiet, entryModule: "180-crowd-target", env: new Dictionary<string, string> { ["DOTNET_ROLL_FORWARD"] = rollForward });
 if (session.WaitForStop(TimeSpan.FromSeconds(30))?.Reason != StopReason.EntryModuleLoaded) { Console.WriteLine($"    RESULT(2): {how}, no first stop"); return 2; }
 string version = Regex.Match(session.EnumerateModules().First(m => m.Contains("System.Private.CoreLib", StringComparison.Ordinal)), @"\d+\.\d+\.\d+").Value;
 session.SetBreakpointAtLine(source, LineOf(how == "among" ? "crowd 0" : "walk 1"));
@@ -90,7 +96,11 @@ session.ClearBreakpoints();
 // thread was last named while it stood at the line, which threads stood at the line then, and which threads the next 20 hits name.
 int crowd = how is "told" or "notify" ? session.SetBreakpointAtLine(source, LineOf(how == "notify" ? "burst 1" : "crowd 1"))
     : how == "logs" ? session.SetBreakpointAtLine(source, LineOf("burst 1"), session.Compile(new BreakpointPolicySpec(LogMessage: "pass of {which}", Suspend: SuspendPolicy.None)))
+    : how == "getter" ? session.SetBreakpointAtLine(source, LineOf("burst 1"), session.Compile(new BreakpointPolicySpec(Condition: "seen.Number == 1000")))
     : session.SetBreakpointAtLine(source, LineOf(how == "burst" ? "burst 1" : "crowd 1"), session.Compile(new BreakpointPolicySpec(Condition: "which == 1000")));
+int late = 0; // the way `getter`: stops that say their thread had left
+var passedOver = new List<string>();
+var othersRan = new List<string>();
 int steps = 0;
 var told = new List<string>();
 var namedAtTheLine = new Dictionary<int, int>();
@@ -98,11 +108,14 @@ var timesNamed = new Dictionary<int, int>(); // in the way `notify` each of the 
 int hit = 0, follow = 0, previous = 0; // previous: the thread of the hit before, to say whether it still stands at the line (then the program has not run between the two)
 while (told.Count < 400)
 {
-    if (how is "runs" or "burst" or "told" or "notify" or "logs") session.Resume(); else session.StepOver();
+    if (how is "runs" or "burst" or "told" or "notify" or "logs" or "getter") session.Resume(); else session.StepOver();
     StopInfo? stop = session.WaitForStop(TimeSpan.FromSeconds(60));
+    passedOver.AddRange(session.TakePassedOverStops());
+    othersRan.AddRange(session.TakeOthersRan());
     if (stop is null) { told.Add("no stop in 60 s"); break; }
     if (stop.Reason == StopReason.ProcessExited) break;
     if (stop.Reason == StopReason.Step && how is "steps" or "among") { steps++; continue; }
+    if (how == "getter" && stop is { Reason: StopReason.Breakpoint, Detail: not null }) { late++; continue; }
     IReadOnlyList<string> stack = session.GetStackFrames();
     if ((how is "told" or "notify") && stop.Reason == StopReason.Breakpoint)
     {
@@ -140,6 +153,16 @@ if (how == "logs")
         otherwise = $"{otherwise ?? "no stop"}; {quiet.Logged.Count} log records, {notRendered} of them not rendered, {declined} hits, {away} hits away of {quiet.Anomalies.Count} anomalies: {string.Join("; ", quiet.Anomalies.Distinct().Take(4))}";
     session.Dispose();
     Console.WriteLine($"    .NET {version,-7} {how}: {(otherwise is null ? "as expected" : $"OTHERWISE: {otherwise}")}, {declined} hits not true, {quiet.Logged.Count} records, {notRendered} messages not rendered, the program {passed}{(notRendered > 0 ? $"; rendered per thread {rendered}; not rendered: {string.Join(" | ", quiet.Logged.Where(l => l.IsFault).Select(l => l.Message).Take(8))}" : "")}");
+    return otherwise is null ? 0 : 1;
+}
+if (how == "getter")
+{
+    // A hit whose thread has left is this way's subject, not its failure: one stop and one anomaly for each. The session counts it with the hits, which are the program's passes.
+    int away = quiet.Anomalies.Count(a => a.StartsWith("HitAwayFromItsBreakpoint", StringComparison.Ordinal));
+    if (!passed.Contains($"passed {declined} times", StringComparison.Ordinal) || away != late || quiet.Anomalies.Count != away || passedOver.Count > 0 || othersRan.Count > 0)
+        otherwise = $"{otherwise ?? "no other stop"}; {declined} hits, {late} of them stops for a thread that had left, {away} hits away of {quiet.Anomalies.Count} anomalies: {string.Join("; ", quiet.Anomalies.Distinct().Take(4))}; passed over: {string.Join(" | ", passedOver.Take(4))}; others ran: {string.Join(" | ", othersRan.Take(4))}";
+    session.Dispose();
+    Console.WriteLine($"    .NET {version,-7} {how}: {(otherwise is null ? "as expected" : $"OTHERWISE: {otherwise}")}, {declined} hits not true, {late} told late, the program {passed}");
     return otherwise is null ? 0 : 1;
 }
 if (quiet.Anomalies.Count > 0) otherwise = $"{otherwise ?? "no stop of it"}; anomalies: {string.Join("; ", quiet.Anomalies.Distinct())}";

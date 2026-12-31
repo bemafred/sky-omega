@@ -55,7 +55,8 @@ public sealed class EvaluationRunsAloneTest
                 if (stop.Detail is not null) { toldLate++; continue; }
                 stoppedFor.Add(session.GetArguments().First(a => a.Name == "which").RawValue!.ToString()!);
             }
-            Assert.AreEqual(200, session.GetBreakpointHits(breakpoint) + toldLate, "Each of the 8 threads' 25 hits was judged.");
+            // A hit told after its thread had run on is counted as a hit too, and is a stop that says so (probe 180's way `getter`: 1,200 hits and passes with one such stop).
+            Assert.AreEqual(200, session.GetBreakpointHits(breakpoint), "Each of the 8 threads' 25 hits was judged.");
             Assert.IsTrue(stoppedFor.Distinct().Count() == stoppedFor.Count && stoppedFor.Count >= 8 - toldLate && stoppedFor.Count <= 8,
                 $"The condition was true once for each thread, and stopped for it: {string.Join(",", stoppedFor)}; {toldLate} hits were told after their thread had run on.");
             Assert.AreEqual(0, passedOver.Count, $"No stop was passed over: {string.Join(" | ", passedOver)}");
@@ -92,7 +93,7 @@ public sealed class EvaluationRunsAloneTest
                 if (stop.Detail is not null) { toldLate++; continue; }
                 stoppedFor.Add(session.GetArguments().First(a => a.Name == "which").RawValue!.ToString()!);
             }
-            Assert.AreEqual(200, session.GetBreakpointHits(breakpoint) + toldLate, "Each of the 8 threads' 25 hits was judged: a thread that came to the breakpoint meanwhile kept its stop.");
+            Assert.AreEqual(200, session.GetBreakpointHits(breakpoint), "Each of the 8 threads' 25 hits was judged: a thread that came to the breakpoint meanwhile kept its stop.");
             Assert.IsTrue(stoppedFor.Distinct().Count() == stoppedFor.Count && stoppedFor.Count >= 8 - toldLate && stoppedFor.Count <= 8,
                 $"The condition was true once for each thread, and stopped for it: {string.Join(",", stoppedFor)}; {toldLate} hits were told after their thread had run on.");
             Assert.AreEqual(0, passedOver.Count, $"No stop was passed over: {string.Join(" | ", passedOver)}");

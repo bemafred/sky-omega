@@ -136,7 +136,10 @@ others stand and a stop keeps its turn, 200.
    over when it halts the program, and that thread runs on
    ([finding 179](../../../poc/drhook-engine/findings/179-a-hit-told-after-its-thread-ran-on.md)). DrHook says so at such a hit and
    judges without the frame. The two are not measured together: probe 180's program with a condition that runs code, before this is
-   Completed.
+   Completed. *Measured 2026-12-31:* probe 180's way `getter`, 12 threads let go together at a line whose condition calls a getter and is
+   never true, 1,200 hits a session, 600 sessions on each runtime on omega. On .NET 10.0.16 4 sessions had one hit told after its thread
+   had run on, on .NET 11.0.1 2. Each was one stop that says so, with one anomaly, and is counted with the hits; in all 1,200 sessions the
+   hits were the program's passes, no stop was passed over, and nothing else ran for the getter. Not measured: the other two machines.
 
 ## Evidence
 

@@ -24,6 +24,13 @@ Cases.Done = true;
 walker.Join();
 Console.WriteLine($"passed {Cases.Passed} times");
 
+// What a condition at `burst 1` can ask: its getter runs code of the program's, and needs no other thread.
+sealed class Seen(int which)
+{
+    private int _asked;
+    public int Number { get { _asked++; return which; } }
+}
+
 static class Cases
 {
     public static readonly ManualResetEventSlim Begun = new();
@@ -61,10 +68,14 @@ static class Cases
         }
     }
 
+    private static readonly Seen[] All = [.. Enumerable.Range(0, 12).Select(which => new Seen(which))];
+
     private static int Pass(int which)
     {
+        Seen seen = All[which];
         int sum = which;
         sum += which;                                       // burst 1
+        GC.KeepAlive(seen);
         Interlocked.Increment(ref Passed);
         return sum;
     }
