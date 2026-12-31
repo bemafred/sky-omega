@@ -112,10 +112,23 @@ A setting of the program's can keep it from happening. With `DOTNET_TieredCompil
 between and after them. Issue 139287 saw the same with it (0 of 200 against 6 of 200). It changes how the program's code is compiled, and so where
 its precodes lie; it does not mend the read. Turning the runtime's write-xor-execute mapping off did not help (8 of 300 above).
 
+The setting can also move the fault to where a program meets it at every launch (2026-12-31). DrHook's Flawed test target, with a block of
+six statements more in its entry point and one method more in a class, died at every launch through the debugger worker on omega-ubuntu with the
+setting: 100 of 100, of one test that launches it with `dotnet exec` and waits for its first breakpoint. With tiered compilation as it is by
+default the same test passed 6 of 6, and the program alone, with the setting, lived 5 of 5. In the dump the program's newest thread, the one its
+main thread had just started, has the two addresses of the dump above on its signal stack (`libcoreclr` + `0x3eaf34` and + `0x408e7c`): the
+same read, at that thread's first call. With the same statements in a method of their own, 0 of 100. Other launches of the program in the
+suite, with `dotnet <dll>` and no worker, did not die; why the way it is launched matters is not examined. So the setting is no cure for a
+program in general: it settles where the precodes lie, and for a given build that is either beside the fault or in it. The program that dies
+every time is kept, as source (`8018a58d` in the scratch clone, branch `finding-178-at-every-launch`) and as built on omega-ubuntu,
+`~/diag/flawed-crash/`. Issue 139287 has no case that fails every time; this is one.
+
 DrHook says what happened. The session's next stop is the program's end, and how it ended is told with it: `targetExit`, "was killed by signal
 11 (SIGSEGV), core dumped", with `SentByDrHook` false.
 
-A test of DrHook's on Linux arm64 whose program runs on .NET 10 can fail by it, at whatever stop it waited for when the program died.
+A test of DrHook's on Linux arm64 whose program runs on .NET 10 can fail by it, at whatever stop it waited for when the program died. With the
+setting, which CI's first pass on Linux arm64 uses, such a test fails every time or never; a change to a test target can bring it on, and then the
+target's code is moved (the Flawed target's `laps` mode is in a method of its own for that reason).
 
 ## The probe
 
