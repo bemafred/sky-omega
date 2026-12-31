@@ -111,8 +111,11 @@ public sealed class EvaluationRunsAloneTest
 
     // The statement stepped over ends only when the other threads have passed the breakpoint again: twice as many passes as there are threads, so each of them
     // comes to it at least once while the step is under way, and its condition is evaluated then, with the stepped thread standing still for it.
+    // With .NET's own step, and with the step made of breakpoints that Windows arm64 has (ADR-024), here on every platform.
     [TestMethod]
-    public void AStep_WhileOtherThreadsComeToABreakpointWhoseConditionCallsAGetter_EndsAtItsNextStatementOnItsOwnThread()
+    [DataRow(false, DisplayName = ".NET's step")]
+    [DataRow(true, DisplayName = "the step made of breakpoints")]
+    public void AStep_WhileOtherThreadsComeToABreakpointWhoseConditionCallsAGetter_EndsAtItsNextStatementOnItsOwnThread(bool made)
     {
         string source = IntegrationTargetPaths.FlawedTargetSource();
         string[] lines = File.ReadAllLines(source);
@@ -120,11 +123,13 @@ public sealed class EvaluationRunsAloneTest
         int begins = Array.FindIndex(lines, l => l.Contains("// MAIN_BEGINS_HERE", StringComparison.Ordinal)) + 1;
         int waits = Array.FindIndex(lines, l => l.Contains("// MAIN_WAITS_HERE", StringComparison.Ordinal)) + 1;
         int after = Array.FindIndex(lines, l => l.Contains("// MAIN_AFTER_THE_WAIT", StringComparison.Ordinal)) + 1;
+        var anomalies = new BoundedAnomalySink(256);
         DebugSession session = DebugSession.Launch(IntegrationTargetPaths.DotnetHost(), new[] { IntegrationTargetPaths.FlawedTargetDll(), "laps", "8", "400", "main-waits" },
-            workingDirectory: null, sink: new BoundedAnomalySink(256), entryModule: "DrHookFlawedTarget");
+            workingDirectory: null, sink: anomalies, entryModule: "DrHookFlawedTarget");
         try
         {
             Assert.AreEqual(StopReason.EntryModuleLoaded, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The first stop is the entry-module hold.");
+            if (made) session.StepByBreakpoints(step => step);
             // At every hit the getter runs, and the condition is false: the breakpoint of the laps stops for nobody.
             int breakpoint = session.SetBreakpointAtLine(source, here, session.Compile(new BreakpointPolicySpec(Condition: "work.Number < 0")));
             session.SetBreakpointAtLine(source, begins);
@@ -146,7 +151,20 @@ public sealed class EvaluationRunsAloneTest
             session.StepOver();
             stop = session.WaitForStop(TimeSpan.FromSeconds(60));
             if (stop is { Reason: StopReason.Breakpoint, Detail: not null }) Assert.Inconclusive($"A hit of the laps was told after its thread had run on (finding 179): {stop.Detail}");
-            Assert.AreEqual(StopReason.Step, stop?.Reason, $"The step over the statement that waits ends. {stop?.Detail}");
+            if (stop is null)
+            {
+                // No stop and no end in 60 s (Build and test 52976365835, Windows arm64, once; not met in 82 runs on omega-windows). The target is halted and says
+                // where each of its threads stands, with what the session had told: a target that stands still is a finding, and this is where it is read.
+                int hitsSoFar = session.GetBreakpointHits(breakpoint) - hitsBefore;
+                string passedOver = string.Join(" | ", session.TakePassedOverStops()), othersRan = string.Join(" | ", session.TakeOthersRan());
+                session.Pause();
+                StopInfo? halted = session.WaitForStop(TimeSpan.FromSeconds(20));
+                string stands = halted is not { Reason: StopReason.Pause } ? $"it did not halt for a pause in 20 s: {halted?.Reason.ToString() ?? "no stop"} {halted?.Detail}"
+                    : string.Join(" || ", session.GetThreads().Threads.Select(t => $"{t.Id} {t.Name}: {string.Join(" < ", t.Frames.Take(6).Select(f => f.Display))}"));
+                Assert.Fail($"The step over the statement that waits told no end in 60 s. Hits meanwhile: {hitsSoFar}. Passed over: {passedOver}. Others ran: {othersRan}. " +
+                    $"Anomalies: {string.Join(" | ", anomalies.Peek().Anomalies.Select(a => $"{a.Kind} {a.Operation}: {a.Observed}"))}. The threads: {stands}");
+            }
+            Assert.AreEqual(StopReason.Step, stop.Reason, $"The step over the statement that waits ends. {stop.Detail}");
             Assert.AreEqual(stepped, session.StoppedThreadId, "It ends on the thread that was stepped.");
             StringAssert.Contains(session.GetStackFrames()[0], $"Program.cs:{after}", "It ends at the statement after the wait.");
 
