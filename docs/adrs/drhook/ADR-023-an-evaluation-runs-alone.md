@@ -145,7 +145,10 @@ others stand and a stop keeps its turn, 200.
    Completed. *Measured 2026-12-31:* probe 180's way `getter`, 12 threads let go together at a line whose condition calls a getter and is
    never true, 1,200 hits a session, 600 sessions on each runtime on omega. On .NET 10.0.16 4 sessions had one hit told after its thread
    had run on, on .NET 11.0.1 2. Each was one stop that says so, with one anomaly, and is counted with the hits; in all 1,200 sessions the
-   hits were the program's passes, no stop was passed over, and nothing else ran for the getter. Not measured: the other two machines.
+   hits were the program's passes, no stop was passed over, and nothing else ran for the getter. The same on the other two machines,
+   300 sessions on each runtime, as built with the mends of 2026-12-31: on omega-ubuntu (tiered compilation off, finding 178) 2 sessions
+   with a hit told late on .NET 10.0.16 and 1 on .NET 11.0.1, on omega-windows 1 and none; in all 1,200 sessions the hits were the
+   program's passes, and nothing else was told.
 
 ## Evidence
 
