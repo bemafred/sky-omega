@@ -13,7 +13,8 @@
 // directions do. It says so in a line once each waits for its second lock. With `transfers lock-type` the accounts are locked with System.Threading.Lock instead of the object itself.
 // Started with `say-running <report>`, it makes the report after the first Use.
 // Started with `laps <threads> <laps>`, it has that many threads pass one line, LAP_HERE, lap after lap, and ends (ADR-023). A condition there can read `which` and
-// `lap`, or call a getter of `work`: Number needs no other thread, FromATask needs one of the pool.
+// `lap`, or call a getter of `work`: Number needs no other thread, FromATask needs one of the pool, and Freezes holds the whole process, as a signal or a frozen
+// container does: no thread runs, the runtime answers nothing, and the getter does not return.
 // With `main-waits` after them, the main thread has a statement (its marker is MAIN_WAITS_HERE) that ends only when the threads have made twice as many passes as
 // there are of them.
 // The lines are found by their markers; keep each marker on its line.
@@ -82,6 +83,22 @@ sealed class Work(int number)
     private int _asked;
     public int Number { get { _asked++; return number; } }
     public int FromATask => Task.Run(() => 1).Result;
+    public int Freezes
+    {
+        get
+        {
+            if (OperatingSystem.IsWindows()) NtSuspendProcess(-1);   // -1: this process
+            else kill(Environment.ProcessId, OperatingSystem.IsMacOS() ? 17 : 19);   // SIGSTOP
+            Thread.Sleep(Timeout.Infinite);
+            return 1;
+        }
+    }
+
+    [System.Runtime.InteropServices.DllImport("ntdll.dll")]
+    private static extern int NtSuspendProcess(nint process);
+
+    [System.Runtime.InteropServices.DllImport("libc")]
+    private static extern int kill(int pid, int signal);
 }
 
 static class Laps

@@ -65,6 +65,53 @@ public sealed class FrozenTargetTest
         }
     }
 
+    // ADR-023: an evaluation that has not ended alone in 200 ms has its target halted, so that the other threads can run. Here the evaluated getter holds its
+    // whole process, as the freeze above does from outside, and the target does not halt. Until 2026-12-31 the session went on after 5 s and asked .NET to abort
+    // the evaluation, a request that waited behind the halt for ever (Build and test 52989088502 and probe 183 on GitHub's Windows arm64 runner, where a target
+    // did not halt and what held it is not known). The target cannot be frozen from outside before the evaluation: the request that starts it waits then.
+    [TestMethod]
+    public async Task ATargetThatDoesNotHaltWhileABreakpointsConditionIsEvaluated_EndsTheSession_AndSaysWhy_AndTheNextSessionWorks()
+    {
+        string source = IntegrationTargetPaths.FlawedTargetSource();
+        string[] lines = File.ReadAllLines(source);
+        int begins = Array.FindIndex(lines, l => l.Contains("// MAIN_BEGINS_HERE", StringComparison.Ordinal)) + 1;
+        int lap = Array.FindIndex(lines, l => l.Contains("// LAP_HERE", StringComparison.Ordinal)) + 1;
+        string journal = Path.Combine(Path.GetTempPath(), $"drhook-frozen-{Guid.NewGuid():N}.ndjson");
+        using var supervisor = new Supervisor(Path.Combine(AppContext.BaseDirectory, "worker"), journal);
+        var tools = new DrHookTools(supervisor);
+        int pid = 0;
+        try
+        {
+            string launch = await tools.Launch(IntegrationTargetPaths.DotnetHost(), new[] { "exec", IntegrationTargetPaths.FlawedTargetDll(), "laps", "2", "400", "main-waits" }, source, begins, "stops before the threads' laps are counted");
+            StringAssert.Contains(launch, "\"stoppedReason\": \"breakpoint\"", $"launch: {launch}");
+            pid = JsonDocument.Parse(launch).RootElement.GetProperty("pid").GetInt32();
+            using Process target = Process.GetProcessById(pid);
+            string set = await tools.BreakSource(source, lap, "work.Freezes == 1");
+            StringAssert.Contains(set, "\"id\"", $"The breakpoint is set: {set}");
+
+            var clock = Stopwatch.StartNew();
+            string continued = await tools.Continue("the target does not halt, and the session says so");
+            Assert.IsTrue(clock.Elapsed < TimeSpan.FromSeconds(29), $"The session's end is the engine's, before drhook-mcp discards the worker at 30 s; it took {clock.Elapsed}: {continued}");
+            JsonElement answer = JsonDocument.Parse(continued).RootElement;
+            Assert.AreEqual("debuggerLost", answer.GetProperty("stoppedReason").GetString(), $"continue: {continued}");
+            Assert.AreEqual(15000, answer.GetProperty("haltNotAnswered").GetProperty("boundMs").GetInt32(), $"continue: {continued}");
+            StringAssert.Contains(answer.GetProperty("evaluation").GetString(), "work.Freezes: the debugger lost the target while it was evaluated. It did not halt within 15 s when DrHook asked it to", $"continue: {continued}");
+            StringAssert.Contains(answer.GetProperty("prompt").GetString(), "DrHook launched the target, so it is ended through the operating system", $"continue: {continued}");
+            Assert.IsTrue(target.WaitForExit(5000), "DrHook launched it, so DrHook ends it.");
+            StringAssert.Contains(supervisor.DrainAnomaliesAsJson(), "\"HaltNotAnswered\"", "The record is kept.");
+
+            string again = await tools.Launch(IntegrationTargetPaths.DotnetHost(), new[] { "exec", IntegrationTargetPaths.FlawedTargetDll(), "laps", "2", "400", "main-waits" }, source, begins, "stops before the threads' laps are counted");
+            StringAssert.Contains(again, "\"stoppedReason\": \"breakpoint\"", $"The next session works: {again}");
+            await tools.Stop("done");
+        }
+        finally
+        {
+            if (pid != 0) try { Process.GetProcessById(pid).Kill(); } catch (Exception ex) when (ex is ArgumentException or InvalidOperationException) { /* it has ended */ }
+            foreach (string file in new[] { journal, journal + ".1", journal + ".lock" })
+                try { File.Delete(file); } catch (IOException) { /* best effort */ }
+        }
+    }
+
     [TestMethod]
     public async Task DetachingFromAnAttachedTargetThatIsFrozen_Ends_AndSaysWhatBecomesOfIt()
     {
