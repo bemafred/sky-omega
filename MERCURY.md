@@ -216,7 +216,9 @@ docs/knowledge/
 
 ### Bootstrap — First Session with an Empty Store
 
-If `mercury_stats` shows zero quads, load the bootstrap knowledge into its own named graph:
+If `mercury_stats` shows that the store holds nothing (`Held: 0`), load the bootstrap knowledge into its own named
+graph. `Quads: 0` alone does not say so: a store in which everything is forgotten has no quads and is not new
+([ADR-072](docs/adrs/mercury/ADR-072-what-the-statistics-count.md)).
 
 ```sparql
 LOAD <file:///{repo_root}/docs/knowledge/bootstrap.ttl> INTO GRAPH <urn:sky-omega:bootstrap>
@@ -354,7 +356,7 @@ See [ADR-044](docs/adrs/mercury/ADR-044-sparql-update-literal-canonicalization.m
 |------|---------|
 | `mercury_query` | SPARQL SELECT, ASK, CONSTRUCT, DESCRIBE |
 | `mercury_update` | SPARQL UPDATE (INSERT, DELETE, LOAD, CLEAR) |
-| `mercury_stats` | Store statistics (quad count, atoms, storage size) |
+| `mercury_stats` | Store statistics (the quads a query returns now, the entries held beside them, atoms, storage size) |
 | `mercury_graphs` | List all named graphs |
 | `mercury_store` | Filesystem path of the active store folder |
 | `mercury_version` | MCP server version |

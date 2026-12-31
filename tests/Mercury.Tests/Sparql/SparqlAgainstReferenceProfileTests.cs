@@ -149,7 +149,7 @@ public class SparqlAgainstReferenceProfileTests : IDisposable
 
         using (var store = await BulkLoadNTriplesAsync(dir, SampleData))
         {
-            Assert.Equal(7, store.GetStatistics().QuadCount);
+            Assert.Equal(7, store.GetStatistics().HeldCount);
         }
 
         using (var reopened = new QuadStore(dir))

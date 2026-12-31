@@ -197,7 +197,7 @@ public sealed class SparqlHttpServer : IDisposable, IAsyncDisposable
     {
         var store = _storeFactory();
         var statistics = SparqlEngine.GetStatistics(store);
-        var graphs = SparqlEngine.GetNamedGraphs(store);
+        var graphs = statistics.NamedGraphs;
 
         using var body = new MemoryStream();
         using (var json = new Utf8JsonWriter(body))
@@ -210,6 +210,7 @@ public sealed class SparqlHttpServer : IDisposable, IAsyncDisposable
             json.WriteString("profile", statistics.Profile.ToString());
             json.WriteBoolean("updates", _options.EnableUpdates);
             json.WriteNumber("quads", statistics.QuadCount);
+            json.WriteNumber("held", statistics.HeldCount);
             json.WriteNumber("atoms", statistics.AtomCount);
             json.WriteNumber("bytes", statistics.TotalBytes);
             json.WriteStartObject("log");

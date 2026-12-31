@@ -313,7 +313,7 @@ public sealed class MercurydTests : IDisposable
         Assert.EndsWith($" INF mercuryd stops, process {mercuryd.Id}", LogLines(_store)[^1]);
         Assert.EndsWith("mercuryd stopped.", mercuryd.Errors);
         using var reopened = StoreSession.Open(_store, "mercury-test", "9.9.9", StorageOptions.ForTesting);
-        Assert.Equal(1, reopened.Pool.Active.GetStatistics().QuadCount);
+        Assert.Equal(1, reopened.Pool.Active.GetStatistics().HeldCount);
     }
 
     /// <summary>

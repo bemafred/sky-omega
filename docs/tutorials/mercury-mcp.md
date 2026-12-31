@@ -20,7 +20,7 @@ Claude interacts with it through six tools:
 |------|-------------|
 | `mercury_query` | Execute SPARQL SELECT, ASK, CONSTRUCT, or DESCRIBE queries |
 | `mercury_update` | Execute SPARQL UPDATE (INSERT DATA, DELETE DATA, LOAD, CLEAR, etc.) |
-| `mercury_stats` | Get store statistics -- quad count, atom count, storage size, WAL status |
+| `mercury_stats` | Get store statistics -- the quads a query returns now, the entries held beside them, atom count, storage size, WAL status |
 | `mercury_graphs` | List all named graphs in the store |
 | `mercury_store` | Get the filesystem path of the store folder |
 | `mercury_version` | Get the server version |
@@ -173,8 +173,8 @@ The bootstrap file lives at `docs/knowledge/bootstrap.ttl` in the repository.
 ### Path 1: Claude Code auto-load
 
 When Claude reads CLAUDE.md (which references MERCURY.md), it finds the
-bootstrap instructions. Claude checks `mercury_stats` and, if the store is
-empty, loads the bootstrap into its own named graph:
+bootstrap instructions. Claude checks `mercury_stats` and, if the store holds
+nothing (`Held: 0`), loads the bootstrap into its own named graph:
 
 ```sparql
 LOAD <file:///Users/you/src/sky-omega/docs/knowledge/bootstrap.ttl> INTO GRAPH <urn:sky-omega:bootstrap>
@@ -321,7 +321,9 @@ Connected to Mercury MCP (store: /home/you/.local/share/SkyOmega/stores/mcp)
 
 mcp> :stats
 Store Statistics:
-  Quads:           2,456
+  Profile:         Cognitive
+  Quads:           2,456 remembered now
+  Held:            2,611 periods, the forgotten ones too
   Atoms:           891
   ...
 

@@ -1403,6 +1403,10 @@ automatic, on open. We do not need to mind other stores, there are only ours in 
       that the store did not record.
   - **The conversion reads every graph**, also one that is wholly forgotten (M11).
   - **Nothing is resolved before the rule is decided**, and the copy the counts were made on is kept (M11).
+  - **Added 2026-12-31, from [ADR-072](ADR-072-what-the-statistics-count.md) Q4, a difference to explain:** zbook's
+    memory store holds 2,857 entries in GSPO, and a read with `INCLUDING FORGOTTEN` returns 2,702 periods, 155 fewer.
+    A store written by 1.14.0-preview.1 alone has no such difference. zbook's indexes have not been compared entry
+    by entry, so whether the 155 are of the kinds above is not known.
 
 ### Steps of the later part
 

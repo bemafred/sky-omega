@@ -3192,9 +3192,43 @@ public sealed class QuadStore : IDisposable
             return new NamedGraphEnumerator(_gspoIndex.QueryRememberedAllGraphs(), _atoms);
         if (_gspoGraph is not null) return new NamedGraphEnumerator(_gspoGraph.Query(-1, -1, -1, -1), _atoms);   // Graph: what is asserted now
         if (_gspoMinimal is not null) return new NamedGraphEnumerator(_atoms);             // Minimal: single-graph → no named graphs
-        throw new ProfileCapabilityException(
-            $"GetNamedGraphs is not yet implemented for the {_schema.Profile} profile. The enumerator-union " +
-            "covers Cognitive (temporal) and Graph (versioned); a Reference branch is planned.");
+        return new NamedGraphEnumerator(_gspoReference!, _atoms);                          // Reference: a seek for each graph
+    }
+
+    /// <summary>
+    /// What the store asserts now (ADR-072 D1, D3): how many quads a read of everything returns, in the default graph
+    /// and the named graphs together, and the named graphs they are in, in GSPO's order. On a Cognitive store these
+    /// are the facts remembered now, on a Graph or Minimal store the facts asserted now.
+    /// Caller must hold read lock.
+    /// </summary>
+    /// <remarks>
+    /// One walk of GSPO gives both, with the rule every read uses, so the count cannot differ from what a query
+    /// returns. Nothing is kept between calls. A Reference store deletes nothing, so every entry it holds is asserted:
+    /// its count is its entry count, and its graphs are found by seeks (D4), with no walk.
+    /// </remarks>
+    public (long QuadCount, IReadOnlyList<string> NamedGraphs) CountCurrent()
+    {
+        var namedGraphs = new List<string>();
+        if (_gspoReference is not null)
+        {
+            foreach (var graph in GetNamedGraphs())
+                namedGraphs.Add(graph.ToString());
+            return (_gspoReference.QuadCount, namedGraphs);
+        }
+
+        var entries = _gspoIndex is not null ? _gspoIndex.QueryRememberedAllGraphs()
+            : _gspoGraph is not null ? _gspoGraph.Query(-1, -1, -1, -1)
+            : _gspoMinimal!.Query(-1, -1, -1);
+        long quadCount = 0;
+        long lastGraphAtom = 0;     // GSPO is graph-first, and the default graph, atom 0, is not a named graph
+        while (entries.MoveNext())
+        {
+            quadCount++;
+            if (entries.Graph == lastGraphAtom) continue;
+            lastGraphAtom = entries.Graph;
+            namedGraphs.Add(_atoms.GetAtomString(lastGraphAtom));
+        }
+        return (quadCount, namedGraphs);
     }
 
     /// <summary>
@@ -3647,16 +3681,23 @@ public sealed class QuadStore : IDisposable
     }
 
     /// <summary>
-    /// Get storage statistics
+    /// What the store holds, read from its files' own counts with no walk: the entries of GSPO, the atoms, and the
+    /// bytes of the atoms' text and the log.
     /// </summary>
-    public (long QuadCount, long AtomCount, long TotalBytes) GetStatistics()
+    /// <remarks>
+    /// The held count is not what a query returns (ADR-072 D2): an entry stays when its quad is deleted. On a Cognitive
+    /// store it counts every period, the forgotten ones too; on a Graph or Minimal store every fact the store holds,
+    /// the retracted ones too (ADR-064 M2); on a Reference store the quads. <see cref="CountCurrent"/> counts what is
+    /// asserted now.
+    /// </remarks>
+    public (long HeldCount, long AtomCount, long TotalBytes) GetStatistics()
     {
-        // Whichever index family this store has, GSPO is always the primary. Sum its
-        // count; for WAL bytes, non-versioned profiles have no WAL so report 0.
-        var quadCount = (_gspoIndex?.QuadCount) ?? (_gspoGraph?.QuadCount) ?? (_gspoReference?.QuadCount) ?? (_gspoMinimal?.QuadCount) ?? 0;
+        // Whichever index family this store has, GSPO is always the primary. For WAL bytes, non-versioned profiles
+        // have no WAL so report 0.
+        var heldCount = (_gspoIndex?.QuadCount) ?? (_gspoGraph?.QuadCount) ?? (_gspoReference?.QuadCount) ?? (_gspoMinimal?.QuadCount) ?? 0;
         var (atomCount, atomBytes, _) = _atoms.GetStatistics();
         var walBytes = _wal?.LogSize ?? 0;
-        return (quadCount, atomCount, atomBytes + walBytes);
+        return (heldCount, atomCount, atomBytes + walBytes);
     }
 
     /// <summary>
@@ -3952,6 +3993,16 @@ public ref struct NamedGraphEnumerator
     private long _lastGraphAtom;
     private string? _current;
 
+    // A Reference store's GSPO (ADR-072 D4): the listing seeks from each graph to the next and walks nothing. A
+    // Reference store deletes nothing, so the first entry at or after a graph is a quad a read returns.
+    private readonly ReferenceQuadIndex? _seekIn;
+
+    /// <summary>
+    /// The index rows this listing has read so far: what it costs. A walk reads every row it passes; a Reference
+    /// store's listing reads one for each graph.
+    /// </summary>
+    internal long RowsRead { get; private set; }
+
     /// <summary>The named graphs of the entries a GSPO cursor yields.</summary>
     /// <param name="entries">A cursor over GSPO, in its order: on a Cognitive store what is remembered now, or every
     /// entry (<see cref="QuadStore.GetNamedGraphsHoldingAPeriod"/>); on a Graph store what is asserted now.</param>
@@ -3974,6 +4025,17 @@ public ref struct NamedGraphEnumerator
         _current = null;
     }
 
+    /// <summary>The named graphs of a Reference store, found by a seek for each in its GSPO index.</summary>
+    internal NamedGraphEnumerator(ReferenceQuadIndex gspo, IAtomStore atoms)
+    {
+        _entries = default;
+        _storeHasGraphs = true;
+        _atoms = atoms;
+        _lastGraphAtom = 0;     // the default graph, atom 0, is not listed: the first seek is for the graphs after it
+        _current = null;
+        _seekIn = gspo;
+    }
+
     /// <summary>Current graph IRI.</summary>
     public readonly ReadOnlySpan<char> Current => _current.AsSpan();
 
@@ -3982,8 +4044,23 @@ public ref struct NamedGraphEnumerator
     {
         if (!_storeHasGraphs)
             return false;
+        if (_seekIn is not null)
+        {
+            if (_lastGraphAtom == long.MaxValue) return false;
+            var next = _seekIn.QueryFromGraph(_lastGraphAtom + 1);
+            if (!next.MoveNext())
+            {
+                _lastGraphAtom = long.MaxValue;     // no graph after the last one: the listing has ended
+                return false;
+            }
+            RowsRead++;
+            return Accept(next.Graph);
+        }
         while (_entries.MoveNext())
+        {
+            RowsRead++;
             if (Accept(_entries.Graph)) return true;
+        }
         return false;
     }
 

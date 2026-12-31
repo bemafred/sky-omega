@@ -110,7 +110,7 @@ public sealed class MercuryTools
         }
     }
 
-    [McpServerTool(Name = "mercury_stats"), Description("Get Mercury store statistics (storage profile, quad count, atoms, storage size, WAL status)")]
+    [McpServerTool(Name = "mercury_stats"), Description("Get Mercury store statistics: the storage profile, the quads a query returns now, the entries the store holds beside them (forgotten or retracted ones too), atoms, storage size and WAL status")]
     public string Stats()
     {
         var stats = SparqlEngine.GetStatistics(_pool.Active);
@@ -118,7 +118,8 @@ public sealed class MercuryTools
         var sb = new StringBuilder();
         sb.AppendLine("Mercury Store Statistics:");
         sb.AppendLine($"  Profile: {stats.Profile}");
-        sb.AppendLine($"  Quads: {stats.QuadCount:N0}");
+        sb.AppendLine($"  Quads: {stats.QuadCount:N0} {stats.QuadsAre}");
+        sb.AppendLine($"  Held: {stats.HeldCount:N0} {stats.HeldAre}");
         sb.AppendLine($"  Atoms: {stats.AtomCount:N0}");
         sb.AppendLine($"  Storage: {ByteFormatter.FormatCompact(stats.TotalBytes)}");
         sb.AppendLine($"  WAL TxId: {stats.WalTxId:N0}");

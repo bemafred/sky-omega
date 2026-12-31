@@ -372,7 +372,8 @@ public static class SparqlTool
             case ".count":
             case ".c":
                 {
-                    var (quadCount, _, _) = store.GetStatistics();
+                    // What a query for everything returns (ADR-072 D1), not the entries the store holds.
+                    var quadCount = SparqlEngine.GetStatistics(store).QuadCount;
                     await output.WriteLineAsync($"Store contains {quadCount:N0} triples");
                 }
                 break;

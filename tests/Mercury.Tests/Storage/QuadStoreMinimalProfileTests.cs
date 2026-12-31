@@ -141,7 +141,7 @@ public class QuadStoreMinimalProfileTests : IDisposable
 
         var (txAfter, _, _) = store.GetWalStatistics();
         Assert.Equal(txBefore, txAfter);
-        Assert.Equal(0, store.GetStatistics().QuadCount);
+        Assert.Equal(0, store.GetStatistics().HeldCount);
     }
 
     [Fact]
@@ -165,7 +165,7 @@ public class QuadStoreMinimalProfileTests : IDisposable
         Assert.Equal(0, after);
 
         // The retracted fact is held: deletes are soft (ADR-064).
-        Assert.Equal(1, store.GetStatistics().QuadCount);
+        Assert.Equal(1, store.GetStatistics().HeldCount);
     }
 
     [Fact]
@@ -185,7 +185,7 @@ public class QuadStoreMinimalProfileTests : IDisposable
         var e = store.QueryCurrent("<http://ex/s>", "", "");
         while (e.MoveNext()) count++;
         Assert.Equal(0, count);
-        Assert.Equal(0, store.GetStatistics().QuadCount);
+        Assert.Equal(0, store.GetStatistics().HeldCount);
     }
 
     [Fact]

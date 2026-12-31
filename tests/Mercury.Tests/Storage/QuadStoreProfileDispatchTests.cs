@@ -127,7 +127,7 @@ public class QuadStoreProfileDispatchTests : IDisposable
         // the sorter into the index. Reads only see committed data after flush.
         store.FlushToDisk();
 
-        Assert.Equal(2, store.GetStatistics().QuadCount);
+        Assert.Equal(2, store.GetStatistics().HeldCount);
     }
 
     [Fact]
@@ -151,7 +151,7 @@ public class QuadStoreProfileDispatchTests : IDisposable
         store.FlushToDisk();
 
         // Only the post-rollback triple is present; the pre-rollback one was discarded.
-        Assert.Equal(1, store.GetStatistics().QuadCount);
+        Assert.Equal(1, store.GetStatistics().HeldCount);
     }
 
     [Fact]
@@ -293,7 +293,7 @@ public class QuadStoreProfileDispatchTests : IDisposable
 
         // Session API works normally.
         store.AddCurrent("alice", "knows", "bob", graph: "g1");
-        Assert.Equal(1, store.GetStatistics().QuadCount);
+        Assert.Equal(1, store.GetStatistics().HeldCount);
     }
 
     [Fact]
@@ -305,7 +305,7 @@ public class QuadStoreProfileDispatchTests : IDisposable
         using var store = new QuadStore(dir, null, null, new StorageOptions { Profile = StoreProfile.Cognitive });
         Assert.Equal(StoreProfile.Cognitive, store.Schema.Profile);
         store.AddCurrent("alice", "knows", "bob");
-        Assert.Equal(1, store.GetStatistics().QuadCount);
+        Assert.Equal(1, store.GetStatistics().HeldCount);
     }
 
     #endregion

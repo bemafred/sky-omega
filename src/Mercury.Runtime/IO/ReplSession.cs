@@ -807,7 +807,8 @@ public sealed class ReplSession : IDisposable
 
         sb.AppendLine("Store Statistics:");
         sb.AppendLine($"  Profile:         {stats.Profile}");
-        sb.AppendLine($"  Quads:           {stats.QuadCount:N0}");
+        sb.AppendLine($"  Quads:           {stats.QuadCount:N0} {stats.QuadsAre}");
+        sb.AppendLine($"  Held:            {stats.HeldCount:N0} {stats.HeldAre}");
         sb.AppendLine($"  Atoms:           {stats.AtomCount:N0}");
         sb.AppendLine($"  Storage:         {ByteFormatter.FormatCompact(stats.TotalBytes)}");
         sb.AppendLine();

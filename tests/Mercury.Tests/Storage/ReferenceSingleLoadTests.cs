@@ -55,7 +55,7 @@ public class ReferenceSingleLoadTests : IDisposable
         Assert.Contains("ADR-064 D10", refusal.Message);
 
         using var store = new QuadStore(dir);
-        Assert.Equal(2, store.GetStatistics().QuadCount);
+        Assert.Equal(2, store.GetStatistics().HeldCount);
     }
 
     [Theory]
@@ -83,7 +83,7 @@ public class ReferenceSingleLoadTests : IDisposable
         }
 
         using var reopened = new QuadStore(dir);
-        Assert.Equal(2, reopened.GetStatistics().QuadCount);
+        Assert.Equal(2, reopened.GetStatistics().HeldCount);
     }
 
     [Fact]
@@ -102,6 +102,6 @@ public class ReferenceSingleLoadTests : IDisposable
         store.AddCurrentBatched("<urn:reference:s2>", P, "\"two\"");
         store.CommitBatch();
         store.FlushToDisk();
-        Assert.Equal(2, store.GetStatistics().QuadCount);
+        Assert.Equal(2, store.GetStatistics().HeldCount);
     }
 }

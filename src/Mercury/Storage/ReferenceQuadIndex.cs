@@ -263,6 +263,23 @@ internal sealed unsafe class ReferenceQuadIndex : IQuadIndex
         return cursor;
     }
 
+    /// <summary>
+    /// A scan from the first entry whose graph is <paramref name="graph"/> or a later one, to the index's end. On
+    /// GSPO, which orders by graph first, its first row is in the next graph the store holds: a listing of the graphs
+    /// makes one seek and reads one row for each graph, however many quads the graphs hold (ADR-072 D4).
+    /// </summary>
+    internal QuadIndexCursor QueryFromGraph(long graph)
+    {
+        var cursor = new QuadIndexCursor(this);
+        ref var state = ref cursor.State<ScanState>();
+        state.MinKey = new ReferenceKey { Graph = graph };
+        state.MaxKey = new ReferenceKey
+            { Graph = long.MaxValue, Primary = long.MaxValue, Secondary = long.MaxValue, Tertiary = long.MaxValue };
+        state.PageId = FindLeafPage(_file.RootPageId, state.MinKey);
+        state.Slot = 0;
+        return cursor;
+    }
+
     private static ReferenceKey BuildSearchKey(long graph, long primary, long secondary, long tertiary, bool isMin)
     {
         var unbound = isMin ? 0L : long.MaxValue;

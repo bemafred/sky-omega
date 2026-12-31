@@ -197,7 +197,9 @@ Count: 7
 ```
 cli> :stats
 Store Statistics:
-  Quads:           1,234
+  Profile:         Cognitive
+  Quads:           1,234 remembered now
+  Held:            1,301 periods, the forgotten ones too
   Atoms:           567
   Storage:         12.3 MB
 
@@ -533,7 +535,9 @@ Connected to Mercury MCP (store: /home/you/.local/share/SkyOmega/stores/mcp)
 
 mcp> :stats
 Store Statistics:
-  Quads:           2,456
+  Profile:         Cognitive
+  Quads:           2,456 remembered now
+  Held:            2,611 periods, the forgotten ones too
   Atoms:           891
   ...
 

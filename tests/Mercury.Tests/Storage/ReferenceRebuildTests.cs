@@ -80,7 +80,7 @@ public class ReferenceRebuildTests : IDisposable
 
         store.RebuildSecondaryIndexes();
 
-        Assert.Equal(4, store.GetStatistics().QuadCount);
+        Assert.Equal(4, store.GetStatistics().HeldCount);
         // All four SPARQL query patterns resolve correctly post-rebuild.
         var allResult = SparqlEngine.Query(store, "SELECT (COUNT(*) AS ?n) WHERE { ?s ?p ?o }", TestContext.Current.CancellationToken);
         Assert.True(allResult.Success);

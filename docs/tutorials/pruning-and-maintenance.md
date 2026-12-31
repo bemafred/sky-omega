@@ -137,10 +137,14 @@ an operation that removes memories on its own. Stop `mercury-mcp`, open its stor
 ```
 cli> :stats
 Store Statistics:
-  Quads:           1,234
+  Profile:         Cognitive
+  Quads:           1,234 remembered now
+  Held:            1,301 periods, the forgotten ones too
   Atoms:           567
   Storage:         12.3 MB
 ```
+
+`Quads` is what a query returns. `Held` is what the store keeps: a forgotten memory's period stays until a prune.
 
 ### From MCP
 
@@ -149,10 +153,10 @@ to track growth.
 
 ### What to watch for
 
-- **Quad count growing faster than expected:** May indicate redundant inserts,
-  or many facts forgotten and memorized again
+- **Held count growing faster than the quad count:** Many facts forgotten, or
+  forgotten and memorized again: each time is one more period
 - **Storage size disproportionate to quad count:** Forgotten memories
-  accumulating
+  accumulating; the held count says how many
 - **Atom count much higher than quad count:** Many unique strings; consider
   whether all are necessary
 

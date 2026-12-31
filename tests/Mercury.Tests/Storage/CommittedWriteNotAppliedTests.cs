@@ -144,7 +144,7 @@ public class CommittedWriteNotAppliedTests : IDisposable
         // The store opened again logs that it applied its log again.
         using (var log = new FileLogger(logPath))
         using (var reopened = new QuadStore(path, log, buffers, new StorageOptions()))
-            Assert.Equal(1, reopened.GetStatistics().QuadCount);
+            Assert.Equal(1, reopened.GetStatistics().HeldCount);
         Assert.Contains(File.ReadAllLines(logPath), line => line.Contains(" INF Recovered 1 records from WAL"));
     }
 
@@ -197,7 +197,7 @@ public class CommittedWriteNotAppliedTests : IDisposable
         Assert.Equal(1, PeriodsInEveryIndex(reopened, "\"before\""));
         Assert.Equal(1, PeriodsInEveryIndex(reopened, LongLiteral));
         Assert.Equal(1, PeriodsInEveryIndex(reopened, "\"after\""));
-        Assert.Equal(3, reopened.GetStatistics().QuadCount);
+        Assert.Equal(3, reopened.GetStatistics().HeldCount);
 
         // The trigram index received the long literal too.
         var found = SparqlEngine.Query(reopened, "SELECT ?o WHERE { ?s ?p ?o FILTER(text:match(?o, \"memory memory\")) }", TestContext.Current.CancellationToken);
@@ -221,7 +221,7 @@ public class CommittedWriteNotAppliedTests : IDisposable
 
         using var reopened = new QuadStore(path, null, null, new StorageOptions());
         Assert.Equal(1, PeriodsInEveryIndex(reopened, LongLiteral));
-        Assert.Equal(1, reopened.GetStatistics().QuadCount);
+        Assert.Equal(1, reopened.GetStatistics().HeldCount);
     }
 
     [Fact]
@@ -275,7 +275,7 @@ public class CommittedWriteNotAppliedTests : IDisposable
         using var reopened = new QuadStore(path, null, buffers, new StorageOptions());
         Assert.Equal(1, PeriodsInEveryIndex(reopened, LongLiteral));
         Assert.Equal(1, PeriodsInEveryIndex(reopened, "\"after\""));
-        Assert.Equal(2, reopened.GetStatistics().QuadCount);
+        Assert.Equal(2, reopened.GetStatistics().HeldCount);
     }
 
     [Fact]
@@ -296,6 +296,6 @@ public class CommittedWriteNotAppliedTests : IDisposable
         Assert.Equal(1, PeriodsInEveryIndex(store, "\"before\""));
         Assert.Equal(0, PeriodsInEveryIndex(store, LongLiteral));
         Assert.Equal(1, PeriodsInEveryIndex(store, "\"later\""));
-        Assert.Equal(2, store.GetStatistics().QuadCount);
+        Assert.Equal(2, store.GetStatistics().HeldCount);
     }
 }

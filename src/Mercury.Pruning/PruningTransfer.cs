@@ -59,8 +59,8 @@ internal sealed class PruningTransfer
             }
 
             // Get source statistics for logging
-            var (sourceQuads, sourceAtoms, sourceBytes) = _source.GetStatistics();
-            _options.Logger.Info($"Source store: {sourceQuads} quads, {sourceAtoms} atoms".AsSpan());
+            var (sourceHeld, sourceAtoms, sourceBytes) = _source.GetStatistics();
+            _options.Logger.Info($"Source store holds {sourceHeld} entries, {sourceAtoms} atoms".AsSpan());
 
             // Track batch state for cleanup
             bool batchStarted = false;

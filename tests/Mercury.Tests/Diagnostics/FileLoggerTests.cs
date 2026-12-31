@@ -179,7 +179,7 @@ public class FileLoggerTests : IDisposable
 
             // The same pool opened again finds its store and opens it, with the same logger.
             using (var pool = new QuadStorePool(poolPath, new QuadStorePoolOptions { StorageOptions = StorageOptions.ForTesting, Logger = log }))
-                Assert.Equal(1, pool.Active.GetStatistics().QuadCount);
+                Assert.Equal(1, pool.Active.GetStatistics().HeldCount);
         }
 
         var opened = Array.FindAll(File.ReadAllLines(logPath), line => line.Contains(" INF Opening store at "));

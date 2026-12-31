@@ -144,7 +144,7 @@ Recall is recognition, not search. **The `lucy` skill is the recall method** —
 
 Mercury MCP provides persistent semantic memory across sessions. The store at `<stores>/mcp/` (see [Global Tools](#global-tools) for the per-platform path) survives between sessions — what you write, future sessions can query.
 
-**At session start:** check what's in memory. If `mercury_stats` reports zero quads, follow the bootstrap procedure in [MERCURY.md](MERCURY.md) to load foundational knowledge from `docs/knowledge/bootstrap.ttl`.
+**At session start:** check what's in memory. If `mercury_stats` reports that the store holds nothing (`Held: 0`), follow the bootstrap procedure in [MERCURY.md](MERCURY.md) to load foundational knowledge from `docs/knowledge/bootstrap.ttl`.
 
 **During the session:** record observations, discoveries, and decisions in Mercury *as they happen* — don't wait to be asked. Create a session graph, add findings as they emerge. This is reflexive, not prompted. If you discover something, store it immediately.
 

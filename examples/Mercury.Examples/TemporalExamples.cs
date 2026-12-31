@@ -189,7 +189,7 @@ public static class TemporalExamples
                 clock.Reading = clock.Reading.AddDays(1);
                 store.AddCurrent("<http://ex.org/metric>", "<http://ex.org/value>", $"\"{day * 100}\"");
             }
-            Console.WriteLine($"  Memories: {store.GetStatistics().QuadCount:N0}");
+            Console.WriteLine($"  Memories: {store.GetStatistics().HeldCount:N0}");
         }
         Console.WriteLine("  Store closed");
 

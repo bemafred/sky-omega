@@ -712,11 +712,11 @@ public class MemoryTimeWriteRuleTests : IDisposable
             store.AddCurrent(S, P, O);                    // a second period
             store.AddCurrent(S, P, "\"gone\"");
             store.DeleteCurrent(S, P, "\"gone\"");         // memorized and forgotten at t: no period, and no entry
-            Assert.Equal(3, store.GetStatistics().QuadCount);
+            Assert.Equal(3, store.GetStatistics().HeldCount);
         }
 
         using var reopened = new QuadStore(dir, null, null, new StorageOptions { Clock = clock });
-        Assert.Equal(3, reopened.GetStatistics().QuadCount);
+        Assert.Equal(3, reopened.GetStatistics().HeldCount);
         Assert.Equal(new (DateTimeOffset, DateTimeOffset?)[] { (m, f), (t, null) }, PeriodsInEveryIndex(reopened));
     }
 }

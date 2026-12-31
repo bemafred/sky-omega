@@ -190,6 +190,8 @@ For the Graph and Minimal profiles:
 - **The store keeps no time.** The versions of two facts cannot be compared, and there is no "the store as it was":
   that is what Cognitive's time is for.
 - **A client sees the facts whose latest version is odd.** The quad count counts every fact the store holds.
+  - **Changed 2026-12-31 by [ADR-072](ADR-072-what-the-statistics-count.md) D1 and D2:** the held count counts every
+    fact the store holds; the quad count counts those asserted now, which is what a client sees.
 
 ### M3. Invariants
 

@@ -116,7 +116,7 @@ public class MemoryTimeRecoveryTests : IDisposable
         Assert.Equal(new (DateTimeOffset, DateTimeOffset?)[] { (Reading(5), Reading(6)) }, PeriodsInEveryIndex(store, "\"D\""));
 
         // Six entries: K, A0, A1 twice, C, D. B left none.
-        Assert.Equal(6, store.GetStatistics().QuadCount);
+        Assert.Equal(6, store.GetStatistics().HeldCount);
     }
 
     // An index file's header holds its entry count and the transaction that count is exact for (ADR-058: EntryCount at

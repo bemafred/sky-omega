@@ -208,7 +208,7 @@ public class SessionMutationFlagTests : IDisposable
         // Reopen — data is intact despite skipped Dispose-time checkpoint.
         using var reopened = new QuadStore(dir);
         var stats = reopened.GetStatistics();
-        Assert.Equal(1, stats.QuadCount);
+        Assert.Equal(1, stats.HeldCount);
     }
 
     #endregion
@@ -223,7 +223,7 @@ public class SessionMutationFlagTests : IDisposable
         {
             first.AddCurrent("<http://ex/alice>", "<http://ex/knows>", "<http://ex/bob>");
             first.AddCurrent("<http://ex/alice>", "<http://ex/knows>", "<http://ex/carol>");
-            Assert.Equal(2, first.GetStatistics().QuadCount);
+            Assert.Equal(2, first.GetStatistics().HeldCount);
             Assert.True(first.SessionMutated);
             // Dispose runs CheckpointInternal because flag is true.
         }
@@ -232,7 +232,7 @@ public class SessionMutationFlagTests : IDisposable
         {
             Assert.False(second.SessionMutated);
             var stats = second.GetStatistics();
-            Assert.Equal(2, stats.QuadCount);
+            Assert.Equal(2, stats.HeldCount);
 
             var result = SparqlEngine.Query(second, "SELECT ?o WHERE { <http://ex/alice> <http://ex/knows> ?o }", TestContext.Current.CancellationToken);
             Assert.True(result.Success, result.ErrorMessage);

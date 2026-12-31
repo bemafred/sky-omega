@@ -298,18 +298,37 @@ public static class SparqlEngine
     }
 
     /// <summary>
-    /// Get store statistics (quad count, atom count, storage size, WAL status).
+    /// What the store holds (ADR-072): the quads it asserts now and the named graphs they are in, the entries it holds
+    /// beside them, its atoms, its storage and its log.
     /// </summary>
+    /// <remarks>
+    /// The quads and the graphs come from one walk of the store's first index, made under the store's read lock, so
+    /// this takes time in proportion to what the store holds; a Reference store makes no walk
+    /// (<see cref="QuadStore.CountCurrent"/>).
+    /// </remarks>
     /// <param name="store">The store to query.</param>
     /// <returns>A <see cref="StoreStatistics"/> with the store metrics.</returns>
     public static StoreStatistics GetStatistics(QuadStore store)
     {
-        var (quadCount, atomCount, totalBytes) = store.GetStatistics();
+        long quadCount;
+        IReadOnlyList<string> namedGraphs;
+        store.AcquireReadLock();
+        try
+        {
+            (quadCount, namedGraphs) = store.CountCurrent();
+        }
+        finally
+        {
+            store.ReleaseReadLock();
+        }
+        var (heldCount, atomCount, totalBytes) = store.GetStatistics();
         var (walTxId, walCheckpoint, walSize) = store.GetWalStatistics();
         return new StoreStatistics
         {
             Profile = store.Schema.Profile,
             QuadCount = quadCount,
+            HeldCount = heldCount,
+            NamedGraphs = namedGraphs,
             AtomCount = atomCount,
             TotalBytes = totalBytes,
             WalTxId = walTxId,

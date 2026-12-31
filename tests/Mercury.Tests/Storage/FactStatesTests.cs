@@ -13,7 +13,7 @@ namespace SkyOmega.Mercury.Tests.Storage;
 /// the fact's version names the state it is in: odd is asserted, even is retracted. Asserting a fact that is asserted,
 /// or retracting one that is not, changes nothing (G2); every other assert or retract raises the version by one (G3),
 /// inside a batch too (M2). Every index holds the same versions, retracted facts included (G5), and recovery changes
-/// nothing (G7). A client sees the facts whose version is odd; the quad count counts every fact the store holds.
+/// nothing (G7). A client sees the facts whose version is odd; the held count counts every fact the store holds.
 /// Minimal is Graph without secondary indexes or named graphs (D2): it holds the same versions in its one index.
 ///
 /// What an index holds is read from its file once the store is closed, through the index's own cursor: no read of the
@@ -126,7 +126,7 @@ public class FactStatesTests : IDisposable
             }
 
             // s4 was never asserted, so it is not held: six facts on Graph, five on Minimal.
-            Assert.Equal(hasNamedGraphs ? 6 : 5, store.GetStatistics().QuadCount);
+            Assert.Equal(hasNamedGraphs ? 6 : 5, store.GetStatistics().HeldCount);
         }
 
         List<string> held =
@@ -193,7 +193,7 @@ public class FactStatesTests : IDisposable
             Assert.Equal(["\"A\"", "\"D\"", "\"E\"", "\"K\""], seen);
 
             // Six facts are held.
-            Assert.Equal(6, store.GetStatistics().QuadCount);
+            Assert.Equal(6, store.GetStatistics().HeldCount);
         }
 
         List<string> held =

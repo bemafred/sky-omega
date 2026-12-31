@@ -189,7 +189,7 @@ public unsafe class IndexFileTests : IDisposable
 
             // Grown at least twice, from four pages to eight and from eight to sixteen.
             Assert.True(new FileInfo(Path.Combine(_testDir, "gspo.tdb")).Length > 8 * BTreeFile.PageSize);
-            Assert.Equal(Quads, store.GetStatistics().QuadCount);
+            Assert.Equal(Quads, store.GetStatistics().HeldCount);
             store.AcquireReadLock();
             try
             {
@@ -207,7 +207,7 @@ public unsafe class IndexFileTests : IDisposable
         }
 
         using var reopened = new QuadStore(_testDir, null, null, options);
-        Assert.Equal(Quads, reopened.GetStatistics().QuadCount);
+        Assert.Equal(Quads, reopened.GetStatistics().HeldCount);
         reopened.AcquireReadLock();
         try
         {

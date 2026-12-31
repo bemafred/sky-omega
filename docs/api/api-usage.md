@@ -215,7 +215,9 @@ var result = SparqlEngine.Query(store,
 
 ```csharp
 var stats = SparqlEngine.GetStatistics(store);
-Console.WriteLine($"Quads: {stats.QuadCount}");
+Console.WriteLine($"Quads: {stats.QuadCount}");   // what a query for everything returns now
+Console.WriteLine($"Held: {stats.HeldCount}");    // the entries the store holds: deleted quads' too
+Console.WriteLine($"Graphs: {stats.NamedGraphs.Count}");
 Console.WriteLine($"Atoms: {stats.AtomCount}");
 Console.WriteLine($"Size: {stats.TotalBytes / 1024 / 1024} MB");
 Console.WriteLine($"WAL TxId: {stats.WalTxId}");

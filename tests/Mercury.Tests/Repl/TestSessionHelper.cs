@@ -193,21 +193,7 @@ internal static class TestSessionHelper
         };
     }
 
-    private static StoreStatistics GetStatistics(QuadStore store)
-    {
-        var (quadCount, atomCount, totalBytes) = store.GetStatistics();
-        var (walTxId, walCheckpoint, walSize) = store.GetWalStatistics();
-        return new StoreStatistics
-        {
-            Profile = store.Schema.Profile,
-            QuadCount = quadCount,
-            AtomCount = atomCount,
-            TotalBytes = totalBytes,
-            WalTxId = walTxId,
-            WalCheckpoint = walCheckpoint,
-            WalSize = walSize
-        };
-    }
+    private static StoreStatistics GetStatistics(QuadStore store) => SparqlEngine.GetStatistics(store);
 
     private static IEnumerable<string> GetNamedGraphs(QuadStore store)
     {

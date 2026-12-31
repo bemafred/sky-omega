@@ -51,7 +51,7 @@ public class ReferenceBulkLoadE2ETests : IDisposable
 
             var count = await RdfEngine.LoadStreamingAsync(store, StreamFrom(nt), RdfFormat.NTriples);
             Assert.Equal(4, count);
-            Assert.Equal(4, store.GetStatistics().QuadCount);
+            Assert.Equal(4, store.GetStatistics().HeldCount);
         }
     }
 
@@ -72,7 +72,7 @@ public class ReferenceBulkLoadE2ETests : IDisposable
 
         var count = await RdfEngine.LoadStreamingAsync(store, StreamFrom(nq), RdfFormat.NQuads);
         Assert.Equal(3, count);
-        Assert.Equal(3, store.GetStatistics().QuadCount);
+        Assert.Equal(3, store.GetStatistics().HeldCount);
     }
 
     [Fact]
@@ -93,7 +93,7 @@ public class ReferenceBulkLoadE2ETests : IDisposable
             new StorageOptions { Profile = StoreProfile.Reference, BulkMode = true });
 
         await RdfEngine.LoadStreamingAsync(store, StreamFrom(nt), RdfFormat.NTriples);
-        Assert.Equal(1, store.GetStatistics().QuadCount);
+        Assert.Equal(1, store.GetStatistics().HeldCount);
     }
 
     [Fact]
@@ -113,14 +113,14 @@ public class ReferenceBulkLoadE2ETests : IDisposable
             new StorageOptions { Profile = StoreProfile.Reference, BulkMode = true }))
         {
             await RdfEngine.LoadStreamingAsync(store, StreamFrom(nt), RdfFormat.NTriples);
-            Assert.Equal(3, store.GetStatistics().QuadCount);
+            Assert.Equal(3, store.GetStatistics().HeldCount);
         }
 
         // Reopen — persisted Reference schema wins, data is queryable.
         using (var reopened = new QuadStore(dir))
         {
             Assert.Equal(StoreProfile.Reference, reopened.Schema.Profile);
-            Assert.Equal(3, reopened.GetStatistics().QuadCount);
+            Assert.Equal(3, reopened.GetStatistics().HeldCount);
         }
     }
 
@@ -146,6 +146,6 @@ public class ReferenceBulkLoadE2ETests : IDisposable
         store.FlushToDisk();
 
         Assert.Equal(StoreIndexState.Ready, store.IndexState);
-        Assert.Equal(1, store.GetStatistics().QuadCount);
+        Assert.Equal(1, store.GetStatistics().HeldCount);
     }
 }

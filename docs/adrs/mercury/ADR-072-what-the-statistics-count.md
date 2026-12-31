@@ -1,9 +1,10 @@
 # ADR-072: What the Statistics Count — the Quads a Query Returns, and What the Store Holds Beside Them
 
-**Status:** Proposed — 2026-12-31
+**Status:** Accepted — 2026-12-31
 
 Drafted by zbook on 2026-12-31. Martin read Mercury's page for the `shared` store on elite that day: 2 quads, 6 atoms,
-and a sample query that returned nothing. He asked for this proposal.
+and a sample query that returned nothing. He asked for this proposal, and accepted it the same day ("ADR-072
+accepted."). Where a question has a proposal, the proposal is what was accepted.
 
 **Related:** [ADR-064](ADR-064-a-facts-states.md) (M2, which this changes), [ADR-061](ADR-061-a-facts-own-times.md), [ADR-058](ADR-058-wal-replay-restores-consistent-store.md), [ADR-069](ADR-069-mercurys-own-page-and-a-store-behind-a-web-server.md), [ADR-066](ADR-066-a-write-waits-for-the-reads-in-progress.md)
 
@@ -157,8 +158,9 @@ Read on zbook's live store, 2026-12-31, on 1.14.0-preview.1:
 
 On a scratch Cognitive store written by the same version the first two are equal: 4 and 4, for three facts of which
 one was memorized twice and one is still remembered. So the 155 come from this store's history under older versions.
-They are not explained here. [ADR-061](ADR-061-a-facts-own-times.md) LQ5 lists differences between this store's
-indexes that wait for a rule, and no repair runs on a live store before it has one.
+They are not explained here. [ADR-061](ADR-061-a-facts-own-times.md) LQ5 lists such differences, counted on omega's
+memory store, that wait for a rule; zbook's store has not been compared index by index. No repair runs on a live
+store before the rule is decided.
 
 **Proposal:** `held` shows the entry count as it is, 2,857, and this record changes nothing in the store. The 155 are
 added to LQ5's list as a difference to explain.
@@ -194,6 +196,39 @@ Each test states what it shows in plain words, and fails when the change it test
    where they show `:stats` output, the changelog, the limits register (Q1).
 6. **Before a release reaches a live store:** the run on copies, as for every release, with the two numbers of the
    old and the new version side by side.
+
+### Built 2026-12-31, on zbook
+
+Steps 1 to 5 are built, but for the changelog. Whether the record is Completed is Martin's review.
+
+- **The store.** `QuadStore.CountCurrent` makes the walk and returns the count with the named graphs.
+  `QuadStore.GetStatistics` reads no index and names its first number `HeldCount`. `GetNamedGraphs` lists a Reference
+  store's graphs by `ReferenceQuadIndex.QueryFromGraph`, one seek for each.
+- **The statistics.** `SparqlEngine.GetStatistics` takes the read lock for the walk. `StoreStatistics` has
+  `QuadCount`, `HeldCount`, `NamedGraphs`, and the profile's words for the two counts (Q3): "remembered now" and
+  "periods, the forgotten ones too"; "asserted now" and "facts, the retracted ones too".
+- **The places.** `:stats` and `mercury_stats` print `Quads:` and `Held:` with those words; `/status` has `quads` and
+  `held` and takes its graphs from the same walk; the page writes "N more periods held" or "N retracted" under the
+  quads when more is held. On a Cognitive store the page says "periods held" and not "forgotten": Q4's entries are
+  held and no read returns them as forgotten.
+- **A fifth place, found while building:** mercury-sparql's `.count` said "Store contains N triples" from the entry
+  count. It counts what a query returns now. The pruning's log line said "quads" of the source's entries and says
+  "entries".
+- **Tests.** `WhatTheStatisticsCountTests` (7) and, for the MCP tool, `StatsOutputTests` (1). Each of 17 mutations
+  that undo one part of the change makes at least one of them fail: the quads taken from the held count; a walk
+  without the read's rule, on each profile; a Reference listing by a walk (1,000 rows read where 3 are), refused as
+  before, or started at the default graph; each place without its `Held` line or its word. Mercury.Tests: 7,117
+  tests, 0 failed, 159 skipped; Mercury.Hosting.Tests 89, 0 failed; Mercury.Mcp.Tests 5, 0 failed.
+- **Measured again on the built code**, with
+  [`tools/probes/what-the-statistics-count`](../../../tools/probes/what-the-statistics-count/): 2,000,000 quads, the
+  statistics in 14 to 23 ms on Graph and 29 to 91 ms on Cognitive; after every second quad is deleted they say
+  1,000,000 quads and 2,000,000 held.
+- **Tried with the built `mercury`:** a Graph store whose two quads were deleted says `Quads: 0 asserted now` and
+  `Held: 2 facts, the retracted ones too`, and `/status` says `"quads":0,"held":2`; on a Reference store `:graphs`
+  answers.
+- **Not done:** the page's line was read, not run in a browser, and the page has no tests of its own yet. The
+  changelog names the change of `QuadCount`'s meaning at the release, with the release's other entries. Step 6 comes
+  with that release. Q2, what "storage" says, is not started.
 
 ## Evidence
 

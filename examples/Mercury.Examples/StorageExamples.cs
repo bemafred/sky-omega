@@ -43,7 +43,7 @@ public static class StorageExamples
         }
 
         var stats = store.GetStatistics();
-        Console.WriteLine($"Triples: {stats.QuadCount:N0}");
+        Console.WriteLine($"Triples: {stats.HeldCount:N0}");
         Console.WriteLine($"Atoms: {stats.AtomCount:N0}");
         Console.WriteLine($"Storage: {stats.TotalBytes:N0} bytes");
 
@@ -62,7 +62,7 @@ public static class StorageExamples
             count++;
         }
 
-        Console.WriteLine($"... and {stats.QuadCount - count} more\n");
+        Console.WriteLine($"... and {stats.HeldCount - count} more\n");
     }
 
     public static void Example_MultiIndexQueries()
@@ -167,7 +167,7 @@ public static class StorageExamples
         var stats = store.GetStatistics();
 
         Console.WriteLine($"\nBulk load complete:");
-        Console.WriteLine($"  Triples: {stats.QuadCount:N0}");
+        Console.WriteLine($"  Triples: {stats.HeldCount:N0}");
         Console.WriteLine($"  Atoms: {stats.AtomCount:N0}");
         Console.WriteLine($"  Storage: {stats.TotalBytes / (1024.0 * 1024.0):F2} MB");
         Console.WriteLine($"  Time: {sw.ElapsedMilliseconds:N0} ms");
@@ -198,7 +198,7 @@ public static class StorageExamples
             }
 
             var stats = store.GetStatistics();
-            Console.WriteLine($"  Triples inserted: {stats.QuadCount:N0}");
+            Console.WriteLine($"  Triples inserted: {stats.HeldCount:N0}");
         }
 
         Console.WriteLine("  Database closed");
@@ -209,7 +209,7 @@ public static class StorageExamples
         using (var store = new QuadStore(dbPath))
         {
             var stats = store.GetStatistics();
-            Console.WriteLine($"  Triples recovered: {stats.QuadCount:N0}");
+            Console.WriteLine($"  Triples recovered: {stats.HeldCount:N0}");
 
             // Verify data
             var results = store.QueryCurrent(

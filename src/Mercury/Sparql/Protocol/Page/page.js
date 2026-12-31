@@ -45,7 +45,12 @@ async function showStatus() {
   at('state').className = '';
   at('state').textContent =
     `${status.profile} store · ${status.updates ? 'takes updates' : 'read-only'} · ${lasted(status.started)}`;
+  // The quads are what a query returns. A store holds more than that when quads were deleted: their entries stay.
+  const more = status.held - status.quads;
   at('quads').textContent = count(status.quads);
+  at('quadsline').textContent = more <= 0 ? 'quads'
+    : status.profile === 'Cognitive' ? `quads · ${count(more)} more periods held`
+    : `quads · ${count(more)} retracted`;
   at('atoms').textContent = count(status.atoms);
   at('storage').textContent = size(status.bytes);
   at('log').textContent = size(status.log.bytes);

@@ -44,7 +44,7 @@ void Show(string dir, string when)
     var gpos = store.QueryCurrent(default, P, default);
     while (gpos.MoveNext()) byPredicate++;
     gpos.Dispose();
-    Console.WriteLine($"  {when}: quad count {store.GetStatistics().QuadCount}; s3 by subject (GSPO) {bySubject}; by predicate (GPOS) {byPredicate}");
+    Console.WriteLine($"  {when}: quad count {store.GetStatistics().HeldCount}; s3 by subject (GSPO) {bySubject}; by predicate (GPOS) {byPredicate}");
 }
 
 void SecondLoad(string dir, bool bulkMode)
