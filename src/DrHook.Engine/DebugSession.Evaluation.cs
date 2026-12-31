@@ -135,18 +135,24 @@ public sealed partial class DebugSession
         _pump.Evaluate();
         while (true)
         {
-            DateTimeOffset until = _others switch { Others.StandStill => began + EvalAlone, Others.StandAtStops => began + EvalAlone + EvalBesideStops, _ => deadline };
+            Standing others = _others;
+            DateTimeOffset until = others.How switch { Others.StandStill => others.Since + EvalAlone, Others.StandAtStops => others.Since + EvalBesideStops, _ => deadline };
             if (until > deadline) until = deadline;
             TimeSpan remaining = until - DateTimeOffset.UtcNow;
             StopInfo? stop = remaining > TimeSpan.Zero ? _pump.WaitForStop(remaining) : null;
+            // .NET can have told of the evaluated code's wait meanwhile, on the pump's worker: the others run since then, and the time they have counts from then.
+            if (stop is null && _others != others) continue;
             if (stop is null && until < deadline && (stop = Halt(threadId)) is { Reason: StopReason.Pause })
             {
-                if (_others == Others.StandStill)
+                // The target is halted: how the others stand is settled now, and is read again, for .NET's word can have come before the halt.
+                others = _others;
+                Others? next = NextFor(others.How, DateTimeOffset.UtcNow - others.Since);
+                if (next == Others.StandAtStops)
                 {
                     OthersStandAtStops();
                     CountOthersRan($"the other threads ran, for it had not ended alone in {EvalAlone.TotalMilliseconds:F0} ms{WhereItWaits(thread)}");
                 }
-                else
+                else if (next == Others.Run)
                 {
                     OthersRun();
                     CountOthersRan($"the threads that stood at a stop ran too, for it had not ended in another {EvalBesideStops.TotalSeconds:F0} s{WhereItWaits(thread)}");
@@ -157,8 +163,8 @@ public sealed partial class DebugSession
             if (stop is null) return Unreturned(eval, thread, threadId, expression, limit);
             if (EndOfEval(stop, threadId) is { } ended)
             {
-                if (_others == Others.StandStill) TellOfDependencies(false);
-                _others = Others.Run;
+                if (_others.How == Others.StandStill) TellOfDependencies(false);
+                _others = new Standing(Others.Run, DateTimeOffset.UtcNow);
                 AllMayRun();
                 return ended;
             }
@@ -169,22 +175,36 @@ public sealed partial class DebugSession
 
     /// <summary>What the program's other threads do while an evaluation runs: they stand still; or they run, and each that comes to a stop of its own stands there until the
     /// evaluation is over; or they run, and their stops are passed over.</summary>
-    private enum Others { StandStill, StandAtStops, Run }
+    internal enum Others { StandStill, StandAtStops, Run }
 
-    private volatile Others _others = Others.Run;
+    /// <summary>How the other threads stand, and since when. One object, for the pump's worker changes it (<see cref="OthersNeeded"/>) while the evaluation's caller waits.</summary>
+    private sealed record Standing(Others How, DateTimeOffset Since);
+
+    private volatile Standing _others = new(Others.Run, DateTimeOffset.MinValue);
+
+    /// <summary>What becomes of the other threads when an evaluation has not ended and they have stood as <paramref name="standing"/> for <paramref name="stoodFor"/>;
+    /// null while their time is not over. Each time counts from when they came to stand so: the time beside stops from when the others began to run, whether
+    /// .NET told of a wait at once or the time alone went by (until 2026-12-31 it counted from the evaluation's start when .NET had told, and the kept stops were passed
+    /// over 200 ms after that start: Build and test 52957971696, macOS arm64).</summary>
+    internal static Others? NextFor(Others standing, TimeSpan stoodFor) => standing switch
+    {
+        Others.StandStill when stoodFor >= EvalAlone => Others.StandAtStops,
+        Others.StandAtStops when stoodFor >= EvalBesideStops => Others.Run,
+        _ => null,
+    };
 
     /// <summary>How long an evaluation runs alone. The evaluated code may need another thread, a lock it holds or work it does, and not every such wait is told
     /// (<see cref="OthersNeeded"/>).</summary>
-    private static readonly TimeSpan EvalAlone = TimeSpan.FromMilliseconds(200);
+    internal static readonly TimeSpan EvalAlone = TimeSpan.FromMilliseconds(200);
 
     /// <summary>How long then beside threads that stand at a stop: the evaluated code may need one of those.</summary>
-    private static readonly TimeSpan EvalBesideStops = TimeSpan.FromSeconds(1);
+    internal static readonly TimeSpan EvalBesideStops = TimeSpan.FromSeconds(1);
 
     private int _evaluating; // the thread that runs the evaluation
 
     private void OthersStandStill(nint thread)
     {
-        _others = Others.StandStill;
+        _others = new Standing(Others.StandStill, DateTimeOffset.UtcNow);
         _evaluating = RuntimeNavigation.ThreadId(thread);
         if (_controller.SetAllThreadsDebugState(ThreadSuspend, thread) is < 0 and int hr) ToldOfThreads("suspend", hr);
         TellOfDependencies(true);
@@ -192,7 +212,7 @@ public sealed partial class DebugSession
 
     private void OthersStandAtStops()
     {
-        _others = Others.StandAtStops;
+        _others = new Standing(Others.StandAtStops, DateTimeOffset.UtcNow);
         TellOfDependencies(false);
         AllMayRun();
         // The evaluation's own thread can have a stop kept too: a step that ended at the breakpoint whose condition is evaluated.
@@ -204,7 +224,7 @@ public sealed partial class DebugSession
     // The last resort: the evaluated code waits, maybe for a thread at a stop. Its stop is told as passed over.
     private void OthersRun()
     {
-        _others = Others.Run;
+        _others = new Standing(Others.Run, DateTimeOffset.UtcNow);
         _pump.GiveUpKept((stop, thread, breakpoint) =>
         {
             string what = $"{Named(stop, breakpoint)} on thread {RuntimeNavigation.ThreadId(thread)}{Where(thread)}";
@@ -248,7 +268,7 @@ public sealed partial class DebugSession
     /// <summary>The evaluated code is about to wait for another thread, and .NET says so (<c>Debugger.NotifyOfCrossThreadDependency</c>). On the pump's worker, before its Continue.</summary>
     private void OthersNeeded()
     {
-        if (_others != Others.StandStill) return;
+        if (_others.How != Others.StandStill) return;
         OthersStandAtStops();
         CountOthersRan("the other threads ran, for .NET said that the evaluated code was about to wait for another thread");
     }
@@ -357,7 +377,7 @@ public sealed partial class DebugSession
         {
             alsoHere.Add(here); // queued behind the hit under judgment, and the evaluated code has not begun: the same stop (NextSurfacedStop)
         }
-        else if (_others != Others.Run && threadId != evalThreadId && threadId != 0)
+        else if (_others.How != Others.Run && threadId != evalThreadId && threadId != 0)
         {
             // It is told to stand still itself, also while all the others were: a thread made since then was not among them, a new worker of the pool for one, and ran on
             // from its kept stop (probe 171 on omega-windows, 2026-12-28: one thread's stop kept ten times, and the condition judged on a thread that had ended).

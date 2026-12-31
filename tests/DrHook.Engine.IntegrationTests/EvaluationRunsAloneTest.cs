@@ -93,7 +93,8 @@ public sealed class EvaluationRunsAloneTest
                 if (stop.Detail is not null) { toldLate++; continue; }
                 stoppedFor.Add(session.GetArguments().First(a => a.Name == "which").RawValue!.ToString()!);
             }
-            Assert.AreEqual(200, session.GetBreakpointHits(breakpoint), "Each of the 8 threads' 25 hits was judged: a thread that came to the breakpoint meanwhile kept its stop.");
+            Assert.AreEqual(200, session.GetBreakpointHits(breakpoint),
+                $"Each of the 8 threads' 25 hits was judged: a thread that came to the breakpoint meanwhile kept its stop. Passed over: {string.Join(" | ", passedOver)}. Others ran: {string.Join(" | ", othersRan)}");
             Assert.IsTrue(stoppedFor.Distinct().Count() == stoppedFor.Count && stoppedFor.Count >= 8 - toldLate && stoppedFor.Count <= 8,
                 $"The condition was true once for each thread, and stopped for it: {string.Join(",", stoppedFor)}; {toldLate} hits were told after their thread had run on.");
             Assert.AreEqual(0, passedOver.Count, $"No stop was passed over: {string.Join(" | ", passedOver)}");

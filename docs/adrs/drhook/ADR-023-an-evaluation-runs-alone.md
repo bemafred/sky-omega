@@ -48,7 +48,13 @@ tells several stops that came at once.
    - *A kept end of a step is no stop once that step is given up:* the caller has by then taken another stop, and stepped or run on
      from it.
 4. **As a last resort all of them run,** after another second: the evaluated code may need the very thread that stands at a stop.
-   Those stops are then passed over and told in `passedOver`, as today.
+   Those stops are then passed over and told in `passedOver`, as today. The second counts from when the others began to run,
+   whether .NET had said so or the 200 ms had gone by.
+   - *As first built it did not:* where .NET had said so, the second counted from the evaluation's start and was over with the
+     200 ms. An evaluation that waited for a task for more than 200 ms had the stops beside it passed over, and the reply said that
+     a second had gone by. It showed on a slow machine: 4 of a test's 200 hits on GitHub's macOS arm64 runner (Build and test
+     52957971696), and 5 to 29 of 200 in each of 12 runs on omega at background priority, where 12 of 12 runs judged all 200
+     once it was mended (2026-12-31). The numbers under *As built* below were measured before that.
 5. A breakpoint inside the evaluated code is passed over and told, as today.
 6. **.NET is asked to tell of such waits only while an evaluation runs.** Each telling halts the program, and an async call sends
    one when it first waits.

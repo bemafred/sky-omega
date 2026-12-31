@@ -1494,7 +1494,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     {
         // The threads that do not run on now: each stands at a kept stop, or runs the evaluation its own stop asked for beside the others.
         List<int> standing = _pump.ThreadsKept.Select(RuntimeNavigation.ThreadId).ToList();
-        if (_others == Others.StandAtStops) standing.Add(_evaluating);
+        if (_others.How == Others.StandAtStops) standing.Add(_evaluating);
         lock (_stepGate) if (!_stepsEnded) _stepBreakpoints.SetAgain(standing);
     }
 
