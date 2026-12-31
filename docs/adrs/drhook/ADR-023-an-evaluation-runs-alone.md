@@ -135,7 +135,13 @@ others stand and a stop keeps its turn, 200.
    run, and the reply would say so.
 3. **Windows arm64, a contended lock on .NET 10.** 200 hits took 48 s with the prototype, twice, against 11 s without and 9.5 s on
    .NET 11. In an earlier run 198 of 200 hits were judged once on .NET 11. Neither is explained. As built: 40 s on .NET 10 and 9.4 s on
-   .NET 11, 200 of 200 judged on both: the whole 200 ms for each hit on .NET 10.
+   .NET 11, 200 of 200 judged on both: the whole 200 ms for each hit on .NET 10. *Explained in part, 2026-12-31:* probe 171 now prints
+   why the others ran, as the session told it. On .NET 10.0.16 .NET never says that the evaluated code is about to wait for a lock
+   another thread holds, on any of the three machines: each such evaluation stands in `Monitor.Enter_Slowpath` until the 200 ms have
+   gone by (25 of 200 hits on omega and on omega-ubuntu, 100 of 200 on omega-windows). On .NET 11.0.1 .NET says so each time (94, 21
+   and 87 times), and the others run at once. So the cost on .NET 10 is the 200 ms at every hit that meets the lock held, and Windows
+   arm64 meets it held four times as often. Not explained: why it does, and why the case takes 13 s there on .NET 11, where nothing
+   waits for the 200 ms.
 4. **A condition evaluated on a thread whose own step is under way** (ADR-024, decision 4) was wrong on Windows arm64 and is mended
    (see "Evidence"). It is checked by probe 170's scenarios alone; the tests of ADR-024 have to be run with this before it is
    Completed. *Done 2026-12-31:* the whole suite, ADR-024's tests in it, passed on omega-windows with this built, twice, with targets on
