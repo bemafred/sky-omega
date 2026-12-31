@@ -304,7 +304,8 @@ public sealed class UnfinishedStepTest
         finally { session.Dispose(); }
 
         Assert.AreEqual("", string.Join("; ", anomalies.Drain().Anomalies.Where(a => a.Kind != AnomalyKind.LaunchRepeated).Select(a => $"{a.Kind} {a.Operation}: {a.Observed}")), "The session ends with no anomaly.");
-        Assert.AreEqual(7, session.TargetExitWithin(TimeSpan.FromSeconds(10))?.Code, "The target's own exit code.");
+        TargetExit? ended = session.TargetExitWithin(TimeSpan.FromSeconds(10));
+        Assert.AreEqual(7, ended?.Code, $"The target's own exit code. The target {ended?.Description ?? "has no end that was read within 10 s"}.");
     }
 
     [TestMethod]

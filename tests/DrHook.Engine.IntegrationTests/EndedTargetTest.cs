@@ -54,7 +54,8 @@ public sealed class EndedTargetTest
             Assert.ThrowsExactly<TargetEndedException>(() => session.Resume(), "A resume of a target that has ended.");
         }
         finally { session.Dispose(); }
-        Assert.AreEqual(3, session.TargetExitWithin(TimeSpan.FromSeconds(5))?.Code, "The exit code is the target's.");
+        TargetExit? ended = session.TargetExitWithin(TimeSpan.FromSeconds(5));
+        Assert.AreEqual(3, ended?.Code, $"The exit code is the target's. The target {ended?.Description ?? "has no end that was read within 5 s"}.");
     }
 
     [TestMethod]
@@ -85,8 +86,8 @@ public sealed class EndedTargetTest
         }
         finally { session.Dispose(); }
         TargetExit? exit = session.TargetExitWithin(TimeSpan.FromSeconds(5));
-        if (OperatingSystem.IsWindows()) Assert.AreEqual(-1, exit?.Code, "Process.Kill ends a process with exit code -1 on Windows.");
-        else Assert.AreEqual(9, exit?.Signal, "The target was killed by SIGKILL.");
+        if (OperatingSystem.IsWindows()) Assert.AreEqual(-1, exit?.Code, $"Process.Kill ends a process with exit code -1 on Windows. The target {exit?.Description ?? "has no end that was read within 5 s"}.");
+        else Assert.AreEqual(9, exit?.Signal, $"The target was killed by SIGKILL. The target {exit?.Description ?? "has no end that was read within 5 s"}.");
         Assert.AreEqual("", string.Join("; ", anomalies.Drain().Anomalies.Where(a => a.Kind != AnomalyKind.LaunchRepeated).Select(a => $"{a.Kind} {a.Operation}: {a.Observed}")), "A target that ends is no anomaly.");
     }
 
@@ -110,7 +111,8 @@ public sealed class EndedTargetTest
             StringAssert.Contains(stop.Detail, "the target ended while it was evaluated", "The end says that it came in the evaluation.");
         }
         finally { session.Dispose(); }
-        Assert.AreEqual(5, session.TargetExitWithin(TimeSpan.FromSeconds(5))?.Code, "The exit code is the getter's.");
+        TargetExit? ended = session.TargetExitWithin(TimeSpan.FromSeconds(5));
+        Assert.AreEqual(5, ended?.Code, $"The exit code is the getter's. The target {ended?.Description ?? "has no end that was read within 5 s"}.");
     }
 
     // The worker's answers, through drhook-mcp's supervisor, as the tools give them: the end is the answer of the next tool,
