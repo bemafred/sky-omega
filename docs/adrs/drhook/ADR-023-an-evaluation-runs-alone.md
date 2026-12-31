@@ -1,0 +1,164 @@
+# ADR-023: An Evaluation Runs Alone, and What Stops Meanwhile Has Its Turn
+
+**Status:** Accepted — 2026-12-31. It changes decision 7 of [ADR-020](ADR-020-an-evaluation-the-target-does-not-return-from.md).
+A prototype is built and measured on a branch of its own; nothing of it is in the product yet. What has to be closed before this
+is Completed is listed under "Open questions".
+
+## The question
+
+A condition, a log message or an expansion can call code of the program, and the program has to run for that. What do its other
+threads do meanwhile, and what becomes of their stops?
+
+## The principle
+
+An evaluation is the debugger's question. It is not part of the program's logical flow. So that flow does not go on while the
+question is answered: the other threads stand, and a stop of theirs is neither lost nor taken for part of the answer. Where the
+program has to run for the answer, DrHook lets run as little of it as it can, loses no stop without a word, and says what ran.
+(Martin's reasoning at the acceptance, 2026-12-31, was that an evaluation "is run on behalf of the debugger"; that the flow then
+stands still is what it leads to.)
+
+A condition that needs other threads cannot be made harmless from outside. The program goes on for it, and what is seen after is
+not what was there before.
+
+## Context
+
+Today all of them run, and a stop of theirs is passed over and told (ADR-020, decision 7).
+[Finding 176](../../../poc/drhook-engine/findings/176-a-condition-that-runs-code-misses-hits.md) measured what that costs where
+several threads come to one breakpoint: a condition that calls a plain getter judged about 1 hit in 5, and a step on another thread
+ended elsewhere every time.
+
+ADR-020 noted that holding such a stop for later "would need a session that keeps several stops at once". It needs less than that.
+If the thread stands still where it stopped, its stop is as good later as it was then, and can be told next: that is how .NET itself
+tells several stops that came at once.
+
+.NET expects a debugger to freeze the other threads during an evaluation, and tells it when the evaluated code needs one of them
+(`Debugger.NotifyOfCrossThreadDependency`).
+
+## Decision
+
+1. **While an evaluation runs, the program's other threads stand still** (`ICorDebugController::SetAllThreadsDebugState`).
+2. **They run when the evaluated code needs them:** when .NET says so, or when 200 ms have gone by without the evaluation's end, for
+   not every such wait is told. The 200 ms say only that no answer came. They decide nothing about order.
+3. **A thread that comes to a stop of its own meanwhile stands there until its turn.** When the evaluation is over, its stop is
+   judged and told like any other, before the program runs on. So no hit is missed, and a step that ends meanwhile ends where its
+   thread stands.
+   - *Whose stop it is, is judged once, when it comes.* Where a step is made of breakpoints (ADR-024) the step is over when its end is
+     judged, and the same hit judged again at its turn would be the hit of no step.
+   - *A step that has reached its end has reached it while its thread stands there,* also when other threads run on meanwhile.
+   - *A kept end of a step is no stop once that step is given up:* the caller has by then taken another stop, and stepped or run on
+     from it.
+4. **As a last resort all of them run,** after another second: the evaluated code may need the very thread that stands at a stop.
+   Those stops are then passed over and told in `passedOver`, as today.
+5. A breakpoint inside the evaluated code is passed over and told, as today.
+6. **.NET is asked to tell of such waits only while an evaluation runs.** Each telling halts the program, and an async call sends
+   one when it first waits.
+
+7. **The reply says when the other threads had to run for an evaluation** (decisions 2 and 4): the program has then gone on while it
+   was looked at. The prototype does not say so yet; it tells only of the stops that were passed over.
+
+The same holds for an evaluation the user asks for at a stop, `drhook_expand` with `evaluateDisplay` for example.
+
+Decisions 1 and 2 are one decision in two halves: without the second, the first would never end where the evaluated code waits for a
+lock that a standing thread holds.
+
+## What it costs
+
+Probe 171 on omega, 8 threads at one breakpoint, the time for all hits, .NET 10.0.16 and 11.0.1:
+
+| The condition | Today | With the prototype |
+|---|---|---|
+| reads locals only, 200 hits | 1.8 and 2.5 s | 1.9 and 2.5 s |
+| calls a plain getter, 200 hits | 2.0 and 2.7 s | 2.2 and 2.5 s |
+| waits for a task, 200 hits | 2.1 and 2.7 s | 6.1 and 6.6 s |
+| takes a lock other threads hold now and then, 200 hits | 6.0 and 5.6 s | 6.6 and 3.5 s |
+| collects garbage, 200 hits | 2.0 and 2.2 s | 2.1 and 2.8 s |
+| waits for the finalizers, 80 hits | 1.0 and 1.0 s | 19.5 and 19.7 s |
+
+- **Where the evaluated code needs another thread it takes longer**: about 20 ms more for each hit when .NET tells of the wait (a
+  task), and the whole 200 ms when it does not (the finalizers; by its times also a contended `lock` on .NET 10).
+- **An evaluation alone is not slower.** With one thread, 25 hits and a getter: 191 to 205 ms today and 189 to 209 ms with the
+  prototype, three runs on each runtime.
+
+## Alternatives
+
+- **Leave it, and document it.** A conditional breakpoint that misses four hits in five gives a wrong picture, even if a field of the
+  reply says so.
+- **Freeze only, and pass over what stops.** The first version of the prototype. It still missed hits (55 of 200 judged): they
+  already wait in .NET's queue when the evaluation begins.
+- **Never let the others run.** An evaluation that needs a lock another thread holds would then never end, and .NET cannot abort a
+  thread that waits for a lock (ADR-020, decision 4).
+- **Give the evaluation up when it needs another thread, and stop with that said.** It holds the principle strictly, but only where
+  .NET tells of the wait (a task). For a lock or the finalizers .NET tells nothing and the others have to run anyway.
+- **A setting that chooses between these.** The old way has no use: it only loses hits. The strict way could not be kept, for the
+  reason above. And a setting would be a flag for behaviour. What a setting would give, to know whether the program was disturbed, is
+  given by telling (decision 7).
+
+The first three ways were measured against each other on omega (probe 171, 8 threads, a condition that calls a plain getter, hits
+judged of 200): all run and their stops are passed over, 35 to 40; the others stand and a stop that comes is passed over, 55; the
+others stand and a stop keeps its turn, 200.
+
+## What it does not cover
+
+- **A thread that is created while the evaluation runs is not frozen.** It runs until its first stop, and stands there (decision 3).
+- **A condition whose code needs a thread of the pool, while the pool's threads stand at the breakpoint.** See open question 1.
+
+## Open questions
+
+1. **The pool.** When the evaluated code waits for work on the thread pool, and the pool's threads are the ones that came to the
+   breakpoint, the work has no thread to run on until the last resort lets all run. Hits are then still missed: 47 to 64 of 80 judged,
+   and 25 to 32 of 80 when every pool thread keeps its work (today 12 to 14 and 8 to 10). *Decided 2026-12-31:* it stays so. The reply says so in
+   `passedOver`, and DRHOOK.md says which conditions are safe. It is filed in the limits register when this is built, and looked at
+   again when a debugging session of ours meets it, or when the pool's own wait can be told by an event. The other way is to wait longer for the pool to add a thread, and that
+   is a wait whose length nothing in the program tells.
+2. **The two limits, 200 ms and one second, are chosen and not measured** on the slower machines. They have to be before this is
+   Completed.
+3. **Windows arm64, a contended lock on .NET 10.** 200 hits took 48 s with the prototype, twice, against 11 s without and 9.5 s on
+   .NET 11. In an earlier run 198 of 200 hits were judged once on .NET 11. Neither is explained.
+4. **A condition evaluated on a thread whose own step is under way** (ADR-024, decision 4) was wrong on Windows arm64 and is mended
+   (see "Evidence"). It is checked by probe 170's scenarios alone; the tests of ADR-024 have to be run with this before it is
+   Completed.
+5. **One test states ADR-020's decision 7** and would be rewritten: `AnotherThreadsBreakpoint_DuringAnEvaluation_IsPassedOverAndTold`.
+6. **A thread that .NET does not halt.** Decision 3 leans on a thread standing at its stop until its turn. .NET can pass a thread
+   over when it halts the program, and that thread runs on
+   ([finding 179](../../../poc/drhook-engine/findings/179-a-hit-told-after-its-thread-ran-on.md)). DrHook says so at such a hit and
+   judges without the frame. The two are not measured together: probe 180's program with a condition that runs code, before this is
+   Completed.
+
+## Evidence
+
+The prototype is the branch `prototypes-on-develop` (`ea1f0d00`) of a scratch clone on omega: `develop` of 2026-12-30 with both
+prototypes, this one and ADR-022's. The probes are in the repository; the prototype's code is not.
+
+**Probe 171, does a condition see each hit:** 8 threads come to one breakpoint whose condition is never true, 200 or 80 times in
+all. Hits judged, on .NET 10.0.16 and 11.0.1:
+
+| The condition | Today (finding 176) | omega, macOS arm64 | omega-ubuntu, Linux arm64 | omega-windows, Windows arm64 |
+|---|---|---|---|---|
+| reads locals only | 200 of 200 | 200 of 200 | 200 of 200 | 200 of 200 |
+| calls a plain getter | 35 to 40 of 200 | 200 of 200 | 200 of 200 | 200 of 200 |
+| waits for a task | 22 to 28 of 200 | 200 of 200 | 200 of 200 | 200 of 200 |
+| takes a lock other threads hold | 20 to 33 of 200 | 200 of 200 | 200 of 200 | 200 of 200 |
+| collects garbage | 26 to 36 of 200 | 200 of 200 | 200 of 200 | 200 of 200 |
+| waits for the finalizers | 9 to 12 of 80 | 80 of 80 | 80 of 80 | 80 of 80 |
+| needs a thread of the pool | 12 to 14 of 80 | 62 and 62 of 80 | 63 and 47 of 80 | 57 and 64 of 80 |
+| needs a thread of a pool that is full | 8 to 10 of 80 | 31 and 26 of 80 | 29 and 25 of 80 | 29 and 32 of 80 |
+
+"Today" was measured on omega. The hits that are not judged are told as passed over, in every case.
+
+**Probe 170, what a step meets on its way:** 53 scenarios, among them a step beside a breakpoint whose condition runs code or needs
+another thread, on 1 to 12 threads. All 53 as expected on the three machines, twice on each runtime, but for one scenario in one
+run on omega and one run on omega-windows; neither is of an evaluation (ADR-022, "Evidence" and its open question 5).
+
+**Windows arm64 needed three mends,** each read from a trace. There a step is made of breakpoints (ADR-024), and a hit of one of
+them is the step's end only while the step lasts:
+
+- A kept stop was judged again at its turn. The step's end, kept while another thread's condition was evaluated, was by then the
+  hit of no step, and the program ran to its end: 20 to 23 of probe 170's 53 scenarios.
+- A step that had reached its end, with the user's breakpoint at the same place still to be judged, forgot it when another thread
+  ran on, and ended one statement late: 8 of 53 scenarios, each with a condition that needs a thread.
+- The end of a step that was given up before its turn would have been told. This one is read from the code and was not seen in a
+  run.
+
+With .NET's own step, on the other platforms, none of the three shows: its judgment keeps no state.
+
+The answers are kept on omega under `~/diag/proposals-out/`, the traces beside them.

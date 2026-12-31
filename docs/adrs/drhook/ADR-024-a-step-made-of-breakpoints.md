@@ -4,7 +4,8 @@
 [finding 177](../../../poc/drhook-engine/findings/177-a-step-among-threads-ends-the-program.md), and approved it that evening. The step over,
 the step out and the step into are built (2026-12-29). What was to be shown before it is built is shown (probes 174 to 177), and decisions 2 to 6
 and 8 are worded by what that showed: 5 and 8 were changed while the step was built, and 4 says what the step into is as built.
-The numbers 022 and 023 are held by two drafts that are not in the repository yet (a step at an `await`, and an evaluation that runs alone).
+[ADR-022](ADR-022-a-step-follows-the-call.md) (a step at an `await`) and [ADR-023](ADR-023-an-evaluation-runs-alone.md) (an evaluation that runs
+alone) were accepted on 2026-12-31.
 
 ## The question
 
@@ -192,7 +193,7 @@ results were the same on all six.
    (finding 136), and it also stops where the code has no line, 136 times against 54 in the first walk.
 9. **An `await` whose task is not done**: the step over it ends in the caller with source, at the statement that called, on the same thread.
    .NET's step ends in the method the compiler made to start the async one, which has no line. Neither goes on to the statement after the
-   `await`, which the draft of ADR-022 is about.
+   `await`, which [ADR-022](ADR-022-a-step-follows-the-call.md) is about.
 
 10. **The step into as built** (probe 175): of its walk's 482 steps, 473 ended where .NET's step into ends, on all three machines and both
     versions. Of the 9 others, 6 are of the second kind under 2, where .NET's step ends at the first instruction of code the compiler
