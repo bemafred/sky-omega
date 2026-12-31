@@ -20,6 +20,8 @@
 //           was last named while it stood at the line, which threads stood at the line, and which threads the next 20 hits name;
 //   notify  as told with the 12 threads of burst, and six more threads that call Debugger.NotifyOfCrossThreadDependency. Each of the 12 passes the line the same number of
 //           times, so the probe counts the hits named per thread: a hit given to the wrong thread shows as one thread too many and another too few.
+//   logs    the program of notify with a logpoint at the line, whose message reads a parameter, and only runs. Expected: no stop, and one log record for each pass. At a hit
+//           whose thread has left, the message cannot be rendered: the record says so, and the session says how many such records it has.
 // Hypothesis: no stop but the steps' ends and the program's end is told. Falsified by a Breakpoint or ConditionError stop, or by the anomaly: each is printed with what it says.
 // A session that is told such a stop goes on to the program's end, and says how many hits the session counted and how many times the program passed the line by its own count: one
 // more hit than passes says the hit was an extra one, as many says it was a real pass. It also names the threads that stood in the breakpoint's method.
@@ -61,8 +63,9 @@ if (args.Length < 4 || args[0] != "one")
             int[] of = [.. Enumerable.Range(0, sessions.Length).Where(i => sessions[i].Way == way)];
             long hits = of.Sum(i => Regex.Match(answers[i], @"(\d+) hits not true") is { Success: true } m ? long.Parse(m.Groups[1].Value) : 0);
             long stepped = of.Sum(i => Regex.Match(answers[i], @"(\d+) steps") is { Success: true } m ? long.Parse(m.Groups[1].Value) : 0);
-            Console.WriteLine($"  {runtime} {way}: {of.Count(i => codes[i] == 0)} of {of.Length} sessions as expected, {hits} hits judged not true and {stepped} steps in all");
-            foreach (int i in of.Where(i => codes[i] != 0)) Console.Write(answers[i]);
+            long withoutMessage = of.Sum(i => Regex.Match(answers[i], @"(\d+) messages not rendered") is { Success: true } m ? long.Parse(m.Groups[1].Value) : 0);
+            Console.WriteLine($"  {runtime} {way}: {of.Count(i => codes[i] == 0)} of {of.Length} sessions as expected, {hits} hits judged not true and {stepped} steps in all{(way == "logs" ? $", {withoutMessage} messages not rendered in {of.Count(i => answers[i].Contains("; not rendered: ", StringComparison.Ordinal))} sessions" : "")}");
+            foreach (int i in of.Where(i => codes[i] != 0 || answers[i].Contains("; not rendered: ", StringComparison.Ordinal))) Console.Write(answers[i]);
         }
         worst = Math.Max(worst, codes.Max());
     }
@@ -76,7 +79,7 @@ string dotnetHost = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(Pat
     Path.TrimEndingDirectorySeparator(RuntimeEnvironment.GetRuntimeDirectory()))))!, OperatingSystem.IsWindows() ? "dotnet.exe" : "dotnet");
 int LineOf(string place) => Array.FindIndex(text, l => l.EndsWith($"// {place}", StringComparison.Ordinal)) + 1;
 var quiet = new Quiet();
-DebugSession session = DebugSession.Launch(dotnetHost, how is "burst" or "notify" ? ["exec", target, laps, how] : ["exec", target, laps], Path.GetDirectoryName(target), quiet, entryModule: "180-crowd-target", env: new Dictionary<string, string> { ["DOTNET_ROLL_FORWARD"] = rollForward });
+DebugSession session = DebugSession.Launch(dotnetHost, how is "burst" or "notify" ? ["exec", target, laps, how] : how == "logs" ? ["exec", target, laps, "notify"] : ["exec", target, laps], Path.GetDirectoryName(target), quiet, entryModule: "180-crowd-target", env: new Dictionary<string, string> { ["DOTNET_ROLL_FORWARD"] = rollForward });
 if (session.WaitForStop(TimeSpan.FromSeconds(30))?.Reason != StopReason.EntryModuleLoaded) { Console.WriteLine($"    RESULT(2): {how}, no first stop"); return 2; }
 string version = Regex.Match(session.EnumerateModules().First(m => m.Contains("System.Private.CoreLib", StringComparison.Ordinal)), @"\d+\.\d+\.\d+").Value;
 session.SetBreakpointAtLine(source, LineOf(how == "among" ? "crowd 0" : "walk 1"));
@@ -86,6 +89,7 @@ session.ClearBreakpoints();
 // The way `told` sets the breakpoint without a condition, so every hit is a stop the probe sees with its thread. It says for a hit whose thread has left: at which hit that
 // thread was last named while it stood at the line, which threads stood at the line then, and which threads the next 20 hits name.
 int crowd = how is "told" or "notify" ? session.SetBreakpointAtLine(source, LineOf(how == "notify" ? "burst 1" : "crowd 1"))
+    : how == "logs" ? session.SetBreakpointAtLine(source, LineOf("burst 1"), session.Compile(new BreakpointPolicySpec(LogMessage: "pass of {which}", Suspend: SuspendPolicy.None)))
     : session.SetBreakpointAtLine(source, LineOf(how == "burst" ? "burst 1" : "crowd 1"), session.Compile(new BreakpointPolicySpec(Condition: "which == 1000")));
 int steps = 0;
 var told = new List<string>();
@@ -94,7 +98,7 @@ var timesNamed = new Dictionary<int, int>(); // in the way `notify` each of the 
 int hit = 0, follow = 0, previous = 0; // previous: the thread of the hit before, to say whether it still stands at the line (then the program has not run between the two)
 while (told.Count < 400)
 {
-    if (how is "runs" or "burst" or "told" or "notify") session.Resume(); else session.StepOver();
+    if (how is "runs" or "burst" or "told" or "notify" or "logs") session.Resume(); else session.StepOver();
     StopInfo? stop = session.WaitForStop(TimeSpan.FromSeconds(60));
     if (stop is null) { told.Add("no stop in 60 s"); break; }
     if (stop.Reason == StopReason.ProcessExited) break;
@@ -126,6 +130,18 @@ while (told.Count < 400)
 int declined = session.GetBreakpointHits(crowd); // the session's own count: it has it after the program's end too
 string passed = quiet.Output.FirstOrDefault(l => l.Contains("passed", StringComparison.Ordinal))?.Trim() ?? "the program did not say how many times it passed";
 string? otherwise = told.Count == 0 ? null : $"{string.Join(" | ", told)}; the session counted {declined} hits in all, the program {passed}{(how == "notify" ? $"; hits named per thread: {string.Join(", ", timesNamed.OrderBy(t => t.Key).Select(t => $"{t.Key}: {t.Value}"))}" : "")}";
+int notRendered = quiet.Logged.Count(l => l.IsFault);
+if (how == "logs")
+{
+    // A hit whose thread has left is this way's subject, not its failure: the anomaly is expected with each record that was not rendered, and only then.
+    int away = quiet.Anomalies.Count(a => a.StartsWith("HitAwayFromItsBreakpoint", StringComparison.Ordinal));
+    string rendered = string.Join(" ", quiet.Logged.Where(l => !l.IsFault).GroupBy(l => l.Message).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{g.Key.Replace("pass of ", "")}:{g.Count()}"));
+    if (!passed.Contains($"passed {quiet.Logged.Count} times", StringComparison.Ordinal) || declined != quiet.Logged.Count || away != notRendered || quiet.Anomalies.Count != away)
+        otherwise = $"{otherwise ?? "no stop"}; {quiet.Logged.Count} log records, {notRendered} of them not rendered, {declined} hits, {away} hits away of {quiet.Anomalies.Count} anomalies: {string.Join("; ", quiet.Anomalies.Distinct().Take(4))}";
+    session.Dispose();
+    Console.WriteLine($"    .NET {version,-7} {how}: {(otherwise is null ? "as expected" : $"OTHERWISE: {otherwise}")}, {declined} hits not true, {quiet.Logged.Count} records, {notRendered} messages not rendered, the program {passed}{(notRendered > 0 ? $"; rendered per thread {rendered}; not rendered: {string.Join(" | ", quiet.Logged.Where(l => l.IsFault).Select(l => l.Message).Take(8))}" : "")}");
+    return otherwise is null ? 0 : 1;
+}
 if (quiet.Anomalies.Count > 0) otherwise = $"{otherwise ?? "no stop of it"}; anomalies: {string.Join("; ", quiet.Anomalies.Distinct())}";
 session.Dispose();
 Console.WriteLine($"    .NET {version,-7} {how}: {(otherwise is null ? $"as expected, {steps} steps" : $"OTHERWISE after {steps} steps: {otherwise}")}{(declined >= 0 ? $", {declined} hits not true" : "")}, the program {passed}");
@@ -137,5 +153,7 @@ sealed class Quiet : IDebugEventSink
     public void OnEvent(string name) { }
     public readonly System.Collections.Concurrent.ConcurrentQueue<string> Output = new();
     public void OnConsoleOutput(ConsoleOutputRecord record) => Output.Enqueue(record.Text);
+    public readonly System.Collections.Concurrent.ConcurrentQueue<LogRecord> Logged = new();
+    public void OnLog(LogRecord record) => Logged.Enqueue(record);
     public void OnAnomaly(EngineAnomaly anomaly) => Anomalies.Enqueue($"{anomaly.Kind} {anomaly.Operation} {anomaly.Observed} {string.Join(", ", anomaly.Context?.Select(c => $"{c.Key}={c.Value}") ?? [])}");
 }
