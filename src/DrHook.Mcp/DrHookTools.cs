@@ -267,8 +267,12 @@ public sealed class DrHookTools
         "the target: DrHook halts it, reads where the getter is, and aborts it. Aborted, the stop is conditionError at the " +
         "breakpoint, with where the getter was. Not abortable (a finally block; on .NET 10 a sleep or a lock too), the evaluation is held: " +
         "the target stays halted, a logpoint's stop surfaces too, and every reply carries heldEvaluation (the thread, " +
-        "where it is held, the ways on) until it ends. Another thread's stop during an evaluation is passed over and " +
-        "told in passedOver, with how many times.")]
+        "where it is held, the ways on) until it ends. While a condition or a log message runs code of the target, the target's other threads stand still, " +
+        "and one that comes to a stop of its own keeps it: that stop is judged and told next (ADR-023). When the evaluated " +
+        "code needs another thread (a lock, a task, the thread pool) the others run, and the reply says so in " +
+        "othersRanForAnEvaluation: the target has then gone on while it was looked at. Only when the code needs a thread " +
+        "that itself stands at a stop are stops passed over, and told in passedOver with how many times. A condition that " +
+        "reads variables and fields runs no code and disturbs nothing.")]
     public async Task<string> BreakSource(
         [Description("Absolute path to the source file")] string sourceFile,
         [Description("Line number for the breakpoint")] int line,

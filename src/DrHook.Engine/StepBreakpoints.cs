@@ -14,8 +14,10 @@ internal interface IStepBreakpoints
     /// when it is not made so: .NET's step is then armed.</summary>
     bool Make(nint thread, ResumeKind kind);
 
-    /// <summary>The target runs on with the step still going, after a stop that was not for the caller.</summary>
-    void SetAgain();
+    /// <summary>The target runs on with the step still going, after a stop that was not for the caller. The threads of
+    /// <paramref name="standing"/> do not run on: each stands at a stop that has its turn later, or runs the evaluation its own stop
+    /// asked for (ADR-023). A step that has reached its end on one of them has reached it still.</summary>
+    void SetAgain(IReadOnlyCollection<int> standing);
 
     /// <summary>The stop of the callback <paramref name="e"/>: <paramref name="stop"/>, or the step's end if it is a hit of one of the
     /// step's breakpoints. Null when it is no stop, and the target runs on.</summary>
@@ -43,7 +45,7 @@ internal interface IStepBreakpoints
 internal sealed class NoStepBreakpoints : IStepBreakpoints
 {
     public bool Make(nint thread, ResumeKind kind) => false;
-    public void SetAgain() { }
+    public void SetAgain(IReadOnlyCollection<int> standing) { }
     public StopInfo? Judge(in CallbackEvent e, StopInfo stop) => stop;
     public StopInfo? AfterDecline(nint thread) => null;
     public void TakeAway() { }

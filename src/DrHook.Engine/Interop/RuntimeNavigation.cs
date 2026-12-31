@@ -60,6 +60,28 @@ internal static unsafe class RuntimeNavigation
         return names;
     }
 
+    /// <summary>The class with this <c>mdTypeDef</c> token (<c>ICorDebugModule::GetClassFromToken</c>), OWNED by the caller, or 0.</summary>
+    public static nint ClassOf(nint pModule, uint type)
+    {
+        nint pClass;
+        return type != 0 && ((delegate* unmanaged[Cdecl]<nint, uint, nint*, int>)((nint*)*(nint*)pModule)[11])(pModule, type, &pClass) >= 0 ? pClass : 0;
+    }
+
+    /// <summary>Whether .NET calls <c>CustomNotification</c> for an object of this class (<c>ICorDebugProcess3::SetEnableCustomNotification</c>). Returns the HRESULT.</summary>
+    public static int EnableNotification(nint pProcess, nint pClass, bool enable)
+    {
+        Guid iid = new("2EE06488-C0D4-42B1-B26D-F3795EF606FB");
+        nint process3 = 0;
+        int hr = ((delegate* unmanaged[Cdecl]<nint, Guid*, nint*, int>)((nint*)*(nint*)pProcess)[0])(pProcess, &iid, &process3);
+        if (hr < 0) return hr;
+        hr = ((delegate* unmanaged[Cdecl]<nint, nint, int, int>)((nint*)*(nint*)process3)[3])(process3, pClass, enable ? 1 : 0);
+        Release(process3);
+        return hr;
+    }
+
+    /// <summary>The thread stands still when the target is continued (<c>ICorDebugThread::SetDebugState</c>, THREAD_SUSPEND). Returns the HRESULT.</summary>
+    public static int StandStill(nint pThread) => ((delegate* unmanaged[Cdecl]<nint, int, int>)((nint*)*(nint*)pThread)[7])(pThread, 1);
+
     /// <summary>Every module loaded in the (stopped) target, each with its name, as OWNED references the caller must Release.</summary>
     public static List<(nint Module, string Name)> Modules(nint pProcess)
     {

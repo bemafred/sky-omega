@@ -182,7 +182,7 @@ internal static unsafe class MetadataResolver
     /// <summary>Resolve <paramref name="typeName"/> (namespace-qualified, e.g. <c>System.Nullable`1</c>) in
     /// <paramref name="pModule"/>'s metadata to its <c>mdTypeDef</c> token; 0 if not found. The type need not be
     /// JIT-loaded — metadata is static.</summary>
-    public static uint ResolveTypeToken(nint pModule, string typeName)
+    public static uint ResolveTypeToken(nint pModule, string typeName, uint enclosing = 0)
     {
         nint pImport = GetMetaDataImport(pModule);
         if (pImport == 0) return 0;
@@ -191,7 +191,7 @@ internal static unsafe class MetadataResolver
             var findType = (delegate* unmanaged[Cdecl]<nint, char*, uint, uint*, int>)Slot(pImport, FindTypeDefByName);
             uint typeToken;
             fixed (char* pType = typeName)
-                return findType(pImport, pType, 0, &typeToken) < 0 ? 0 : typeToken;
+                return findType(pImport, pType, enclosing, &typeToken) < 0 ? 0 : typeToken;
         }
         finally { Release(pImport); }
     }

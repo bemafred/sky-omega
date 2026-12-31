@@ -34,6 +34,9 @@ public sealed partial class DebugSession
     private string? _evalEnd;
     private readonly List<(string What, int Times)> _passedOver = new();
     private int _passedOverElsewhere;
+    private readonly List<(string What, int Times)> _othersRan = new();
+    private int _othersRanElsewhere;
+    private string _evaluated = ""; // the expression of the evaluation that runs
     private string? _heldEnd;
 
     /// <summary>The thread the stop's frames and variables are read from: the stop's own, or, at a halt, which names none,
@@ -80,6 +83,36 @@ public sealed partial class DebugSession
         }
     }
 
+    /// <summary>The evaluations for which the program's other threads had to run, told here once (ADR-023, decision 7): which
+    /// expression, why, and how many times. An evaluation runs alone, with the other threads standing still; where the evaluated
+    /// code needs another thread they run, and the program has then gone on while it was looked at. The same expression for the
+    /// same reason is one entry with its count, and beyond <see cref="PassedOverPlaces"/> entries the rest are counted in one.</summary>
+    public IReadOnlyList<string> TakeOthersRan()
+    {
+        lock (_othersRan)
+        {
+            List<string> told = new();
+            foreach ((string what, int times) in _othersRan)
+                told.Add($"{what}{(times == 1 ? "" : $", {times} times")}");
+            if (_othersRanElsewhere > 0) told.Add($"{_othersRanElsewhere} more evaluations of other expressions, for which the other threads ran");
+            _othersRan.Clear();
+            _othersRanElsewhere = 0;
+            return told;
+        }
+    }
+
+    private void CountOthersRan(string why)
+    {
+        string what = $"{_evaluated}: {why}";
+        lock (_othersRan)
+        {
+            int known = _othersRan.FindIndex(p => p.What == what);
+            if (known >= 0) _othersRan[known] = (what, _othersRan[known].Times + 1);
+            else if (_othersRan.Count < PassedOverPlaces) _othersRan.Add((what, 1));
+            else _othersRanElsewhere++;
+        }
+    }
+
     /// <summary>The eval's setup was refused by the runtime: told with its HRESULT, not as a setup failure.</summary>
     private EvalStatus Refused(string expression, int hr)
     {
@@ -96,18 +129,133 @@ public sealed partial class DebugSession
         _evalEnd = null;
         nint thread = _pump.StopThread;
         int threadId = RuntimeNavigation.ThreadId(thread);
-        DateTimeOffset deadline = DateTimeOffset.UtcNow + limit;
-        _pump.Resume();
+        DateTimeOffset began = DateTimeOffset.UtcNow, deadline = began + limit;
+        _evaluated = expression;
+        OthersStandStill(thread);
+        _pump.Evaluate();
         while (true)
         {
-            TimeSpan remaining = deadline - DateTimeOffset.UtcNow;
+            DateTimeOffset until = _others switch { Others.StandStill => began + EvalAlone, Others.StandAtStops => began + EvalAlone + EvalBesideStops, _ => deadline };
+            if (until > deadline) until = deadline;
+            TimeSpan remaining = until - DateTimeOffset.UtcNow;
             StopInfo? stop = remaining > TimeSpan.Zero ? _pump.WaitForStop(remaining) : null;
+            if (stop is null && until < deadline && (stop = Halt(threadId)) is { Reason: StopReason.Pause })
+            {
+                if (_others == Others.StandStill)
+                {
+                    OthersStandAtStops();
+                    CountOthersRan($"the other threads ran, for it had not ended alone in {EvalAlone.TotalMilliseconds:F0} ms{WhereItWaits(thread)}");
+                }
+                else
+                {
+                    OthersRun();
+                    CountOthersRan($"the threads that stood at a stop ran too, for it had not ended in another {EvalBesideStops.TotalSeconds:F0} s{WhereItWaits(thread)}");
+                }
+                _pump.Evaluate();
+                continue;
+            }
             if (stop is null) return Unreturned(eval, thread, threadId, expression, limit);
-            if (EndOfEval(stop, threadId) is { } ended) return ended;
+            if (EndOfEval(stop, threadId) is { } ended)
+            {
+                if (_others == Others.StandStill) TellOfDependencies(false);
+                _others = Others.Run;
+                AllMayRun();
+                return ended;
+            }
             if (stop.EndsSession) return TargetEnded(expression);
             PassOver(stop, threadId);
         }
     }
+
+    /// <summary>What the program's other threads do while an evaluation runs: they stand still; or they run, and each that comes to a stop of its own stands there until the
+    /// evaluation is over; or they run, and their stops are passed over.</summary>
+    private enum Others { StandStill, StandAtStops, Run }
+
+    private volatile Others _others = Others.Run;
+
+    /// <summary>How long an evaluation runs alone. The evaluated code may need another thread, a lock it holds or work it does, and not every such wait is told
+    /// (<see cref="OthersNeeded"/>).</summary>
+    private static readonly TimeSpan EvalAlone = TimeSpan.FromMilliseconds(200);
+
+    /// <summary>How long then beside threads that stand at a stop: the evaluated code may need one of those.</summary>
+    private static readonly TimeSpan EvalBesideStops = TimeSpan.FromSeconds(1);
+
+    private int _evaluating; // the thread that runs the evaluation
+
+    private void OthersStandStill(nint thread)
+    {
+        _others = Others.StandStill;
+        _evaluating = RuntimeNavigation.ThreadId(thread);
+        if (_controller.SetAllThreadsDebugState(ThreadSuspend, thread) is < 0 and int hr) ToldOfThreads("suspend", hr);
+        TellOfDependencies(true);
+    }
+
+    private void OthersStandAtStops()
+    {
+        _others = Others.StandAtStops;
+        TellOfDependencies(false);
+        AllMayRun();
+        // The evaluation's own thread can have a stop kept too: a step that ended at the breakpoint whose condition is evaluated.
+        foreach (nint thread in _pump.ThreadsKept.Where(t => RuntimeNavigation.ThreadId(t) != _evaluating))
+            if (RuntimeNavigation.StandStill(thread) is < 0 and int hr) ToldOfThreads("suspend one", hr);
+        if (_alsoHere is not null) SetStepBreakpointsAgain(); // a breakpoint is judged: the step under way goes on beside it
+    }
+
+    // The last resort: the evaluated code waits, maybe for a thread at a stop. Its stop is told as passed over.
+    private void OthersRun()
+    {
+        _others = Others.Run;
+        _pump.GiveUpKept((stop, thread, breakpoint) =>
+        {
+            string what = $"{Named(stop, breakpoint)} on thread {RuntimeNavigation.ThreadId(thread)}{Where(thread)}";
+            if (stop.Reason == StopReason.Step) _stepEndPassedOver = (stop, thread, what);
+            else if (stop.Reason == StopReason.Breakpoint)
+            {
+                // The step had reached its end there, and the breakpoint at the same place is not judged now: the step's end is what is left of the stop.
+                StopInfo? ended;
+                lock (_stepGate) ended = _stepsEnded ? null : _stepBreakpoints.AfterDecline(thread);
+                if (ended is not null) _stepEndPassedOver = (ended, thread, what);
+            }
+            CountPassedOver(what);
+        });
+        AllMayRun();
+    }
+
+    private nint _dependency; // ICorDebugClass of the notification below, owned; 0 until the first evaluation, and when .NET has none
+
+    /// <summary>Have .NET tell when the program is about to wait for another thread, or no longer. Only during an evaluation: each notification halts the program, and an async call
+    /// sends one when it first waits (<c>AsyncTaskMethodBuilder.GetStateMachineBox</c>).</summary>
+    private void TellOfDependencies(bool tell)
+    {
+        if (_dependency == 0)
+        {
+            nint core = RuntimeNavigation.FindModule(_pProcess, "System.Private.CoreLib");
+            if (core == 0) return;
+            _dependency = RuntimeNavigation.ClassOf(core, MetadataResolver.ResolveTypeToken(core, "CrossThreadDependencyNotification", MetadataResolver.ResolveTypeToken(core, "System.Diagnostics.Debugger")));
+            RuntimeNavigation.Release(core);
+            if (_dependency == 0) return;
+        }
+        if (RuntimeNavigation.EnableNotification(_pProcess, _dependency, tell) is < 0 and int hr) ToldOfThreads(tell ? "tell of dependencies" : "no longer tell of dependencies", hr);
+    }
+
+    private void AllMayRun()
+    {
+        if (_controller.SetAllThreadsDebugState(ThreadRun, 0) is < 0 and int hr) ToldOfThreads("run", hr);
+    }
+
+    private const int ThreadRun = 0, ThreadSuspend = 1; // CorDebugThreadState
+
+    /// <summary>The evaluated code is about to wait for another thread, and .NET says so (<c>Debugger.NotifyOfCrossThreadDependency</c>). On the pump's worker, before its Continue.</summary>
+    private void OthersNeeded()
+    {
+        if (_others != Others.StandStill) return;
+        OthersStandAtStops();
+        CountOthersRan("the other threads ran, for .NET said that the evaluated code was about to wait for another thread");
+    }
+
+    private void ToldOfThreads(string state, int hr) => _sink.OnAnomaly(new EngineAnomaly(
+        DateTimeOffset.UtcNow, AnomalyKind.UnexpectedHResult, "mcp-request", $"SetAllThreadsDebugState ({state}, an evaluation)",
+        Observed: $"HRESULT 0x{hr:X8}", Expected: "S_OK", Context: new Dictionary<string, string> { ["hresult"] = $"0x{hr:X8}" }));
 
     /// <summary>The eval on <paramref name="threadId"/> has ended at <paramref name="stop"/>, or null.</summary>
     private EvalStatus? EndOfEval(StopInfo stop, int threadId)
@@ -132,8 +280,9 @@ public sealed partial class DebugSession
         if (halted is { EndsSession: true }) return TargetEnded(expression);
         IReadOnlyList<string> stack = halted is null ? Array.Empty<string>() : FrameLocationsOf(thread).Select(f => f.Display).ToArray();
 
+        if (halted is not null) OthersRun();
         int abortHr = Eval.Abort(eval);
-        if (halted is not null) _pump.Resume();
+        if (halted is not null) _pump.Evaluate();
         DateTimeOffset until = DateTimeOffset.UtcNow + EvalAbortBound;
         while (true)
         {
@@ -143,7 +292,7 @@ public sealed partial class DebugSession
             if (EndOfEval(stop, threadId) is not null) return Aborted(expression, limit, threadId, stack);
             if (stop.EndsSession) return TargetEnded(expression);
             // The abort raises its exception on the eval's thread; its stops are the abort's own, not the target's.
-            if (stop.Reason == StopReason.Exception && RuntimeNavigation.ThreadId(_pump.StopThread) == threadId) { _pump.Resume(); continue; }
+            if (stop.Reason == StopReason.Exception && RuntimeNavigation.ThreadId(_pump.StopThread) == threadId) { _pump.Evaluate(); continue; }
             PassOver(stop, threadId);
         }
 
@@ -195,7 +344,7 @@ public sealed partial class DebugSession
         if (_held is { } held && threadId == held.Info.ThreadId && stop.Reason == StopReason.Exception)
         {
             // The held eval's code is returning, and the abort raises its exception: the abort's own stops.
-            _pump.Resume();
+            _pump.Evaluate();
             return;
         }
         if (_held is { } ended && threadId == ended.Info.ThreadId && stop.Reason is StopReason.EvalComplete or StopReason.EvalException)
@@ -208,34 +357,55 @@ public sealed partial class DebugSession
         {
             alsoHere.Add(here); // queued behind the hit under judgment, and the evaluated code has not begun: the same stop (NextSurfacedStop)
         }
+        else if (_others != Others.Run && threadId != evalThreadId && threadId != 0)
+        {
+            // It is told to stand still itself, also while all the others were: a thread made since then was not among them, a new worker of the pool for one, and ran on
+            // from its kept stop (probe 171 on omega-windows, 2026-12-28: one thread's stop kept ten times, and the condition judged on a thread that had ended).
+            if (RuntimeNavigation.StandStill(thread) is < 0 and int hr) ToldOfThreads("suspend one", hr);
+            _pump.Keep(); // it stands where it stopped, and has its turn there when the evaluation is over
+            return;
+        }
         else
         {
-            string kind = stop.Reason switch
-            {
-                StopReason.Breakpoint => FindBreakpointEntry(_pump.LastBreakpointPointer) is { } entry ? $"breakpoint {entry.Info.Id}" : "a breakpoint since removed",
-                StopReason.BreakpointWithoutPlace => FindBreakpointEntry(_pump.LastBreakpointPointer) is { } without ? $"breakpoint {without.Info.Id}, which has no place in code just compiled," : "a breakpoint since removed",
-                StopReason.Step => "a step's end",
-                StopReason.Break => "Debugger.Break()",
-                StopReason.Exception => $"an exception ({stop.ExceptionKind})",
-                StopReason.Pause => "a pause",
-                _ => stop.Reason.ToString(),
-            };
-            string at = thread == 0 ? "" : FrameLocationsOf(thread).FirstOrDefault() is { } top ? $" at {top.Display}" : "";
-            string what = $"{kind} on thread {threadId}{at}";
+            string what = $"{Named(stop, _pump.LastBreakpointPointer)} on thread {threadId}{Where(thread)}";
             if (stop.Reason == StopReason.Step) // of the step under way: the end of one given up is no stop (IsCurrentStep)
             {
                 _stepEndPassedOver = (stop, thread, what);
-                if (threadId == evalThreadId) { _pump.Resume(); return; } // it ended where the evaluation began: the stop there is its stop
+                if (threadId == evalThreadId) { _pump.Evaluate(); return; } // it ended where the evaluation began: the stop there is its stop
             }
-            lock (_passedOver)
-            {
-                int known = _passedOver.FindIndex(p => p.What == what);
-                if (known >= 0) _passedOver[known] = (what, _passedOver[known].Times + 1);
-                else if (_passedOver.Count < PassedOverPlaces) _passedOver.Add((what, 1));
-                else _passedOverElsewhere++;
-            }
+            CountPassedOver(what);
         }
-        _pump.Resume();
+        _pump.Evaluate();
+    }
+
+    private string Named(StopInfo stop, nint breakpoint) => stop.Reason switch
+    {
+        StopReason.Breakpoint => FindBreakpointEntry(breakpoint) is { } entry ? $"breakpoint {entry.Info.Id}" : "a breakpoint since removed",
+        StopReason.BreakpointWithoutPlace => FindBreakpointEntry(breakpoint) is { } without ? $"breakpoint {without.Info.Id}, which has no place in code just compiled," : "a breakpoint since removed",
+        StopReason.Step => "a step's end",
+        StopReason.Break => "Debugger.Break()",
+        StopReason.Exception => $"an exception ({stop.ExceptionKind})",
+        StopReason.Pause => "a pause",
+        _ => stop.Reason.ToString(),
+    };
+
+    /// <summary>The newest methods of the evaluated code on its thread, down to the evaluation's own frame: what it waits in when a limit has gone by. With the target
+    /// synchronized.</summary>
+    private static string WhereItWaits(nint thread) =>
+        Frames.WalkManagedFrames(thread).TakeWhile(f => f.Method != Frames.EvaluationFrame).Take(4).Select(f => f.Method).ToList() is { Count: > 0 } newest
+            ? $"; it stood in {string.Join(" < ", newest)}" : "";
+
+    private string Where(nint thread) => thread == 0 ? "" : FrameLocationsOf(thread).FirstOrDefault() is { } top ? $" at {top.Display}" : "";
+
+    private void CountPassedOver(string what)
+    {
+        lock (_passedOver)
+        {
+            int known = _passedOver.FindIndex(p => p.What == what);
+            if (known >= 0) _passedOver[known] = (what, _passedOver[known].Times + 1);
+            else if (_passedOver.Count < PassedOverPlaces) _passedOver.Add((what, 1));
+            else _passedOverElsewhere++;
+        }
     }
 
     /// <summary>The held eval has ended at <paramref name="stop"/>: its thread is back where it began. Release it and say

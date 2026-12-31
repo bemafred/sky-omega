@@ -7,7 +7,8 @@
 //   a sleep in a finally block, which no abort ends (D4): the evaluation is held, the target halted, a detach refused (D5), and the end of a
 //     launched target's session kills it;
 //   a late return, which ends a held evaluation when the target runs, told at that stop;
-//   another thread's breakpoint during an evaluation, passed over and told (D7);
+//   a getter that needs a thread which itself stands at a breakpoint: the other threads run, then that one too, its stop passed over, and both
+//     are told (D7 as ADR-023 changed it; what an evaluation that needs nobody does is in EvaluationRunsAloneTest);
 //   an attached target with a held evaluation: the detach is refused, and a kill ends it; and the worker's replies, which
 //     tell the held evaluation and the ways on, refuse drhook_stop and drhook_detach, and end the session at drhook_kill.
 // Until ADR-020 an evaluation that did not return was TimedOut: the runtime's abort was asked for and not followed, the
@@ -176,7 +177,7 @@ public sealed class EvaluationNotReturnedTest
     }
 
     [TestMethod]
-    public void AnotherThreadsBreakpoint_DuringAnEvaluation_IsPassedOverAndTold()
+    public void AGetterThatNeedsAThreadAtABreakpoint_LetsItRun_AndItsStopIsPassedOverAndTold()
     {
         string source = IntegrationTargetPaths.FlawedTargetSource();
         string[] lines = File.ReadAllLines(source);
@@ -193,10 +194,20 @@ public sealed class EvaluationNotReturnedTest
             session.ClearBreakpoints();
             session.SetBreakpointAtLine(source, side);
 
-            // The getter returns when the side thread has passed SIDE_HERE three times more.
+            // The getter returns when the side thread has passed SIDE_HERE three times more. The side thread stands still at first (ADR-023). .NET tells
+            // of no wait here, the getter sleeps and asks again: so the other threads run when it has not ended alone. The side thread then comes to its
+            // breakpoint and stands there for its turn, and the getter still waits for it: so that thread runs too, and its stops are passed over.
             EvalStatus status = session.TryEvalMemberCall("holder", "Slow", TimeSpan.FromSeconds(60), out ArgumentValue slow);
             Assert.AreEqual(EvalStatus.Completed, status, $"Another thread's stop does not end the evaluation. {session.EvaluationFinding}");
             Assert.IsTrue(Equals(slow.RawValue, 1), $"holder.Slow is 1; got {slow.RawValue ?? "(null)"}.");
+            IReadOnlyList<string> othersRan = session.TakeOthersRan();
+            Assert.AreEqual(2, othersRan.Count, $"It is told that the other threads ran, and that the one at a stop ran too: {string.Join(" | ", othersRan)}");
+            StringAssert.Contains(othersRan[0], "Slow", "It names what was evaluated.");
+            StringAssert.Contains(othersRan[0], "the other threads ran, for it had not ended alone in 200 ms", "First the threads that stand at no stop.");
+            StringAssert.Contains(othersRan[0], "; it stood in ", $"And where the getter's code stood then: {othersRan[0]}");
+            StringAssert.Contains(othersRan[1], "the threads that stood at a stop ran too", "Then the one the getter waits for.");
+            StringAssert.Contains(othersRan[1], "get_Slow", $"And that it stood in the getter: {othersRan[1]}");
+            Assert.AreEqual(0, session.TakeOthersRan().Count, "Each is told once.");
             IReadOnlyList<string> passedOver = session.TakePassedOverStops();
             Assert.AreEqual(1, passedOver.Count, $"The side thread's breakpoint came while the getter waited, and one place is one entry: {string.Join(" | ", passedOver)}");
             StringAssert.Contains(passedOver[0], $"Program.cs:{side}", "It is told where it was.");

@@ -1,0 +1,159 @@
+// Layer 1 — INTEGRATION TESTS for ADR-023: an evaluation runs alone, and what stops meanwhile has its turn.
+//
+// A condition, a log message or an expansion can call code of the target, and the target has to run for that. An evaluation is the debugger's
+// question and no part of the target's own flow: so the target's other threads stand still while it runs, and a thread that had come to a stop
+// of its own keeps that stop and has its turn when the evaluation is over. Where the evaluated code needs another thread the others run, and
+// the session says so.
+//
+// The flawed target (DrHook.Engine.IntegrationTargets.Flawed), started with `laps`, has threads that all pass one line, lap after lap:
+//   a condition that calls a getter judges every hit of every thread, and nothing is passed over or let run;
+//   a condition that waits for a task judges every hit too, and the session tells that the other threads ran for it;
+//   a step on one thread, while the others come to a breakpoint whose condition calls a getter, ends at its next statement on its own thread.
+// Until ADR-023 every thread ran during an evaluation and its stop was passed over: such a condition judged about 1 hit in 5, and the step ended
+// where its thread had run on to (finding 176).
+//
+// .NET can pass a thread over when it halts the target, and tell its hit after it has run on (finding 179): such a hit is a stop with a detail,
+// its condition not evaluated. It is rare, and it is none of what is asked here: the tests count it and go on.
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using SkyOmega.DrHook.Engine;
+
+namespace DrHook.Engine.IntegrationTests;
+
+[TestClass]
+public sealed class EvaluationRunsAloneTest
+{
+    [TestMethod]
+    public void AConditionThatCallsAGetter_JudgesEveryHitOfEveryThread_AndNothingElseRuns()
+    {
+        string source = IntegrationTargetPaths.FlawedTargetSource();
+        int here = Array.FindIndex(File.ReadAllLines(source), l => l.Contains("// LAP_HERE", StringComparison.Ordinal)) + 1;
+        DebugSession session = DebugSession.Launch(IntegrationTargetPaths.DotnetHost(), new[] { IntegrationTargetPaths.FlawedTargetDll(), "laps", "8", "25" },
+            workingDirectory: null, sink: new BoundedAnomalySink(256), entryModule: "DrHookFlawedTarget");
+        try
+        {
+            Assert.AreEqual(StopReason.EntryModuleLoaded, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The first stop is the entry-module hold.");
+            // True once for each thread, and to know it the getter runs at every hit.
+            int breakpoint = session.SetBreakpointAtLine(source, here, session.Compile(new BreakpointPolicySpec(Condition: "work.Number >= 0 && lap == 7")));
+            var stoppedFor = new List<string>();
+            var passedOver = new List<string>();
+            var othersRan = new List<string>();
+            int toldLate = 0;
+            while (true)
+            {
+                session.Resume();
+                StopInfo? stop = session.WaitForStop(TimeSpan.FromSeconds(30));
+                passedOver.AddRange(session.TakePassedOverStops());
+                othersRan.AddRange(session.TakeOthersRan());
+                Assert.IsNotNull(stop, $"A stop or the target's end comes; stopped so far for the threads {string.Join(",", stoppedFor)}.");
+                if (stop.EndsSession) break;
+                Assert.AreEqual(StopReason.Breakpoint, stop.Reason, $"The stops are the breakpoint's. {stop.Detail}");
+                if (stop.Detail is not null) { toldLate++; continue; }
+                stoppedFor.Add(session.GetArguments().First(a => a.Name == "which").RawValue!.ToString()!);
+            }
+            Assert.AreEqual(200, session.GetBreakpointHits(breakpoint) + toldLate, "Each of the 8 threads' 25 hits was judged.");
+            Assert.IsTrue(stoppedFor.Distinct().Count() == stoppedFor.Count && stoppedFor.Count >= 8 - toldLate && stoppedFor.Count <= 8,
+                $"The condition was true once for each thread, and stopped for it: {string.Join(",", stoppedFor)}; {toldLate} hits were told after their thread had run on.");
+            Assert.AreEqual(0, passedOver.Count, $"No stop was passed over: {string.Join(" | ", passedOver)}");
+            Assert.AreEqual(0, othersRan.Count, $"A getter that needs no other thread runs alone: {string.Join(" | ", othersRan)}");
+        }
+        finally { session.Dispose(); }
+    }
+
+    [TestMethod]
+    public void AConditionThatWaitsForATask_JudgesEveryHit_AndTheSessionTellsThatTheOthersRan()
+    {
+        string source = IntegrationTargetPaths.FlawedTargetSource();
+        int here = Array.FindIndex(File.ReadAllLines(source), l => l.Contains("// LAP_HERE", StringComparison.Ordinal)) + 1;
+        DebugSession session = DebugSession.Launch(IntegrationTargetPaths.DotnetHost(), new[] { IntegrationTargetPaths.FlawedTargetDll(), "laps", "8", "25" },
+            workingDirectory: null, sink: new BoundedAnomalySink(256), entryModule: "DrHookFlawedTarget");
+        try
+        {
+            Assert.AreEqual(StopReason.EntryModuleLoaded, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The first stop is the entry-module hold.");
+            // The getter starts a task and waits for it: it needs a thread of the pool, and .NET tells a debugger of that wait.
+            int breakpoint = session.SetBreakpointAtLine(source, here, session.Compile(new BreakpointPolicySpec(Condition: "work.FromATask == 1 && lap == 7")));
+            var stoppedFor = new List<string>();
+            var passedOver = new List<string>();
+            var othersRan = new List<string>();
+            int toldLate = 0;
+            while (true)
+            {
+                session.Resume();
+                StopInfo? stop = session.WaitForStop(TimeSpan.FromSeconds(60));
+                passedOver.AddRange(session.TakePassedOverStops());
+                othersRan.AddRange(session.TakeOthersRan());
+                Assert.IsNotNull(stop, $"A stop or the target's end comes; stopped so far for the threads {string.Join(",", stoppedFor)}.");
+                if (stop.EndsSession) break;
+                Assert.AreEqual(StopReason.Breakpoint, stop.Reason, $"The stops are the breakpoint's. {stop.Detail}");
+                if (stop.Detail is not null) { toldLate++; continue; }
+                stoppedFor.Add(session.GetArguments().First(a => a.Name == "which").RawValue!.ToString()!);
+            }
+            Assert.AreEqual(200, session.GetBreakpointHits(breakpoint) + toldLate, "Each of the 8 threads' 25 hits was judged: a thread that came to the breakpoint meanwhile kept its stop.");
+            Assert.IsTrue(stoppedFor.Distinct().Count() == stoppedFor.Count && stoppedFor.Count >= 8 - toldLate && stoppedFor.Count <= 8,
+                $"The condition was true once for each thread, and stopped for it: {string.Join(",", stoppedFor)}; {toldLate} hits were told after their thread had run on.");
+            Assert.AreEqual(0, passedOver.Count, $"No stop was passed over: {string.Join(" | ", passedOver)}");
+            Assert.IsTrue(othersRan.Any(told => told.StartsWith("work.FromATask: the other threads ran, for .NET said that the evaluated code was about to wait for another thread", StringComparison.Ordinal)),
+                $"The target went on while it was looked at, and the session says so: it names the getter, and that .NET told of its wait for the task: {string.Join(" | ", othersRan)}");
+            // .NET does not tell of every wait on the way to that one. On .NET 11 the thread that queues the task's work can stand in the pool's own semaphore, where it
+            // wakes a worker (LowLevelLifoSemaphore.WakeOneCore); the others then run when 200 ms have gone by (1 or 2 of the 200 evaluations on omega, 2026-12-31; what it
+            // waits for there is not established). The threads at a stop never run.
+            Assert.IsTrue(othersRan.All(told => told.StartsWith("work.FromATask: the other threads ran, for ", StringComparison.Ordinal)),
+                $"Each telling names the getter and why the other threads ran, and none says that a thread at a stop ran: {string.Join(" | ", othersRan)}");
+        }
+        finally { session.Dispose(); }
+    }
+
+    // The statement stepped over ends only when the other threads have passed the breakpoint again: twice as many passes as there are threads, so each of them
+    // comes to it at least once while the step is under way, and its condition is evaluated then, with the stepped thread standing still for it.
+    [TestMethod]
+    public void AStep_WhileOtherThreadsComeToABreakpointWhoseConditionCallsAGetter_EndsAtItsNextStatementOnItsOwnThread()
+    {
+        string source = IntegrationTargetPaths.FlawedTargetSource();
+        string[] lines = File.ReadAllLines(source);
+        int here = Array.FindIndex(lines, l => l.Contains("// LAP_HERE", StringComparison.Ordinal)) + 1;
+        int begins = Array.FindIndex(lines, l => l.Contains("// MAIN_BEGINS_HERE", StringComparison.Ordinal)) + 1;
+        int waits = Array.FindIndex(lines, l => l.Contains("// MAIN_WAITS_HERE", StringComparison.Ordinal)) + 1;
+        int after = Array.FindIndex(lines, l => l.Contains("// MAIN_AFTER_THE_WAIT", StringComparison.Ordinal)) + 1;
+        DebugSession session = DebugSession.Launch(IntegrationTargetPaths.DotnetHost(), new[] { IntegrationTargetPaths.FlawedTargetDll(), "laps", "8", "400", "main-waits" },
+            workingDirectory: null, sink: new BoundedAnomalySink(256), entryModule: "DrHookFlawedTarget");
+        try
+        {
+            Assert.AreEqual(StopReason.EntryModuleLoaded, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The first stop is the entry-module hold.");
+            // At every hit the getter runs, and the condition is false: the breakpoint of the laps stops for nobody.
+            int breakpoint = session.SetBreakpointAtLine(source, here, session.Compile(new BreakpointPolicySpec(Condition: "work.Number < 0")));
+            session.SetBreakpointAtLine(source, begins);
+            session.Resume();
+            StopInfo? stop = session.WaitForStop(TimeSpan.FromSeconds(30));
+            Assert.AreEqual(StopReason.Breakpoint, stop?.Reason, "The main thread comes to its breakpoint.");
+            if (stop!.Detail is not null) Assert.Inconclusive($"A hit was told after its thread had run on (finding 179), so there is no place to step from: {stop.Detail}");
+            int stepped = session.StoppedThreadId ?? 0;
+            StringAssert.Contains(session.GetStackFrames()[0], $"Program.cs:{begins}", "It stands at the main thread's statement.");
+            int hitsBefore = session.GetBreakpointHits(breakpoint);
+
+            session.StepOver();
+            stop = session.WaitForStop(TimeSpan.FromSeconds(30));
+            if (stop is { Reason: StopReason.Breakpoint, Detail: not null }) Assert.Inconclusive($"A hit of the laps was told after its thread had run on (finding 179): {stop.Detail}");
+            Assert.AreEqual(StopReason.Step, stop?.Reason, $"The step over the first statement ends. {stop?.Detail}");
+            Assert.AreEqual(stepped, session.StoppedThreadId, "It ends on the thread that was stepped.");
+            StringAssert.Contains(session.GetStackFrames()[0], $"Program.cs:{waits}", "It ends at the next statement, the one that waits for the other threads.");
+
+            session.StepOver();
+            stop = session.WaitForStop(TimeSpan.FromSeconds(60));
+            if (stop is { Reason: StopReason.Breakpoint, Detail: not null }) Assert.Inconclusive($"A hit of the laps was told after its thread had run on (finding 179): {stop.Detail}");
+            Assert.AreEqual(StopReason.Step, stop?.Reason, $"The step over the statement that waits ends. {stop?.Detail}");
+            Assert.AreEqual(stepped, session.StoppedThreadId, "It ends on the thread that was stepped.");
+            StringAssert.Contains(session.GetStackFrames()[0], $"Program.cs:{after}", "It ends at the statement after the wait.");
+
+            // Of the 16 passes the statement waited for, at most 8 were of threads that had passed the line before the step began.
+            int hitsDuring = session.GetBreakpointHits(breakpoint) - hitsBefore;
+            Assert.IsTrue(hitsDuring >= 8, $"The other threads came to the breakpoint while the step was under way, and their condition was evaluated beside it: {hitsDuring} hits.");
+            Assert.AreEqual(0, session.TakePassedOverStops().Count, "No stop was passed over.");
+            Assert.AreEqual(0, session.TakeOthersRan().Count, "Nothing else ran for the getter.");
+        }
+        finally { session.Dispose(); }
+    }
+}

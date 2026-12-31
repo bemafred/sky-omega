@@ -870,7 +870,9 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
                 targetProcess is null ? null : () => session.TargetHasExited,
                 holdAtAttach,
                 session.IsCurrentStep,
-                session.JudgeStop);
+                session.JudgeStop,
+                session.OthersNeeded,
+                session.ArmStep);
             // First successful attach locks this PROCESS to the target's runtime major — dbgshim has now
             // loaded that version's mscordbi/DAC, and they never unload. Finding 86.
             _processRuntimeMajor ??= DbgShim.RuntimeMajorLoadedBy(processId) ?? targetRuntimeMajor;
@@ -1087,6 +1089,8 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
     {
         RefuseIfOver(nameof(Resume));
         CancelUnfinishedStep();
+        _pump.ForgetKeptStepEnd(); // the worker is parked at the stop this resumes from
+        TakeStepBreakpointsAway();
         _pump.Resume();
     }
 
@@ -1431,6 +1435,7 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
         {
             if (_stepsEnded) return; // the session is detaching: the worker only continues the target
             CancelUnfinishedStep();
+            _pump.ForgetKeptStepEnd(); // on the worker, which arms
             Volatile.Write(ref _lastSteppedThread, RuntimeNavigation.ThreadId(pThread));
             if (_stepBreakpoints.Make(pThread, kind)) return;
             bool inUserCode = false;
@@ -1487,7 +1492,10 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
 
     private void SetStepBreakpointsAgain()
     {
-        lock (_stepGate) if (!_stepsEnded) _stepBreakpoints.SetAgain();
+        // The threads that do not run on now: each stands at a kept stop, or runs the evaluation its own stop asked for beside the others.
+        List<int> standing = _pump.ThreadsKept.Select(RuntimeNavigation.ThreadId).ToList();
+        if (_others == Others.StandAtStops) standing.Add(_evaluating);
+        lock (_stepGate) if (!_stepsEnded) _stepBreakpoints.SetAgain(standing);
     }
 
     private void TellStepOfModule(nint pModule)

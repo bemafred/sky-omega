@@ -12,6 +12,10 @@
 // Started with `transfers`, it hangs instead: two threads each hold one account's lock and wait for the other's, as two transfers in opposite
 // directions do. It says so in a line once each waits for its second lock. With `transfers lock-type` the accounts are locked with System.Threading.Lock instead of the object itself.
 // Started with `say-running <report>`, it makes the report after the first Use.
+// Started with `laps <threads> <laps>`, it has that many threads pass one line, LAP_HERE, lap after lap, and ends (ADR-023). A condition there can read `which` and
+// `lap`, or call a getter of `work`: Number needs no other thread, FromATask needs one of the pool.
+// With `main-waits` after them, the main thread has a statement (its marker is MAIN_WAITS_HERE) that ends only when the threads have made twice as many passes as
+// there are of them.
 // The lines are found by their markers; keep each marker on its line.
 
 if (args is ["transfers", ..])   // BEGINS_HERE
@@ -32,6 +36,12 @@ if (args is ["transfers", ..])   // BEGINS_HERE
     }) { IsBackground = true, Name = "says so" }.Start();
     there.Join();
     back.Join();
+    return;
+}
+
+if (args is ["laps", string threadCount, string lapCount, ..])
+{
+    Laps.All(int.Parse(threadCount), int.Parse(lapCount), mainWaits: args is [.., "main-waits"]);
     return;
 }
 
@@ -65,6 +75,55 @@ sealed class Holder
     public int Slow { get { for (int before = SideCalls; SideCalls < before + 3;) Thread.Sleep(10); return 1; } } // time: asks again
     public int Ends { get { Environment.Exit(5); return 1; } }
     public int SpinsInFinally { get { try { } finally { while (!_never) { } } return 1; } }
+}
+
+sealed class Work(int number)
+{
+    private int _asked;
+    public int Number { get { _asked++; return number; } }
+    public int FromATask => Task.Run(() => 1).Result;
+}
+
+static class Laps
+{
+    public static int Passes;
+
+    // The mode `laps`, in a method of its own: the program's entry point stays as short as it was. On Linux arm64 a program on .NET 10 can die
+    // under a debugger by a fault of the runtime's, at a thread's first call, and where the program's code lies decides whether it does
+    // (finding 178). With this mode's statements in the entry point, and tiered compilation off as CI has it there, this program died at
+    // every launch through the worker (omega-ubuntu, 2026-12-31, 100 of 100).
+    public static void All(int threads, int laps, bool mainWaits)
+    {
+        Thread[] all = Enumerable.Range(0, threads).Select(which => new Thread(() => Run(which, laps, new Work(which))) { Name = $"laps {which}" }).ToArray();
+        foreach (Thread thread in all) thread.Start();
+        if (mainWaits)
+        {
+            int seen = Passes;   // MAIN_BEGINS_HERE
+            Until(seen + 2 * all.Length);   // MAIN_WAITS_HERE
+            seen = Passes;   // MAIN_AFTER_THE_WAIT
+            GC.KeepAlive(seen);
+        }
+        foreach (Thread thread in all) thread.Join();
+        Console.WriteLine($"{Passes} passes");
+    }
+
+    public static int Run(int which, int laps, Work work)
+    {
+        int sum = 0;
+        for (int lap = 0; lap < laps; lap++)
+        {
+            Thread.Sleep(Random.Shared.Next(1, 4)); // time: the program's own, between its laps
+            sum += lap;   // LAP_HERE
+            Interlocked.Increment(ref Passes);   // LAP_COUNTED
+        }   // LAP_ENDS
+        return sum;
+    }
+
+    // Returns when the threads have made that many passes: a statement that ends only when other threads have gone by LAP_HERE.
+    public static void Until(int passes)
+    {
+        while (Volatile.Read(ref Passes) < passes) Thread.Sleep(1); // time: the program's own, between two looks at the count
+    }
 }
 
 sealed class Account(string name, int balance)

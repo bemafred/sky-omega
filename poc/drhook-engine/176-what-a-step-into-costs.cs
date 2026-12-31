@@ -337,7 +337,7 @@ internal sealed class Counted(IStepBreakpoints step) : IStepBreakpoints
         return made;
     }
 
-    public void SetAgain() => step.SetAgain();
+    public void SetAgain(IReadOnlyCollection<int> standing) => step.SetAgain(standing);
     public StopInfo? Judge(in CallbackEvent e, StopInfo stop)
     {
         StopInfo? judged = step.Judge(e, stop);

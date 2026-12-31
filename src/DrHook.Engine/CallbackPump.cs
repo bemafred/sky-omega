@@ -19,13 +19,16 @@
 
 using System.Collections.Concurrent;
 
+using SkyOmega.DrHook.Engine.Interop;
+
 namespace SkyOmega.DrHook.Engine;
 
 /// <summary>How the caller resumes a stopped debuggee: a plain continue, or a step (whose
 /// completion arrives as a <see cref="StopReason.Step"/> stop).</summary>
 /// <summary>How a stopped target goes on. <see cref="RunOn"/> is a continue from a stop that was not for the caller: a step that is
-/// under way goes on.</summary>
-internal enum ResumeKind { Continue, RunOn, StepInto, StepOver, StepOut }
+/// under way goes on. <see cref="Evaluate"/> lets an evaluation run, and <see cref="Keep"/> does so from another thread's stop, which has
+/// its turn when the evaluation is over (ADR-023).</summary>
+internal enum ResumeKind { Continue, RunOn, StepInto, StepOver, StepOut, Evaluate, Keep }
 
 internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
 {
@@ -38,6 +41,8 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
     private Func<CallbackEvent, StopInfo, StopInfo?>? _judge; // the session's say on a stop, before it is one (ADR-024). Null: it is one
     private Action? _pauseHandler;
     private Func<nint, bool>? _moduleHoldHandler; // ADR-011 Layer 2: one-shot entry-module hold on launch (null = no hold)
+    private Action<nint, ResumeKind>? _arm;       // a step, without a Continue
+    private Action? _othersNeeded;                // an evaluation is about to wait for a thread that stands still
     private Action<nint>? _moduleLoadHandler;     // full pending-breakpoints: bind pending breakpoints on each LoadModule (null = none)
     private Thread? _worker;
     private nint _stopThread;            // ICorDebugThread at the current stop — handed to the resume handler (for stepping)
@@ -67,9 +72,72 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
         try
         {
             _stops.Add(stop);
-            return _resume.Take();
+            ResumeKind kind = _resume.Take();
+            _evaluating = kind is ResumeKind.Evaluate or ResumeKind.Keep;
+            return kind;
         }
         finally { Volatile.Write(ref _parked, 0); }
+    }
+
+    // The stops of other threads that came while an evaluation ran, and stand where they came: .NET would tell each at the next Continue, had it queued them still.
+    // Each with the stop it was judged to be when it came: the judgment is made once. A step made of breakpoints is over when its end is judged, and judged again
+    // the same hit is none of any step's (probe 170 on omega-windows, 2026-12-30: the step's end kept, and lost at its turn).
+    private readonly Queue<(CallbackEvent Event, StopInfo Stop)> _kept = new();
+    private bool _evaluating;
+
+    /// <summary>The threads that stand at a kept stop. Only while the worker is parked at a stop.</summary>
+    public IEnumerable<nint> ThreadsKept => _kept.Select(kept => kept.Event.Thread);
+
+    /// <summary>The kept stops will not have their turn: each is told to <paramref name="tell"/>. Only while the worker is parked at a stop.</summary>
+    public void GiveUpKept(Action<StopInfo, nint, nint> tell)
+    {
+        while (_kept.TryDequeue(out (CallbackEvent Event, StopInfo Stop) kept))
+        {
+            tell(kept.Stop, kept.Event.Thread, kept.Event.Breakpoint);
+            Release(kept.Event);
+        }
+    }
+
+    private static StopInfo AsStop(in CallbackEvent e) => e.Kind == CallbackKind.Exception ? new StopInfo(StopReason.Exception, (ExceptionStopKind)e.Detail) : new StopInfo(MapReason(e.Kind));
+
+    /// <summary>The step under way is given up: its end, if kept, is no stop when its turn comes. The end of .NET's step is known by its stepper at its turn (the worker); the
+    /// end of a step made of breakpoints is a breakpoint's hit judged when it came, and is taken out here. On the worker's thread, or while it is parked at a stop.</summary>
+    public void ForgetKeptStepEnd()
+    {
+        for (int left = _kept.Count; left > 0; left--)
+        {
+            (CallbackEvent Event, StopInfo Stop) kept = _kept.Dequeue();
+            if (kept is { Event.Kind: CallbackKind.BreakpointHit, Stop.Reason: StopReason.Step }) Release(kept.Event);
+            else _kept.Enqueue(kept);
+        }
+    }
+
+    private static void Release(in CallbackEvent e)
+    {
+        foreach (nint held in (nint[])[e.Thread, e.Breakpoint, e.Stepper])
+            if (held != 0) RuntimeNavigation.Release(held);
+    }
+
+    private IEnumerable<(CallbackEvent Event, StopInfo? KeptAs)> Events()
+    {
+        while (true)
+        {
+            if (!_evaluating && _kept.TryDequeue(out (CallbackEvent Event, StopInfo Stop) kept))
+            {
+                yield return (kept.Event, kept.Stop);
+                Release(kept.Event);
+                continue;
+            }
+            if (!_events.TryTake(out CallbackEvent next, Timeout.Infinite)) yield break;
+            yield return (next, null);
+        }
+    }
+
+    // Every way on from an event: the target is continued, unless a kept stop is next at this same halt. A step is then armed, and that stop interrupts it.
+    private void GoOn(ResumeKind kind, nint thread)
+    {
+        if (_evaluating || _kept.Count == 0) _resumeHandler!(kind is ResumeKind.Evaluate or ResumeKind.Keep ? ResumeKind.Continue : kind, thread);
+        else if (kind is ResumeKind.StepInto or ResumeKind.StepOver or ResumeKind.StepOut) _arm!(thread, kind);
     }
 
     // Hold the debuggee at an informational callback, as a stop that names no thread, until the caller arms its breakpoints
@@ -89,7 +157,7 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
             return false;
         }
         if (Volatile.Read(ref _lostStop) is not null) return false;
-        _resumeHandler!(kind, 0);
+        GoOn(kind, 0);
         return true;
     }
 
@@ -306,11 +374,13 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
     /// <see cref="StopReason.Attached"/> stop, until the caller resumes it.
     /// <paramref name="isCurrentStep"/> tells the session's last step from one it has given up, whose end is no stop.
     /// <paramref name="judge"/> is asked at every other stopping callback for the stop it is, or null for none.</summary>
-    public void Start(Func<ResumeKind, nint, int> resume, Action pause, Func<nint, bool>? moduleHold = null, Action<nint>? moduleLoad = null, Func<bool>? targetEnded = null, bool holdAtCreateProcess = false, Func<nint, bool>? isCurrentStep = null, Func<CallbackEvent, StopInfo, StopInfo?>? judge = null)
+    public void Start(Func<ResumeKind, nint, int> resume, Action pause, Func<nint, bool>? moduleHold = null, Action<nint>? moduleLoad = null, Func<bool>? targetEnded = null, bool holdAtCreateProcess = false, Func<nint, bool>? isCurrentStep = null, Func<CallbackEvent, StopInfo, StopInfo?>? judge = null, Action? othersNeeded = null, Action<nint, ResumeKind>? arm = null)
     {
         _resumeHandler = resume;
         _isCurrentStep = isCurrentStep;
         _judge = judge;
+        _othersNeeded = othersNeeded;
+        _arm = arm;
         _pauseHandler = pause;
         _moduleHoldHandler = moduleHold;
         _moduleLoadHandler = moduleLoad;
@@ -392,6 +462,12 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
     /// <summary>Resume a stopped debuggee. The command is consumed by the worker parked at the
     /// current stop; harmless if called when not stopped (it queues for the next park).</summary>
     public void Resume() => Enqueue(ResumeKind.Continue);
+
+    /// <summary>Let an evaluation run, from the stop it was set up at or one that came while it ran.</summary>
+    public void Evaluate() => Enqueue(ResumeKind.Evaluate);
+
+    /// <summary>As <see cref="Evaluate"/>, from another thread's stop, which has its turn when the evaluation is over. That thread must stand still until then.</summary>
+    public void Keep() => Enqueue(ResumeKind.Keep);
 
     /// <summary>As <see cref="Resume"/>, from a stop that was not for the caller: a step under way goes on.</summary>
     public void RunOn() => Enqueue(ResumeKind.RunOn);
@@ -493,7 +569,7 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
         int pauseBeforeTheAnswer = 0; // the number of a pause asked before the target had answered the attach
         try
         {
-            foreach (CallbackEvent e in _events.GetConsumingEnumerable())
+            foreach ((CallbackEvent e, StopInfo? keptAs) in Events())
             {
                 // The debugger is lost (DebuggerError, published by OnCallback): end without another native call.
                 // Checked before every event and again before every handler call below, since the loss can be
@@ -520,7 +596,7 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
                         Volatile.Write(ref _exitPublished, 1); // before the stop is visible: a waiter that reads none yet makes no verdict
                         _stops.TryAdd(new StopInfo(StopReason.ProcessExited)); // wake any waiter
                         if (Volatile.Read(ref _lostStop) is not null) break;
-                        _resumeHandler!(ResumeKind.Continue, 0);
+                        GoOn(ResumeKind.Continue, 0);
                     }
                     else if (e.Name == "CreateProcess" && !Detaching && (_holdAtCreateProcess || pauseBeforeTheAnswer > Volatile.Read(ref _pausesAnswered)))
                     {
@@ -549,13 +625,14 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
                         else
                         {
                             if (Volatile.Read(ref _lostStop) is not null) break;
-                            _resumeHandler!(ResumeKind.Continue, 0);
+                            GoOn(ResumeKind.Continue, 0);
                         }
                     }
                     else
                     {
                         if (Volatile.Read(ref _lostStop) is not null) break;
-                        _resumeHandler!(ResumeKind.Continue, 0);
+                        if (e.Name == "CustomNotification") _othersNeeded?.Invoke();
+                        GoOn(ResumeKind.Continue, 0);
                     }
                 }
                 else if (e.Kind == CallbackKind.PauseRequest)
@@ -595,7 +672,7 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
                         break;
                     }
                     if (Volatile.Read(ref _lostStop) is not null) break;
-                    _resumeHandler!(kind, _stopThread);
+                    GoOn(kind, _stopThread);
                 }
                 else
                 {
@@ -611,7 +688,7 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
                     {
                         _userSink.OnEvent(e.Name);
                         if (Volatile.Read(ref _lostStop) is not null) break;
-                        _resumeHandler!(ResumeKind.Continue, 0);
+                        GoOn(ResumeKind.Continue, 0);
                         continue;
                     }
                     if (Detaching)
@@ -620,16 +697,14 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
                         // continued; the session's own Stop keeps the target synchronized for the detach.
                         _userSink.OnEvent(e.Name);
                         if (Volatile.Read(ref _lostStop) is not null) break;
-                        _resumeHandler!(ResumeKind.Continue, 0);
+                        GoOn(ResumeKind.Continue, 0);
                         continue;
                     }
-                    StopInfo asIs = e.Kind == CallbackKind.Exception
-                        ? new StopInfo(StopReason.Exception, (ExceptionStopKind)e.Detail)
-                        : new StopInfo(MapReason(e.Kind));
-                    if ((_judge is null ? asIs : _judge(e, asIs)) is not { } toPublish)
+                    StopInfo asIs = AsStop(e);
+                    if ((keptAs ?? (_judge is null ? asIs : _judge(e, asIs))) is not { } toPublish)
                     {
                         if (Volatile.Read(ref _lostStop) is not null) break;
-                        _resumeHandler!(ResumeKind.Continue, 0);
+                        GoOn(ResumeKind.Continue, 0);
                         continue;
                     }
                     _stopThread = e.Thread;
@@ -653,7 +728,13 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
                     // For a step, the handler creates the stepper on _stopThread before Continuing;
                     // its completion arrives as a StepComplete stop.
                     if (Volatile.Read(ref _lostStop) is not null) break;
-                    _resumeHandler!(kind, _stopThread);
+                    if (kind == ResumeKind.Keep)
+                    {
+                        foreach (nint held in (nint[])[e.Thread, e.Breakpoint, e.Stepper])
+                            if (held != 0) RuntimeNavigation.AddRef(held);
+                        _kept.Enqueue((e, toPublish));
+                    }
+                    GoOn(kind, _stopThread);
                 }
             }
         }

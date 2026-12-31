@@ -1832,6 +1832,8 @@ public sealed class EngineSteppingSession : IDisposable
         }
         IReadOnlyList<string> passedOver = _session?.TakePassedOverStops() ?? Array.Empty<string>();
         if (passedOver.Count > 0) reply["passedOver"] = new JsonArray(passedOver.Select(p => (JsonNode)JsonValue.Create(p)!).ToArray());
+        IReadOnlyList<string> othersRan = _session?.TakeOthersRan() ?? Array.Empty<string>();
+        if (othersRan.Count > 0) reply["othersRanForAnEvaluation"] = new JsonArray(othersRan.Select(p => (JsonNode)JsonValue.Create(p)!).ToArray());
     }
 
     /// <summary>The ways on from a held evaluation (ADR-020 D4, D5), or nothing when none is held.</summary>

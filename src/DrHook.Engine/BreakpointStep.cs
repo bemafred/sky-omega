@@ -68,8 +68,12 @@ internal sealed class BreakpointStep(Func<string, SymbolReader?> symbolsFor, Fun
         return true;
     }
 
-    public void SetAgain()
+    public void SetAgain(IReadOnlyCollection<int> standing)
     {
+        // The stepped thread stands at the step's end still, with the user's breakpoint there to be judged: when that declines, the step has
+        // ended there (AfterDecline). Forgotten, the step ended one statement later (probe 170 on omega-windows, 2026-12-30: another
+        // thread's declined hit ran on meanwhile, and a condition that needs a thread lets the others run).
+        if (_reached && standing.Contains(_threadId)) return;
         _reached = false;
         if (_threadId != 0)
         {
