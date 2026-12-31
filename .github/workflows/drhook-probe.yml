@@ -542,8 +542,8 @@ jobs:
         run: |
           set -o pipefail
           status=0
-          dotnet run --no-cache 183-a-step-beside-halted-evaluations.cs 25 Minor 2>&1 | tee "probe-$PROBE-$FILE.txt" || status=$?
-          dotnet run 183-a-step-beside-halted-evaluations.cs 25 LatestMajor 2>&1 | tee -a "probe-$PROBE-$FILE.txt" || status=$?
+          dotnet run --no-cache 183-a-step-beside-halted-evaluations.cs 25 Minor 0 "$GITHUB_WORKSPACE/dumps" 2>&1 | tee "probe-$PROBE-$FILE.txt" || status=$?
+          dotnet run 183-a-step-beside-halted-evaluations.cs 25 LatestMajor 0 "$GITHUB_WORKSPACE/dumps" 2>&1 | tee -a "probe-$PROBE-$FILE.txt" || status=$?
           exit $status
 
       - name: Probe 154, build the program

@@ -25,8 +25,13 @@
 // (EventPipe, through DrHook's StackInspector on its own pid) and ends this process with exit code 3. A hit told after its thread
 // had run on (finding 179) leaves a round without a verdict.
 //
+// Where a round goes wrong on Windows, the probe writes dumps into the folder it is given, of the first two such rounds: the target with its
+// whole memory, as it stands, and this process, the debugger's side, with its threads' stacks alone (finding 180: which thread of the target
+// keeps it from halting, and where .NET's Stop waits). A round goes wrong when a step tells no end, when the target does not halt for an
+// evaluation, and when a call does not return.
+//
 // Arguments: [rounds of each case, 50] [the targets' DOTNET_ROLL_FORWARD: Minor for .NET 10, LatestMajor for the newest installed; Minor]
-// [ms an evaluation runs alone, 0]. Run from poc/drhook-engine, once for each .NET:
+// [ms an evaluation runs alone, 0] [folder for the dumps; none] [s a step's end is waited for, 30]. Run from poc/drhook-engine, once for each .NET:
 //   dotnet run --no-cache 183-a-step-beside-halted-evaluations.cs 50 Minor
 //   dotnet run 183-a-step-beside-halted-evaluations.cs 50 LatestMajor
 // Linux, macOS and Windows.
@@ -40,6 +45,9 @@ using SkyOmega.DrHook.Engine.Diagnostics;
 int rounds = args.Length > 0 ? int.Parse(args[0], CultureInfo.InvariantCulture) : 50;
 string rollForward = args.Length > 1 ? args[1] : "Minor";
 int aloneMs = args.Length > 2 ? int.Parse(args[2], CultureInfo.InvariantCulture) : 0;
+string? dumpFolder = args.Length > 3 && args[3] != "none" ? Path.GetFullPath(args[3]) : null;
+int stepEndS = args.Length > 4 ? int.Parse(args[4], CultureInfo.InvariantCulture) : 30;
+if (dumpFolder is not null) Directory.CreateDirectory(dumpFolder);
 string project = Path.GetFullPath(Path.Combine("..", "..", "tests", "DrHook.Engine.IntegrationTargets.Flawed"));
 string source = Path.Combine(project, "Program.cs");
 if (!File.Exists(source)) { Console.WriteLine($"no target at {source}: run from poc/drhook-engine"); return 2; }
@@ -73,6 +81,30 @@ Console.WriteLine($"target: {dll} laps 8 400 main-waits; the lap's breakpoint at
 var clock = Stopwatch.StartNew();
 string doing = "start";
 long doingSince = 0;
+int targetPid = 0;
+// The target as it stands, with its whole memory, and this process with its threads' stacks. Windows only: MiniDumpWriteDump (createdump takes no process id there, probe 173).
+string Dump(string why)
+{
+    if (dumpFolder is null) return "no dump: no folder was given";
+    if (!OperatingSystem.IsWindows()) return "no dump: only on Windows";
+    if (Directory.GetFiles(dumpFolder, "183-target-*.dmp").Length >= 2) return "no dump: two rounds are kept already";
+    int pid = Volatile.Read(ref targetPid);
+    var said = new List<string>();
+    const uint WithFullMemory = 0x2, WithHandleData = 0x4, WithUnloadedModules = 0x20, WithThreadInfo = 0x1000;
+    foreach ((string side, int of, uint type) in new[] { ("target", pid, WithFullMemory | WithHandleData | WithUnloadedModules | WithThreadInfo), ("debugger", Environment.ProcessId, WithHandleData | WithUnloadedModules | WithThreadInfo) })
+    {
+        string file = Path.Combine(dumpFolder, $"183-{side}-{why}-{rollForward}-{pid}.dmp");
+        try
+        {
+            using Process p = Process.GetProcessById(of);
+            using FileStream to = File.Create(file);
+            said.Add(Dbghelp.MiniDumpWriteDump(p.Handle, (uint)of, to.SafeFileHandle, type, 0, 0, 0)
+                ? $"{file} ({new FileInfo(file).Length / (1024 * 1024)} MB)" : $"no dump of the {side}: MiniDumpWriteDump error 0x{Marshal.GetLastWin32Error():X}");
+        }
+        catch (Exception e) { said.Add($"no dump of the {side}: {e.GetType().Name} {e.Message}"); }
+    }
+    return "dumps: " + string.Join("; ", said);
+}
 void Doing(string name) { Volatile.Write(ref doingSince, clock.ElapsedMilliseconds); Volatile.Write(ref doing, name); }
 new Thread(() =>
 {
@@ -89,6 +121,7 @@ new Thread(() =>
             Console.WriteLine(snapshot.ToJson());
         }
         catch (Exception e) { Console.WriteLine($"the capture failed: {e.GetType().Name}: {e.Message}"); }
+        Console.WriteLine(Dump("no-return"));
         Console.WriteLine($"RESULT(3): '{Volatile.Read(ref doing)}' has not returned in {ranMs} ms");
         Console.Out.Flush();
         Environment.Exit(3);
@@ -112,6 +145,7 @@ foreach (bool made in (bool[])[false, true])
         long began = clock.ElapsedMilliseconds;
         DebugSession session = DebugSession.Launch(dotnetHost, new[] { dll, "laps", "8", "400", "main-waits" }, workingDirectory: null, sink: anomalies,
             entryModule: "DrHookFlawedTarget", env: env);
+        Volatile.Write(ref targetPid, session.ProcessId);
         string? outcome = null;
         try
         {
@@ -142,12 +176,14 @@ foreach (bool made in (bool[])[false, true])
                     long stepBegan = clock.ElapsedMilliseconds;
                     session.StepOver();
                     Doing($"{name}, round {round}: wait for the {which} step's end");
-                    stop = session.WaitForStop(TimeSpan.FromSeconds(30));
+                    stop = session.WaitForStop(TimeSpan.FromSeconds(stepEndS));
                     if (stop is null)
                     {
-                        // The target is halted, and says where each of its threads stands.
+                        // The target is dumped as it stands, then halted, and says where each of its threads stands.
                         int hits = session.GetBreakpointHits(breakpoint) - hitsBefore;
                         string passedOver = string.Join(" | ", session.TakePassedOverStops()), othersRan = string.Join(" | ", session.TakeOthersRan());
+                        Doing($"{name}, round {round}: dump, after the {which} step told no end");
+                        Console.WriteLine($"  {name}, round {round}: {Dump("no-end")}");
                         Doing($"{name}, round {round}: pause, after the {which} step told no end");
                         session.Pause();
                         Doing($"{name}, round {round}: wait for the pause, after the {which} step told no end");
@@ -155,9 +191,9 @@ foreach (bool made in (bool[])[false, true])
                         Doing($"{name}, round {round}: read the threads, after the {which} step told no end");
                         string stands = paused is not { Reason: StopReason.Pause } ? $"it did not halt for a pause in 20 s: {paused?.Reason.ToString() ?? "no stop"} {paused?.Detail}"
                             : string.Join(" || ", session.GetThreads().Threads.Select(t => $"{t.Id} {t.Name}: {string.Join(" < ", t.Frames.Take(6).Select(f => f.Display))}"));
-                        Console.WriteLine($"  {name}, round {round}: the {which} step told no end in 30 s. Hits meanwhile: {hits}. Passed over: {passedOver}. Others ran: {othersRan}. " +
+                        Console.WriteLine($"  {name}, round {round}: the {which} step told no end in {stepEndS} s. Hits meanwhile: {hits}. Passed over: {passedOver}. Others ran: {othersRan}. " +
                             $"Anomalies: {string.Join(" | ", anomalies.Peek().Anomalies.Select(a => $"{a.Kind} {a.Operation}: {a.Observed}"))}. The threads: {stands}");
-                        outcome = $"the {which} step told no end in 30 s";
+                        outcome = $"the {which} step told no end in {stepEndS} s";
                         break;
                     }
                     longestStepMs = Math.Max(longestStepMs, clock.ElapsedMilliseconds - stepBegan);
@@ -167,6 +203,7 @@ foreach (bool made in (bool[])[false, true])
                         // Finding 180: the target did not halt for an evaluation, and the session ended itself. The anomaly says whether the worker stood inside .NET's Stop.
                         Console.WriteLine($"  {name}, round {round}: the target did not halt for an evaluation during the {which} step. Hits meanwhile: {session.GetBreakpointHits(breakpoint) - hitsBefore}. {stop.Detail} " +
                             $"Anomalies: {string.Join(" | ", anomalies.Peek().Anomalies.Select(a => $"{a.Kind} {a.Operation}: {a.Observed}"))}");
+                        Console.WriteLine($"  {name}, round {round}: {Dump("no-halt")}");
                         outcome = $"the target did not halt for an evaluation during the {which} step, and the session ended (finding 180)";
                         break;
                     }
@@ -192,3 +229,9 @@ foreach (bool made in (bool[])[false, true])
 Doing("end");
 Console.WriteLine(asExpected ? "RESULT(0): both steps ended at their statements in every round with a verdict" : "RESULT(1): see above");
 return asExpected ? 0 : 1;
+
+static class Dbghelp
+{
+    [DllImport("dbghelp.dll", SetLastError = true)]
+    public static extern bool MiniDumpWriteDump(nint process, uint processId, Microsoft.Win32.SafeHandles.SafeFileHandle file, uint dumpType, nint exception, nint userStream, nint callback);
+}
