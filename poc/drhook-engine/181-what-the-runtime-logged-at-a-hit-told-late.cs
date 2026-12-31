@@ -19,8 +19,8 @@
 // It then says, from the log: whether a D::RART lies after the hit thread's last sending of a hit (reading A) or none does (reading B); which threads came back to managed
 // code without the mark "to be held" once the threads had been marked; and the lines themselves.
 //
-// Seen 2026-12-31 on omega, macOS arm64, .NET 10.0.16: 8 of 600 sessions, each reading B, and in each the hit's thread alone came back without the mark, 17 times after its
-// own sending (finding 179).
+// Seen 2026-12-31: on omega, macOS arm64, .NET 10.0.16, 11 of 1,500 sessions; on omega-ubuntu, Linux arm64, 3 of 300 on .NET 10.0.16 and 2 of 300 on .NET 11.0.1. Each is
+// reading B, and in each the hit's thread alone came back without the mark, 5 to 35 times after its own sending (finding 179).
 // The tool prints the log newest first and, on macOS, every time as 0: the order of the lines is what is read, not their times.
 //
 // Run from poc/drhook-engine: <dotnet-dump> <folder for the logs> [sessions on each runtime, 300] [sessions at once, 6] [laps, 40] [the runtimes, Minor,LatestMajor]

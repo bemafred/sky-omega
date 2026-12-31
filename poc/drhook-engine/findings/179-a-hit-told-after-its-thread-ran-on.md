@@ -57,8 +57,15 @@ Read from the runtime's own log, and from its source.
 
 **The log.** .NET's runtime keeps a log in memory, the stress log, when it is asked to (`DOTNET_StressLog=1`). Probe 181 runs probe 180's
 program of 12 threads with that log on, and at the first hit whose thread has left it has the runtime write a dump, from which Microsoft's
-`dotnet-dump` reads the log. On omega, with the program on .NET 10.0.16, 8 of 600 sessions had such a hit, and the 8 logs say the same. This
-is one of them, oldest line first; `>>` marks the thread whose hit was told late, and a line "entering ... and leaving: n times" stands for
+`dotnet-dump` reads the log.
+
+| Machine | The program on | Sessions | Sessions with such a hit, each with its log |
+|---|---|---|---|
+| omega, macOS arm64 | .NET 10.0.16 | 1,500 | 11 |
+| omega-ubuntu, Linux arm64 | .NET 10.0.16 | 300 | 3 |
+| omega-ubuntu | .NET 11.0.1 | 300 | 2 |
+
+The 16 logs say the same. This is one of them, from omega, oldest line first; `>>` marks the thread whose hit was told late, and a line "entering ... and leaving: n times" stands for
 n pairs of lines:
 
 ```
@@ -81,16 +88,17 @@ n pairs of lines:
 ```
 
 1. **The program was not continued between the thread's sending of its hit and the telling of it.** No release of all threads (`D::RART`)
-   lies after the sending, in any of the 8 logs. So the debugger's side, .NET's debugger library and DrHook, did what it should: it continued
+   lies after the sending, in any of the 16 logs. So the debugger's side, .NET's debugger library and DrHook, did what it should: it continued
    nothing with a hit outstanding.
 2. **The runtime did not mark the thread.** `RareDisablePreemptiveGC` is where a thread that comes back to managed code is held while a stop
    is under way, and it logs the thread's state when it is entered. A thread that is to be held has the bit `0x8` in it,
    `TS_DebugSuspendPending`: such a thread shows `21028` or `121028` there and does not leave until the continue. While the threads are being
    marked, one by one, a thread can still come back unmarked, and several do in these logs. The marking is done under the thread store lock,
-   which a thread needs to send a hit; so once any other thread has sent a hit, the marking has ended. From there on, in each of the 8 logs,
-   exactly one thread comes back without the mark: the thread whose hit is told late. It does so 17 times after its own sending, with the
-   state `21020`, and leaves at once each time. Every other thread that comes back after the marking has the mark and is held.
-3. **So it ran on**: through the breakpoint, where it sent its hit like any thread, and on to its next wait. In 3 of the 8 logs it still came
+   which a thread needs to send a hit; so once any other thread has sent a hit, the marking has ended. From there on, in each of the 16 logs,
+   exactly one thread comes back without the mark: the thread whose hit is told late. It does so 5 to 35 times after its own sending, 17 times
+   in 12 of the logs, which is one lap's waits; its state is `21020` in the log above, and it leaves at once each time. Every other thread
+   that comes back after the marking has the mark and is held.
+3. **So it ran on**: through the breakpoint, where it sent its hit like any thread, and on to its next wait. In 9 of the 16 logs it still came
    back to managed code after the runtime had sent `DB_IPCE_SYNC_COMPLETE`.
 
 **The source.** `Thread::SysStartSuspendForDebug` in `src/coreclr/vm/threadsuspend.cpp` marks the threads when a stop begins. Where the
@@ -130,9 +138,9 @@ because the thread sent a hit. A thread passed over that hits no breakpoint is n
 - **The two reads as the cause, by experiment.** That the thread is not marked is measured. That the two reads are where it is passed over is
   read from the source: no other way was found in that function to leave a live thread unmarked (the other one is a thread the debugger itself
   has suspended, which DrHook never does). No runtime was built with the reads changed.
-- **The other platforms' logs.** The log was read on macOS arm64 with .NET 10.0.16 alone. `dotnet-dump` 11.0.756701 does not read a dump of
-  a program on .NET 11.0.1 there ("Mach-O thread state exceeds its load command"). The signature of probe 180 is the same on Linux and Windows
-  arm64 and with .NET 11.0.1.
+- **Windows' log, and .NET 11's on macOS.** The log was read on macOS arm64 with .NET 10.0.16 and on Linux arm64 with both runtimes.
+  `dotnet-dump` 11.0.756701 does not read a dump of a program on .NET 11.0.1 on macOS ("Mach-O thread state exceeds its load command"), and
+  probe 181 was not run on Windows. The signature of probe 180 is the same there.
 - **x64.** No x64 machine was tried. Linux and macOS x64 take the same path in the source. Windows x64 suspends a thread before it looks at it
   unless it uses the special user-mode APC, so the two reads agree there.
 - **How often outside this probe.** The probe is built to bring threads back from a wait at the moment a stop begins. A program with one
@@ -167,4 +175,4 @@ elsewhere, the stop says so.
 `180-is-a-hit-told-for-a-thread-that-has-left.cs`, with `180-crowd-target.cs`: whether it happens, how often, and whose hit it is. Its ways are
 named in its head. `181-what-the-runtime-logged-at-a-hit-told-late.cs`, with the same program: what the runtime logged. It needs Microsoft's
 `dotnet-dump`, and a Full dump of this program is 7 GB on macOS; the probe deletes it once the log is read. The answers of the runs above are on
-omega, `~/diag/p180/` and `~/diag/p181/`, with the 8 logs in `~/diag/p181/logs/`.
+omega, `~/diag/p180/` and `~/diag/p181/`, with the logs in `~/diag/p181/logs/` there and on omega-ubuntu.
