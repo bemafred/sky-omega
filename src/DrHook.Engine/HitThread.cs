@@ -14,7 +14,9 @@
 //
 // Since 2026-12-31 it is known for a breakpoint's hit (probe 180, finding 179): the thread had gone on. The hit is real and is that thread's
 // own, and it is told after the thread ran on, to its next wait or into a call made after the line. On macOS, Linux and Windows arm64, with
-// .NET 10.0.16 and 11.0.1, about once in 100 to 800 sessions of many threads passing one breakpoint. Why the program runs on is not known.
+// .NET 10.0.16 and 11.0.1, about once in 100 to 800 sessions of many threads passing one breakpoint. Why: when the runtime stops the program
+// for the debugger it can pass a thread over without marking it to be held (probe 181: the runtime's own log; Thread::SysStartSuspendForDebug
+// reads the thread's mode twice, and a thread that changes mode between the reads gets no mark). That thread runs on while the others stand.
 // So the frame the hit came in is gone when the hit is judged, and what a breakpoint's policy would read in it cannot be read (WithoutItsFrame).
 //
 // It is judged by the method, not by the place in it. Measured 2026-12-30 on macOS arm64, over DrHook's integration suite with its targets
