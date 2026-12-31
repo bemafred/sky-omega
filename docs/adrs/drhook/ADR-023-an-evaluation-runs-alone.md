@@ -1,8 +1,8 @@
 # ADR-023: An Evaluation Runs Alone, and What Stops Meanwhile Has Its Turn
 
 **Status:** Accepted — 2026-12-31. It changes decision 7 of [ADR-020](ADR-020-an-evaluation-the-target-does-not-return-from.md).
-A prototype is built and measured on a branch of its own; nothing of it is in the product yet. What has to be closed before this
-is Completed is listed under "Open questions".
+Decisions 1 to 7 are built (2026-12-31), from the prototype that was measured on a branch of its own, with tests that fail without
+them. What has to be closed before this is Completed is listed under "Open questions".
 
 ## The question
 
@@ -54,7 +54,13 @@ tells several stops that came at once.
    one when it first waits.
 
 7. **The reply says when the other threads had to run for an evaluation** (decisions 2 and 4): the program has then gone on while it
-   was looked at. The prototype does not say so yet; it tells only of the stops that were passed over.
+   was looked at. `othersRanForAnEvaluation` names the expression that ran code, why the others ran (.NET said so; it had not ended
+   alone in 200 ms; the threads at a stop ran too), and how many times. When a limit went by it also names the newest methods the
+   evaluated code stood in. That showed, the first time the tests ran with a target on .NET 11, a wait .NET does not tell of: the thread
+   that queues a task's work can stand in the thread pool's own semaphore, where it wakes a worker (`LowLevelLifoSemaphore.WakeOneCore`
+   under `PortableThreadPool.EnsureWorkerRequested`), until the others run. 1 or 2 of 200 evaluations took the 200 ms for it on omega,
+   none on .NET 10. What it waits for there is not established: .NET 11's code takes that semaphore's lock only if it is free, and
+   the frames below the managed ones were not read. The prototype told only of the stops that were passed over.
 
 The same holds for an evaluation the user asks for at a stop, `drhook_expand` with `evaluateDisplay` for example.
 
@@ -107,7 +113,8 @@ others stand and a stop keeps its turn, 200.
 1. **The pool.** When the evaluated code waits for work on the thread pool, and the pool's threads are the ones that came to the
    breakpoint, the work has no thread to run on until the last resort lets all run. Hits are then still missed: 47 to 64 of 80 judged,
    and 25 to 32 of 80 when every pool thread keeps its work (today 12 to 14 and 8 to 10). *Decided 2026-12-31:* it stays so. The reply says so in
-   `passedOver`, and DRHOOK.md says which conditions are safe. It is filed in the limits register when this is built, and looked at
+   `passedOver`, and DRHOOK.md says which conditions are safe. It is filed in the limits register
+   ([a condition that needs a thread at a stop](../../limits/drhook-condition-that-needs-a-thread-at-a-stop.md)), and looked at
    again when a debugging session of ours meets it, or when the pool's own wait can be told by an event. The other way is to wait longer for the pool to add a thread, and that
    is a wait whose length nothing in the program tells.
 2. **The two limits, 200 ms and one second, are chosen and not measured** on the slower machines. They have to be before this is
@@ -117,7 +124,8 @@ others stand and a stop keeps its turn, 200.
 4. **A condition evaluated on a thread whose own step is under way** (ADR-024, decision 4) was wrong on Windows arm64 and is mended
    (see "Evidence"). It is checked by probe 170's scenarios alone; the tests of ADR-024 have to be run with this before it is
    Completed.
-5. **One test states ADR-020's decision 7** and would be rewritten: `AnotherThreadsBreakpoint_DuringAnEvaluation_IsPassedOverAndTold`.
+5. **One test stated ADR-020's decision 7.** *Done 2026-12-31:* it is `AGetterThatNeedsAThreadAtABreakpoint_LetsItRun_AndItsStopIsPassedOverAndTold`
+   now and states the last resort; `EvaluationRunsAloneTest` has the three tests of the rule itself.
 6. **A thread that .NET does not halt.** Decision 3 leans on a thread standing at its stop until its turn. .NET can pass a thread
    over when it halts the program, and that thread runs on
    ([finding 179](../../../poc/drhook-engine/findings/179-a-hit-told-after-its-thread-ran-on.md)). DrHook says so at such a hit and

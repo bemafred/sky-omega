@@ -111,6 +111,8 @@ The target: getters that sleep for ever (`Sleeps`), wait for a lock another thre
    it and waits on for the eval; the reply names each stop passed over, its thread, where, and how many times it came. A
    breakpoint hit inside the evaluated code is passed over the same way. Holding such a stop for later would need a
    session that keeps several stops at once, which ADR-018 (Proposed) asks about.
+   *Changed by [ADR-023](ADR-023-an-evaluation-runs-alone.md) (2026-12-31):* the other threads stand still during an eval, and a
+   stop that comes meanwhile is kept and has its turn. A stop is passed over and told only as that ADR's last resort.
 
 ## The choice for an attached target whose eval cannot be aborted: (b), Martin's
 

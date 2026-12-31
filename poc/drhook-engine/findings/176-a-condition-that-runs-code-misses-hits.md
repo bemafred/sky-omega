@@ -1,6 +1,6 @@
 # Finding 176 — while DrHook evaluates, the program's other threads run
 
-**Status:** open, seen 2026-12-27. In every release since 1.11.0; before that, a stop of another thread ended the evaluation as a failed one. A prototype mends it, and
+**Status:** mended on `develop` 2026-12-31 by ADR-023, in no release yet; seen 2026-12-27. In every release since 1.11.0; before that, a stop of another thread ended the evaluation as a failed one. A prototype mends it, and
 [ADR-023](../../../docs/adrs/drhook/ADR-023-an-evaluation-runs-alone.md), Accepted 2026-12-31, is to build it.
 
 ## What was seen
@@ -44,7 +44,7 @@ So it is not the time an evaluation takes that costs the hits.
 .NET's library calls it before a wait for a contended `Lock` and for a task, and in the async builders. DrHook did not ask for the notification and froze no thread. ADR-020 looked at evaluations that do
 not come back, and did not see this.
 
-## Meanwhile
+## Meanwhile, in a release without ADR-023
 
 In a program where several threads come to the line, give a breakpoint a condition that reads variables and fields. Such a condition runs no code of the program, and sees every hit. When a reply has
 `passedOver`, hits were missed.
