@@ -117,8 +117,23 @@ six statements more in its entry point and one method more in a class, died at e
 setting: 100 of 100, of one test that launches it with `dotnet exec` and waits for its first breakpoint. With tiered compilation as it is by
 default the same test passed 6 of 6, and the program alone, with the setting, lived 5 of 5. In the dump the program's newest thread, the one its
 main thread had just started, has the two addresses of the dump above on its signal stack (`libcoreclr` + `0x3eaf34` and + `0x408e7c`): the
-same read, at that thread's first call. With the same statements in a method of their own, 0 of 100. Other launches of the program in the
-suite, with `dotnet <dll>` and no worker, did not die; why the way it is launched matters is not examined. So the setting is no cure for a
+same read, at that thread's first call. With the same statements in a method of their own, 0 of 100.
+
+What the worker's launch has that the others in the suite lack is DrHook's watch of the program's garbage collections: an event session of
+the runtime's (`Microsoft-Windows-DotNETRuntime`, keyword GC), opened over the diagnostic port while the runtime is held at its start. The
+kept program under a plain `DebugSession` on omega-ubuntu, .NET 10.0.16 unless said, each count for `dotnet exec <dll>` and for `dotnet <dll>`
+alike:
+
+| The setting | The watch | Killed by SIGSEGV |
+|---|---|---|
+| tiered compilation off | none | 0 of 20; with a breakpoint set before the run, 0 of 20 |
+| tiered compilation off | opened while the runtime is held | 20 of 20 |
+| tiering as default | opened while the runtime is held | 0 of 40 |
+| tiered compilation off, program on .NET 11.0.1 | opened while the runtime is held | 0 of 20 |
+| tiered compilation off | none; an event session from the environment (`DOTNET_EnableEventPipe`, the same provider and keyword) | 0 of 20 |
+
+So it takes the debugger, the setting and that session together, for this build of this program. Why the session over the diagnostic port
+does it and one from the environment does not is not examined. So the setting is no cure for a
 program in general: it settles where the precodes lie, and for a given build that is either beside the fault or in it. The program that dies
 every time is kept, as source (`8018a58d` in the scratch clone, branch `finding-178-at-every-launch`) and as built on omega-ubuntu,
 `~/diag/flawed-crash/`. Issue 139287 has no case that fails every time; this is one.
