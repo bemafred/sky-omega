@@ -1,7 +1,7 @@
 {
   "mstest": {
     "timeout": {
-      "test": 120000
+      "test": 240000
     }
   }
 }

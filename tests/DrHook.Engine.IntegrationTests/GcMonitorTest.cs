@@ -93,9 +93,9 @@ public sealed class GcMonitorTest
         try
         {
             string launch = await tools.Launch(IntegrationTargetPaths.DotnetHost(), new[] { "exec", targetDll, "collect-in-background" }, source, running, "a background collection has just begun");
+            StringAssert.Contains(launch, "\"stoppedReason\": \"breakpoint\"", $"launch: {launch}");
             using (JsonDocument doc = JsonDocument.Parse(launch))
             {
-                Assert.AreEqual("breakpoint", doc.RootElement.GetProperty("stoppedReason").GetString(), $"launch: {launch}");
                 pid = doc.RootElement.GetProperty("pid").GetInt32();
                 JsonElement gc = doc.RootElement.GetProperty("metrics").GetProperty("gc");
                 Assert.IsTrue(gc.GetProperty("gen2").GetInt32() >= 2, $"The blocking collection and the background one: {launch}");
@@ -104,6 +104,7 @@ public sealed class GcMonitorTest
 
             await tools.BreakSource(source, over);
             string ended = await tools.Continue("the background collection has ended");
+            StringAssert.Contains(ended, "\"stoppedReason\": \"breakpoint\"", $"ended: {ended}");
             using (JsonDocument doc = JsonDocument.Parse(ended))
             {
                 JsonElement gc = doc.RootElement.GetProperty("metrics").GetProperty("gc");
