@@ -19,9 +19,10 @@ Windows arm64, and a target whose threads run on from a breakpoint: every contin
 
 ## Measured
 
-- Probe 183 on GitHub's Windows arm64 runner, target on .NET 10.0.16: about one session in twenty in one run, one in a hundred in another (run 53098146765, whose dump was read), none in a third (run 53097469107).
+- Probe 183 on GitHub's Windows arm64 runner, target on .NET 10.0.16: about one session in twenty in one run, one in a hundred in another (run 53098146765, whose dump was read), none in a third (run 53097469107), one round in 50 in a fourth (run 53117620787; none of 50 on .NET 11.0.1 there).
 - None on GitHub's other five runners, and none in this form on omega-windows.
 - Build and test 53097458895, Windows arm64: `EvaluationRunsAloneTest`'s first test had no stop and no end in 30 s. It is the same picture; there is no dump of it, so it is not shown to be the same.
+- Build and test 53117620785, Windows arm64, targets on .NET 11.0.1: a step among eight threads told no end in 60 s, and the target then did not halt for a pause in 20 s. The same picture again, and the first on .NET 11; the test did not yet ask the session to look, so it is not shown to be the same. It asks now, before the pause and after it.
 
 ## Current state
 
@@ -30,7 +31,7 @@ DrHook tells it, and ends the session (ADR-023, decisions 8 and 9):
 - It reads the operating system's record of the target's threads, with nothing asked of .NET and no measure of time: a thread that stands at a word that is no instruction, in memory of no module, where it has raised "illegal instruction" already (`ThreadAtNoInstruction`).
 - It looks when a halt for an evaluation is not answered in 15 s, when `drhook_pause` has no answer, and when a launch, an attach, a continue or a step has had no stop in the time it waits. The result is `debuggerLost` with `threadAtNoInstruction`; a target DrHook launched is ended through the operating system, and the next session works.
 - The tests in which eight threads pass one breakpoint, 200 to 3,200 times (`EvaluationRunsAloneTest`), end as **inconclusive** when the session names this thread, with a message that begins "Known cause, not DrHook's to mend (finding 180)". Nothing else ends so: no stop with no such thread, and a loss by any other cause, fail. Checked on omega-windows with a stand-in: two tests that met it ended inconclusive, and four that lost the target to a frozen thread failed.
-- Not seen yet: the reading naming the thread on GitHub's runner itself, where .NET brings the state about. It is tested with a stand-in (the flawed target's getter `Work.RunsWhereNoInstructionIs`, probe 184).
+- The reading is tested with a stand-in (the flawed target's getter `Work.RunsWhereNoInstructionIs`, probe 184), and it has named the thread on GitHub's runner itself, where .NET brings the state about: probe run 53117620787, one round of 50, with no evaluation under way; the dump has that thread at a side buffer + 4 with 19.7 s of kernel time.
 
 The session is lost all the same: what the user was looking at is gone, and the program has to be started again.
 

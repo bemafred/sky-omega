@@ -189,9 +189,9 @@ others stand and a stop keeps its turn, 200.
    and .NET ignores every other exception there. DrHook's freezing of the threads (decision 1) is not what keeps the program from
    halting: no thread is held. Decisions 8 and 9 end such a session and name the thread. Not read: what takes the single step away.
    Finding 177 has .NET's own halting signal meet a thread at that place, and each halt that decisions 2 and 4 ask for sends that
-   signal, so how often DrHook halts may bear on how often this is met. Open before this is Completed: whether that is so, whether
-   DrHook should halt less readily on Windows arm64, and that decision 9's reading names the thread on the runner itself, where .NET
-   brings the state about (it is tested with a stand-in, probe 184).
+   signal, so how often DrHook halts may bear on how often this is met. Decision 9's reading has named the thread on the runner itself, where .NET brings the
+   state about (probe run 53117620787: a step that told no end, no evaluation under way). Open before this is Completed: whether the
+   halts bear on it, and whether DrHook should halt less readily on Windows arm64.
 
 ## Evidence
 

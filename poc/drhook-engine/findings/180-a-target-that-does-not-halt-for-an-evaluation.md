@@ -78,6 +78,17 @@ condition and the second started as `at-no-instruction` ended inconclusive with 
 that freezes its thread (a halt that is not answered, and no thread at no instruction), failed. The limit is in the register:
 [a thread left at no instruction](../../../docs/limits/drhook-a-thread-left-at-no-instruction-on-windows-arm64.md).
 
+**Seen on the runner itself, 2027-01-01** (probe run 53117620787, the first with the look). On GitHub's Windows arm64 runner, target on
+.NET 10.0.16, one round of 50 told no end of its second step in 30 s, with no evaluation under way, and the session's look named thread
+5732 at `0x1D4E7C02084`. The dump of that target has the same thread, `laps 0`, with 19.7 s of kernel time and 1.2 s of user time, its
+program counter at that address (a side buffer + 4, as in the first dump), and no thread with a suspend count. So the three marks hold for
+the state .NET itself brings about, and a target that goes silent with no evaluation under way can be this fault too. On .NET 11.0.1 none
+of 50 rounds met it in that run.
+
+Not shown on .NET 11: in Build and test 53117620785, on the same runner with targets on .NET 11.0.1, `EvaluationRunsAloneTest`'s step
+among eight threads told no end in 60 s and the target then did not halt for a pause in 20 s, with no anomaly. The test of that commit did
+not ask the session to look. It asks now, so the next such run names the thread or fails saying that none was read.
+
 ## What the target was doing (read from a dump, 2027-01-01)
 
 With the mend pushed (`68f5fb92`), probe 183 ran twice on GitHub's runners. Run 53097469107: all six runners 100 of 100 rounds. Run
@@ -135,8 +146,6 @@ That is permitted use of the debugger's interface; a user's pause does the same.
 
 - A target that goes silent for another cause, with no evaluation under way, is still told as "no stop within the wait", which is true,
   and the session's end then costs the detach's 15 s.
-- The reading is tested with a stand-in. That it names the thread on GitHub's runner, where .NET itself brings the state about, is not
-  seen yet: probe 183 prints the session's telling when a round there meets it.
 - The count of such tests in a run's summary on GitHub is not built: the run's output has them, each with "Known cause, not DrHook's to
   mend" at the head of its message.
 - Other requests to .NET that wait for the target have no limit either: the one that starts an evaluation, for a target that is held
