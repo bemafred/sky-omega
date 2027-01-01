@@ -14,9 +14,13 @@
 // Started with `say-running <report>`, it makes the report after the first Use.
 // Started with `laps <threads> <laps>`, it has that many threads pass one line, LAP_HERE, lap after lap, and ends (ADR-023). A condition there can read `which` and
 // `lap`, or call a getter of `work`: Number needs no other thread, FromATask needs one of the pool, and Freezes holds the whole process, as a signal or a frozen
-// container does: no thread runs, the runtime answers nothing, and the getter does not return.
+// container does: no thread runs, the runtime answers nothing, and the getter does not return. RunsWhereNoInstructionIs (Windows arm64) has its thread run for
+// ever at a word that is no instruction, with each "illegal instruction" answered "go on", in what the runtime takes for managed code: the state .NET's own
+// pass over a breakpoint left a thread in on GitHub's runner (finding 180). The other threads run, the program cannot halt, and the getter does not return.
 // With `main-waits` after them, the main thread has a statement (its marker is MAIN_WAITS_HERE) that ends only when the threads have made twice as many passes as
 // there are of them.
+// Started with `at-no-instruction` (Windows arm64), a thread of its own calls RunsWhereNoInstructionIs with no debugger asking for it: the program goes
+// silent, and can neither halt nor end.
 // The lines are found by their markers; keep each marker on its line.
 
 if (args is ["transfers", ..])   // BEGINS_HERE
@@ -44,6 +48,13 @@ if (args is ["laps", string threadCount, string lapCount, ..])
 {
     Laps.All(int.Parse(threadCount), int.Parse(lapCount), mainWaits: args is [.., "main-waits"]);
     return;
+}
+
+if (args is ["at-no-instruction"])
+{
+    Console.WriteLine("begins"); // NO_INSTRUCTION_BEGINS_HERE
+    new Thread(() => _ = new Work(0).RunsWhereNoInstructionIs) { Name = "at no instruction" }.Start();
+    Thread.Sleep(Timeout.Infinite);
 }
 
 var holder = new Holder();
@@ -93,6 +104,35 @@ sealed class Work(int number)
             return 1;
         }
     }
+
+    public unsafe int RunsWhereNoInstructionIs
+    {
+        get
+        {
+            if (!OperatingSystem.IsWindows() || System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture != System.Runtime.InteropServices.Architecture.Arm64)
+                throw new PlatformNotSupportedException("RunsWhereNoInstructionIs is written for Windows arm64.");
+            nint page = VirtualAlloc(0, 4096, 0x3000, 0x40);   // committed and reserved, executable, and zero: no word of it is an instruction
+            // A vectored exception handler in the page's second half: to exception 0xC000001D, illegal instruction, it answers EXCEPTION_CONTINUE_EXECUTION,
+            // to every other EXCEPTION_CONTINUE_SEARCH.
+            //   ldr x1, [x0]; ldr w1, [x1]; mov w2, #0x1d; movk w2, #0xc000, lsl #16; cmp w1, w2; b.ne search; mov w0, #-1; ret; search: mov w0, #0; ret
+            ReadOnlySpan<uint> handler = [0xF9400001, 0xB9400021, 0x528003A2, 0x72B80002, 0x6B02003F, 0x54000061, 0x12800000, 0xD65F03C0, 0x52800000, 0xD65F03C0];
+            handler.CopyTo(new Span<uint>((void*)(page + 2048), handler.Length));
+            FlushInstructionCache(-1, page, 4096);
+            AddVectoredExceptionHandler(1, page + 2048);
+            // Called with no transition, so that the runtime takes this thread to be in managed code for as long as it is there.
+            ((delegate* unmanaged[SuppressGCTransition]<void>)page)();
+            return 1;
+        }
+    }
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    private static extern nint VirtualAlloc(nint address, nuint size, uint type, uint protect);
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    private static extern int FlushInstructionCache(nint process, nint address, nuint size);
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    private static extern nint AddVectoredExceptionHandler(uint first, nint handler);
 
     [System.Runtime.InteropServices.DllImport("ntdll.dll")]
     private static extern int NtSuspendProcess(nint process);
