@@ -7,7 +7,9 @@
 #
 # Some tests make a race as often as they can, to find faults in DrHook and in .NET. They keep the mark for good: what
 # they give is a count, not a yes or a no. The gate has them no more, so this is run on every commit that changes how
-# DrHook steps, binds and judges breakpoints, evaluates or ends a session, and before every prerelease and release.
+# DrHook steps, binds and judges breakpoints, evaluates or ends a session, and before every prerelease and release. Start
+# it when no run of Build and test waits: GitHub runs a limited number of our jobs at once, and these twelve hold theirs
+# for up to an hour and a half.
 #
 # A test that fails here does not fail the run: the table in the last job's summary says how often each one passed.
 # The run fails when tests did not run at all, or were cut short by the time limit.
@@ -51,7 +53,8 @@ jobs:
     env:
       PASSES: ${{ inputs.passes }}
       FILTER: ${{ inputs.filter }}
-      RESULTS: proving/${{ matrix.platform.file }}-net${{ matrix.targets }}
+      # The whole path: the test host puts a relative one beside its own file, not in the working directory.
+      RESULTS: ${{ github.workspace }}/proving/${{ matrix.platform.file }}-net${{ matrix.targets }}
     steps:
       - name: Check out
         uses: actions/checkout@v4
@@ -68,7 +71,7 @@ jobs:
 
       # Each pass is a test host of its own, as in the gate. A pass's exit code is not read: its result file says what
       # each test ended as, and a pass without one is counted as such. --timeout ends a host that no longer answers; the
-      # suite's own limit is 120 s for each test (testconfig.json).
+      # suite's own limit is 240 s for each test (testconfig.json).
       # The two variables are the gate's: LatestMajor moves the debug targets to .NET 11, and Linux arm64 runs .NET 10
       # without tiered compilation (finding 178; see test.yml).
       - name: Run the proving tests ${{ inputs.passes }} times

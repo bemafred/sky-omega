@@ -567,7 +567,7 @@ jobs:
           grep RESULT "poc/drhook-engine/probe-$PROBE-$FILE.txt"; grep LOST "poc/drhook-engine/probe-$PROBE-$FILE.txt" | head -20 || true
           exit $status
 
-      # Each run's test host has the suite's 120 s limit per test (testconfig.json); the outer 300 s bound is for a host
+      # Each run's test host has the suite's 240 s limit per test (testconfig.json); the outer 300 s bound is for a host
       # that does not end after it. A target left after a failed run is recorded, then ended, so the next run starts
       # alone.
       - name: The PauseDuringStoppingFlood test, alone, 200 times
