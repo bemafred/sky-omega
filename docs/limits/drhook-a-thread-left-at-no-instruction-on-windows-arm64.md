@@ -20,6 +20,7 @@ Windows arm64, and a target whose threads run on from a breakpoint: every contin
 ## Measured
 
 - Probe 183 on GitHub's Windows arm64 runner, target on .NET 10.0.16: about one session in twenty in one run, one in a hundred in another (run 53098146765, whose dump was read), none in a third (run 53097469107), one round in 50 in a fourth (run 53117620787; none of 50 on .NET 11.0.1 there).
+- DrHook proving 53177900358, 2027-01-01, GitHub's Windows arm64 runner: the thread was named in 12 of 33 passes of the proving tests with targets on .NET 10 and in 11 of 41 with targets on .NET 11.0.1. So .NET 11 has it too, and in these tests it is common there.
 - None on GitHub's other five runners, and none in this form on omega-windows.
 - Build and test 53097458895, Windows arm64: `EvaluationRunsAloneTest`'s first test had no stop and no end in 30 s. It is the same picture; there is no dump of it, so it is not shown to be the same.
 - Build and test 53117620785, Windows arm64, targets on .NET 11.0.1: a step among eight threads told no end in 60 s, and the target then did not halt for a pause in 20 s. The same picture again, and the first on .NET 11; the test did not yet ask the session to look, so it is not shown to be the same. It asks now, before the pause and after it.

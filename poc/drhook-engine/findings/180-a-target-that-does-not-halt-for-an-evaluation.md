@@ -89,6 +89,12 @@ Not shown on .NET 11: in Build and test 53117620785, on the same runner with tar
 among eight threads told no end in 60 s and the target then did not halt for a pause in 20 s, with no anomaly. The test of that commit did
 not ask the session to look. It asks now, so the next such run names the thread or fails saying that none was read.
 
+**It is on .NET 11 as well** (DrHook proving 53177900358, 2027-01-01, GitHub's Windows arm64 runner; the run was cancelled, and this is
+counted from its logs). The proving tests ran over and over, and the session named the thread in 11 of 41 passes with targets on .NET 11.0.1
+and in 12 of 33 with targets on .NET 10: no more than once in a pass. Two tests met it, both with eight threads at a breakpoint whose condition
+runs code: `AConditionThatCallsAGetter…` 18 times and `AConditionThatWaitsForATask…` 5 times. The step test
+did not meet it in those 74 passes, though it had in Build and test 53156654933. Every other ending in the 74 passes was a pass.
+
 ## What the target was doing (read from a dump, 2027-01-01)
 
 With the mend pushed (`68f5fb92`), probe 183 ran twice on GitHub's runners. Run 53097469107: all six runners 100 of 100 rounds. Run

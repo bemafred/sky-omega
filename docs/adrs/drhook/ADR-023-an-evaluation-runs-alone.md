@@ -190,7 +190,8 @@ others stand and a stop keeps its turn, 200.
    halting: no thread is held. Decisions 8 and 9 end such a session and name the thread. Not read: what takes the single step away.
    Finding 177 has .NET's own halting signal meet a thread at that place, and each halt that decisions 2 and 4 ask for sends that
    signal, so how often DrHook halts may bear on how often this is met. Decision 9's reading has named the thread on the runner itself, where .NET brings the
-   state about (probe run 53117620787: a step that told no end, no evaluation under way). Open before this is Completed: whether the
+   state about (probe run 53117620787: a step that told no end, no evaluation under way). .NET 11 has it too: the two tests whose condition runs
+   code met it in 11 of 41 passes there, and in 12 of 33 on .NET 10 (DrHook proving 53177900358). Open before this is Completed: whether the
    halts bear on it, and whether DrHook should halt less readily on Windows arm64.
 
 ## Evidence
