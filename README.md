@@ -43,19 +43,19 @@ install Microsoft's .NET, as your distribution's can crash, and set `PATH` and `
 **1. Install the tools.** On macOS or Linux:
 
 ```bash
-curl -sSfLO https://github.com/bemafred/sky-omega/releases/latest/download/install-tools.sh
+curl -sSfLO https://github.com/canyala/sky-omega/releases/latest/download/install-tools.sh
 bash install-tools.sh latest
 ```
 
 On Windows:
 
 ```powershell
-curl.exe -sSfLO https://github.com/bemafred/sky-omega/releases/latest/download/install-tools.ps1
+curl.exe -sSfLO https://github.com/canyala/sky-omega/releases/latest/download/install-tools.ps1
 powershell -ExecutionPolicy Bypass -File install-tools.ps1 latest
 ```
 
 That installs the newest release. What each one brought is on the
-[releases page](https://github.com/bemafred/sky-omega/releases).
+[releases page](https://github.com/canyala/sky-omega/releases).
 
 To update later, run the same two commands again. The tools must not be running then. If any is, the script installs
 nothing, and tells you which one and how to stop it.
@@ -123,7 +123,7 @@ are the way they are is in the [decision records](docs/adrs/).
 ## Build it yourself
 
 ```bash
-git clone --recurse-submodules https://github.com/bemafred/sky-omega.git
+git clone --recurse-submodules https://github.com/canyala/sky-omega.git
 cd sky-omega
 dotnet build SkyOmega.sln
 dotnet test

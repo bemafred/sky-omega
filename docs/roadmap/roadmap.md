@@ -19,7 +19,7 @@ and meets you where you work. This page says how far that has come and what we d
 
 Until Sky and James exist, Claude Code and Codex do their work, with Mercury as the memory.
 
-The tools are [released on GitHub](https://github.com/bemafred/sky-omega/releases) since 1.13.0.
+The tools are [released on GitHub](https://github.com/canyala/sky-omega/releases) since 1.13.0.
 
 ## What comes next
 

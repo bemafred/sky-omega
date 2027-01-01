@@ -107,7 +107,7 @@ builder.Services
 
             Full debugging workflow, the complete tool reference, how to run each test kind, and the probe
             corpus: DRHOOK.md in the Sky Omega repo —
-            https://github.com/bemafred/sky-omega/blob/main/DRHOOK.md
+            https://github.com/canyala/sky-omega/blob/main/DRHOOK.md
             """;
     })
     .WithStdioServerTransport()

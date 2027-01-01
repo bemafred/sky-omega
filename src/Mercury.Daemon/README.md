@@ -1,7 +1,7 @@
 # mercuryd
 
 One Mercury store, served by one process until it is stopped, as a service on Linux, macOS and Windows
-([ADR-065](https://github.com/bemafred/sky-omega/blob/main/docs/adrs/mercury/ADR-065-mercuryd.md)): SPARQL over HTTP
+([ADR-065](https://github.com/canyala/sky-omega/blob/main/docs/adrs/mercury/ADR-065-mercuryd.md)): SPARQL over HTTP
 at `http://<host>:<port>/sparql` (updates at `/sparql/update`, unless `--read-only`), and the REPL at the store's
 attach socket. `mercuryd --help` lists the options.
 
@@ -13,7 +13,7 @@ Without `--listen <address>` it is reached from its own machine alone. There is 
 
 With `--certificate <file>` and `--certificate-key <file>`, two PEM files, it serves HTTPS and no HTTP, at
 `https://<host>:<port>/sparql`
-([ADR-070](https://github.com/bemafred/sky-omega/blob/main/docs/adrs/mercury/ADR-070-mercurys-own-http-server.md) D9).
+([ADR-070](https://github.com/canyala/sky-omega/blob/main/docs/adrs/mercury/ADR-070-mercurys-own-http-server.md) D9).
 Where the certificate comes from is the operator's, and a renewed one takes effect at a restart.
 
 On Linux it runs as a systemd unit, [`Service/mercuryd.service`](Service/mercuryd.service), which the

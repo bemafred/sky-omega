@@ -22,5 +22,5 @@ sky:decision-linux-microsoft-dotnet a sky:Decision ;
     sky:rationale "Ubuntu 26.04's dotnet-runtime-10.0 10.0.13 links the system libunwind (libunwind8 1.8.3) and intermittently aborts with 'Internal CLR error. (0x80131506)' in IL_Throw -> SoftwareExceptionFrame::Init -> EEPolicy::HandleFatalError under parallel exception-heavy load. A same-version A/B (tools/throwstress.cs, 20 interleaved 30 s pairs) crashed Ubuntu's build 5 of 20 times and Microsoft's 0 of 20 (p about 0.024); Ubuntu's build also threw about 32% fewer exceptions per second. Real incidents hit the same path: dotnet pack and a test host. Not a Sky Omega defect." ;
     dct:date "2026-10-27"^^xsd:date ;
     rdfs:seeAlso <https://bugs.launchpad.net/bugs/2143357> ;
-    rdfs:seeAlso <https://github.com/bemafred/sky-omega/blob/main/docs/operations/runbook-linux-dotnet-runtime.md> ,
-                 <https://github.com/bemafred/sky-omega/blob/main/docs/validations/ubuntu-dotnet-libunwind-2026-10-27.md> .
+    rdfs:seeAlso <https://github.com/canyala/sky-omega/blob/main/docs/operations/runbook-linux-dotnet-runtime.md> ,
+                 <https://github.com/canyala/sky-omega/blob/main/docs/validations/ubuntu-dotnet-libunwind-2026-10-27.md> .

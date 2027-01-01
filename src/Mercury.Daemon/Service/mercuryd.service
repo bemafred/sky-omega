@@ -6,7 +6,7 @@
 
 [Unit]
 Description=mercuryd: a Mercury store, served until it is stopped
-Documentation=https://github.com/bemafred/sky-omega/blob/main/docs/operations/runbook-mercuryd-linux.md
+Documentation=https://github.com/canyala/sky-omega/blob/main/docs/operations/runbook-mercuryd-linux.md
 Wants=network-online.target
 After=network-online.target
 

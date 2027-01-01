@@ -3169,17 +3169,17 @@ First versioned release of Sky Omega Mercury - a semantic-aware storage and quer
 - Multiple SERVICE clauses in single query not yet supported
 - TrigramIndex uses full rebuild on delete (lazy deletion not implemented)
 
-[1.3.8]: https://github.com/bemafred/sky-omega/releases/tag/v1.3.8
-[1.3.7]: https://github.com/bemafred/sky-omega/releases/tag/v1.3.7
-[1.3.6]: https://github.com/bemafred/sky-omega/releases/tag/v1.3.6
-[1.3.0]: https://github.com/bemafred/sky-omega/releases/tag/v1.3.0
-[1.2.2]: https://github.com/bemafred/sky-omega/releases/tag/v1.2.2
-[1.2.1]: https://github.com/bemafred/sky-omega/releases/tag/v1.2.1
-[1.2.0]: https://github.com/bemafred/sky-omega/releases/tag/v1.2.0
-[1.1.1]: https://github.com/bemafred/sky-omega/releases/tag/v1.1.1
-[1.1.0]: https://github.com/bemafred/sky-omega/releases/tag/v1.1.0
-[1.0.0]: https://github.com/bemafred/sky-omega/releases/tag/v1.0.0
-[0.6.2]: https://github.com/bemafred/sky-omega/releases/tag/v0.6.2
-[0.6.1]: https://github.com/bemafred/sky-omega/releases/tag/v0.6.1
-[0.6.0-beta.1]: https://github.com/bemafred/sky-omega/releases/tag/v0.6.0-beta.1
-[0.5.0-beta.1]: https://github.com/bemafred/sky-omega/releases/tag/v0.5.0-beta.1
+[1.3.8]: https://github.com/canyala/sky-omega/releases/tag/v1.3.8
+[1.3.7]: https://github.com/canyala/sky-omega/releases/tag/v1.3.7
+[1.3.6]: https://github.com/canyala/sky-omega/releases/tag/v1.3.6
+[1.3.0]: https://github.com/canyala/sky-omega/releases/tag/v1.3.0
+[1.2.2]: https://github.com/canyala/sky-omega/releases/tag/v1.2.2
+[1.2.1]: https://github.com/canyala/sky-omega/releases/tag/v1.2.1
+[1.2.0]: https://github.com/canyala/sky-omega/releases/tag/v1.2.0
+[1.1.1]: https://github.com/canyala/sky-omega/releases/tag/v1.1.1
+[1.1.0]: https://github.com/canyala/sky-omega/releases/tag/v1.1.0
+[1.0.0]: https://github.com/canyala/sky-omega/releases/tag/v1.0.0
+[0.6.2]: https://github.com/canyala/sky-omega/releases/tag/v0.6.2
+[0.6.1]: https://github.com/canyala/sky-omega/releases/tag/v0.6.1
+[0.6.0-beta.1]: https://github.com/canyala/sky-omega/releases/tag/v0.6.0-beta.1
+[0.5.0-beta.1]: https://github.com/canyala/sky-omega/releases/tag/v0.5.0-beta.1

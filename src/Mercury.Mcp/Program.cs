@@ -196,7 +196,7 @@ builder.Services
 
             When, why, and how — EEE discipline, provenance conventions, the bootstrap procedure, and
             consolidation patterns: MERCURY.md in the Sky Omega repo —
-            https://github.com/bemafred/sky-omega/blob/main/MERCURY.md
+            https://github.com/canyala/sky-omega/blob/main/MERCURY.md
             """;
     })
     .WithStdioServerTransport()

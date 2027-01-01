@@ -28,12 +28,12 @@ mercuryd is told that it is under IIS with `--iis`, from Sky Omega 1.14.0.
 runtime. Microsoft says to install IIS first, or to repair the bundle after it. mercuryd needs the .NET runtime and
 the module; it does not use the ASP.NET Core runtime the bundle also installs.
 
-**2. The tools,** from the [releases page](https://github.com/bemafred/sky-omega/releases), in an empty directory,
+**2. The tools,** from the [releases page](https://github.com/canyala/sky-omega/releases), in an empty directory,
 with the .NET SDK. Put the release's version in the first line:
 
 ```powershell
 $version = '<version>'
-$release = "https://github.com/bemafred/sky-omega/releases/download/v$version"
+$release = "https://github.com/canyala/sky-omega/releases/download/v$version"
 foreach ($file in 'SHA256SUMS', "SkyOmega.Mercury.Daemon.$version.nupkg", "SkyOmega.Mercury.Cli.$version.nupkg") { Invoke-WebRequest "$release/$file" -OutFile $file }
 Get-FileHash *.nupkg -Algorithm SHA256 | ForEach-Object { if (-not (Select-String -Path SHA256SUMS -Pattern $_.Hash -Quiet)) { throw "$($_.Path) is not the release's" } }
 dotnet tool install SkyOmega.Mercury.Daemon --tool-path C:\sky-omega --version $version --source $PWD

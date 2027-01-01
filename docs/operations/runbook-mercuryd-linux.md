@@ -30,12 +30,12 @@ curl -sSfLO https://dot.net/v1/dotnet-install.sh
 sudo bash dotnet-install.sh --channel 10.0 --install-dir /opt/dotnet
 ```
 
-**2. The tools**, from the [releases page](https://github.com/bemafred/sky-omega/releases), in an empty directory. Put
+**2. The tools**, from the [releases page](https://github.com/canyala/sky-omega/releases), in an empty directory. Put
 the release's version in the first line:
 
 ```bash
 version=<version>
-release=https://github.com/bemafred/sky-omega/releases/download/v$version
+release=https://github.com/canyala/sky-omega/releases/download/v$version
 curl -sSfL --remote-name-all $release/SHA256SUMS $release/SkyOmega.Mercury.{Daemon,Cli}.$version.nupkg
 sha256sum --check --ignore-missing SHA256SUMS
 sudo /opt/dotnet/dotnet tool install SkyOmega.Mercury.Daemon --tool-path /opt/sky-omega --version $version --source "$PWD"
@@ -43,7 +43,7 @@ sudo /opt/dotnet/dotnet tool install SkyOmega.Mercury.Cli --tool-path /opt/sky-o
 ```
 
 **3. The user and the unit.** The unit is in the code, or by itself at
-`https://raw.githubusercontent.com/bemafred/sky-omega/v<version>/src/Mercury.Daemon/Service/mercuryd.service`; up to
+`https://raw.githubusercontent.com/canyala/sky-omega/v<version>/src/Mercury.Daemon/Service/mercuryd.service`; up to
 `v1.13.0-preview.2` that is our own machine's, so take a later one.
 
 ```bash

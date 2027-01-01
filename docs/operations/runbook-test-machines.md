@@ -83,7 +83,7 @@ main checkout then stays at `origin/main`, and a cleanup that is forgotten leave
 checkout.
 
 ```bash
-git clone --depth 1 --recurse-submodules --shallow-submodules https://github.com/bemafred/sky-omega.git <scratch directory>/<name>
+git clone --depth 1 --recurse-submodules --shallow-submodules https://github.com/canyala/sky-omega.git <scratch directory>/<name>
 cd <scratch directory>/<name>
 git fetch --depth 1 origin <full hash> && git checkout --detach FETCH_HEAD
 ```

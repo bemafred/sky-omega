@@ -12,15 +12,15 @@ set -euo pipefail
 version="${1:-}"
 if [ "$version" = latest ]; then
     # GitHub answers with the address of the newest release, which ends with its tag; a prerelease is never that one.
-    newest=$(curl -sSfL --retry 3 -o /dev/null -w '%{url_effective}' https://github.com/bemafred/sky-omega/releases/latest) || newest=""
+    newest=$(curl -sSfL --retry 3 -o /dev/null -w '%{url_effective}' https://github.com/canyala/sky-omega/releases/latest) || newest=""
     case "$newest" in
         */releases/tag/v*) version="${newest##*/v}" ;;
         *)  echo "GitHub names no latest release. The versions, prereleases too, are on"
-            echo "https://github.com/bemafred/sky-omega/releases; give one of them instead. Nothing was installed."
+            echo "https://github.com/canyala/sky-omega/releases; give one of them instead. Nothing was installed."
             exit 1 ;;
     esac
 fi
-from="${2:-https://github.com/bemafred/sky-omega/releases/download/v$version}"
+from="${2:-https://github.com/canyala/sky-omega/releases/download/v$version}"
 TOOLS_STORE="$HOME/.dotnet/tools/.store/skyomega."
 packages="SkyOmega.Mercury.Cli SkyOmega.Mercury.Cli.Sparql SkyOmega.Mercury.Cli.Turtle SkyOmega.Mercury.Mcp
           SkyOmega.Mercury.Daemon SkyOmega.DrHook.Mcp SkyOmega.DrHook.Viz.Tui SkyOmega.DrHook.Viz.Console"
@@ -37,7 +37,7 @@ else
         echo "This script is not in Sky Omega's code, so it has nothing to build. Say what to install, the newest release or a version:"
         echo "  bash $0 latest"
         echo "  bash $0 1.13.0"
-        echo "The versions are on https://github.com/bemafred/sky-omega/releases."
+        echo "The versions are on https://github.com/canyala/sky-omega/releases."
         exit 1
     fi
 fi
@@ -56,7 +56,7 @@ if [ "${sdk%%.*}" -lt 10 ]; then
     cat <<'EOF'
 Get it from https://dotnet.microsoft.com/download. On Linux take Microsoft's own build, with dotnet-install.sh, and not
 the distribution's package; how, and why, is in
-https://github.com/bemafred/sky-omega/blob/main/docs/operations/runbook-linux-dotnet-runtime.md.
+https://github.com/canyala/sky-omega/blob/main/docs/operations/runbook-linux-dotnet-runtime.md.
 Nothing was cleaned, built or installed.
 EOF
     exit 1
@@ -117,7 +117,7 @@ if [ -n "$version" ]; then
     for file in SHA256SUMS $(printf "%s.$version.nupkg " $packages); do
         if ! curl -sSfL --retry 3 -O "$from/$file"; then
             echo "$from/$file could not be downloaded."
-            echo "The versions are on https://github.com/bemafred/sky-omega/releases. Nothing was installed."
+            echo "The versions are on https://github.com/canyala/sky-omega/releases. Nothing was installed."
             exit 1
         fi
     done

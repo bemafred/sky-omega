@@ -33,18 +33,18 @@ build. Take the install script from the newest release, and ask it for `latest`:
 
 ```bash
 # macOS / Linux
-curl -sSfLO https://github.com/bemafred/sky-omega/releases/latest/download/install-tools.sh
+curl -sSfLO https://github.com/canyala/sky-omega/releases/latest/download/install-tools.sh
 bash install-tools.sh latest
 ```
 
 ```powershell
 # Windows
-curl.exe -sSfLO https://github.com/bemafred/sky-omega/releases/latest/download/install-tools.ps1
+curl.exe -sSfLO https://github.com/canyala/sky-omega/releases/latest/download/install-tools.ps1
 powershell -ExecutionPolicy Bypass -File install-tools.ps1 latest
 ```
 
 For a certain version, give its number instead, as `1.13.0`. A prerelease is installed that way only. The versions are
-on [the releases page](https://github.com/bemafred/sky-omega/releases).
+on [the releases page](https://github.com/canyala/sky-omega/releases).
 
 The script downloads the version's packages, checks each against the release's `SHA256SUMS`, and installs or updates
 all the tools. It refuses without the SDK and while a tool runs, as below, and does not go back to a lower version:

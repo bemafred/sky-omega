@@ -14,15 +14,15 @@ $ErrorActionPreference = "Stop"
 
 if ($Version -eq "latest") {
     # GitHub answers with the address of the newest release, which ends with its tag; a prerelease is never that one.
-    $newest = curl.exe -sSfL --retry 3 -o NUL -w "%{url_effective}" https://github.com/bemafred/sky-omega/releases/latest
+    $newest = curl.exe -sSfL --retry 3 -o NUL -w "%{url_effective}" https://github.com/canyala/sky-omega/releases/latest
     if ($LASTEXITCODE -ne 0 -or $newest -notmatch "/releases/tag/v([^/]+)$") {
         Write-Host "GitHub names no latest release. The versions, prereleases too, are on"
-        Write-Host "https://github.com/bemafred/sky-omega/releases; give one of them instead. Nothing was installed."
+        Write-Host "https://github.com/canyala/sky-omega/releases; give one of them instead. Nothing was installed."
         exit 1
     }
     $Version = $Matches[1]
 }
-if (-not $From) { $From = "https://github.com/bemafred/sky-omega/releases/download/v$Version" }
+if (-not $From) { $From = "https://github.com/canyala/sky-omega/releases/download/v$Version" }
 
 $ToolsDir = Join-Path $env:USERPROFILE ".dotnet\tools"
 $Commands = [ordered]@{
@@ -59,7 +59,7 @@ if ($Version) {
         Write-Host "This script is not in Sky Omega's code, so it has nothing to build. Say what to install, the newest release or a version:"
         Write-Host "  $($MyInvocation.MyCommand.Path) latest"
         Write-Host "  $($MyInvocation.MyCommand.Path) 1.13.0"
-        Write-Host "The versions are on https://github.com/bemafred/sky-omega/releases."
+        Write-Host "The versions are on https://github.com/canyala/sky-omega/releases."
         exit 1
     }
 }
@@ -133,7 +133,7 @@ if ($Version) {
         curl.exe -sSfL --retry 3 -o (Join-Path $NupkgDir $file) "$From/$file"
         if ($LASTEXITCODE -ne 0) {
             Write-Host "$From/$file could not be downloaded."
-            Write-Host "The versions are on https://github.com/bemafred/sky-omega/releases. Nothing was installed."
+            Write-Host "The versions are on https://github.com/canyala/sky-omega/releases. Nothing was installed."
             exit 1
         }
     }
