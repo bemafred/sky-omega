@@ -33,7 +33,7 @@ public sealed class ConcurrentPauseStopTest
         public void OnEvent(string name) { }
     }
 
-    [TestMethod]
+    [TestMethod, TestCategory("Proving")]
     public void AttachAndOwn_MtpTarget_PauseDuringStoppingFlood_PauseStopSurfaces()
     {
         RunConcurrentPauseStopScenario_Mtp("RunThrowCatchLoop");
@@ -127,7 +127,7 @@ public sealed class ConcurrentPauseStopTest
         Console.WriteLine($"{DateTime.UtcNow.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture)}  resumed past the Pause");
     }
 
-    [TestMethod]
+    [TestMethod, TestCategory("Proving")]
     public void AttachAndOwn_VstestTestHost_PauseDuringStoppingFlood_PauseStopSurfaces()
     {
         string targetProject = IntegrationTargetPaths.VstestTargetProjectPath();

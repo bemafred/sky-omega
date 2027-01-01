@@ -154,16 +154,18 @@ jobs:
       # No report switch: xunit projects take --report-xunit-trx and the MSTest projects --report-trx,
       # and a project given the other one runs nothing and exits with code 5.
       # Then DrHook's integration tests once more, with their debug targets on .NET 11 as well.
+      # The filter leaves out DrHook's proving tests: a new one runs in drhook-proving.yml until it has passed there every
+      # time, and the ones that make a race on purpose stay there. No other project has the category, and none loses a test.
       # What each pass prints is kept in a file too, for the count of known causes below. The exit code stays the tests':
       # PowerShell's $LASTEXITCODE is that of dotnet, not of Tee-Object.
       - name: Test
         if: runner.os == 'Windows'
         run: |
           $kept = New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/test-output"
-          dotnet test | Tee-Object -FilePath "$kept/first pass.txt"
+          dotnet test --filter "TestCategory!=Proving" | Tee-Object -FilePath "$kept/first pass.txt"
           $status = $LASTEXITCODE
           $env:DOTNET_ROLL_FORWARD = 'LatestMajor'
-          dotnet test --no-build --project tests/DrHook.Engine.IntegrationTests | Tee-Object -FilePath "$kept/second pass.txt"
+          dotnet test --no-build --project tests/DrHook.Engine.IntegrationTests --filter "TestCategory!=Proving" | Tee-Object -FilePath "$kept/second pass.txt"
           exit ($status -bor $LASTEXITCODE)
 
       # macOS and Linux: on the macOS runners a DrHook integration test hangs inside an attach, and every attach and
@@ -198,9 +200,9 @@ jobs:
           kept="$RUNNER_TEMP/test-output"
           mkdir -p "$kept"
           status=0
-          env ${{ matrix.platform == 'Linux arm64' && 'DOTNET_TieredCompilation=0' || '' }} dotnet test ${{ runner.os == 'macOS' && '--max-parallel-test-modules 2' || '' }} | tee "$kept/first pass.txt" || status=$?
+          env ${{ matrix.platform == 'Linux arm64' && 'DOTNET_TieredCompilation=0' || '' }} dotnet test --filter "TestCategory!=Proving" ${{ runner.os == 'macOS' && '--max-parallel-test-modules 2' || '' }} | tee "$kept/first pass.txt" || status=$?
           if [ -z "${{ matrix.dotnet }}" ]; then
-            DOTNET_ROLL_FORWARD=LatestMajor dotnet test --no-build --project tests/DrHook.Engine.IntegrationTests | tee "$kept/second pass.txt" || status=$?
+            DOTNET_ROLL_FORWARD=LatestMajor dotnet test --no-build --project tests/DrHook.Engine.IntegrationTests --filter "TestCategory!=Proving" | tee "$kept/second pass.txt" || status=$?
           fi
           kill "$watcher" 2> /dev/null || true
           exit "$status"

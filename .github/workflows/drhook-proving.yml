@@ -1,0 +1,124 @@
+# The proving stage of DrHook's integration tests, started by hand.
+#
+# A new integration test carries TestCategory("Proving"). The gate (test.yml) leaves those out, and this runs them, many
+# times, on the six runners, with the debug targets on .NET 10 and on .NET 11 as the gate does. A test that passed every
+# time has come through: its mark is taken away and it joins the gate. Of the 54 jobs of Build and test that failed from
+# 2026-12-21 to 2027-01-01, 34 failed in a test less than a week old.
+#
+# Some tests make a race as often as they can, to find faults in DrHook and in .NET. They keep the mark for good: what
+# they give is a count, not a yes or a no. The gate has them no more, so this is run on every commit that changes how
+# DrHook steps, binds and judges breakpoints, evaluates or ends a session, and before every prerelease and release.
+#
+# A test that fails here does not fail the run: the table in the last job's summary says how often each one passed.
+# The run fails when tests did not run at all, or were cut short by the time limit.
+name: DrHook proving
+
+on:
+  workflow_dispatch:
+    inputs:
+      passes:
+        description: How many times each test runs in each of the twelve jobs
+        type: number
+        default: 50
+      filter:
+        description: Which tests (all that are proving, or one by name)
+        type: string
+        default: TestCategory=Proving
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prove:
+    name: ${{ matrix.platform.name }}, targets on .NET ${{ matrix.targets }}
+    runs-on: ${{ matrix.platform.runner }}
+    timeout-minutes: 200
+    strategy:
+      fail-fast: false
+      matrix:
+        platform:
+          - { name: macOS arm64, runner: macos-latest, file: macos-arm64 }
+          - { name: macOS x64, runner: macos-26-intel, file: macos-x64 }
+          - { name: Linux x64, runner: ubuntu-24.04, file: linux-x64 }
+          - { name: Linux arm64, runner: ubuntu-24.04-arm, file: linux-arm64 }
+          - { name: Windows x64, runner: windows-latest, file: windows-x64 }
+          - { name: Windows arm64, runner: windows-11-arm, file: windows-arm64 }
+        targets: [10, 11]
+    env:
+      PASSES: ${{ inputs.passes }}
+      FILTER: ${{ inputs.filter }}
+      RESULTS: proving/${{ matrix.platform.file }}-net${{ matrix.targets }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Install SDK 11 and .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+
+      - name: Build
+        run: dotnet build tests/DrHook.Engine.IntegrationTests
+
+      # Each pass is a test host of its own, as in the gate. A pass's exit code is not read: its result file says what
+      # each test ended as, and a pass without one is counted as such. --timeout ends a host that no longer answers; the
+      # suite's own limit is 120 s for each test (testconfig.json).
+      # The two variables are the gate's: LatestMajor moves the debug targets to .NET 11, and Linux arm64 runs .NET 10
+      # without tiered compilation (finding 178; see test.yml).
+      - name: Run the proving tests ${{ inputs.passes }} times
+        timeout-minutes: 180
+        shell: bash
+        env:
+          DOTNET_ROLL_FORWARD: ${{ matrix.targets == 11 && 'LatestMajor' || '' }}
+          DOTNET_TieredCompilation: ${{ matrix.platform.file == 'linux-arm64' && matrix.targets == 10 && '0' || '' }}
+        run: |
+          [ -n "$DOTNET_ROLL_FORWARD" ] || unset DOTNET_ROLL_FORWARD
+          [ -n "$DOTNET_TieredCompilation" ] || unset DOTNET_TieredCompilation
+          mkdir -p "$RESULTS"
+          for pass in $(seq 1 "$PASSES"); do
+            echo "::group::Pass $pass"
+            dotnet exec tests/DrHook.Engine.IntegrationTests/bin/Debug/net10.0/DrHook.Engine.IntegrationTests.dll \
+              --filter "$FILTER" --timeout 30m --results-directory "$RESULTS" \
+              --report-trx --report-trx-filename "pass-$pass.trx" || echo "Pass $pass ended with exit code $?"
+            echo "::endgroup::"
+          done
+          ls "$RESULTS"/*.trx > /dev/null
+
+      - name: Upload the results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.platform.file }}-net${{ matrix.targets }}
+          path: ${{ env.RESULTS }}/*.trx
+
+  count:
+    name: Count
+    needs: prove
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Install SDK 11 and .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+
+      # One folder for each job, named as its artifact.
+      - name: Collect the results
+        uses: actions/download-artifact@v4
+        with:
+          path: proving
+
+      - name: Count how often each test passed
+        run: dotnet run tools/count-proving-tests.cs -- proving ${{ inputs.passes }} 12

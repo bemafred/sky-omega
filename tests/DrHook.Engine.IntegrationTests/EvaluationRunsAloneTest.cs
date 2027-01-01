@@ -34,7 +34,7 @@ namespace DrHook.Engine.IntegrationTests;
 [TestClass]
 public sealed class EvaluationRunsAloneTest
 {
-    [TestMethod]
+    [TestMethod, TestCategory("Proving")]
     public void AConditionThatCallsAGetter_JudgesEveryHitOfEveryThread_AndNothingElseRuns()
     {
         string source = IntegrationTargetPaths.FlawedTargetSource();
@@ -78,7 +78,7 @@ public sealed class EvaluationRunsAloneTest
         finally { session.Dispose(); }
     }
 
-    [TestMethod]
+    [TestMethod, TestCategory("Proving")]
     public void AConditionThatWaitsForATask_JudgesEveryHit_AndTheSessionTellsThatTheOthersRan()
     {
         string source = IntegrationTargetPaths.FlawedTargetSource();
@@ -130,7 +130,7 @@ public sealed class EvaluationRunsAloneTest
     // every evaluation halted at once, so that the other threads run beside each one: what a machine does of itself only where an evaluation is given no 200 ms
     // (GitHub's macOS x64 runner, Build and test 52976365835). The step's breakpoints were taken away and set again at each such halt, and a hit the stepped
     // thread had come to was lost: the step ended a statement later (omega-windows, 2026-12-31, in the first or second run of five).
-    [TestMethod]
+    [TestMethod, TestCategory("Proving")]
     [DataRow(false, false, DisplayName = ".NET's step")]
     [DataRow(true, false, DisplayName = "the step made of breakpoints")]
     [DataRow(false, true, DisplayName = ".NET's step, each evaluation halted at once")]

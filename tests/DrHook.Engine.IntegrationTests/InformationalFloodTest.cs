@@ -68,7 +68,7 @@ public sealed class InformationalFloodTest
         public void OnAnomaly(EngineAnomaly a) { lock (_lock) { _anomalies.Add(a); } }
     }
 
-    [TestMethod]
+    [TestMethod, TestCategory("Proving")]
     public void AttachAndOwn_MtpTarget_DisposeDuringFlood_NoWorkerExceptionOrSilentBreak()
     {
         string targetExe = IntegrationTargetPaths.MtpTargetExe();
@@ -146,7 +146,7 @@ public sealed class InformationalFloodTest
     //
     // It asserts only what DrHook does. How the target ends is not asserted: on Windows a detach can leave a busy target
     // held, or end it, through a handle mscordbi closes in it twice (finding 118), so the test ends the target itself.
-    [TestMethod]
+    [TestMethod, TestCategory("Proving")]
     public void Attach_MtpTarget_BorrowedDisposeDuringASustainedFlood_DropsNoCallback()
     {
         string targetExe = IntegrationTargetPaths.MtpTargetExe();
@@ -201,7 +201,7 @@ public sealed class InformationalFloodTest
         }
     }
 
-    [TestMethod]
+    [TestMethod, TestCategory("Proving")]
     public void AttachAndOwn_VstestTestHost_DisposeDuringFlood_NoWorkerExceptionOrSilentBreak()
     {
         string targetProject = IntegrationTargetPaths.VstestTargetProjectPath();

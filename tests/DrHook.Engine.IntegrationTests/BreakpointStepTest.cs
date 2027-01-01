@@ -327,7 +327,7 @@ public sealed class BreakpointStepTest
 
     // The second thread runs the stepped method all the time, and every statement it passes is a hit of the step's breakpoints. None may be a
     // stop, and there is no limit to them: no step of .NET's is there to end the step when they are taken away.
-    [TestMethod]
+    [TestMethod, TestCategory("Proving")]
     public void WhileAnotherThreadRunsTheSteppedMethod_EveryStepEndsOnItsOwnThread()
     {
         string source = IntegrationTargetPaths.SnapshotTargetSource();
@@ -377,7 +377,7 @@ public sealed class BreakpointStepTest
     // Four other threads throw and catch all the time, and each exception is three stops of the whole program that are told to nobody. The step's
     // breakpoints stay set through them. Taken away at each and set again, one step in eight ended a statement late: the stepped thread was at
     // its breakpoint when it went, and passed it without a hit (probe 177).
-    [TestMethod]
+    [TestMethod, TestCategory("Proving")]
     public void WhileOtherThreadsMakeStopsThatAreToldToNobody_EveryStepEndsAtTheNextStatement()
     {
         string source = IntegrationTargetPaths.SnapshotTargetSource();
@@ -585,7 +585,7 @@ public sealed class BreakpointStepTest
 
     // Four other threads call three methods each, all the time, and throw: hits of the step's breakpoints at any moment, and stops of the
     // whole program that are told to nobody.
-    [TestMethod]
+    [TestMethod, TestCategory("Proving")]
     public void AStepIntoBesideThreadsThatCallMethods_EndsOnItsOwnThread_InTheMethodItsOwnThreadCalls()
     {
         string source = IntegrationTargetPaths.SnapshotTargetSource();
