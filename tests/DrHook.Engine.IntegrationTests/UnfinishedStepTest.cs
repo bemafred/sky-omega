@@ -305,6 +305,9 @@ public sealed class UnfinishedStepTest
 
         Assert.AreEqual("", string.Join("; ", anomalies.Drain().Anomalies.Where(a => a.Kind != AnomalyKind.LaunchRepeated).Select(a => $"{a.Kind} {a.Operation}: {a.Observed}")), "The session ends with no anomaly.");
         TargetExit? ended = session.TargetExitWithin(TimeSpan.FromSeconds(10));
+        // On Unix the debugger library has a reaper of its own, which may collect the exit status before DrHook's wait reads it (finding 87). DrHook cannot
+        // remove it, and says so: then how the target ended is not known, and there is nothing to compare.
+        if (ended is { Kind: TargetExitKind.Unknown, WhyUnknown: TargetExit.CollectedByAnotherReaper }) Assert.Inconclusive($"{KnownCause.Words} (finding 87): the target {ended.Description}.");
         Assert.AreEqual(7, ended?.Code, $"The target's own exit code. The target {ended?.Description ?? "has no end that was read within 10 s"}.");
     }
 

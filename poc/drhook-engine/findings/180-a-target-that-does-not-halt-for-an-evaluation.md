@@ -70,6 +70,14 @@ thread was taken for one at no instruction. ADR-023, decision 9:
 `ThreadAtNoInstructionTest` has the three ways. With the reading made to find nothing, all three fail: the first has no stop in 60 s, the
 second's reply has no thread, and the third's pause "timed out".
 
+**The tests that can meet it end as inconclusive by that cause, and by no other** (decided 2027-01-01). `EvaluationRunsAloneTest`'s three
+tests have eight threads pass one breakpoint, 200 to 3,200 times. At each wait for a stop they take a loss that carries the thread, or ask the
+session to look when no stop came, and end with `Assert.Inconclusive` and the session's own words. No stop with no such thread, and a loss
+by another cause, fail as before. Checked on omega-windows with the tests changed for the purpose: the first with the stand-in getter as its
+condition and the second started as `at-no-instruction` ended inconclusive with the thread named, and the third's four rows, with a getter
+that freezes its thread (a halt that is not answered, and no thread at no instruction), failed. The limit is in the register:
+[a thread left at no instruction](../../../docs/limits/drhook-a-thread-left-at-no-instruction-on-windows-arm64.md).
+
 ## What the target was doing (read from a dump, 2027-01-01)
 
 With the mend pushed (`68f5fb92`), probe 183 ran twice on GitHub's runners. Run 53097469107: all six runners 100 of 100 rounds. Run
@@ -129,8 +137,8 @@ That is permitted use of the debugger's interface; a user's pause does the same.
   and the session's end then costs the detach's 15 s.
 - The reading is tested with a stand-in. That it names the thread on GitHub's runner, where .NET itself brings the state about, is not
   seen yet: probe 183 prints the session's telling when a round there meets it.
-- The tests in which several threads pass one breakpoint can meet .NET's fault on that runner. They are to end as inconclusive when the
-  session names this cause, and to fail for every other (decided 2027-01-01); not built yet.
+- The count of such tests in a run's summary on GitHub is not built: the run's output has them, each with "Known cause, not DrHook's to
+  mend" at the head of its message.
 - Other requests to .NET that wait for the target have no limit either: the one that starts an evaluation, for a target that is held
   before it (seen when this finding's test first froze its target from outside: `workerDiscarded` after 30 s).
 - Whether DrHook can keep a thread out of .NET's pass over a breakpoint on Windows arm64 is not looked into.

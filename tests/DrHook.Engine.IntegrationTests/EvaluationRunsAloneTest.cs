@@ -14,6 +14,13 @@
 //
 // .NET can pass a thread over when it halts the target, and tell its hit after it has run on (finding 179): such a hit is a stop with a detail,
 // its condition not evaluated. It is rare, and it is none of what is asked here: the tests count it and go on.
+//
+// On Windows arm64 .NET's own pass over a breakpoint can leave a thread running where there is no instruction, and the target can then neither
+// halt nor end (finding 180). In these tests eight threads pass one breakpoint, 200 to 3,200 times, so they are the ones that meet it. It is not DrHook's to mend,
+// and the session names it: when a halt for an evaluation is not answered the loss carries the thread, and when no stop comes the test asks the
+// session to look. A test that is told of that thread ends as inconclusive, with the cause in its message. Nothing else ends so: no stop with
+// no such thread, and a loss by any other cause, fail as they did. The message begins with KnownCause.Words, by which a run's inconclusive
+// tests of this kind are counted apart from those that a platform does not have.
 
 using System;
 using System.Collections.Generic;
@@ -46,7 +53,8 @@ public sealed class EvaluationRunsAloneTest
             while (true)
             {
                 session.Resume();
-                StopInfo? stop = session.WaitForStop(TimeSpan.FromSeconds(30));
+                StopInfo? stop = session.WaitForStop(TimeSpan.FromSeconds(30)) ?? session.LookForAThreadAtNoInstruction();
+                if (stop?.ThreadAtNoInstruction is { } thread) Assert.Inconclusive($"{KnownCause.Words} (finding 180): the target can neither halt nor end. {thread.Says}");
                 passedOver.AddRange(session.TakePassedOverStops());
                 othersRan.AddRange(session.TakeOthersRan());
                 Assert.IsNotNull(stop, $"A stop or the target's end comes; stopped so far for the threads {string.Join(",", stoppedFor)}.");
@@ -89,7 +97,8 @@ public sealed class EvaluationRunsAloneTest
             while (true)
             {
                 session.Resume();
-                StopInfo? stop = session.WaitForStop(TimeSpan.FromSeconds(60));
+                StopInfo? stop = session.WaitForStop(TimeSpan.FromSeconds(60)) ?? session.LookForAThreadAtNoInstruction();
+                if (stop?.ThreadAtNoInstruction is { } thread) Assert.Inconclusive($"{KnownCause.Words} (finding 180): the target can neither halt nor end. {thread.Says}");
                 passedOver.AddRange(session.TakePassedOverStops());
                 othersRan.AddRange(session.TakeOthersRan());
                 Assert.IsNotNull(stop, $"A stop or the target's end comes; stopped so far for the threads {string.Join(",", stoppedFor)}.");
@@ -146,32 +155,39 @@ public sealed class EvaluationRunsAloneTest
             int breakpoint = session.SetBreakpointAtLine(source, here, session.Compile(new BreakpointPolicySpec(Condition: "work.Number < 0")));
             session.SetBreakpointAtLine(source, begins);
             session.Resume();
-            StopInfo? stop = session.WaitForStop(TimeSpan.FromSeconds(30));
-            Assert.AreEqual(StopReason.Breakpoint, stop?.Reason, "The main thread comes to its breakpoint.");
-            if (stop!.Detail is not null) Assert.Inconclusive($"A hit was told after its thread had run on (finding 179), so there is no place to step from: {stop.Detail}");
+            StopInfo? stop = session.WaitForStop(TimeSpan.FromSeconds(30)) ?? session.LookForAThreadAtNoInstruction();
+            if (stop?.ThreadAtNoInstruction is { } atTheStart) Assert.Inconclusive($"{KnownCause.Words} (finding 180): the target can neither halt nor end. {atTheStart.Says}");
+            Assert.AreEqual(StopReason.Breakpoint, stop?.Reason, $"The main thread comes to its breakpoint. {stop?.Detail}");
+            if (stop!.Detail is not null) Assert.Inconclusive($"{KnownCause.Words} (finding 179): a hit was told after its thread had run on, so there is no place to step from: {stop.Detail}");
             int stepped = session.StoppedThreadId ?? 0;
             StringAssert.Contains(session.GetStackFrames()[0], $"Program.cs:{begins}", "It stands at the main thread's statement.");
             int hitsBefore = session.GetBreakpointHits(breakpoint);
 
             session.StepOver();
-            stop = session.WaitForStop(TimeSpan.FromSeconds(30));
-            if (stop is { Reason: StopReason.Breakpoint, Detail: not null }) Assert.Inconclusive($"A hit of the laps was told after its thread had run on (finding 179): {stop.Detail}");
+            stop = session.WaitForStop(TimeSpan.FromSeconds(30)) ?? session.LookForAThreadAtNoInstruction();
+            if (stop?.ThreadAtNoInstruction is { } atTheFirstStep) Assert.Inconclusive($"{KnownCause.Words} (finding 180): the target can neither halt nor end. {atTheFirstStep.Says}");
+            if (stop is { Reason: StopReason.Breakpoint, Detail: not null }) Assert.Inconclusive($"{KnownCause.Words} (finding 179): a hit of the laps was told after its thread had run on: {stop.Detail}");
             Assert.AreEqual(StopReason.Step, stop?.Reason, $"The step over the first statement ends. {stop?.Detail}");
             Assert.AreEqual(stepped, session.StoppedThreadId, "It ends on the thread that was stepped.");
             StringAssert.Contains(session.GetStackFrames()[0], $"Program.cs:{waits}", "It ends at the next statement, the one that waits for the other threads.");
 
             session.StepOver();
-            stop = session.WaitForStop(TimeSpan.FromSeconds(60));
-            if (stop is { Reason: StopReason.Breakpoint, Detail: not null }) Assert.Inconclusive($"A hit of the laps was told after its thread had run on (finding 179): {stop.Detail}");
+            stop = session.WaitForStop(TimeSpan.FromSeconds(60)) ?? session.LookForAThreadAtNoInstruction();
+            if (stop?.ThreadAtNoInstruction is { } atTheSecondStep) Assert.Inconclusive($"{KnownCause.Words} (finding 180): the target can neither halt nor end. {atTheSecondStep.Says}");
+            if (stop is { Reason: StopReason.Breakpoint, Detail: not null }) Assert.Inconclusive($"{KnownCause.Words} (finding 179): a hit of the laps was told after its thread had run on: {stop.Detail}");
             if (stop is null)
             {
-                // No stop and no end in 60 s (Build and test 52976365835, Windows arm64, once; not met in 82 runs on omega-windows). The target is halted and says
-                // where each of its threads stands, with what the session had told: a target that stands still is a finding, and this is where it is read.
+                // No stop and no end in 60 s, and no thread at no instruction (Build and test 52976365835, Windows arm64, once, before the session could look;
+                // not met in 82 runs on omega-windows). The target is halted and says where each of its threads stands, with what the session had told: a target
+                // that stands still is a finding, and this is where it is read.
                 int hitsSoFar = session.GetBreakpointHits(breakpoint) - hitsBefore;
                 string passedBy = string.Join(" | ", session.TakePassedOverStops()), ran = string.Join(" | ", session.TakeOthersRan());
                 session.Pause();
-                StopInfo? paused = session.WaitForStop(TimeSpan.FromSeconds(20));
-                string stands = paused is not { Reason: StopReason.Pause } ? $"it did not halt for a pause in 20 s: {paused?.Reason.ToString() ?? "no stop"} {paused?.Detail}"
+                // A target that does not halt for the pause either is looked at once more: one look can come between two of the thread's exceptions.
+                StopInfo? paused = session.WaitForStop(TimeSpan.FromSeconds(20)) ?? session.LookForAThreadAtNoInstruction();
+                if (paused?.ThreadAtNoInstruction is { } afterThePause) Assert.Inconclusive($"{KnownCause.Words} (finding 180): the target can neither halt nor end. {afterThePause.Says}");
+                string stands = paused is not { Reason: StopReason.Pause }
+                    ? $"it did not halt for a pause in 20 s, and the session read no thread of it at no instruction, before the pause or after (it looks on Windows arm64): {paused?.Reason.ToString() ?? "no stop"} {paused?.Detail}"
                     : string.Join(" || ", session.GetThreads().Threads.Select(t => $"{t.Id} {t.Name}: {string.Join(" < ", t.Frames.Take(6).Select(f => f.Display))}"));
                 Assert.Fail($"The step over the statement that waits told no end in 60 s. Hits meanwhile: {hitsSoFar}. Passed over: {passedBy}. Others ran: {ran}. " +
                     $"Anomalies: {string.Join(" | ", anomalies.Peek().Anomalies.Select(a => $"{a.Kind} {a.Operation}: {a.Observed}"))}. The threads: {stands}");

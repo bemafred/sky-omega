@@ -55,6 +55,9 @@ public sealed class EndedTargetTest
         }
         finally { session.Dispose(); }
         TargetExit? ended = session.TargetExitWithin(TimeSpan.FromSeconds(5));
+        // On Unix the debugger library has a reaper of its own, which may collect the exit status before DrHook's wait reads it (finding 87). DrHook cannot
+        // remove it, and says so: then how the target ended is not known, and there is nothing to compare.
+        if (ended is { Kind: TargetExitKind.Unknown, WhyUnknown: TargetExit.CollectedByAnotherReaper }) Assert.Inconclusive($"{KnownCause.Words} (finding 87): the target {ended.Description}.");
         Assert.AreEqual(3, ended?.Code, $"The exit code is the target's. The target {ended?.Description ?? "has no end that was read within 5 s"}.");
     }
 
@@ -86,6 +89,9 @@ public sealed class EndedTargetTest
         }
         finally { session.Dispose(); }
         TargetExit? exit = session.TargetExitWithin(TimeSpan.FromSeconds(5));
+        // On Unix the debugger library has a reaper of its own, which may collect the exit status before DrHook's wait reads it (finding 87). DrHook cannot
+        // remove it, and says so: then how the target ended is not known, and there is nothing to compare.
+        if (exit is { Kind: TargetExitKind.Unknown, WhyUnknown: TargetExit.CollectedByAnotherReaper }) Assert.Inconclusive($"{KnownCause.Words} (finding 87): the target {exit.Description}.");
         if (OperatingSystem.IsWindows()) Assert.AreEqual(-1, exit?.Code, $"Process.Kill ends a process with exit code -1 on Windows. The target {exit?.Description ?? "has no end that was read within 5 s"}.");
         else Assert.AreEqual(9, exit?.Signal, $"The target was killed by SIGKILL. The target {exit?.Description ?? "has no end that was read within 5 s"}.");
         Assert.AreEqual("", string.Join("; ", anomalies.Drain().Anomalies.Where(a => a.Kind != AnomalyKind.LaunchRepeated).Select(a => $"{a.Kind} {a.Operation}: {a.Observed}")), "A target that ends is no anomaly.");
@@ -112,6 +118,9 @@ public sealed class EndedTargetTest
         }
         finally { session.Dispose(); }
         TargetExit? ended = session.TargetExitWithin(TimeSpan.FromSeconds(5));
+        // On Unix the debugger library has a reaper of its own, which may collect the exit status before DrHook's wait reads it (finding 87). DrHook cannot
+        // remove it, and says so: then how the target ended is not known, and there is nothing to compare.
+        if (ended is { Kind: TargetExitKind.Unknown, WhyUnknown: TargetExit.CollectedByAnotherReaper }) Assert.Inconclusive($"{KnownCause.Words} (finding 87): the target {ended.Description}.");
         Assert.AreEqual(5, ended?.Code, $"The exit code is the getter's. The target {ended?.Description ?? "has no end that was read within 5 s"}.");
     }
 
