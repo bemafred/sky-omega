@@ -1,11 +1,12 @@
 # ADR-013: Products, and What Is Built on Them — Mercury Is Not a Part of Sky Omega
 
-**Status:** Proposed — 2027-01-01
+**Status:** Accepted — 2027-01-01
 
 **Related:** [ADR-003 — Mercury's public types](ADR-003-mercury-encapsulation-and-api-surface.md); [ADR-009 — Dependency policy](ADR-009-substrate-dependency-policy.md); [ADR-012 — Releases on GitHub](ADR-012-releases-on-github.md), whose proposed amendment follows from this; [Mira ADR-005 — Dialog](Mira/ADR-005-messages-between-participants-kept-in-a-store.md)
 
-Written by zbook from a discussion with Martin on 2027-01-01. D8 is decided by him, the same day. Everything else is
-proposed, and nothing is built. sky-omega read it for DrHook the same day, and D1, D2, D4 and D6 say what it added.
+Written by zbook from a discussion with Martin on 2027-01-01, and accepted by him the same day. sky-omega read it for
+DrHook before that, and D1, D2, D4 and D6 say what it added. Nothing is built yet. Of the questions, Q3 needs an answer
+from Martin, and Q1 has to be worked out before `1.0.0`.
 
 ## Context
 

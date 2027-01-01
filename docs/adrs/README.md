@@ -21,7 +21,7 @@ Foundational decisions affecting the entire repository:
 | [ADR-010](ADR-010-shared-semantic-environment.md) | The Shared Semantic Environment — Collective Knowledge and Autonomous Participants | Proposed |
 | [ADR-011](ADR-011-dotnet-11-sdk-builds-for-dotnet-10.md) | SDK 11 Builds for .NET 10 — One Repository, Two SDKs | Accepted |
 | [ADR-012](ADR-012-releases-on-github.md) | Releases on GitHub — One Version, One Build | Completed |
-| [ADR-013](ADR-013-products-and-sky-omega.md) | Products, and What Is Built on Them — Mercury Is Not a Part of Sky Omega | Proposed |
+| [ADR-013](ADR-013-products-and-sky-omega.md) | Products, and What Is Built on Them — Mercury Is Not a Part of Sky Omega | Accepted |
 
 ## Substrate-Specific ADRs
 
