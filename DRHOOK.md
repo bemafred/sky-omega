@@ -1,8 +1,8 @@
 # DRHOOK.md
 
-DrHook is Sky Omega's runtime observation substrate — the debugging counterpart to Mercury's semantic memory ([MERCURY.md](MERCURY.md)). Use it when you need to understand what code is actually doing — not what you think it's doing.
+DrHook is a debugger and observer of running .NET programs, driven by an AI assistant, with views for the person beside it. It is a product of its own, and Sky Omega is built on it ([ADR-013](docs/adrs/ADR-013-products-and-sky-omega.md)), as it is on Mercury ([MERCURY.md](MERCURY.md)). Use it when you need to understand what code is actually doing — not what you think it's doing.
 
-The substrate is `DrHook.Engine` — a BCL + P/Invoke + source-gen COM implementation of `ICorDebug` interop, with `libdbgshim` bundled per-RID via NuGet. `netcoredbg` was retired at 1.8.2; the previous DAP-over-stdio path no longer exists.
+Its engine is `DrHook.Engine` — a BCL + P/Invoke + source-gen COM implementation of `ICorDebug` interop, with `libdbgshim` bundled per-RID via NuGet. `netcoredbg` was retired at 1.8.2; the previous DAP-over-stdio path no longer exists.
 
 > **Surface-redesign note (2026-05-31):** the MCP tool names below are the **post-rename** surface shipped by [ADR-010](docs/adrs/drhook/ADR-010-mcp-tool-surface-redesign.md) (Accepted) Tier 1. Names now follow established IDE-debugger convention (`launch` starts a new process, `attach` connects to a running one) and agree with the substrate's own `DebugSession.Launch` / `.Attach` vocabulary. The previous `drhook_step_*` names are shown in the "Former name" column for one transition cycle. Capabilities are unchanged from before the rename.
 >
@@ -255,8 +255,8 @@ new ProcessStartInfo("dotnet", $"run --no-cache --file \"{targetPath}\"")
 ### Breakpoints and module resolution
 
 - **Prefer function breakpoints for iterative work.** `drhook_break_function` / `DebugSession.SetBreakpoint(module, type, method)` resolve via **metadata tokens** — immune to stale PDB line-maps and unambiguous on multi-method files. `drhook_break_source` / `SetBreakpointAtLine` depend on the PDB line table, which an old build of the source breaks. When a line breakpoint won't bind, switch to a function breakpoint and rebuild `--no-cache`.
-- **Type names are namespace-qualified** (`SkyOmega.Mercury.Sparql.Types.BindingTable`, not `BindingTable`), and **private methods resolve fine** — metadata ignores accessibility, so you can break in `EnsureStringCapacity`.
-- **The module hint is a substring, resolved most-specific-first** — `"Mercury"` resolves to `SkyOmega.Mercury.dll`, not `.Abstractions`/`.Runtime` (ADR-014 taught `FindModule` to prefer an exact assembly-name / trailing-namespace-segment match over the old first-substring-wins). A unique substring still resolves to its one match.
+- **Type names are namespace-qualified** (`Canyala.Mercury.Sparql.Types.BindingTable`, not `BindingTable`), and **private methods resolve fine** — metadata ignores accessibility, so you can break in `EnsureStringCapacity`.
+- **The module hint is a substring, resolved most-specific-first** — `"Mercury"` resolves to `Canyala.Mercury.dll`, not `.Abstractions`/`.Runtime` (ADR-014 taught `FindModule` to prefer an exact assembly-name / trailing-namespace-segment match over the old first-substring-wins). A unique substring still resolves to its one match.
 
 ### Single-file *deployments* (`PublishSingleFile`)
 
@@ -351,13 +351,14 @@ dotnet test --project tests/Mercury.Tests --filter "FullyQualifiedName~BasicSele
 
 | Project | Command | Count |
 |---------|---------|-------|
-| Mercury (W3C conformance + unit) | `dotnet test --project tests/Mercury.Tests` | ~4,700 |
-| DrHook.Engine (unit) | `dotnet test --project tests/DrHook.Engine.Tests` | 230 |
+| Mercury (W3C conformance + unit) | `dotnet test --project tests/Mercury.Tests` | ~7,100 |
+| DrHook.Engine (unit) | `dotnet test --project tests/DrHook.Engine.Tests` | 472 |
 | DrHook.Viz | `dotnet test --project tests/DrHook.Viz.Tests` | 74 |
 | DrHook.Wire | `dotnet test --project tests/DrHook.Wire.Tests` | 7 |
 | DrHook.Capture | `dotnet test --project tests/DrHook.Capture.Tests` | 1 |
-| Mercury.Solid | `dotnet test --project tests/Mercury.Solid.Tests` | 25 |
-| SkyOmega.Bcl | `dotnet test --project tests/SkyOmega.Bcl.Tests` | 12 |
+| Mercury.Solid | `dotnet test --project tests/Mercury.Solid.Tests` | 39 |
+| Mercury.Hosting | `dotnet test --project tests/Mercury.Hosting.Tests` | 89 |
+| Mercury.Mcp | `dotnet test --project tests/Mercury.Mcp.Tests` | 5 |
 
 Mercury's W3C suites need the test-data submodules first: `./tools/update-submodules.sh`. A built test project can also be run as its executable (e.g. `./tests/Mercury.Tests/bin/Debug/net10.0/Mercury.Tests --help`). xUnit tests skip at run time with `Assert.SkipWhen` / `Assert.SkipUnless` (xunit.v3), not `Xunit.SkippableFact`.
 

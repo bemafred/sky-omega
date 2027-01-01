@@ -104,7 +104,7 @@ internal static unsafe class RuntimeNavigation
     public static nint FindModule(nint pProcess, string nameSubstring)
     {
         // Prefer the MOST SPECIFIC match. A substring hint like "Mercury" is contained in
-        // SkyOmega.Mercury.dll AND .Abstractions AND .Runtime; first-substring-wins picked one
+        // Canyala.Mercury.dll AND .Abstractions AND .Runtime; first-substring-wins picked one
         // arbitrarily (ADR-014 friction — the BindingTable breakpoint resolved against the wrong
         // assembly until the hint was made "Mercury.dll"). Among all containing modules, prefer an
         // exact assembly-name match, then the hint as the last namespace segment, then the shortest
@@ -146,7 +146,7 @@ internal static unsafe class RuntimeNavigation
     }
 
     // 3 = exact assembly name (stem == hint); 2 = hint is the trailing namespace segment
-    // (SkyOmega.Mercury for hint "Mercury"); 1 = mere substring. ".dll"/".exe" stripped from both.
+    // (Canyala.Mercury for hint "Mercury"); 1 = mere substring. ".dll"/".exe" stripped from both.
     private static int ModuleMatchScore(string moduleName, string hint)
     {
         int slash = moduleName.LastIndexOfAny(['/', '\\']);

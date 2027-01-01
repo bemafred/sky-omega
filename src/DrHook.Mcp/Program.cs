@@ -97,16 +97,16 @@ builder.Services
         // (the MCP-layer counterpart to CLAUDE.md -> DRHOOK.md).
         options.ServerInstructions =
             """
-            DrHook is Sky Omega's .NET runtime-observation substrate — ICorDebug interop via DrHook.Engine
-            (BCL + P/Invoke). Use it to observe what code actually does: set breakpoints at decision points,
-            step, and inspect locals/arguments — rather than changing code you have not watched run. Every
-            state-changing tool and every inspection that reads target state takes a `hypothesis` parameter:
-            state what you expect BEFORE you observe (Sky Omega epistemic discipline).
+            DrHook is a debugger and observer of running .NET programs, driven by you, an AI assistant, with
+            views for the person beside you. Use it to observe what code actually does: set breakpoints at
+            decision points, step, and inspect locals/arguments — rather than changing code you have not
+            watched run. Every state-changing tool and every inspection that reads target state takes a
+            `hypothesis` parameter: state what you expect BEFORE you observe.
 
             For a program that hangs: drhook_attach without a breakpoint, then drhook_threads.
 
             Full debugging workflow, the complete tool reference, how to run each test kind, and the probe
-            corpus: DRHOOK.md in the Sky Omega repo —
+            corpus: DRHOOK.md in its repository —
             https://github.com/canyala/sky-omega/blob/main/DRHOOK.md
             """;
     })
