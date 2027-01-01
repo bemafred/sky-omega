@@ -1,6 +1,6 @@
 using System;
 
-namespace SkyOmega.Bcl.Collections;
+namespace SkyOmega.Mercury.Bcl;
 
 /// <summary>
 /// Append-and-index list that supports more than <see cref="int.MaxValue"/> elements.
@@ -31,7 +31,7 @@ namespace SkyOmega.Bcl.Collections;
 /// <b>Concurrency.</b> Not thread-safe. Single-threaded producer-consumer expected.
 /// </para>
 /// </remarks>
-public sealed class ChunkedList<T>
+internal sealed class ChunkedList<T>
 {
     /// <summary>Default chunk shift: 1 &lt;&lt; 20 = ~1 M elements per chunk.</summary>
     public const int DefaultChunkShift = 20;

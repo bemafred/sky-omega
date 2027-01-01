@@ -2,7 +2,7 @@ using System;
 using System.Buffers.Binary;
 using System.IO;
 using System.IO.MemoryMappedFiles;
-using SkyOmega.Bcl.Collections;
+using SkyOmega.Mercury.Bcl;
 
 namespace SkyOmega.Mercury.Storage.Mphf;
 

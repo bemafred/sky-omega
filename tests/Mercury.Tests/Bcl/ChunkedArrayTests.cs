@@ -1,8 +1,8 @@
 using System;
-using SkyOmega.Bcl.Collections;
+using SkyOmega.Mercury.Bcl;
 using Xunit;
 
-namespace SkyOmega.Bcl.Tests.Collections;
+namespace SkyOmega.Mercury.Tests.Bcl;
 
 public class ChunkedArrayTests
 {

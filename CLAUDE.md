@@ -222,6 +222,7 @@ SkyOmega.sln
 │   └── validations/         # Measurement records (substrate-grade evidence)
 ├── src/
 │   ├── Mercury/             # Knowledge substrate - RDF storage and SPARQL (BCL only)
+│   │   ├── Bcl/             # What .NET lacks: ChunkedList/ChunkedArray, BitVector, SplitMix64Hash; internal (ADR-013 D8)
 │   │   ├── Http/            # Mercury's own HTTP/1.1 server on sockets (ADR-070), under SparqlHttpServer and SolidServer
 │   │   ├── NTriples/        # Streaming N-Triples parser
 │   │   ├── Rdf/             # Triple data structures
@@ -268,9 +269,7 @@ SkyOmega.sln
 │   ├── DrHook.Viz.Tui/      # Full-screen TUI dashboard — `drhook-viz-tui`, redraw-in-place panes (stack, source, locals, breakpoints, braid, console, anomalies). BCL Console + ANSI only (ADR-012 Q2).
 │   ├── DrHook.Viz.Console/  # First console view — `drhook-viz-console`, a thin IDebugStateView that tails the live debug-state. The first proper DrHook debuggee. (TUI/Avalonia views are later phases over the same client.)
 │   ├── DrHook.Mcp/          # MCP server for .NET runtime inspection — 26 tools (lifecycle + stepping + breakpoints + inspection/expand + drains + processes + snapshot + snapshot-image + capture-visual), all backed by DrHook.Engine; the supervisor of the debugger workers (ADR-016 6.7)
-│   ├── DrHook.Worker/       # drhook-worker — the debugger in a process of its own, one per session: EngineSteppingSession, relayed to by drhook-mcp over stdin/stdout; the only DrHook process that loads dbgshim/mscordbi
-│   │
-│   └── SkyOmega.Bcl/        # BCL extensions (ChunkedList/ChunkedArray, BitVector, SplitMix64Hash)
+│   └── DrHook.Worker/       # drhook-worker — the debugger in a process of its own, one per session: EngineSteppingSession, relayed to by drhook-mcp over stdin/stdout; the only DrHook process that loads dbgshim/mscordbi
 ├── tests/
 │   ├── Mercury.Tests/       # Mercury xUnit tests
 │   │   ├── Diagnostics/     # Diagnostic system tests
@@ -286,7 +285,6 @@ SkyOmega.sln
 │   │   └── W3C/             # W3C conformance test suites
 │   ├── Mercury.Hosting.Tests/ # Mercury.Hosting tests (a store served on the Generic Host, closed when the host stops; mercuryd and mercury-mcp run as processes, and mercury attached to them)
 │   ├── Mercury.Solid.Tests/ # Mercury Solid protocol tests
-│   ├── SkyOmega.Bcl.Tests/  # SkyOmega.Bcl xUnit tests
 │   ├── Minerva.Tests/       # (placeholder dir, no csproj yet)
 │   ├── w3c-json-ld-api/     # W3C JSON-LD conformance test suite data
 │   └── w3c-rdf-tests/       # W3C RDF conformance test suite data

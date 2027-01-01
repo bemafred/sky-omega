@@ -1,7 +1,7 @@
 using System;
 using System.Numerics;
 
-namespace SkyOmega.Bcl.DataStructures;
+namespace SkyOmega.Mercury.Bcl;
 
 /// <summary>
 /// Compact bit array backed by <c>ulong[]</c>. Supports get/set + precomputed
@@ -26,7 +26,7 @@ namespace SkyOmega.Bcl.DataStructures;
 /// remainder of the active word's preceding bits.
 /// </para>
 /// </remarks>
-public sealed class BitVector
+internal sealed class BitVector
 {
     /// <summary>Bits per rank-table block. 512 = 8 words; rank lookup table is N / 512 entries.</summary>
     public const int RankBlockSize = 512;

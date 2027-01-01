@@ -1,7 +1,7 @@
 using System;
 using System.Buffers.Binary;
 
-namespace SkyOmega.Bcl.Hashing;
+namespace SkyOmega.Mercury.Bcl;
 
 /// <summary>
 /// Deterministic 64-bit hash function suitable for MPHF construction, sketches, and
@@ -22,7 +22,7 @@ namespace SkyOmega.Bcl.Hashing;
 /// Roughly ~3-4 ns per 64-byte key on M-series Apple silicon — comparable to XxHash3.
 /// </para>
 /// </remarks>
-public static class SplitMix64Hash
+internal static class SplitMix64Hash
 {
     private const ulong Mul1 = 0xBF58476D1CE4E5B9UL;
     private const ulong Mul2 = 0x94D049BB133111EBUL;

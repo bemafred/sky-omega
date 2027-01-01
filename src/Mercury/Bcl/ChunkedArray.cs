@@ -1,6 +1,6 @@
 using System;
 
-namespace SkyOmega.Bcl.Collections;
+namespace SkyOmega.Mercury.Bcl;
 
 /// <summary>
 /// Fixed-size array that supports more than <see cref="int.MaxValue"/> elements.
@@ -20,7 +20,7 @@ namespace SkyOmega.Bcl.Collections;
 /// in 4 K chunks of 4 MB each.
 /// </para>
 /// </remarks>
-public sealed class ChunkedArray<T>
+internal sealed class ChunkedArray<T>
 {
     private readonly int _chunkShift;
     private readonly long _chunkSize;
