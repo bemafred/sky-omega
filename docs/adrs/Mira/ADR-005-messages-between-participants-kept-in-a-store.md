@@ -21,6 +21,10 @@ Decided by Martin on 2026-12-30, and written here as decided:
 
 Everything else here is proposed.
 
+*2027-01-01:* [ADR-013](../ADR-013-products-and-sky-omega.md), proposed, calls Dialog a product beside Mercury and
+DrHook. It stays in this repository, and D8 holds as written but for the word: it is a component of what is made here,
+and Sky Omega uses it. Its packages are named for that (D9).
+
 ## Why
 
 Martin, 2026-12-30:
@@ -205,7 +209,7 @@ what a message is among them (D1, D4), where it is kept (D2, D3), and how each s
 
 ### D9. The name is Dialog
 
-Its projects are `Dialog.*`, its packages `SkyOmega.Dialog.*`, and its tool for the MCP surface has the command
+Its projects are `Dialog.*`, its packages `Canyala.Dialog.*`, and its tool for the MCP surface has the command
 `dialog-mcp`. The server's command is not named yet.
 
 - **It is a word this project already uses of itself.** The convergence narrative speaks of the assistant as a

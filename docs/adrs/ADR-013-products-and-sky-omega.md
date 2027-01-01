@@ -1,0 +1,166 @@
+# ADR-013: Products, and What Is Built on Them — Mercury Is Not a Part of Sky Omega
+
+**Status:** Proposed — 2027-01-01
+
+**Related:** [ADR-003 — Mercury's public types](ADR-003-mercury-encapsulation-and-api-surface.md); [ADR-009 — Dependency policy](ADR-009-substrate-dependency-policy.md); [ADR-012 — Releases on GitHub](ADR-012-releases-on-github.md), whose proposed amendment follows from this; [Mira ADR-005 — Dialog](Mira/ADR-005-messages-between-participants-kept-in-a-store.md)
+
+Written by zbook from a discussion with Martin on 2027-01-01. D8 is decided by him, the same day. Everything else is
+proposed, and nothing is built.
+
+## Context
+
+Everything here has one name in front: `SkyOmega.Mercury`, `SkyOmega.DrHook`, `SkyOmega.Minerva`. The name says that
+Mercury is a part of Sky Omega. The code says otherwise. Mercury is an RDF store with SPARQL, and DrHook is a debugger
+for .NET. Somebody can want either without having heard of Sky Omega, and no project of theirs refers to anything that
+is Sky Omega's own.
+
+Two things make the question one of today:
+
+- **Mercury is to be had as a library,** for a program that embeds it (ADR-012's proposed amendment). A package's name
+  and its namespaces are in every user's code from the first version on, and a name once used at nuget.org stays used.
+  Nothing of ours is there yet.
+- **The repository belongs to the organization Canyala since 2027-01-01,** and so does our account at nuget.org. What
+  Canyala makes can be more than Sky Omega.
+
+Should Mercury then have two incarnations: one inside Sky Omega, and one outside it, for embedding?
+
+## Decisions (proposed)
+
+### D1. There are products, and there is Sky Omega, which is built on them
+
+The test is one question: **is it of use to somebody who has never heard of Sky Omega?**
+
+| | What it is | Name |
+|---|---|---|
+| Mercury | an RDF store with SPARQL | `Canyala.Mercury` |
+| DrHook | a debugger for .NET that an AI assistant can drive | `Canyala.DrHook` |
+| Dialog | messages between participants, people and AI assistants alike, kept in a store | `Canyala.Dialog` |
+| Minerva | inference with local models; its name when it has something to publish | `Canyala.Minerva` |
+| Lucy, James, Sky, Mira | the parts of an individual, which have their meaning together | `Canyala.SkyOmega.*` |
+
+Canyala is who makes them, as the first word of a .NET name usually says. A product's tools are the product's:
+`mercury`, `mercuryd` and `mercury-mcp` are of use to anybody who has an RDF store.
+
+To be a product is not to be a substrate. Mercury, DrHook and Minerva are substrates, and ADR-009 says what they may
+depend on. Dialog is an application that embeds Mercury through its public types, and may take what ADR-009 allows a
+host and a surface (Mira ADR-005, D8). Our Laboratory is its first user. What Dialog says of a participant or a message
+has to hold for others' participants too.
+
+### D2. Sky Omega may depend on a product, and a product never on Sky Omega
+
+A product may depend on another product. No product refers to a project, a package or a namespace of `SkyOmega`. What
+Sky Omega needs of a product is asked for as anybody else would ask, and is added when it makes sense for the product.
+
+The references between our projects hold this already. One name does not, `SkyOmega.Bcl`, and it goes away (D8).
+
+### D3. There is one Mercury
+
+One body of code serves both the program that embeds it and Sky Omega. What differs between them has its place already:
+
+- **What a store is for** is its profile, chosen when it is made: Cognitive keeps the times of memory, Graph and the
+  others do not.
+- **How fast it may change** is its version: a release for those who depend on it, a prerelease for us.
+- **How it is presented** is the package's own readme and description.
+
+A second body of code would have every correction of storage and recovery made and tested twice. And once the two
+differed in what they write, a store made by one could be closed to the other.
+
+*What would reopen this:* memory and embedding asking opposite things of the engine, which no profile can hold.
+
+### D4. The library has a version series of its own, from 1.0.0
+
+Its version is a promise about its public types (ADR-003). The tools' version says which release they came in. With one
+number for both, a change in a tool would move the library's, and a break in the library would be hidden in a series
+that moves for other reasons.
+
+The first version is `1.0.0-preview.N`, and it promises nothing. `1.0.0` promises. This needs a change in the release
+workflow, which today gives every project the tag's version: see ADR-012's amendment, A9.
+
+### D5. A product does not need a repository of its own
+
+They stay in this one. It is how the work is done: between 2026-10-01 and 2027-01-01, 144 commits changed Mercury's
+library (`Mercury`, `Mercury.Abstractions`, `Mercury.Runtime`), and 34 of them also changed a tool, another library on
+Mercury, or DrHook. With a repository each, those would have been two commits with a package between them. Several
+projects also see Mercury's internals: `Mercury.Solid`, `Mercury.Pruning`, the two tool libraries and `mercury-mcp`.
+
+*What would reopen this:* those projects managing with the public types, and changes that cross the border becoming
+rare. A product can then be taken out with its history, and its name does not change by it.
+
+### D6. Each name is changed where it costs least
+
+1. **The library's projects, before they are first published:** package, assembly and namespaces, with D8's move in the
+   same step. Afterwards the change would break every user's code. 234 files declare the namespaces, and 657 name them.
+2. **The installed tools' packages, at 2.0.** Two packages cannot both give the command `mercury`, so an installation
+   must remove the old one first. That is for a major version, and the notes say how.
+3. **DrHook's namespaces, and those of Mercury's other projects,** with their packages, or earlier where somebody works
+   there anyway.
+
+**What keeps its name:** the commands; the repository; the directories where stores are kept (`SkyOmega/stores`), since
+they are where people's data is; and every IRI in a store or an ontology.
+
+### D7. Both names are reserved at nuget.org, for the owner Canyala
+
+`Canyala.*`, which covers `Canyala.SkyOmega.*`, and `SkyOmega.*`, the name our tools have had since 1.13.0. Nobody else
+can then publish under either.
+
+### D8. General building blocks are not published (decided)
+
+`SkyOmega.Bcl` moves into Mercury, as `Canyala.Mercury.Bcl`: a folder and a namespace in the library, with every type
+internal. There is no package for it and no project.
+
+It holds what .NET lacks and we needed: a list and an array with more than two billion elements, a bit vector as long,
+and a hash. Code at that level is where .NET itself grows. The day it has its own, a package of ours that others have
+built on is a burden to them and to us: the better part is in the platform, and the old one cannot be taken back.
+Newtonsoft.Json is the known example. It was what everybody used, .NET then got `System.Text.Json`, and code all over
+the world still carries both.
+
+Kept inside, such a type is replaced by .NET's the day there is one, and nobody notices. What we publish is what only
+we have: the store and its queries.
+
+Only Mercury uses the library, for the perfect hash that finds its atoms, so nothing else loses it. Its tests move to
+`Mercury.Tests`.
+
+## Alternatives considered
+
+1. **`SkyOmega.*` for everything, as today.** It costs nothing. It tells somebody who wants an RDF store that they are
+   taking a part of something else, and it leaves no place for what Canyala makes beside Sky Omega. This was zbook's
+   advice until 2027-01-01.
+2. **`Canyala.SkyOmega.*` for everything.** It says who makes it, and still calls Mercury a part.
+3. **Two incarnations of Mercury,** in two repositories and two namespaces. See D3.
+4. **Mercury in a repository of its own, and Sky Omega using its package.** It is the clearest border, and it holds D2
+   by force. Too early: see D5.
+
+## Questions
+
+- **Q1. What of `Mercury.Runtime`?** D8's reason holds for it too. Its 22 public types are mostly general: a sparse
+  file, a temporary directory, a line editor, named pipes, a measure of memory. Mercury's own public types show one of
+  them, `IBufferManager`, in two of `QuadStore`'s constructors. As a package, all 22 would be a promise. *Proposal:*
+  before `1.0.0`, what an embedding program needs is moved to where it belongs, and the rest becomes internal or stays
+  with the tools that use it. Then `Canyala.Mercury` and `Canyala.Mercury.Abstractions` are the only two packages. Not
+  worked out.
+- **Q2. Do the tools keep one version among them?** *Proposal:* yes, until a product needs to be released alone.
+- **Q3. Who is named as the packages' author?** The projects say "Sky Omega Contributors" in some places and "Sky Omega
+  Team" in others. nuget.org looks at the author when it decides on a prefix. *Proposal:* one name everywhere, and
+  Martin says which.
+- **Q4. What holds D2 when nobody is looking?** *Proposal:* nothing now, since there is no project of Sky Omega's own to
+  refer to. With the first one comes a check in CI.
+
+## Consequences
+
+- The library is three packages at most, and two if Q1 goes as proposed.
+- Mercury gets a front door of its own: a name, a readme and a version that a stranger can judge it by.
+- There are two version numbers to explain. `mercury --version` gives the release; the library's version is the
+  package's.
+- Documents that call Mercury and DrHook parts of Sky Omega are corrected as they are next changed. Articles and
+  measurement records keep what they said.
+- `SkyOmega` and `Canyala` stand side by side in the code from the library's renaming until 2.0.
+
+## Measured
+
+Read on zbook at `36dae4ef`, 2027-01-01. The commits: `git log --since=2026-10-01 --name-only` over the three library
+directories, and of those the ones that also change `src/Mercury.{Mcp,Cli,Daemon,Serving,Hosting,Pruning,Solid}*` or
+`src/DrHook*`. The files: those under `src/Mercury`, `src/Mercury.Abstractions`, `src/Mercury.Runtime` and
+`src/SkyOmega.Bcl` that declare a namespace, and those anywhere in the code that contain `SkyOmega.Mercury` or
+`SkyOmega.Bcl`. The references: every `ProjectReference` under `src`.
+
+Not tried: the renaming, and a package under the new name.

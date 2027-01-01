@@ -97,6 +97,10 @@ a release.
 **Proposed. Not in force until Martin accepts it.** The direction is Martin's, given on 2026-12-30: Mercury is to be
 had from nuget.org, for a program that embeds it. zbook wrote this down.
 
+**Revised 2027-01-01,** still proposed: the names, the library's own version and the prefixes follow
+[ADR-013](ADR-013-products-and-sky-omega.md), which is proposed too. If ADR-013 is not accepted, A1, A2, A7 and A9 go
+back to one name, `SkyOmega`, and one version.
+
 ### Why
 
 A release holds the tools. Somebody who wants Mercury inside a program of their own has nothing to reference: no
@@ -110,17 +114,18 @@ internals (`Mercury.Solid`, `Mercury.Pruning`, the two tool libraries, `mercury-
 
 ### Decisions (proposed)
 
-- **A1. The libraries a program needs to embed Mercury are part of a release:** `SkyOmega.Mercury`, and the three it
-  rests on, `SkyOmega.Mercury.Abstractions`, `SkyOmega.Mercury.Runtime` and `SkyOmega.Bcl`. They are packed in the
-  same job as the tools, with the same version, and are in `SHA256SUMS`. No other library is published until somebody
-  needs it.
-- **A2. Each of the four depends on the others at exactly its own version.** They are one thing in four files:
-  Mercury sees the internals of `SkyOmega.Bcl`. A mix of versions is not something we build or test.
+- **A1. The libraries a program needs to embed Mercury are part of a release:** `Canyala.Mercury`, and the two it
+  rests on, `Canyala.Mercury.Abstractions` and `Canyala.Mercury.Runtime`. `SkyOmega.Bcl` moves into Mercury and is not
+  published (ADR-013, D8), and whether the runtime library should be is open (ADR-013, Q1). They get these names before
+  they are first published. They are packed in the same job as the tools, with a version of their own (A9), and are in
+  `SHA256SUMS`. No other library is published until somebody needs it.
+- **A2. Each of them depends on the others at exactly its own version.** They are one thing in more than one file. A mix
+  of versions is not something we build or test.
 - **A3. One build, two places.** The release is published on GitHub as today, after every platform has tried the
   packages. Then the same files go to nuget.org. The GitHub release stays the record, with the checksums; nuget.org
   is where `dotnet add package` finds them. If the second step fails, the release stands and the step is run again.
 - **A4. The libraries are tried as the tools are.** Before anything is published, each platform builds a program
-  that is not part of this repository and follows none of its build rules, with one reference to `SkyOmega.Mercury`
+  that is not part of this repository and follows none of its build rules, with one reference to `Canyala.Mercury`
   from the packages just made. It writes a store and reads it back.
 - **A5. The workflow publishes without a stored key.** nuget.org's trusted publishing gives the workflow a key that
   lasts an hour, on the strength of GitHub's statement of which repository and which workflow file is running. No
@@ -128,21 +133,26 @@ internals (`Mercury.Solid`, `Mercury.Pruning`, the two tool libraries, `mercury-
 - **A6. A package says what it is.** Each has its own description, a short readme of its own (what it is, a few
   lines of use, where the rest is), the repository's address, the licence and an icon. Today all carry the
   repository's whole README and one general description.
-- **A7. Our names are reserved.** The prefix `SkyOmega` is applied for at nuget.org, so that nobody else can publish
-  under it. That also closes, for good, the risk in this ADR's Context: a package of somebody else's under one of our
-  tools' names.
+- **A7. Our names are reserved.** The prefixes `Canyala.*` and `SkyOmega.*` are applied for at nuget.org, for the
+  organization Canyala, so that nobody else can publish under them. The second also closes, for good, the risk in this
+  ADR's Context: a package of somebody else's under one of our tools' names.
 - **A8. A tag still starts it, on Martin's word.** What a tag sets going is larger now, and one part of it cannot be
   taken back: a version on nuget.org can be hidden from search but not removed, and a name once used stays used.
+- **A9. The libraries have a version of their own,** from `1.0.0` (ADR-013, D4). It is written in one place, as the
+  tools' is in `Directory.Build.props`. Decision 1's "one version" is then the tools', and a release's notes name the
+  library's beside it. The workflow gives every project the tag's version today (`-p:Version`, which overrides what a
+  project says), so it has to change for this. A version at nuget.org stays as it is, so a release whose libraries are
+  unchanged publishes none, and one whose libraries have changed must have a new number for them; see Q7.
 
 ### Questions
 
-- **Q1. Do prereleases go to nuget.org?** *Proposal:* yes. `1.14.0-preview.1` is a prerelease to nuget.org too, and is
+- **Q1. Do prereleases go to nuget.org?** *Proposal:* yes. `1.0.0-preview.1` is a prerelease to nuget.org too, and is
   not offered unless asked for. It is how the project outside uses what is on `develop` before a release. The cost:
   every preview stays there.
-- **Q2. Four packages, or one that holds all four files?** *Proposal:* four, as the build gives them. One package
-  would need the packing bent to carry other projects' files, and would hide what A2 states.
+- **Q2. A package for each library, or one that holds them all?** *Proposal:* one each, as the build gives them. One
+  package would need the packing bent to carry other projects' files, and would hide what A2 states.
 - **Q3. What do the public types promise?** *Proposal:* a preview promises nothing. From the first release on
-  nuget.org, a change that breaks a public type of the four is a new major version, and
+  nuget.org, a change that breaks a public type of the libraries is a new major version, and
   [ADR-003](ADR-003-mercury-encapsulation-and-api-surface.md)'s list of public types is what is counted.
 - **Q4. Do the tools go to nuget.org as well?** Not by this amendment. `install-tools` installs from its own
   directory alone, and that stays. With the prefix reserved, the tools could follow later without a new risk.
@@ -156,19 +166,23 @@ internals (`Mercury.Solid`, `Mercury.Pruning`, the two tool libraries, `mercury-
   the library, beside it and at that path, and finds none; other debuggers fare the same unless given symbols from
   elsewhere. Mercury's frames then have no file and no line, and a breakpoint set in one of its source files does not
   bind (sky-omega, 2026-12-30, from the package's contents and DrHook's code; not tried in a running program).
-  *Proposal:* the four libraries carry their symbols inside them. Every debugger then finds them with no server to
+  *Proposal:* the libraries carry their symbols inside them. Every debugger then finds them with no server to
   ask, DrHook as it is today among them. The cost, measured on zbook: `SkyOmega.Mercury.dll` grows from 1,013 KB to
   1,187 KB, and its package from 390 KB to 564 KB. *The other way:* a symbol package beside each package at
   nuget.org, which keeps the libraries small, is fetched by debuggers set up to ask nuget.org, and is not fetched by
   DrHook. *Not answered by either:* showing Mercury's source text. The symbols name files by the building machine's
   paths, and DrHook reads source from the disk of the machine it shows it on.
+- **Q7. How does the workflow know that the libraries have changed?** *Proposal:* it compares their source with the
+  commit that published their version last, and refuses the tag when they differ under the same number. A prerelease
+  takes its number from the release's tag: `v1.14.0-preview.2` gives `1.0.0-preview.2`. Not tried.
 
 ### Steps
 
-1. Martin's part, since it is his account: an account at nuget.org, the application for the prefix, and the trusted
-   publishing policy that names this repository and `release.yml`.
-2. A2 and A6 in the projects, and A1 and A4 in the workflow. A prerelease then has the libraries on GitHub, and
-   nothing has gone to nuget.org yet.
+1. Martin's part, since it is his account: an account at nuget.org, the application for the prefixes, and the trusted
+   publishing policy that names this repository and `release.yml`. *2027-01-01: the account and the organization Canyala
+   are there. The policy waits for the acceptance of this.*
+2. The libraries' new names (ADR-013, D6). Then A2 and A6 in the projects, and A1, A4 and A9 in the workflow. A
+   prerelease then has the libraries on GitHub, and nothing has gone to nuget.org yet.
 3. A3 and A5 in the workflow. The first push is a prerelease.
 4. The README and the API document say how to reference Mercury from a program, with the `using` lines.
 
