@@ -5,7 +5,7 @@
 **Related:** [ADR-003 — Mercury's public types](ADR-003-mercury-encapsulation-and-api-surface.md); [ADR-009 — Dependency policy](ADR-009-substrate-dependency-policy.md); [ADR-012 — Releases on GitHub](ADR-012-releases-on-github.md), whose proposed amendment follows from this; [Mira ADR-005 — Dialog](Mira/ADR-005-messages-between-participants-kept-in-a-store.md)
 
 Written by zbook from a discussion with Martin on 2027-01-01. D8 is decided by him, the same day. Everything else is
-proposed, and nothing is built.
+proposed, and nothing is built. sky-omega read it for DrHook the same day, and D1, D2, D4 and D6 say what it added.
 
 ## Context
 
@@ -33,7 +33,7 @@ The test is one question: **is it of use to somebody who has never heard of Sky 
 | | What it is | Name |
 |---|---|---|
 | Mercury | an RDF store with SPARQL | `Canyala.Mercury` |
-| DrHook | a debugger for .NET that an AI assistant can drive | `Canyala.DrHook` |
+| DrHook | a debugger and observer of running .NET programs, driven by an AI assistant, with views for the person beside it | `Canyala.DrHook` |
 | Dialog | messages between participants, people and AI assistants alike, kept in a store | `Canyala.Dialog` |
 | Minerva | inference with local models; its name when it has something to publish | `Canyala.Minerva` |
 | Lucy, James, Sky, Mira | the parts of an individual, which have their meaning together | `Canyala.SkyOmega.*` |
@@ -50,6 +50,11 @@ has to hold for others' participants too.
 
 A product may depend on another product. No product refers to a project, a package or a namespace of `SkyOmega`. What
 Sky Omega needs of a product is asked for as anybody else would ask, and is added when it makes sense for the product.
+
+Dialog is built on Mercury and cannot do without it. DrHook can, and stays so: its debugger, its MCP server and its
+views refer to nothing of Mercury's, and somebody who wants a debugger gets no store with it. Only `DrHook.Capture`,
+which keeps debug sessions in a store, embeds Mercury. It uses Mercury's public types alone, and is not an installed
+tool.
 
 The references between our projects hold this already. One name does not, `SkyOmega.Bcl`, and it goes away (D8).
 
@@ -76,6 +81,9 @@ that moves for other reasons.
 The first version is `1.0.0-preview.N`, and it promises nothing. `1.0.0` promises. This needs a change in the release
 workflow, which today gives every project the tag's version: see ADR-012's amendment, A9.
 
+DrHook has no such series, for no library of it is published or planned. What its users hold is its commands and its
+MCP tools, and they have the release's version.
+
 ### D5. A product does not need a repository of its own
 
 They stay in this one. It is how the work is done: between 2026-10-01 and 2027-01-01, 144 commits changed Mercury's
@@ -90,13 +98,22 @@ rare. A product can then be taken out with its history, and its name does not ch
 
 1. **The library's projects, before they are first published:** package, assembly and namespaces, with D8's move in the
    same step. Afterwards the change would break every user's code. 234 files declare the namespaces, and 657 name them.
-2. **The installed tools' packages, at 2.0.** Two packages cannot both give the command `mercury`, so an installation
-   must remove the old one first. That is for a major version, and the notes say how.
-3. **DrHook's namespaces, and those of Mercury's other projects,** with their packages, or earlier where somebody works
-   there anyway.
+2. **The installed tools' packages, Mercury's and DrHook's, at 2.0.** Two packages cannot both give the command
+   `mercury`, so an installation must remove the old one first. That is for a major version, and the notes say how.
+3. **Namespaces and assemblies that are not published,** DrHook's and those of Mercury's other projects: one commit for
+   a project, when no other work on it is under way. Nobody outside names them, so neither waiting nor haste costs a
+   user anything. For DrHook it is 158 files that declare the namespaces and 383 that name them, 143 of those under
+   `poc/drhook-engine`, whose probes must still build.
 
-**What keeps its name:** the commands; the repository; the directories where stores are kept (`SkyOmega/stores`), since
-they are where people's data is; and every IRI in a store or an ontology.
+**What keeps its name:**
+
+- the commands, `drhook-mcp` and `drhook-worker` among them, and the MCP servers' and tools' names (`drhook_*`,
+  `mercury_*`);
+- the repository;
+- the directories where stores are kept (`SkyOmega/stores`), since they are where people's data is;
+- the directory where DrHook's server and its views meet (`SkyOmega/drhook` on macOS, `sky-omega/drhook` elsewhere),
+  since both must look in the same place;
+- every IRI in a store or an ontology.
 
 ### D7. Both names are reserved at nuget.org, for the owner Canyala
 
@@ -134,9 +151,10 @@ Only Mercury uses the library, for the perfect hash that finds its atoms, so not
 
 - **Q1. What of `Mercury.Runtime`?** D8's reason holds for it too. Its 22 public types are mostly general: a sparse
   file, a temporary directory, a line editor, named pipes, a measure of memory. Mercury's own public types show one of
-  them, `IBufferManager`, in two of `QuadStore`'s constructors. As a package, all 22 would be a promise. *Proposal:*
-  before `1.0.0`, what an embedding program needs is moved to where it belongs, and the rest becomes internal or stays
-  with the tools that use it. Then `Canyala.Mercury` and `Canyala.Mercury.Abstractions` are the only two packages. Not
+  them, `IBufferManager`, in two of `QuadStore`'s constructors. `DrHook.Capture`, which embeds Mercury today, also
+  needs `MercuryPaths` to find where stores are kept. As a package, all 22 would be a promise. *Proposal:* before
+  `1.0.0`, what an embedding program needs is moved to where it belongs, and the rest becomes internal or stays with
+  the tools that use it. Then `Canyala.Mercury` and `Canyala.Mercury.Abstractions` are the only two packages. Not
   worked out.
 - **Q2. Do the tools keep one version among them?** *Proposal:* yes, until a product needs to be released alone.
 - **Q3. Who is named as the packages' author?** The projects say "Sky Omega Contributors" in some places and "Sky Omega
@@ -161,6 +179,7 @@ Read on zbook at `36dae4ef`, 2027-01-01. The commits: `git log --since=2026-10-0
 directories, and of those the ones that also change `src/Mercury.{Mcp,Cli,Daemon,Serving,Hosting,Pruning,Solid}*` or
 `src/DrHook*`. The files: those under `src/Mercury`, `src/Mercury.Abstractions`, `src/Mercury.Runtime` and
 `src/SkyOmega.Bcl` that declare a namespace, and those anywhere in the code that contain `SkyOmega.Mercury` or
-`SkyOmega.Bcl`. The references: every `ProjectReference` under `src`.
+`SkyOmega.Bcl`. DrHook's were counted by sky-omega at `66470483`, over every tracked file, and again by zbook.
+The references: every `ProjectReference` under `src`.
 
 Not tried: the renaming, and a package under the new name.
