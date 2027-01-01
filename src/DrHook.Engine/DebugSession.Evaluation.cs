@@ -422,11 +422,19 @@ public sealed partial class DebugSession
         _ => stop.Reason.ToString(),
     };
 
-    /// <summary>The newest methods of the evaluated code on its thread, down to the evaluation's own frame: what it waits in when a limit has gone by. With the target
-    /// synchronized.</summary>
+    /// <summary>What the evaluated code waits in when a limit has gone by, on its thread. With the target synchronized.</summary>
     private static string WhereItWaits(nint thread) =>
-        Frames.WalkManagedFrames(thread).TakeWhile(f => f.Method != Frames.EvaluationFrame).Take(4).Select(f => f.Method).ToList() is { Count: > 0 } newest
-            ? $"; it stood in {string.Join(" < ", newest)}" : "";
+        StoodIn(Frames.WalkManagedFrames(thread).TakeWhile(f => f.Method != Frames.EvaluationFrame).Select(f => f.Method).ToList());
+
+    /// <summary>The newest four methods of the evaluated code, and the one it began in (of the <see cref="Frames.MostWalked"/> read), whatever lies between: .NET's own waits can be four methods
+    /// deep or more, and the getter is the name that helps. Until 2027-01-01 it was the newest four alone, and a getter halted deep in Thread.Sleep
+    /// was not named (Build and test 53178101893).</summary>
+    internal static string StoodIn(IReadOnlyList<string> newestFirst) => newestFirst.Count switch
+    {
+        0 => "",
+        <= 5 => $"; it stood in {string.Join(" < ", newestFirst)}",
+        _ => $"; it stood in {string.Join(" < ", newestFirst.Take(4))} < … < {newestFirst[^1]}",
+    };
 
     private string Where(nint thread) => thread == 0 ? "" : FrameLocationsOf(thread).FirstOrDefault() is { } top ? $" at {top.Display}" : "";
 
