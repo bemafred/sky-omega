@@ -291,7 +291,8 @@ public sealed partial class DebugSession
     private EvalStatus TargetEnded(string expression)
     {
         _evalEnd = _pump.LostStop is not { } lost ? $"{expression}: the target ended while it was evaluated"
-            : lost.HaltNotAnswered ? $"{expression}: the debugger lost the target while it was evaluated. It did not halt within {HaltAnswerBound.TotalSeconds:0} s when DrHook asked it to. {DebuggerLostException.WhyAHaltIsNotAnswered}"
+            : lost.HaltNotAnswered ? $"{expression}: the debugger lost the target while it was evaluated. It did not halt within {HaltAnswerBound.TotalSeconds:0} s when DrHook asked it to. {DebuggerLostException.WhyNoHalt(lost)}"
+            : lost.ThreadAtNoInstruction is { } thread ? $"{expression}: the debugger lost the target while it was evaluated. {thread.Says}"
             : $"{expression}: the debugger lost the target while it was evaluated";
         return EvalStatus.TargetEnded;
     }
@@ -355,7 +356,7 @@ public sealed partial class DebugSession
             StopInfo? stop = remaining > TimeSpan.Zero ? _pump.WaitForStop(remaining) : null;
             if (stop is null)
             {
-                _pump.LoseByUnansweredHalt(ProcessId, HaltAnswerBound);
+                _pump.LoseByUnansweredHalt(ProcessId, HaltAnswerBound, ThreadAtNoInstruction.In(ProcessId));
                 return _pump.LostStop!; // this loss, or one that came first
             }
             if (stop.Reason == StopReason.Pause || stop.EndsSession || EndOfEval(stop, evalThreadId) is not null)

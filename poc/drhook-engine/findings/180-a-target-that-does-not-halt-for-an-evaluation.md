@@ -50,6 +50,23 @@ Against the engine as it was the test fails after 45 s with the discarded worker
 A target frozen from outside before the evaluation does not show it: the request that starts the evaluation waits then, which is another
 gap (see below).
 
+**Added 2027-01-01, after the dump below was read: DrHook names the thread.** Probe 184 showed that the state can be read from outside
+the target with nothing asked of .NET, and without a measure of time: a thread whose program counter stands at a word that is no
+instruction, in memory of no module, with the record of an illegal-instruction exception at that address under its stack pointer
+(`ThreadAtNoInstruction`, Windows arm64). The flawed target's getter `Work.RunsWhereNoInstructionIs` brings the state about on any Windows
+arm64 machine: a zeroed executable page, a handler of its own that answers each illegal instruction with "go on", and a call with no
+transition, so that the runtime takes the thread to be in managed code. On omega-windows the session then ends as on the runner, and of 40
+readings of the thread 37 had all three marks; DrHook reads each thread up to three times. ADR-023, decision 9:
+
+- When the halt for an evaluation is not answered, the loss carries the thread, and the reply names it in place of "why is not known".
+- When `drhook_pause` has no answer in its 10 s, and when a launch, an attach, a continue or a step has had no stop in its 2 minutes,
+  DrHook looks, and a thread found ends the session as a lost debugger with the cause `ThreadAtNoInstruction`.
+- A session driven directly asks for the look (`DebugSession.LookForAThreadAtNoInstruction`); a wait by itself still says only that no
+  stop came.
+
+`ThreadAtNoInstructionTest` has the three ways. With the reading made to find nothing, all three fail: the first has no stop in 60 s, the
+second's reply has no thread, and the third's pause "timed out".
+
 ## What the target was doing (read from a dump, 2027-01-01)
 
 With the mend pushed (`68f5fb92`), probe 183 ran twice on GitHub's runners. Run 53097469107: all six runners 100 of 100 rounds. Run
@@ -105,8 +122,12 @@ That is permitted use of the debugger's interface; a user's pause does the same.
 
 ## Still open in DrHook
 
-- A step or a continue whose target goes silent, with no evaluation under way, is told as "no stop within the wait", which is true, and
-  the session's end then costs the detach's 15 s.
+- A target that goes silent for another cause, with no evaluation under way, is still told as "no stop within the wait", which is true,
+  and the session's end then costs the detach's 15 s.
+- The reading is tested with a stand-in. That it names the thread on GitHub's runner, where .NET itself brings the state about, is not
+  seen yet: probe 183 prints the session's telling when a round there meets it.
+- The tests in which several threads pass one breakpoint can meet .NET's fault on that runner. They are to end as inconclusive when the
+  session names this cause, and to fail for every other (decided 2027-01-01); not built yet.
 - Other requests to .NET that wait for the target have no limit either: the one that starts an evaluation, for a target that is held
   before it (seen when this finding's test first froze its target from outside: `workerDiscarded` after 30 s).
 - Whether DrHook can keep a thread out of .NET's pass over a breakpoint on Windows arm64 is not looked into.

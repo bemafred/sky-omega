@@ -921,6 +921,20 @@ public sealed partial class DebugSession : IDisposable, IMemberResolver
         return stop;
     }
 
+    /// <summary>Look at the target from outside for a thread that runs where there is no instruction (<see cref="ThreadAtNoInstruction"/>,
+    /// finding 180). For the caller whose wait for a stop ended with none: a target that runs tells nothing, and so does one that can neither halt
+    /// nor end. When such a thread is read, the debugger is lost by it, and that stop is returned, as every later wait returns it: a request for
+    /// the target's halt would never return. Null when none was read, and the session is as it was. Each thread of the target is held for the
+    /// length of a reading of its registers, up to three times, and nothing is asked of .NET; it is an act of its own and not part of every wait,
+    /// for a caller that waits in short slices would hold the threads again and again. Windows arm64; null elsewhere.</summary>
+    public StopInfo? LookForAThreadAtNoInstruction()
+    {
+        if (End is not null) return null; // ended or lost already: the wait tells it
+        if (ThreadAtNoInstruction.In(ProcessId) is not { } thread) return null;
+        _pump.LoseByThreadAtNoInstruction(ProcessId, thread);
+        return _pump.LostStop; // this loss, or one that came first
+    }
+
     /// <summary>The next stop for the caller, after the stops this session resumes by itself: a hit of a removed
     /// breakpoint, a breakpoint or exception whose policy declines it, and a handled exception when no filter is armed.
     /// Those are resumed only here, on the caller's thread, where a policy's evaluation can run the target.</summary>
@@ -3711,6 +3725,10 @@ public sealed class DebuggerLostException : InvalidOperationException
         "Why is not known: something may hold the process, such as a signal or a frozen container, or its runtime may be unable to bring its threads to a halt, " +
         "or stand in a stall that ends by itself, which has taken up to 37 s (finding 129).";
 
+    /// <summary>Why the target of <paramref name="lost"/> did not halt, for a reply: the thread that keeps it from halting where one was read,
+    /// and otherwise what is known in general.</summary>
+    public static string WhyNoHalt(StopInfo lost) => lost.ThreadAtNoInstruction?.Says ?? WhyAHaltIsNotAnswered;
+
     /// <summary>Why an undelivered exit is given up after so short a time, for a reply.</summary>
     public const string WhyNoLongerWait =
         "Wherever it was measured, it came within 175 ms or not within 30 s (findings 104 to 106), so DrHook waits no longer.";
@@ -3726,7 +3744,9 @@ public sealed class DebuggerLostException : InvalidOperationException
               "No further native call is made. End the session."
             : lost.HaltNotAnswered
             ? $"{operation} refused: the debugger lost the process. It did not halt within {DebugSession.HaltAnswerBound.TotalSeconds:0} s when DrHook asked it to " +
-              $"while an evaluation ran. {WhyAHaltIsNotAnswered} No further native call is made. End the session."
+              $"while an evaluation ran. {WhyNoHalt(lost)} No further native call is made. End the session."
+            : lost.ThreadAtNoInstruction is { } thread
+            ? $"{operation} refused: the debugger lost the process. {thread.Says} No further native call is made. End the session."
             : $"{operation} refused: the debugger lost the process. It has ended, as the operating system shows it, and " +
               $"mscordbi delivered no ExitProcess within {DebugSession.ExitDeliveryBound.TotalSeconds:0} s. {WhyNoLongerWait} " +
               "No further native call is made. End the session.")

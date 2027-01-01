@@ -159,11 +159,23 @@ public enum AnomalyKind
     /// (ADR-023: to let the other threads run, or to abort it). The request is .NET's <c>ICorDebugController::Stop</c>, which waits for the
     /// target's answer without a bound of its own, and every later request waits behind it. Until 2026-12-31 the session went on after 5 s and asked
     /// for the evaluation's abort, which never returned (Build and test 52989088502 and probe 183 on GitHub's Windows arm64 runner). Why there
-    /// was no answer is not known. The session calls its debugger lost (<see cref="StopReason.DebuggerLost"/>,
+    /// was no answer is told where it can be read: on Windows arm64 the session looks for a thread that runs where there is no instruction
+    /// (<see cref="ThreadAtNoInstruction"/>, finding 180). The session calls its debugger lost (<see cref="StopReason.DebuggerLost"/>,
     /// <see cref="StopInfo.HaltNotAnswered"/>): an owned target is ended through the operating system, a borrowed one is left as it is.
     /// Context: <c>pid</c>, <c>boundMs</c>, and <c>insideStopMs</c>: how long the pump's worker had stood inside that request, or <c>none</c>
-    /// when it had not come to it. Actionable: the debugger process cannot debug again safely; drhook-mcp discards its worker.</summary>
+    /// when it had not come to it; <c>osThreadId</c> and <c>address</c> of the thread at no instruction, where one was read. Actionable: the
+    /// debugger process cannot debug again safely; drhook-mcp discards its worker.</summary>
     HaltNotAnswered,
+
+    /// <summary>A wait for a stop ended with none, and a thread of the target runs where there is no instruction and has raised "illegal
+    /// instruction" there already (<see cref="SkyOmega.DrHook.Engine.ThreadAtNoInstruction"/>; Windows arm64). The target can neither halt nor
+    /// end while the thread is there, and .NET's <c>ICorDebugController::Stop</c> would wait for it without a bound: on GitHub's Windows arm64
+    /// runner .NET's own pass over a breakpoint left a thread so (finding 180, in Build and test 53097458895 a test then had no stop and no end
+    /// in 30 s and nothing said why). The session calls its debugger lost (<see cref="StopReason.DebuggerLost"/>,
+    /// <see cref="StopInfo.ThreadAtNoInstruction"/>) without asking .NET for anything more: an owned target is ended through the operating
+    /// system, a borrowed one is left as it is. Context: <c>pid</c>, <c>osThreadId</c>, <c>address</c>. Actionable: the debugger process
+    /// cannot debug again safely; drhook-mcp discards its worker.</summary>
+    ThreadAtNoInstruction,
 
     /// <summary>A launched target's runtime started and did not answer the debugger, neither its attach nor with its first module within <see cref="DebugSession.LaunchAnswerBound"/> after it. The runtime is known to do so, rarely,
     /// at the start of a debugged process (findings 125 and 171); one that something holds, or that is only slow, looks the same. None of the program's code had run. The process was ended, and the program launched once more;

@@ -692,8 +692,8 @@ public sealed class CallbackPumpTests
         Assert.True(insideStop.Wait(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken), "The worker should call the pause handler.");
         Assert.NotNull(pump.InsideStopFor);
 
-        pump.LoseByUnansweredHalt(4711, TimeSpan.FromSeconds(15));
-        pump.LoseByUnansweredHalt(4711, TimeSpan.FromSeconds(15)); // the first loss is the one kept, and told once
+        pump.LoseByUnansweredHalt(4711, TimeSpan.FromSeconds(15), thread: null);
+        pump.LoseByUnansweredHalt(4711, TimeSpan.FromSeconds(15), thread: null); // the first loss is the one kept, and told once
         StopInfo? lost = pump.WaitForStop(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
         halted.Set(); // the halt comes, too late
         Assert.True(SpinWait.SpinUntil(() => pump.InsideStopFor is null, TimeSpan.FromSeconds(30)), "The pause handler should return.");
@@ -705,6 +705,7 @@ public sealed class CallbackPumpTests
         Assert.False(lost.DetachNotAnswered);
         Assert.False(lost.ExitNotDelivered);
         Assert.Null(lost.DebuggerError);
+        Assert.Null(lost.ThreadAtNoInstruction);
         Assert.Same(lost, after);                        // the late halt's Pause stop is told to nobody: the loss is what every wait returns
         Assert.Equal(1, Volatile.Read(ref continues));   // CreateProcess's own; nothing after the loss
         EngineAnomaly anomaly = Assert.Single(sink.Anomalies);
@@ -713,6 +714,7 @@ public sealed class CallbackPumpTests
         Assert.Equal("4711", anomaly.Context!["pid"]);
         Assert.Equal("15000", anomaly.Context!["boundMs"]);
         Assert.NotEqual("none", anomaly.Context!["insideStopMs"]);
+        Assert.False(anomaly.Context!.ContainsKey("osThreadId"));
     }
 
     // The same loss when the worker had not come to the request: the anomaly says which of the two it was.
@@ -723,7 +725,7 @@ public sealed class CallbackPumpTests
         using var pump = new CallbackPump(sink);
         pump.Start((_, _) => 0, () => { });
 
-        pump.LoseByUnansweredHalt(4711, TimeSpan.FromSeconds(15));
+        pump.LoseByUnansweredHalt(4711, TimeSpan.FromSeconds(15), thread: null);
         StopInfo? lost = pump.WaitForStop(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
         pump.Dispose();
 
@@ -731,6 +733,78 @@ public sealed class CallbackPumpTests
         EngineAnomaly anomaly = Assert.Single(sink.Anomalies);
         Assert.Contains("had not come to the request", anomaly.Observed);
         Assert.Equal("none", anomaly.Context!["insideStopMs"]);
+    }
+
+    // Where the session read which thread keeps the target from halting (finding 180), the loss carries it, and the anomaly names it.
+    [Fact]
+    public void HaltNotAnswered_WithTheThreadThatKeepsTheTargetFromHalting_CarriesIt()
+    {
+        var sink = new RecordingSink();
+        using var pump = new CallbackPump(sink);
+        pump.Start((_, _) => 0, () => { });
+        var thread = new ThreadAtNoInstruction(4348, 0x1FB69C020A4);
+
+        pump.LoseByUnansweredHalt(4711, TimeSpan.FromSeconds(15), thread);
+        StopInfo? lost = pump.WaitForStop(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        pump.Dispose();
+
+        Assert.True(lost is { Reason: StopReason.DebuggerLost, HaltNotAnswered: true });
+        Assert.Same(thread, lost!.ThreadAtNoInstruction);
+        EngineAnomaly anomaly = Assert.Single(sink.Anomalies);
+        Assert.Equal(AnomalyKind.HaltNotAnswered, anomaly.Kind);
+        Assert.Contains("its thread 4348 runs at 0x1FB69C020A4, where there is no instruction", anomaly.Observed);
+        Assert.Equal("4348", anomaly.Context!["osThreadId"]);
+        Assert.Equal("0x1FB69C020A4", anomaly.Context!["address"]);
+    }
+
+    // The session calls this when a wait for a stop ended with none and it read such a thread: no halt was asked for, and none is from here on.
+    [Fact]
+    public void ThreadAtNoInstruction_IsALossOfItsOwn_ToldOnce_AndNothingIsAskedOfDotNet()
+    {
+        var sink = new RecordingSink();
+        using var pump = new CallbackPump(sink);
+        int continues = 0, pauses = 0;
+        pump.Start((_, _) => { Interlocked.Increment(ref continues); return 0; }, () => Interlocked.Increment(ref pauses));
+        var thread = new ThreadAtNoInstruction(4348, 0x1FB69C020A4);
+
+        pump.LoseByThreadAtNoInstruction(4711, thread);
+        pump.LoseByThreadAtNoInstruction(4711, new ThreadAtNoInstruction(1, 2)); // the first loss is the one kept, and told once
+        StopInfo? lost = pump.WaitForStop(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        StopInfo? after = pump.WaitForStop(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        pump.Dispose(); // joins the worker
+
+        Assert.Equal(StopReason.DebuggerLost, lost?.Reason);
+        Assert.Same(thread, lost!.ThreadAtNoInstruction);
+        Assert.False(lost.HaltNotAnswered);
+        Assert.False(lost.DetachNotAnswered);
+        Assert.False(lost.ExitNotDelivered);
+        Assert.Null(lost.DebuggerError);
+        Assert.Same(lost, after);
+        Assert.Equal(0, Volatile.Read(ref continues));   // nothing is asked of .NET by the loss: no Continue,
+        Assert.Equal(0, Volatile.Read(ref pauses));      // and no halt
+        EngineAnomaly anomaly = Assert.Single(sink.Anomalies);
+        Assert.Equal(AnomalyKind.ThreadAtNoInstruction, anomaly.Kind);
+        Assert.Contains("its thread 4348 runs at 0x1FB69C020A4, where there is no instruction", anomaly.Observed);
+        Assert.Equal("4711", anomaly.Context!["pid"]);
+        Assert.Equal("4348", anomaly.Context!["osThreadId"]);
+        Assert.Equal("0x1FB69C020A4", anomaly.Context!["address"]);
+    }
+
+    // What a reply says of such a thread, and that it is what a refused operation says too.
+    [Fact]
+    public void ThreadAtNoInstruction_SaysWhereItStands_AndARefusedOperationSaysIt()
+    {
+        var thread = new ThreadAtNoInstruction(4348, 0x1FB69C020A4);
+        Assert.Contains("Its thread 4348 runs at 0x1FB69C020A4, where there is no instruction", thread.Says);
+        Assert.Contains("finding 180", thread.Says);
+
+        var refused = new DebuggerLostException("Pause", new StopInfo(StopReason.DebuggerLost, ThreadAtNoInstruction: thread));
+        Assert.Contains("Pause refused: the debugger lost the process. Its thread 4348 runs at 0x1FB69C020A4", refused.Message);
+        var halt = new DebuggerLostException("Pause", new StopInfo(StopReason.DebuggerLost, HaltNotAnswered: true, ThreadAtNoInstruction: thread));
+        Assert.Contains("did not halt within 15 s", halt.Message);
+        Assert.Contains("Its thread 4348 runs at 0x1FB69C020A4", halt.Message);
+        Assert.DoesNotContain("Why is not known", halt.Message);
+        Assert.Contains("Why is not known", new DebuggerLostException("Pause", new StopInfo(StopReason.DebuggerLost, HaltNotAnswered: true)).Message);
     }
 
     [Fact]

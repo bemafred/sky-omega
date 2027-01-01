@@ -141,7 +141,7 @@ public sealed class EngineSteppingSession : IDisposable
     /// null when the target was released to run, and the stop's top frame when it could be read.</summary>
     public event Action<StopInfo?, string?>? StopRecorded;
 
-    /// <summary>Why this session's debugger is lost ("DebuggerError", "ExitNotDelivered", "DetachNotAnswered" or "HaltNotAnswered", ADR-016 6.8), whether
+    /// <summary>Why this session's debugger is lost ("DebuggerError", "ExitNotDelivered", "DetachNotAnswered", "HaltNotAnswered" or "ThreadAtNoInstruction", ADR-016 6.8), whether
     /// the session is still open or has just ended on the loss; null while the debugger is usable.</summary>
     public string? DebuggerLostCause => _lostCause ?? CauseOf(_session?.End);
     private string? _lostCause;
@@ -149,7 +149,8 @@ public sealed class EngineSteppingSession : IDisposable
     private static string? CauseOf(StopInfo? end) =>
         end is not { Reason: StopReason.DebuggerLost } ? null
         : end.DebuggerError is not null ? "DebuggerError"
-        : end.DetachNotAnswered ? "DetachNotAnswered" : end.HaltNotAnswered ? "HaltNotAnswered" : "ExitNotDelivered";
+        : end.DetachNotAnswered ? "DetachNotAnswered" : end.HaltNotAnswered ? "HaltNotAnswered"
+        : end.ThreadAtNoInstruction is not null ? "ThreadAtNoInstruction" : "ExitNotDelivered";
 
     /// <summary>True while the session waits for its target (a stop, or an evaluation's end); otherwise it does debugger
     /// work. Read from any thread, for drhook-mcp's health requests (ADR-016 6.8).</summary>
@@ -343,7 +344,8 @@ public sealed class EngineSteppingSession : IDisposable
         StopInfo? stop = _session!.WaitForStop(RunningNotice, ct);
         if (stop is not null) return stop;
         PublishTransportSnapshot(null);
-        return _session.WaitForStop(StopWait - RunningNotice, ct);
+        // No stop in all that time: a target that runs, or one that can neither halt nor end (finding 180), which is told as what it is.
+        return _session.WaitForStop(StopWait - RunningNotice, ct) ?? _session.LookForAThreadAtNoInstruction();
     }
 
     /// <summary>Render the CURRENT debug-state to a PNG (drhook_snapshot_image): capture the live state, map it to
@@ -531,7 +533,7 @@ public sealed class EngineSteppingSession : IDisposable
         _lastStop = null;
         _session!.Resume();
         _session.Pause();
-        StopInfo? halted = _session.WaitForStop(TimeSpan.FromSeconds(30));
+        StopInfo? halted = _session.WaitForStop(TimeSpan.FromSeconds(30)) ?? _session.LookForAThreadAtNoInstruction();
         if (halted is null)
         {
             _watching = true;
@@ -899,7 +901,9 @@ public sealed class EngineSteppingSession : IDisposable
         (end.DetachNotAnswered
             ? $"Target {pid} did not answer the debugger's requests to detach within {DebugSession.DetachAnswerBound.TotalSeconds:0} s. {DebuggerLostException.WhyADetachIsNotAnswered}"
             : end.HaltNotAnswered
-            ? $"Target {pid} did not halt within {DebugSession.HaltAnswerBound.TotalSeconds:0} s when DrHook asked it to while an evaluation ran. {DebuggerLostException.WhyAHaltIsNotAnswered}"
+            ? $"Target {pid} did not halt within {DebugSession.HaltAnswerBound.TotalSeconds:0} s when DrHook asked it to while an evaluation ran. {DebuggerLostException.WhyNoHalt(end)}"
+            : end.ThreadAtNoInstruction is { } thread
+            ? $"Target {pid} can neither halt nor end. {thread.Says}"
             : $"The debugger lost target {pid} while the session ended ({CauseOf(end)}).") +
         (owned ? " DrHook launched it, so it is ended through the operating system."
          : OperatingSystem.IsWindows() ? " DrHook only attached to it, but Windows ends a process with the debugger that is attached to it."
@@ -1075,7 +1079,8 @@ public sealed class EngineSteppingSession : IDisposable
                 return Task.FromResult(Error("The target is at a stop, not running: drhook_pause halts a running target. Inspect this stop, or step or continue from it."));
             _watching = false;
             _session.Pause();
-            StopInfo? stop = _session.WaitForStop(TimeSpan.FromSeconds(10));
+            // A pause without an answer: the target may come to its halt later, or may be unable to (finding 180), which is told as what it is.
+            StopInfo? stop = _session.WaitForStop(TimeSpan.FromSeconds(10)) ?? _session.LookForAThreadAtNoInstruction();
             if (stop is null)
             {
                 _watching = true; // the pause stays asked: the watching holds its stop when it comes
@@ -1736,16 +1741,31 @@ public sealed class EngineSteppingSession : IDisposable
             // ADR-023: the target did not halt when the session asked it to while an evaluation ran. CleanupSession has ended an owned target through the
             // operating system; an attached one is as LostWhileEnding says.
             ended["haltNotAnswered"] = new JsonObject { ["boundMs"] = (int)DebugSession.HaltAnswerBound.TotalMilliseconds };
+            if (stop.ThreadAtNoInstruction is { } stands)
+                ended["threadAtNoInstruction"] = new JsonObject { ["osThreadId"] = stands.OsThreadId, ["address"] = $"0x{stands.Address:X}" };
             ended["target"] = new JsonObject { ["pid"] = pid, ["owned"] = owned };
             if (stop.Detail is { } found) ended["evaluation"] = found;
             ended["prompt"] =
                 $"The debugger lost the process: the target (pid {pid}) did not halt within {DebugSession.HaltAnswerBound.TotalSeconds:0} s when DrHook asked it to, " +
-                $"while an evaluation ran. {DebuggerLostException.WhyAHaltIsNotAnswered} " +
+                $"while an evaluation ran. {DebuggerLostException.WhyNoHalt(stop)} " +
                 "The session is over. Nothing more was asked of the debugger, for it would have waited behind that request: no Detach, no Terminate." +
                 (owned ? " DrHook launched the target, so it is ended through the operating system."
                  : OperatingSystem.IsWindows() ? " DrHook only attached to it, but Windows ends a process with the debugger that is attached to it."
                  : " DrHook only attached to it, so it is left as it is, still attached: it cannot be debugged again until it restarts.") +
                 " Drain drhook_drain_anomalies for the HaltNotAnswered record.";
+        }
+        else if (stop.Reason == StopReason.DebuggerLost && stop.ThreadAtNoInstruction is { } thread)
+        {
+            // Finding 180: no stop came within the wait, and a thread of the target runs where there is no instruction. Nothing was asked of .NET to
+            // find it. CleanupSession has ended an owned target through the operating system; an attached one is as LostWhileEnding says.
+            ended["threadAtNoInstruction"] = new JsonObject { ["osThreadId"] = thread.OsThreadId, ["address"] = $"0x{thread.Address:X}" };
+            ended["target"] = new JsonObject { ["pid"] = pid, ["owned"] = owned };
+            ended["prompt"] =
+                $"The debugger lost the process: no stop came within the wait, and the target (pid {pid}) can neither halt nor end. {thread.Says} " +
+                "The session is over. Nothing more was asked of the debugger, for a request for the target's halt would never return: no Stop, no Detach, no Terminate." +
+                (owned ? " DrHook launched the target, so it is ended through the operating system."
+                 : " DrHook only attached to it, but Windows ends a process with the debugger that is attached to it.") +
+                " Drain drhook_drain_anomalies for the ThreadAtNoInstruction record.";
         }
         else if (stop.Reason == StopReason.DebuggerLost)
         {

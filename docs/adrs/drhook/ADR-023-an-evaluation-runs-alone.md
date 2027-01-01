@@ -85,6 +85,19 @@ lock that a standing thread holds.
    went on after 5 s as if the program ran, and asked for the evaluation's abort, which never returned: a session in drhook-mcp
    was discarded after 45 s with no cause, and a session in a test or a probe stood for ever
    ([finding 180](../../../poc/drhook-engine/findings/180-a-target-that-does-not-halt-for-an-evaluation.md)).
+9. **A program that cannot halt is told as that, where it can be read.** On Windows arm64 .NET's own pass over a breakpoint can leave a
+   thread running where there is no instruction, with every exception it raises there ignored (finding 180): the program can then
+   neither halt nor end, and .NET answers no request that needs its halt. Nothing of it can be asked of .NET, so DrHook reads the
+   operating system's record of each thread: where it stands, the word there, the kind of memory, and the record of the last exception
+   under its stack pointer. A thread that stands at a word that is no instruction, in memory of no module, where it has raised
+   "illegal instruction" already, is such a thread (`ThreadAtNoInstruction`); no time is measured, and a thread that only passes is not
+   taken for one. DrHook looks when the halt of decision 8 is not answered, and the loss then names the thread in place of "why is not
+   known". It looks too when a pause has no answer, and when a launch, an attach, a continue or a step has had no stop in the time it
+   waits: the session then ends as a lost debugger with the cause `ThreadAtNoInstruction`, for a request for the halt would never
+   return. A session that is driven directly asks for the look itself (`DebugSession.LookForAThreadAtNoInstruction`); it is not part of
+   every wait, for each thread is held for the length of a reading, and a caller that waits in short slices would hold them again and
+   again. *Added 2027-01-01.* A failure that is not DrHook's to mend has to be told as what it is, at the moment it happens: that is
+   what lets a test that meets it end as inconclusive by that cause, and every other failure stay a failure (Martin, 2027-01-01).
 
 ## What it costs
 
@@ -170,13 +183,15 @@ others stand and a stop keeps its turn, 200.
    program's passes, and nothing else was told.
 
 7. **A program that does not halt, on GitHub's Windows arm64 runner.** About one session in twenty of probe 183 there in one run and
-   one in a hundred in another, none on the other five runners or on omega-windows. Decision 8 ends such a session and says so. Read
-   from a dump of one on 2027-01-01 ([finding 180](../../../poc/drhook-engine/findings/180-a-target-that-does-not-halt-for-an-evaluation.md)):
-   one thread of the program runs for ever inside .NET's own pass over a breakpoint, because the processor's single step that ends the
-   pass did not come, and .NET ignores every other exception there. DrHook's freezing of the threads (decision 1) is not what keeps
-   the program from halting: no thread is held. Not read: what takes the single step away. Finding 177 has .NET's own halting signal
-   meet a thread at that place, and each halt that decisions 2 and 4 ask for sends that signal, so how often DrHook halts may bear on
-   how often this is met. Open before this is Completed: whether that is so, and whether DrHook should halt less readily on Windows arm64.
+   one in a hundred in another, none on the other five runners or on omega-windows. Read from a dump of one on 2027-01-01
+   ([finding 180](../../../poc/drhook-engine/findings/180-a-target-that-does-not-halt-for-an-evaluation.md)): one thread of the
+   program runs for ever inside .NET's own pass over a breakpoint, because the processor's single step that ends the pass did not come,
+   and .NET ignores every other exception there. DrHook's freezing of the threads (decision 1) is not what keeps the program from
+   halting: no thread is held. Decisions 8 and 9 end such a session and name the thread. Not read: what takes the single step away.
+   Finding 177 has .NET's own halting signal meet a thread at that place, and each halt that decisions 2 and 4 ask for sends that
+   signal, so how often DrHook halts may bear on how often this is met. Open before this is Completed: whether that is so, whether
+   DrHook should halt less readily on Windows arm64, and that decision 9's reading names the thread on the runner itself, where .NET
+   brings the state about (it is tested with a stand-in, probe 184).
 
 ## Evidence
 

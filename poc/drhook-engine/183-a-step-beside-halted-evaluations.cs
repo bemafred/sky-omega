@@ -184,6 +184,14 @@ foreach (bool made in (bool[])[false, true])
                         string passedOver = string.Join(" | ", session.TakePassedOverStops()), othersRan = string.Join(" | ", session.TakeOthersRan());
                         Doing($"{name}, round {round}: dump, after the {which} step told no end");
                         Console.WriteLine($"  {name}, round {round}: {Dump("no-end")}");
+                        // Finding 180: a thread that runs where there is no instruction keeps the target from halting, and a pause would wait for ever.
+                        Doing($"{name}, round {round}: look for a thread at no instruction, after the {which} step told no end");
+                        if (session.LookForAThreadAtNoInstruction() is { ThreadAtNoInstruction: { } thread })
+                        {
+                            Console.WriteLine($"  {name}, round {round}: the {which} step told no end in {stepEndS} s. Hits meanwhile: {hits}. Passed over: {passedOver}. Others ran: {othersRan}. {thread.Says}");
+                            outcome = $"the {which} step told no end in {stepEndS} s, for a thread of the target runs where there is no instruction (finding 180)";
+                            break;
+                        }
                         Doing($"{name}, round {round}: pause, after the {which} step told no end");
                         session.Pause();
                         Doing($"{name}, round {round}: wait for the pause, after the {which} step told no end");

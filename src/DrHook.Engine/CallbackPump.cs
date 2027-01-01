@@ -309,24 +309,52 @@ internal sealed class CallbackPump : IManagedCallbackSink, IDisposable
 
     /// <summary>Record the debugger as lost because the target did not halt when the session asked it to, while an evaluation ran. The
     /// worker may stand inside the request still (<see cref="InsideStopFor"/>): from here on neither it nor the session makes a native
-    /// call, and a halt that comes later is told to nobody.</summary>
-    public void LoseByUnansweredHalt(int processId, TimeSpan waited)
+    /// call, and a halt that comes later is told to nobody. <paramref name="thread"/> is the thread that keeps the target from halting,
+    /// where one was read.</summary>
+    public void LoseByUnansweredHalt(int processId, TimeSpan waited, ThreadAtNoInstruction? thread)
     {
         TimeSpan? insideStop = InsideStopFor;
-        if (Interlocked.CompareExchange(ref _lostStop, new StopInfo(StopReason.DebuggerLost, HaltNotAnswered: true), null) is not null)
+        if (Interlocked.CompareExchange(ref _lostStop, new StopInfo(StopReason.DebuggerLost, HaltNotAnswered: true, ThreadAtNoInstruction: thread), null) is not null)
             return; // another loss came first; it is the one kept
+        var context = new Dictionary<string, string>
+        {
+            ["pid"] = processId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["boundMs"] = waited.TotalMilliseconds.ToString("0", System.Globalization.CultureInfo.InvariantCulture),
+            ["insideStopMs"] = insideStop?.TotalMilliseconds.ToString("0", System.Globalization.CultureInfo.InvariantCulture) ?? "none",
+        };
+        if (thread is not null)
+        {
+            context["osThreadId"] = thread.OsThreadId.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            context["address"] = "0x" + thread.Address.ToString("X", System.Globalization.CultureInfo.InvariantCulture);
+        }
         _userSink.OnAnomaly(new EngineAnomaly(
             DateTimeOffset.UtcNow, AnomalyKind.HaltNotAnswered, "mcp-request", "Halt",
             Observed: $"target {processId} did not halt within {waited.TotalSeconds:0} s of the session's request, made while an evaluation ran; "
-                + (insideStop is null ? "the pump's worker had not come to the request" : "the pump's worker stands inside ICorDebugController::Stop, which has not returned"),
+                + (insideStop is null ? "the pump's worker had not come to the request" : "the pump's worker stands inside ICorDebugController::Stop, which has not returned")
+                + (thread is null ? "" : $"; its thread {thread.OsThreadId} runs at 0x{thread.Address:X}, where there is no instruction"),
             Expected: "the target's runtime brings its threads to a halt and answers (within milliseconds in probe 138)",
+            Context: context));
+        WakeOnLoss(new CallbackEvent(CallbackKind.Informational, "HaltNotAnswered", 0, 0, 0));
+    }
+
+    /// <summary>Record the debugger as lost because a thread of the target runs where there is no instruction: the target can neither halt
+    /// nor end, and a request that needs its halt would never return. Nothing was asked of .NET to find it, and nothing is asked from here on.</summary>
+    public void LoseByThreadAtNoInstruction(int processId, ThreadAtNoInstruction thread)
+    {
+        if (Interlocked.CompareExchange(ref _lostStop, new StopInfo(StopReason.DebuggerLost, ThreadAtNoInstruction: thread), null) is not null)
+            return; // another loss came first; it is the one kept
+        _userSink.OnAnomaly(new EngineAnomaly(
+            DateTimeOffset.UtcNow, AnomalyKind.ThreadAtNoInstruction, "mcp-request", "WaitForStop",
+            Observed: $"a wait for a stop of target {processId} ended with none, and its thread {thread.OsThreadId} runs at 0x{thread.Address:X}, "
+                + "where there is no instruction, and has raised \"illegal instruction\" there already",
+            Expected: "every thread of the target runs instructions, and comes to a place where the runtime can halt it",
             Context: new Dictionary<string, string>
             {
                 ["pid"] = processId.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                ["boundMs"] = waited.TotalMilliseconds.ToString("0", System.Globalization.CultureInfo.InvariantCulture),
-                ["insideStopMs"] = insideStop?.TotalMilliseconds.ToString("0", System.Globalization.CultureInfo.InvariantCulture) ?? "none",
+                ["osThreadId"] = thread.OsThreadId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ["address"] = "0x" + thread.Address.ToString("X", System.Globalization.CultureInfo.InvariantCulture),
             }));
-        WakeOnLoss(new CallbackEvent(CallbackKind.Informational, "HaltNotAnswered", 0, 0, 0));
+        WakeOnLoss(new CallbackEvent(CallbackKind.Informational, "ThreadAtNoInstruction", 0, 0, 0));
     }
 
     /// <summary>How long mscordbi is given to deliver <c>ExitProcess</c> once the target has ended, as the operating
