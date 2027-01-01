@@ -1,8 +1,8 @@
 using System.Linq;
-using SkyOmega.Mercury.Tests.Fixtures;
+using Canyala.Mercury.Tests.Fixtures;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Sparql;
+namespace Canyala.Mercury.Tests.Sparql;
 
 /// <summary>
 /// Every VALUES, inside a WHERE, after a query and after a sub-SELECT, is [62] DataBlock, read from the source by one

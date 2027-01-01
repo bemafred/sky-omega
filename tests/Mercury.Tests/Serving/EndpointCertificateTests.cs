@@ -2,11 +2,11 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.Security.Cryptography;
-using SkyOmega.Mercury.Serving;
-using SkyOmega.Mercury.Tests.Fixtures;
+using Canyala.Mercury.Serving;
+using Canyala.Mercury.Tests.Fixtures;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Serving;
+namespace Canyala.Mercury.Tests.Serving;
 
 /// <summary>
 /// The certificate an endpoint serves HTTPS with, read from the two PEM files its operator names (ADR-070 D9): what

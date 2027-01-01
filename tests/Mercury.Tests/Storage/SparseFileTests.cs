@@ -1,10 +1,10 @@
 using System;
 using System.IO;
 using System.IO.MemoryMappedFiles;
-using SkyOmega.Mercury.Runtime;
+using Canyala.Mercury.Runtime;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Storage;
+namespace Canyala.Mercury.Tests.Storage;
 
 /// <summary>
 /// Tests for <see cref="SparseFile"/>: a presized storage file must cost disk only where written.

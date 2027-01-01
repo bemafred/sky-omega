@@ -3,10 +3,10 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using Xunit;
-using SkyOmega.Mercury.Runtime;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury.Runtime;
+using Canyala.Mercury.Storage;
 
-namespace SkyOmega.Mercury.Tests.Storage;
+namespace Canyala.Mercury.Tests.Storage;
 
 /// <summary>
 /// Tests for TrigramIndex full-text search functionality.

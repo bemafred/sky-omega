@@ -4,9 +4,9 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
-using SkyOmega.Mercury.Rdf;
+using Canyala.Mercury.Rdf;
 
-namespace SkyOmega.Mercury.JsonLd;
+namespace Canyala.Mercury.JsonLd;
 
 internal sealed partial class JsonLdStreamParser
 {

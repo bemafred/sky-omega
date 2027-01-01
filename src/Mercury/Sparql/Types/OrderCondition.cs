@@ -1,4 +1,4 @@
-namespace SkyOmega.Mercury.Sparql.Types;
+namespace Canyala.Mercury.Sparql.Types;
 
 /// <summary>
 /// [23] OrderCondition: the span of its variable or of its expression (a BrackettedExpression without its brackets, or

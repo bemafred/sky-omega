@@ -3,14 +3,14 @@
 
 using System;
 using System.Threading.Tasks;
-using SkyOmega.Mercury;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Runtime;
-using SkyOmega.Mercury.Serving;
-using SkyOmega.Mercury.Turtle.Tool;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Runtime;
+using Canyala.Mercury.Serving;
+using Canyala.Mercury.Turtle.Tool;
+using Canyala.Mercury.Storage;
 
-namespace SkyOmega.Mercury.Cli.Turtle;
+namespace Canyala.Mercury.Cli.Turtle;
 
 internal static class Program
 {

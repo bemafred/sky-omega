@@ -1,11 +1,11 @@
 using System;
 using System.IO;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Runtime;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Runtime;
+using Canyala.Mercury.Storage;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Storage;
+namespace Canyala.Mercury.Tests.Storage;
 
 /// <summary>
 /// ADR-029 Phase 2d: QuadStore dispatches on schema.Profile. Session-API writes and

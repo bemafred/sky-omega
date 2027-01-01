@@ -33,8 +33,8 @@ framework required.
 Create a `SolidServer` with a `QuadStore` and a base URI:
 
 ```csharp
-using SkyOmega.Mercury.Storage;
-using SkyOmega.Mercury.Solid;
+using Canyala.Mercury.Storage;
+using Canyala.Mercury.Solid;
 
 using var store = new QuadStore("/path/to/pod-store");
 var server = new SolidServer(store, "http://localhost:8080/");
@@ -447,8 +447,8 @@ SELECT ?p ?o WHERE {
 A complete embedded server:
 
 ```csharp
-using SkyOmega.Mercury.Storage;
-using SkyOmega.Mercury.Solid;
+using Canyala.Mercury.Storage;
+using Canyala.Mercury.Solid;
 
 using var store = new QuadStore("/path/to/pod");
 

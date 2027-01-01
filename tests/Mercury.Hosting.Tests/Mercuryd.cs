@@ -7,7 +7,7 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using Xunit;
 
-namespace SkyOmega.Mercury.Hosting.Tests;
+namespace Canyala.Mercury.Hosting.Tests;
 
 /// <summary>
 /// A mercuryd process a test started, as a service manager starts it: no input, and its standard error read as it

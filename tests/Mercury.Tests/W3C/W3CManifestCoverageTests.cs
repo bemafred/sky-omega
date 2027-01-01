@@ -2,7 +2,7 @@
 
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.W3C;
+namespace Canyala.Mercury.Tests.W3C;
 
 /// <summary>
 /// The guard of ADR-059 D4: every manifest in the two W3C submodules is loaded by a suite or listed, with its reason,

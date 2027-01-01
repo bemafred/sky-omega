@@ -3,7 +3,7 @@
 
 using System.Reflection;
 
-namespace SkyOmega.Mercury.Runtime;
+namespace Canyala.Mercury.Runtime;
 
 /// <summary>
 /// The version a Mercury tool reports: what <c>--version</c> prints, and what the tool writes as its first line in the

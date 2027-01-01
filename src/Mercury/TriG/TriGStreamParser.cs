@@ -11,11 +11,11 @@ using System.IO;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyOmega.Mercury.NQuads;
-using SkyOmega.Mercury.Rdf;
-using SkyOmega.Mercury.Runtime.Buffers;
+using Canyala.Mercury.NQuads;
+using Canyala.Mercury.Rdf;
+using Canyala.Mercury.Runtime.Buffers;
 
-namespace SkyOmega.Mercury.TriG;
+namespace Canyala.Mercury.TriG;
 
 /// <summary>
 /// Zero-allocation streaming parser for RDF TriG format.

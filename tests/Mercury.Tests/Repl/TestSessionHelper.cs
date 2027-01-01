@@ -2,14 +2,14 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.Diagnostics;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Runtime.IO;
-using SkyOmega.Mercury.Sparql.Types;
-using SkyOmega.Mercury.Sparql.Execution;
-using SkyOmega.Mercury.Sparql.Parsing;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Runtime.IO;
+using Canyala.Mercury.Sparql.Types;
+using Canyala.Mercury.Sparql.Execution;
+using Canyala.Mercury.Sparql.Parsing;
+using Canyala.Mercury.Storage;
 
-namespace SkyOmega.Mercury.Tests.Repl;
+namespace Canyala.Mercury.Tests.Repl;
 
 /// <summary>
 /// Test helper for creating ReplSession instances.

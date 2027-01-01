@@ -1,8 +1,8 @@
 using System.Linq;
-using SkyOmega.Mercury.Tests.Fixtures;
+using Canyala.Mercury.Tests.Fixtures;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Sparql;
+namespace Canyala.Mercury.Tests.Sparql;
 
 /// <summary>
 /// [108] Var ::= VAR1 | VAR2: <c>?x</c> and <c>$x</c> are one variable (SPARQL 1.1 §19.8). Bindings were keyed by the

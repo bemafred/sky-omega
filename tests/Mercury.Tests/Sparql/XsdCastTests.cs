@@ -1,13 +1,13 @@
 // Tests for XSD type cast functions
 using System.Text;
-using SkyOmega.Mercury.Rdf.Turtle;
-using SkyOmega.Mercury.Sparql.Execution;
-using SkyOmega.Mercury.Sparql.Parsing;
-using SkyOmega.Mercury.Tests.Fixtures;
-using SkyOmega.Mercury.Tests.W3C;
+using Canyala.Mercury.Rdf.Turtle;
+using Canyala.Mercury.Sparql.Execution;
+using Canyala.Mercury.Sparql.Parsing;
+using Canyala.Mercury.Tests.Fixtures;
+using Canyala.Mercury.Tests.W3C;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Sparql;
+namespace Canyala.Mercury.Tests.Sparql;
 
 [Collection("QuadStore")]
 public class XsdCastTests : PooledStoreTestBase

@@ -1,9 +1,9 @@
 using System;
 using System.Runtime.CompilerServices;
 using System.Threading;
-using SkyOmega.Mercury.Sparql.Types;
+using Canyala.Mercury.Sparql.Types;
 
-namespace SkyOmega.Mercury.Sparql.Execution.Operators;
+namespace Canyala.Mercury.Sparql.Execution.Operators;
 
 /// <summary>
 /// The terms an expansion adds to a query that are not in its source, marked by a negative <c>Term.Start</c>:

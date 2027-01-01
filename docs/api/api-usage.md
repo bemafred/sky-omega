@@ -693,7 +693,7 @@ Windows that takes its key out of the user's key store.
 
 The server is Mercury's own, on BCL sockets ([ADR-070](../adrs/mercury/ADR-070-mercurys-own-http-server.md)): the same on
 Linux, macOS and Windows, with no administrator and no URL reservation. Its limits and what it refuses are in the
-[SPARQL reference](../architecture/technical/sparql-reference.md#sparql-http-server-skyomegamercurysparqlprotocol).
+[SPARQL reference](../architecture/technical/sparql-reference.md#sparql-http-server-canyalamercurysparqlprotocol).
 
 ### curl Examples
 

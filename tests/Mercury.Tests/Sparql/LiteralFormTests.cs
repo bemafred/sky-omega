@@ -1,8 +1,8 @@
 using System;
-using SkyOmega.Mercury.Sparql.Execution;
+using Canyala.Mercury.Sparql.Execution;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Sparql;
+namespace Canyala.Mercury.Tests.Sparql;
 
 /// <summary>
 /// Direct unit tests for LiteralForm.Canonicalize (ADR-044 Part 1).

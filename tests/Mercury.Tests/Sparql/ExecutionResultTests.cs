@@ -1,10 +1,10 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
-using SkyOmega.Mercury.Runtime.IO;
+using Canyala.Mercury.Runtime.IO;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Sparql;
+namespace Canyala.Mercury.Tests.Sparql;
 
 /// <summary>
 /// Tests for ExecutionResult - the result type from REPL execution.

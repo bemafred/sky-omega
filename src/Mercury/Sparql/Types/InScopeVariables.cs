@@ -1,7 +1,7 @@
 using System;
 using System.Buffers;
 
-namespace SkyOmega.Mercury.Sparql.Types;
+namespace Canyala.Mercury.Sparql.Types;
 
 /// <summary>
 /// The in-scope variables of a pattern (SPARQL 1.1 §18.2.1), each once, in the order the query first mentions them

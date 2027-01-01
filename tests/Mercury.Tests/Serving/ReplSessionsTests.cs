@@ -1,13 +1,13 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
-using SkyOmega.Mercury.Runtime;
-using SkyOmega.Mercury.Runtime.IO;
-using SkyOmega.Mercury.Serving;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury.Runtime;
+using Canyala.Mercury.Runtime.IO;
+using Canyala.Mercury.Serving;
+using Canyala.Mercury.Storage;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Serving;
+namespace Canyala.Mercury.Tests.Serving;
 
 /// <summary>The REPL session over a store, with the commands each tool offers (ADR-065 D11).</summary>
 public sealed class ReplSessionsTests : IDisposable

@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 
-namespace SkyOmega.Mercury.Abstractions;
+namespace Canyala.Mercury.Abstractions;
 
 /// <summary>
 /// Durable schema for a Mercury store. Written to <c>store-schema.json</c> in the store's

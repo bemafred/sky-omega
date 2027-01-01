@@ -1,6 +1,6 @@
 using System;
 
-namespace SkyOmega.Mercury.Bcl;
+namespace Canyala.Mercury.Bcl;
 
 /// <summary>
 /// Append-and-index list that supports more than <see cref="int.MaxValue"/> elements.

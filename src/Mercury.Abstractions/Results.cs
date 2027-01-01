@@ -1,7 +1,7 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
-namespace SkyOmega.Mercury.Abstractions;
+namespace Canyala.Mercury.Abstractions;
 
 /// <summary>
 /// The type of result from executing a SPARQL query or command.

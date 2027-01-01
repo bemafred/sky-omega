@@ -15,13 +15,13 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyOmega.Mercury.Sparql.Results;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Http;
-using SkyOmega.Mercury.Rdf;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury.Sparql.Results;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Http;
+using Canyala.Mercury.Rdf;
+using Canyala.Mercury.Storage;
 
-namespace SkyOmega.Mercury.Sparql.Protocol;
+namespace Canyala.Mercury.Sparql.Protocol;
 
 /// <summary>
 /// SPARQL Protocol HTTP server, on Mercury's own HTTP server (<see cref="HttpServer"/>, ADR-070).
@@ -64,7 +64,7 @@ public sealed class SparqlHttpServer : IDisposable, IAsyncDisposable
 
     private static byte[] PageFile(string name)
     {
-        using var file = typeof(SparqlHttpServer).Assembly.GetManifestResourceStream("SkyOmega.Mercury.Page." + name)!;
+        using var file = typeof(SparqlHttpServer).Assembly.GetManifestResourceStream("Canyala.Mercury.Page." + name)!;
         var bytes = new byte[file.Length];
         file.ReadExactly(bytes);
         return bytes;

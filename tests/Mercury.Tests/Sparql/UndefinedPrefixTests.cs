@@ -1,10 +1,10 @@
 using System;
 using Xunit;
-using SkyOmega.Mercury;
-using SkyOmega.Mercury.Runtime;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury;
+using Canyala.Mercury.Runtime;
+using Canyala.Mercury.Storage;
 
-namespace SkyOmega.Mercury.Tests.Sparql;
+namespace Canyala.Mercury.Tests.Sparql;
 
 /// <summary>
 /// W3C SPARQL 1.1 §4.1.3: a prefixed name whose prefix is not declared is a STATIC ERROR. Mercury

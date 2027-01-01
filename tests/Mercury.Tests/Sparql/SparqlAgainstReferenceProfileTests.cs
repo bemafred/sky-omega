@@ -3,13 +3,13 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using SkyOmega.Mercury;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Runtime;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Runtime;
+using Canyala.Mercury.Storage;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Sparql;
+namespace Canyala.Mercury.Tests.Sparql;
 
 /// <summary>
 /// End-to-end SPARQL SELECT / ASK / COUNT against a Reference-profile QuadStore.

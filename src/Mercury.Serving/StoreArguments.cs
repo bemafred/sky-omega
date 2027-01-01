@@ -2,10 +2,10 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.Globalization;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Runtime.IO;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Runtime.IO;
 
-namespace SkyOmega.Mercury.Serving;
+namespace Canyala.Mercury.Serving;
 
 /// <summary>The options, shared by the Mercury tools, that say which store a tool holds and where it serves it.</summary>
 [Flags]

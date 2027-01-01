@@ -1,7 +1,7 @@
 // ToolResult.cs
 // Shared result type for CLI tool operations
 
-namespace SkyOmega.Mercury.Turtle.Tool;
+namespace Canyala.Mercury.Turtle.Tool;
 
 /// <summary>
 /// Result of a tool operation.

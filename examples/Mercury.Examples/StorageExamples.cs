@@ -1,8 +1,8 @@
 using System.Diagnostics;
-using SkyOmega.Mercury.Storage;
-using SkyOmega.Mercury.Runtime;
+using Canyala.Mercury.Storage;
+using Canyala.Mercury.Runtime;
 
-namespace SkyOmega.Mercury.Examples;
+namespace Canyala.Mercury.Examples;
 
 /// <summary>
 /// Examples demonstrating TB-scale temporal quad storage

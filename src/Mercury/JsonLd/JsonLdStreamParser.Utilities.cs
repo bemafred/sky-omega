@@ -6,10 +6,10 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
-using SkyOmega.Mercury.NQuads;
-using SkyOmega.Mercury.Rdf;
+using Canyala.Mercury.NQuads;
+using Canyala.Mercury.Rdf;
 
-namespace SkyOmega.Mercury.JsonLd;
+namespace Canyala.Mercury.JsonLd;
 
 internal sealed partial class JsonLdStreamParser
 {

@@ -1,9 +1,9 @@
 // SparqlToolOptions.cs
 // Strongly-typed options for SPARQL tool operations
 
-using SkyOmega.Mercury.Abstractions;
+using Canyala.Mercury.Abstractions;
 
-namespace SkyOmega.Mercury.Sparql.Tool;
+namespace Canyala.Mercury.Sparql.Tool;
 
 /// <summary>
 /// Options for SPARQL tool operations.

@@ -7,11 +7,11 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
-using SkyOmega.Mercury.Runtime;
-using SkyOmega.Mercury.Runtime.Buffers;
-using SkyOmega.Mercury.Rdf;
+using Canyala.Mercury.Runtime;
+using Canyala.Mercury.Runtime.Buffers;
+using Canyala.Mercury.Rdf;
 
-namespace SkyOmega.Mercury.Storage;
+namespace Canyala.Mercury.Storage;
 
 /// <summary>
 /// Trigram-based full-text search index using memory-mapped files.

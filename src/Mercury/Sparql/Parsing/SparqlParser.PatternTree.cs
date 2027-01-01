@@ -1,9 +1,9 @@
 using System;
 using System.Runtime.CompilerServices;
-using SkyOmega.Mercury.Sparql.Patterns;
-using SkyOmega.Mercury.Sparql.Types;
+using Canyala.Mercury.Sparql.Patterns;
+using Canyala.Mercury.Sparql.Types;
 
-namespace SkyOmega.Mercury.Sparql.Parsing;
+namespace Canyala.Mercury.Sparql.Parsing;
 
 // ═══════════════════════════════════════════════════════════════════════════
 // ADR-045 Step 2 — recursive parser producing the PatternArray tree directly.

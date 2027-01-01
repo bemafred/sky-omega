@@ -1,13 +1,13 @@
 using System;
 using System.Collections.Generic;
 using BenchmarkDotNet.Attributes;
-using SkyOmega.Mercury.Runtime;
-using SkyOmega.Mercury.Sparql.Types;
-using SkyOmega.Mercury.Sparql.Execution;
-using SkyOmega.Mercury.Sparql.Parsing;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury.Runtime;
+using Canyala.Mercury.Sparql.Types;
+using Canyala.Mercury.Sparql.Execution;
+using Canyala.Mercury.Sparql.Parsing;
+using Canyala.Mercury.Storage;
 
-namespace SkyOmega.Mercury.Benchmarks;
+namespace Canyala.Mercury.Benchmarks;
 
 /// <summary>
 /// Benchmarks for filter pushdown optimization.

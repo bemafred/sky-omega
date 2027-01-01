@@ -1,9 +1,9 @@
 // TurtleToolOptions.cs
 // Strongly-typed options for Turtle tool operations
 
-using SkyOmega.Mercury.Abstractions;
+using Canyala.Mercury.Abstractions;
 
-namespace SkyOmega.Mercury.Turtle.Tool;
+namespace Canyala.Mercury.Turtle.Tool;
 
 /// <summary>
 /// Options for Turtle tool operations.

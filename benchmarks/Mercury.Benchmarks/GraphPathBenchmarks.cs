@@ -1,12 +1,12 @@
 using System;
 using System.IO;
 using BenchmarkDotNet.Attributes;
-using SkyOmega.Mercury.Sparql.Parsing;
-using SkyOmega.Mercury.Sparql.Execution;
-using SkyOmega.Mercury.Storage;
-using SkyOmega.Mercury.Runtime;
+using Canyala.Mercury.Sparql.Parsing;
+using Canyala.Mercury.Sparql.Execution;
+using Canyala.Mercury.Storage;
+using Canyala.Mercury.Runtime;
 
-namespace SkyOmega.Mercury.Benchmarks;
+namespace Canyala.Mercury.Benchmarks;
 
 /// <summary>
 /// ADR-045 cutover: allocation/throughput benchmarks for the GRAPH path, which (since the cutover) executes through

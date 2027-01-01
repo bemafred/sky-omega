@@ -6,7 +6,7 @@
 // No external dependencies, only BCL.
 // .NET 10 / C# 14
 
-namespace SkyOmega.Mercury.Solid.AccessControl;
+namespace Canyala.Mercury.Solid.AccessControl;
 
 /// <summary>
 /// Access modes supported by Solid authorization systems (WAC and ACP).

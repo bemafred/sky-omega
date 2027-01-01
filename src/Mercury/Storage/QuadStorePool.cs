@@ -10,10 +10,10 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Runtime;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Runtime;
 
-namespace SkyOmega.Mercury.Storage;
+namespace Canyala.Mercury.Storage;
 
 /// <summary>
 /// Bounded pool of reusable QuadStore instances with named store support.
@@ -95,7 +95,7 @@ public sealed class QuadStorePool : IDisposable
     private readonly bool _useCrossProcessGate;
     private readonly long _maxDiskBytes;
     private readonly IObservabilityListener? _observabilityListener;
-    private readonly SkyOmega.Mercury.Diagnostics.ILogger? _logger;
+    private readonly Canyala.Mercury.Diagnostics.ILogger? _logger;
     private int _globalSlotsHeld;
     private FileStream? _storeLock;
     private bool _disposed;

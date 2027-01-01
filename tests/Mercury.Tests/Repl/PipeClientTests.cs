@@ -1,9 +1,9 @@
 using System.Diagnostics;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Runtime.IO;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Runtime.IO;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Repl;
+namespace Canyala.Mercury.Tests.Repl;
 
 /// <summary>
 /// <c>mercury --attach</c>'s client writes what the server answers as it comes, and sends each line of its input as it

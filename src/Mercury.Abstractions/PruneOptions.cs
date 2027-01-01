@@ -1,4 +1,4 @@
-namespace SkyOmega.Mercury.Abstractions;
+namespace Canyala.Mercury.Abstractions;
 
 /// <summary>
 /// Options for store pruning operations.

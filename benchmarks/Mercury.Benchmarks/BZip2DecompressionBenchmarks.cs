@@ -1,7 +1,7 @@
 using BenchmarkDotNet.Attributes;
-using SkyOmega.Mercury.Compression;
+using Canyala.Mercury.Compression;
 
-namespace SkyOmega.Mercury.Benchmarks;
+namespace Canyala.Mercury.Benchmarks;
 
 /// <summary>
 /// Decompression by the single-threaded stream and by the parallel stream at 1 to 14 workers (ADR-036), of two

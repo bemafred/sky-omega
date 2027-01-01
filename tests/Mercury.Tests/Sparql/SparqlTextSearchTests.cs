@@ -1,13 +1,13 @@
 using System;
 using System.IO;
 using Xunit;
-using SkyOmega.Mercury.Sparql.Types;
-using SkyOmega.Mercury.Sparql.Execution;
-using SkyOmega.Mercury.Sparql.Parsing;
-using SkyOmega.Mercury.Storage;
-using SkyOmega.Mercury.Runtime;
+using Canyala.Mercury.Sparql.Types;
+using Canyala.Mercury.Sparql.Execution;
+using Canyala.Mercury.Sparql.Parsing;
+using Canyala.Mercury.Storage;
+using Canyala.Mercury.Runtime;
 
-namespace SkyOmega.Mercury.Tests.Sparql;
+namespace Canyala.Mercury.Tests.Sparql;
 
 /// <summary>
 /// End-to-end tests for SPARQL text:match function.
@@ -271,7 +271,7 @@ public class SparqlTextSearchTests : IDisposable
             }
             store.CommitBatch();
 
-            SkyOmega.Mercury.Sparql.Execution.Expressions.FilterEvaluator.ResetTextMatchEvaluationCount();
+            Canyala.Mercury.Sparql.Execution.Expressions.FilterEvaluator.ResetTextMatchEvaluationCount();
 
             // Two patterns needed to route through MultiPatternScan (which has trigram integration)
             var sparql = @"SELECT ?s ?name WHERE {
@@ -280,13 +280,13 @@ public class SparqlTextSearchTests : IDisposable
                 FILTER(text:match(?name, ""stockholm""))
             }";
 
-            var parser = new SkyOmega.Mercury.Sparql.Parsing.SparqlParser(sparql.AsSpan());
+            var parser = new Canyala.Mercury.Sparql.Parsing.SparqlParser(sparql.AsSpan());
             var query = parser.ParseQuery();
 
             store.AcquireReadLock();
             try
             {
-                var executor = new SkyOmega.Mercury.Sparql.Execution.QueryExecutor(store, sparql.AsSpan(), query);
+                var executor = new Canyala.Mercury.Sparql.Execution.QueryExecutor(store, sparql.AsSpan(), query);
                 var results = executor.Execute();
                 int count = 0;
                 while (results.MoveNext()) count++;
@@ -294,7 +294,7 @@ public class SparqlTextSearchTests : IDisposable
 
                 Assert.Equal(2, count); // Correctness: exactly 2 matches
 
-                var evaluations = SkyOmega.Mercury.Sparql.Execution.Expressions.FilterEvaluator.TextMatchEvaluationCount;
+                var evaluations = Canyala.Mercury.Sparql.Execution.Expressions.FilterEvaluator.TextMatchEvaluationCount;
 
                 // With trigram pre-filtering, evaluations should be much less than 200
                 // The trigram index should narrow to only a few candidates
@@ -318,7 +318,7 @@ public class SparqlTextSearchTests : IDisposable
         // Query "ab" (< 3 chars) cannot use trigram pre-filtering
         // This tests the single-pattern path (TriplePatternScan), which doesn't have
         // trigram integration yet — brute force is the expected behavior
-        SkyOmega.Mercury.Sparql.Execution.Expressions.FilterEvaluator.ResetTextMatchEvaluationCount();
+        Canyala.Mercury.Sparql.Execution.Expressions.FilterEvaluator.ResetTextMatchEvaluationCount();
 
         var sparql = @"SELECT ?city ?name WHERE {
             ?city <http://ex.org/name> ?name .
@@ -327,7 +327,7 @@ public class SparqlTextSearchTests : IDisposable
 
         var resultCount = ExecuteQueryCount(sparql);
 
-        var evaluations = SkyOmega.Mercury.Sparql.Execution.Expressions.FilterEvaluator.TextMatchEvaluationCount;
+        var evaluations = Canyala.Mercury.Sparql.Execution.Expressions.FilterEvaluator.TextMatchEvaluationCount;
 
         // Short query: all 4 name bindings should be evaluated (brute force)
         Assert.Equal(0, resultCount); // No names contain "ab"

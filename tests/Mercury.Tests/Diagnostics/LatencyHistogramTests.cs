@@ -1,10 +1,10 @@
 using System;
 using System.Linq;
 using System.Threading.Tasks;
-using SkyOmega.Mercury.Diagnostics;
+using Canyala.Mercury.Diagnostics;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Diagnostics;
+namespace Canyala.Mercury.Tests.Diagnostics;
 
 /// <summary>
 /// ADR-035 Decision 2: LatencyHistogram correctness. Validates percentile estimation

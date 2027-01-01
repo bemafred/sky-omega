@@ -1,11 +1,11 @@
 using System;
-using SkyOmega.Mercury.Sparql.Execution.Expressions;
-using SkyOmega.Mercury.Sparql.Types;
-using SkyOmega.Mercury.Tests.Fixtures;
+using Canyala.Mercury.Sparql.Execution.Expressions;
+using Canyala.Mercury.Sparql.Types;
+using Canyala.Mercury.Tests.Fixtures;
 using Xunit;
-using ValueType = SkyOmega.Mercury.Sparql.Execution.Expressions.ValueType;
+using ValueType = Canyala.Mercury.Sparql.Execution.Expressions.ValueType;
 
-namespace SkyOmega.Mercury.Tests.Sparql;
+namespace Canyala.Mercury.Tests.Sparql;
 
 /// <summary>
 /// NOW() is one value per query execution: "All calls to this function in any one query execution must return the
@@ -185,13 +185,13 @@ public class NowTests : PooledStoreTestBase
     public void TwoExecutions_ReadTwoValues()
     {
         // Each execution reads the store's clock once. The test supplies a reading for each execution.
-        var path = SkyOmega.Mercury.Runtime.TempPath.Test("now-two-executions");
+        var path = Canyala.Mercury.Runtime.TempPath.Test("now-two-executions");
         path.MarkOwnership();
         try
         {
             var clock = new SuppliedClock { Reading = new DateTimeOffset(2031, 3, 4, 5, 6, 7, TimeSpan.Zero) };
-            using var store = new SkyOmega.Mercury.Storage.QuadStore(path, null, null,
-                new SkyOmega.Mercury.Storage.StorageOptions { Clock = clock });
+            using var store = new Canyala.Mercury.Storage.QuadStore(path, null, null,
+                new Canyala.Mercury.Storage.StorageOptions { Clock = clock });
 
             var first = SparqlEngine.Query(store, "SELECT (NOW() AS ?t) WHERE { }", TestContext.Current.CancellationToken);
             clock.Reading = clock.Reading.AddSeconds(1);
@@ -204,7 +204,7 @@ public class NowTests : PooledStoreTestBase
         }
         finally
         {
-            SkyOmega.Mercury.Runtime.TempPath.SafeCleanup(path);
+            Canyala.Mercury.Runtime.TempPath.SafeCleanup(path);
         }
     }
 }

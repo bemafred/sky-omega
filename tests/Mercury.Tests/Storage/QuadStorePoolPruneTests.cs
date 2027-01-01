@@ -1,9 +1,9 @@
-using SkyOmega.Mercury.Pruning;
-using SkyOmega.Mercury.Pruning.Filters;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury.Pruning;
+using Canyala.Mercury.Pruning.Filters;
+using Canyala.Mercury.Storage;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Storage;
+namespace Canyala.Mercury.Tests.Storage;
 
 /// <summary>
 /// Tests for pruning workflow via QuadStorePool Switch pattern.

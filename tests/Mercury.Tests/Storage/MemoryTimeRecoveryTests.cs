@@ -2,12 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using SkyOmega.Mercury.Runtime;
-using SkyOmega.Mercury.Storage;
-using SkyOmega.Mercury.Tests.Fixtures;
+using Canyala.Mercury.Runtime;
+using Canyala.Mercury.Storage;
+using Canyala.Mercury.Tests.Fixtures;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Storage;
+namespace Canyala.Mercury.Tests.Storage;
 
 /// <summary>
 /// ADR-061 I15 and M7: recovery changes nothing. The log holds the change that was decided at each write (begin a

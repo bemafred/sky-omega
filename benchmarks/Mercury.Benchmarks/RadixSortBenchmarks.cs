@@ -1,8 +1,8 @@
 using System;
 using BenchmarkDotNet.Attributes;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury.Storage;
 
-namespace SkyOmega.Mercury.Benchmarks;
+namespace Canyala.Mercury.Benchmarks;
 
 /// <summary>
 /// Microbenchmark comparing the LSD radix sort (ADR-032) against the BCL

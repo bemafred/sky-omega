@@ -2,7 +2,7 @@
 
 Detailed reference for Mercury's SPARQL engine, including supported features, operators, and result formats.
 
-## SPARQL Engine (`SkyOmega.Mercury.Sparql`)
+## SPARQL Engine (`Canyala.Mercury.Sparql`)
 
 `SparqlParser` is a `ref struct` that parses SPARQL queries from `ReadOnlySpan<char>`.
 
@@ -244,7 +244,7 @@ When something happened in the world is content, a triple named for its source. 
 store took a triple in and let it go. The words replace `AS OF`, `DURING` and `ALL VERSIONS`, which are gone (ADR-061
 D8). The store's own read of the same times is `QuadStore.QueryMemories` (see [API usage](../../api/api-usage.md)).
 
-## OWL/RDFS Reasoning (`SkyOmega.Mercury.Owl`)
+## OWL/RDFS Reasoning (`Canyala.Mercury.Owl`)
 
 `OwlReasoner` implements forward-chaining rule-based inference for RDFS and OWL ontologies.
 
@@ -268,10 +268,10 @@ D8). The store's own read of the same times is `QuadStore.QueryMemories` (see [A
 - Fixed-point iteration (runs until no new facts)
 - Configurable max iterations to prevent infinite loops
 
-## SPARQL HTTP Server (`SkyOmega.Mercury.Sparql.Protocol`)
+## SPARQL HTTP Server (`Canyala.Mercury.Sparql.Protocol`)
 
 `SparqlHttpServer` implements W3C SPARQL 1.1 Protocol. It and Mercury.Solid's `SolidServer` run on Mercury's own
-HTTP/1.1 server, the internal `HttpServer` (`SkyOmega.Mercury.Http`, BCL sockets only,
+HTTP/1.1 server, the internal `HttpServer` (`Canyala.Mercury.Http`, BCL sockets only,
 [ADR-070](../../adrs/mercury/ADR-070-mercurys-own-http-server.md)). It is the same on Linux, macOS and Windows, and
 needs no administrator and no URL reservation.
 

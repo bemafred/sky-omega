@@ -1,15 +1,15 @@
 using System;
 using System.Collections.Generic;
 using System.Threading;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Sparql.Parsing;
-using SkyOmega.Mercury.Sparql.Patterns;
-using SkyOmega.Mercury.Storage;
-using SkyOmega.Mercury.Sparql.Types;
-using SkyOmega.Mercury.Sparql.Execution.Federated;
-using SkyOmega.Mercury.Sparql.Execution.Operators;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Sparql.Parsing;
+using Canyala.Mercury.Sparql.Patterns;
+using Canyala.Mercury.Storage;
+using Canyala.Mercury.Sparql.Types;
+using Canyala.Mercury.Sparql.Execution.Federated;
+using Canyala.Mercury.Sparql.Execution.Operators;
 
-namespace SkyOmega.Mercury.Sparql.Execution;
+namespace Canyala.Mercury.Sparql.Execution;
 
 /// <summary>
 /// SPARQL Update executor for INSERT/DELETE/CLEAR/DROP/COPY/MOVE/ADD operations.

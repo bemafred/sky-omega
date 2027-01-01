@@ -1,8 +1,8 @@
 using System.Linq;
-using SkyOmega.Mercury.Tests.Fixtures;
+using Canyala.Mercury.Tests.Fixtures;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Sparql;
+namespace Canyala.Mercury.Tests.Sparql;
 
 /// <summary>
 /// OPTIONAL is a left join of the group with what precedes it (SPARQL 1.1 §18.2.2.6), and a subject that is a node of its

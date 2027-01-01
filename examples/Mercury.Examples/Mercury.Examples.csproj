@@ -5,7 +5,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <RootNamespace>SkyOmega.Mercury.Examples</RootNamespace>
+    <RootNamespace>Canyala.Mercury.Examples</RootNamespace>
   </PropertyGroup>
 
   <PropertyGroup>

@@ -8,7 +8,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
 
-namespace SkyOmega.Mercury.Runtime;
+namespace Canyala.Mercury.Runtime;
 
 /// <summary>
 /// Sets the length of a memory-mapped storage file so that disk is used only where data is written.

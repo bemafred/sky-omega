@@ -2,11 +2,11 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.Text;
-using SkyOmega.Mercury.Http;
-using SkyOmega.Mercury.Tests.Fixtures;
+using Canyala.Mercury.Http;
+using Canyala.Mercury.Tests.Fixtures;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Http;
+namespace Canyala.Mercury.Tests.Http;
 
 /// <summary>
 /// How Mercury's HTTP server reads a request and writes its response (ADR-070 D2, D4): a request is read as RFC 9112

@@ -1,7 +1,7 @@
-using SkyOmega.Mercury.Tests.Fixtures;
+using Canyala.Mercury.Tests.Fixtures;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Sparql;
+namespace Canyala.Mercury.Tests.Sparql;
 
 /// <summary>
 /// ADR-052: an Update's WHERE is a GroupGraphPattern, parsed and evaluated exactly like a query's.

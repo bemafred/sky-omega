@@ -15,7 +15,7 @@ var rows = args.Length > 1 ? int.Parse(args[1], CultureInfo.InvariantCulture) : 
 
 var classOf = report.Descendants(t + "UnitTest").ToDictionary(
     u => (string)u.Attribute("id")!,
-    u => ((string)u.Element(t + "TestMethod")!.Attribute("className")!).Replace("SkyOmega.Mercury.Tests.", ""));
+    u => ((string)u.Element(t + "TestMethod")!.Attribute("className")!).Replace("Canyala.Mercury.Tests.", ""));
 var results = report.Descendants(t + "UnitTestResult").Select(r => new
 {
     Name = (string)r.Attribute("testName")!,

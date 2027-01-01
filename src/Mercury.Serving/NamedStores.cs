@@ -1,9 +1,9 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury.Storage;
 
-namespace SkyOmega.Mercury.Serving;
+namespace Canyala.Mercury.Serving;
 
 /// <summary>The stores that <c>--store</c> and <c>--attach</c> reach by their names.</summary>
 public static class NamedStores

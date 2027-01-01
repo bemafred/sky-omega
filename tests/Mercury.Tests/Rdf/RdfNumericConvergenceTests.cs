@@ -1,12 +1,12 @@
 using System.IO;
 using System.Text;
 using System.Threading.Tasks;
-using SkyOmega.Mercury.TriG;
-using SkyOmega.Mercury.Rdf.Turtle;
-using SkyOmega.Mercury.Sparql.Execution;
+using Canyala.Mercury.TriG;
+using Canyala.Mercury.Rdf.Turtle;
+using Canyala.Mercury.Sparql.Execution;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Rdf;
+namespace Canyala.Mercury.Tests.Rdf;
 
 /// <summary>
 /// Numeric/boolean datatype-identity (docs/divergence S1c). The Turtle and TriG parsers and the SPARQL

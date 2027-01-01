@@ -10,7 +10,7 @@ using System.Net.Sockets;
 using System.Security.Authentication;
 using System.Text;
 
-namespace SkyOmega.Mercury.Http;
+namespace Canyala.Mercury.Http;
 
 /// <summary>
 /// One connection of an <see cref="HttpServer"/>. Its requests are read one at a time, as RFC 9112 says and no other

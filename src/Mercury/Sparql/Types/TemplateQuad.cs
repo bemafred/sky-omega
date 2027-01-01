@@ -1,4 +1,4 @@
-namespace SkyOmega.Mercury.Sparql.Types;
+namespace Canyala.Mercury.Sparql.Types;
 
 /// <summary>
 /// One triple of an Update template ([52] QuadPattern), with the graph of the GRAPH block it is written in. A template

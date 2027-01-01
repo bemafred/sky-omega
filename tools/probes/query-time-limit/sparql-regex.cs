@@ -5,8 +5,8 @@
 
 // ADR-060: what Mercury does today with (1) a regex that times out in FILTER, BIND and a SELECT expression, and
 // (2) the REPLACE replacement strings where XPath's fn:replace differs from .NET. Prints; asserts nothing.
-using SkyOmega.Mercury;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury;
+using Canyala.Mercury.Storage;
 
 var path = Path.Combine(Path.GetTempPath(), "adr060-" + Guid.NewGuid().ToString("N"));
 using (var store = new QuadStore(path))

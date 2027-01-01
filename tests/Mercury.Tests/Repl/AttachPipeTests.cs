@@ -1,8 +1,8 @@
 using System.IO.Pipes;
-using SkyOmega.Mercury.Runtime.IO;
+using Canyala.Mercury.Runtime.IO;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Repl;
+namespace Canyala.Mercury.Tests.Repl;
 
 /// <summary>
 /// The attach pipe (<c>mercury --attach</c>) carries UTF-8 text with no byte order mark in either direction. A .NET

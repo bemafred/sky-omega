@@ -4,7 +4,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Xml.Linq;
 
-namespace SkyOmega.Mercury.Tests.W3C;
+namespace Canyala.Mercury.Tests.W3C;
 
 /// <summary>
 /// Parses SPARQL query results from various formats (XML, JSON, CSV, TSV).

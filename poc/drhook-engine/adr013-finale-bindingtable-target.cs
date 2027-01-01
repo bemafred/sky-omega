@@ -22,9 +22,9 @@
 using System;
 using System.IO;
 using System.Threading;
-using SkyOmega.Mercury;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Storage;
 
 string dir = Path.Combine(Path.GetTempPath(), "adr013-finale-" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(dir);

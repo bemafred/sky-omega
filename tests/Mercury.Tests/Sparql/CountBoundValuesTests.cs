@@ -1,9 +1,9 @@
 using System;
 using System.Linq;
-using SkyOmega.Mercury.Tests.Fixtures;
+using Canyala.Mercury.Tests.Fixtures;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Sparql;
+namespace Canyala.Mercury.Tests.Sparql;
 
 /// <summary>
 /// SPARQL 1.1 §18.5.1.2: COUNT counts the times its expression has a bound, non-error value in the group; COUNT(*)

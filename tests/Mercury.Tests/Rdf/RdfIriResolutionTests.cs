@@ -1,7 +1,7 @@
-using SkyOmega.Mercury.Rdf;
+using Canyala.Mercury.Rdf;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Rdf;
+namespace Canyala.Mercury.Tests.Rdf;
 
 /// <summary>
 /// Grounds the shared <see cref="RdfIri"/> resolver (docs/divergence S1b) directly in the RFC 3986 §5.4

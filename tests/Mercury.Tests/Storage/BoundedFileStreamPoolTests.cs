@@ -1,10 +1,10 @@
 using System.IO;
 using System.Linq;
-using SkyOmega.Mercury.Runtime;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury.Runtime;
+using Canyala.Mercury.Storage;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Storage;
+namespace Canyala.Mercury.Tests.Storage;
 
 /// <summary>
 /// ADR-034 Round 2 follow-up: bounded LRU file-stream cache used by the k-way merge to

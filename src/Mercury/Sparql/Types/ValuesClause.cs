@@ -1,4 +1,4 @@
-namespace SkyOmega.Mercury.Sparql.Types;
+namespace Canyala.Mercury.Sparql.Types;
 
 /// <summary>
 /// A VALUES clause ([28] ValuesClause, [61] InlineData): where <c>'VALUES' DataBlock</c> stands in the query source.

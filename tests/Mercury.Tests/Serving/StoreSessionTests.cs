@@ -3,14 +3,14 @@
 
 using System.Net;
 using System.Text;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Runtime;
-using SkyOmega.Mercury.Serving;
-using SkyOmega.Mercury.Storage;
-using SkyOmega.Mercury.Tests.Fixtures;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Runtime;
+using Canyala.Mercury.Serving;
+using Canyala.Mercury.Storage;
+using Canyala.Mercury.Tests.Fixtures;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Serving;
+namespace Canyala.Mercury.Tests.Serving;
 
 /// <summary>
 /// Opening and closing a store as the Mercury tools do (ADR-065 D11): the pool, the log's first and last lines, and

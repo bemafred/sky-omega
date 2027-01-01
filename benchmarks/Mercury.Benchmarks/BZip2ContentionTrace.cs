@@ -1,8 +1,8 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
-using SkyOmega.Mercury.Compression;
+using Canyala.Mercury.Compression;
 
-namespace SkyOmega.Mercury.Benchmarks;
+namespace Canyala.Mercury.Benchmarks;
 
 /// <summary>
 /// Per-block decode time of the parallel bzip2 stream at 1 and 14 workers, on the generated 50 MB fixture

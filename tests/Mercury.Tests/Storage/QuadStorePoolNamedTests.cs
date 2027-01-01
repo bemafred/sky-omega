@@ -1,11 +1,11 @@
 using System;
 using System.IO;
 using System.Text.Json;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Storage;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Storage;
+namespace Canyala.Mercury.Tests.Storage;
 
 /// <summary>
 /// Tests for QuadStorePool named store functionality (ADR-008).

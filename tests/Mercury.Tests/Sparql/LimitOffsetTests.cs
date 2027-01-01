@@ -1,7 +1,7 @@
-using SkyOmega.Mercury.Tests.Fixtures;
+using Canyala.Mercury.Tests.Fixtures;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Sparql;
+namespace Canyala.Mercury.Tests.Sparql;
 
 /// <summary>
 /// [25] LimitOffsetClauses, SPARQL 1.1 §15.4–15.5. <c>LIMIT 0</c> returns no solutions, and LIMIT and OFFSET may come

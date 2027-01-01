@@ -1,11 +1,11 @@
 using System;
 using Xunit;
-using SkyOmega.Mercury;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Runtime;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Runtime;
+using Canyala.Mercury.Storage;
 
-namespace SkyOmega.Mercury.Tests.Sparql;
+namespace Canyala.Mercury.Tests.Sparql;
 
 /// <summary>
 /// The unbounded-result guard (docs/limits/unbounded-result-materialization.md). A query that would materialize more

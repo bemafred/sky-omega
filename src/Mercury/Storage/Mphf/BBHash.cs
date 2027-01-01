@@ -2,9 +2,9 @@ using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
-using SkyOmega.Mercury.Bcl;
+using Canyala.Mercury.Bcl;
 
-namespace SkyOmega.Mercury.Storage.Mphf;
+namespace Canyala.Mercury.Storage.Mphf;
 
 /// <summary>
 /// Minimal Perfect Hash Function over a fixed key set, BBHash variant

@@ -1,4 +1,4 @@
-namespace SkyOmega.Mercury.Rdf;
+namespace Canyala.Mercury.Rdf;
 
 /// <summary>
 /// The UTF-8 byte order mark, EF BB BF (U+FEFF). It marks a text as UTF-8; it is not part of the text.

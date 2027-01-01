@@ -3,10 +3,10 @@
 
 using System.IO.Pipes;
 using System.Text;
-using SkyOmega.Mercury.Runtime.IO;
+using Canyala.Mercury.Runtime.IO;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Serving;
+namespace Canyala.Mercury.Tests.Serving;
 
 /// <summary>
 /// Where a store's attach socket is, whichever process serves the store (ADR-068 D3): for the process that makes it and

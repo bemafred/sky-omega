@@ -1,7 +1,7 @@
 using System;
 using System.Runtime.CompilerServices;
 
-namespace SkyOmega.Mercury.Compression;
+namespace Canyala.Mercury.Compression;
 
 /// <summary>
 /// Inverse of bzip2's pre-BWT byte-level run-length encoding (RLE1). ADR-036 Decision 2.

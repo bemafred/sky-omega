@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Threading;
-using SkyOmega.Mercury.Sparql.Types;
+using Canyala.Mercury.Sparql.Types;
 
-namespace SkyOmega.Mercury.Sparql.Execution;
+namespace Canyala.Mercury.Sparql.Execution;
 
 /// <summary>
 /// Cached execution plan data.

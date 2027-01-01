@@ -1,8 +1,8 @@
 using System.Text;
-using SkyOmega.Mercury.Rdf.Turtle;
+using Canyala.Mercury.Rdf.Turtle;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Rdf;
+namespace Canyala.Mercury.Tests.Rdf;
 
 /// <summary>
 /// Tests that the Turtle parser handles buffer boundaries correctly at any buffer size.

@@ -5,7 +5,7 @@
 
 using System;
 
-namespace SkyOmega.Mercury.Abstractions;
+namespace Canyala.Mercury.Abstractions;
 
 /// <summary>
 /// Thrown when a query result would materialize more than <see cref="MaxResultRows"/> rows — the fail-fast guard

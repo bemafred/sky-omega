@@ -4,7 +4,7 @@ using System.IO;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
-namespace SkyOmega.Mercury.Storage;
+namespace Canyala.Mercury.Storage;
 
 /// <summary>
 /// Static-abstract dispatch hook so <see cref="ExternalSorter{T,TSorter}"/> can

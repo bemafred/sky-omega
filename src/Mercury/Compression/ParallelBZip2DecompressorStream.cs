@@ -8,7 +8,7 @@ using System.Threading;
 using System.Threading.Channels;
 using System.Threading.Tasks;
 
-namespace SkyOmega.Mercury.Compression;
+namespace Canyala.Mercury.Compression;
 
 /// <summary>
 /// Block-parallel bzip2 decompressor. Wraps a compressed <see cref="Stream"/> and decodes

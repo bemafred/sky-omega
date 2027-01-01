@@ -1,6 +1,6 @@
 using System.Runtime.CompilerServices;
 
-namespace SkyOmega.Mercury.Sparql;
+namespace Canyala.Mercury.Sparql;
 
 internal static class Fnv1a
 {

@@ -1,7 +1,7 @@
-using SkyOmega.Mercury.Tests.Fixtures;
+using Canyala.Mercury.Tests.Fixtures;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Sparql;
+namespace Canyala.Mercury.Tests.Sparql;
 
 /// <summary>
 /// A sub-SELECT's solution modifiers are [18] SolutionModifier, the production a query's are, and are parsed and

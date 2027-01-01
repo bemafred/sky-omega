@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using System.Runtime.InteropServices;
 
-namespace SkyOmega.Mercury.Runtime;
+namespace Canyala.Mercury.Runtime;
 
 /// <summary>
 /// ADR-040 / ADR-042 Part 5: host-physical-memory probe used by Mercury's substrate

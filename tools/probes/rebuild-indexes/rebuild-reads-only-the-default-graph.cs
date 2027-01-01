@@ -11,8 +11,8 @@
 // graph's two quads and not the named graph's; the GSPO reads find all four.
 using System;
 using System.IO;
-using SkyOmega.Mercury;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury;
+using Canyala.Mercury.Storage;
 
 var dir = Path.Combine(Path.GetTempPath(), "mercury-probe-rebuild-graphs-" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(dir);

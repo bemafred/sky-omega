@@ -5,8 +5,8 @@
 **Related:** [ADR-003 — Mercury's public types](ADR-003-mercury-encapsulation-and-api-surface.md); [ADR-009 — Dependency policy](ADR-009-substrate-dependency-policy.md); [ADR-012 — Releases on GitHub](ADR-012-releases-on-github.md), whose proposed amendment follows from this; [Mira ADR-005 — Dialog](Mira/ADR-005-messages-between-participants-kept-in-a-store.md)
 
 Written by zbook from a discussion with Martin on 2027-01-01, and accepted by him the same day. sky-omega read it for
-DrHook before that, and D1, D2, D4 and D6 say what it added. Nothing is built yet. Of the questions, Q3 needs an answer
-from Martin, and Q1 has to be worked out before `1.0.0`.
+DrHook before that, and D1, D2, D4 and D6 say what it added. D8 and the renaming in D6 are built for Mercury. Of the
+questions, Q3 needs an answer from Martin, and Q1 has to be worked out before `1.0.0`.
 
 ## Context
 
@@ -106,6 +106,11 @@ rare. A product can then be taken out with its history, and its name does not ch
    user anything. For DrHook it is 158 files that declare the namespaces and 383 that name them, 143 of those under
    `poc/drhook-engine`, whose probes must still build.
 
+*Done 2027-01-01, for Mercury:* its library, and in the same commit the namespaces and assemblies of its other projects,
+its tests, benchmarks and examples. The library's new names had to be written in nearly all of those files anyway, and a
+program in `SkyOmega.Mercury.Serving` no longer sees `Canyala.Mercury` without saying so. The installed tools' packages
+keep their names until 2.0. DrHook's names are as they were.
+
 **What keeps its name:**
 
 - the commands, `drhook-mcp` and `drhook-worker` among them, and the MCP servers' and tools' names (`drhook_*`,
@@ -183,4 +188,10 @@ directories, and of those the ones that also change `src/Mercury.{Mcp,Cli,Daemon
 `SkyOmega.Bcl`. DrHook's were counted by sky-omega at `66470483`, over every tracked file, and again by zbook.
 The references: every `ProjectReference` under `src`.
 
-Not tried: the renaming, and a package under the new name.
+The renaming, on zbook: 656 files of code, every changed line the same but for the name. The solution builds without a
+warning. Mercury's four test projects have 7,262 tests, with the 12 that came from `SkyOmega.Bcl`: none failed, and the
+160 skipped are those that were skipped before. `DrHook.Capture`'s one test passed. `dotnet pack` gives
+`Canyala.Mercury`, and the tools' packages under the names they had. Eight programs in `tools` and `poc` do not build,
+and did not before.
+
+Not tried: a program that uses the package `Canyala.Mercury`.

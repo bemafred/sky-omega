@@ -3,10 +3,10 @@
 
 using System.Net.Security;
 using System.Security.Cryptography.X509Certificates;
-using SkyOmega.Mercury.Tests.Fixtures;
+using Canyala.Mercury.Tests.Fixtures;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Infrastructure;
+namespace Canyala.Mercury.Tests.Infrastructure;
 
 /// <summary>
 /// What the tests' certificate authority leaves on the machine when a test is over: nothing.

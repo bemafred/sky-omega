@@ -1,13 +1,13 @@
 using System;
 using System.IO;
 using System.Threading;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Runtime;
-using SkyOmega.Mercury.Storage;
-using SkyOmega.Mercury.Tests.Fixtures;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Runtime;
+using Canyala.Mercury.Storage;
+using Canyala.Mercury.Tests.Fixtures;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Storage;
+namespace Canyala.Mercury.Tests.Storage;
 
 /// <summary>
 /// ADR-064 D1, D2, D3, D8 and G9: a Graph entry holds the quad, the child pointer and the version, and a Minimal leaf

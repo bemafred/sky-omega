@@ -1,12 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using SkyOmega.Mercury.Runtime;
-using SkyOmega.Mercury.Storage;
-using SkyOmega.Mercury.Tests.Fixtures;
+using Canyala.Mercury.Runtime;
+using Canyala.Mercury.Storage;
+using Canyala.Mercury.Tests.Fixtures;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Storage;
+namespace Canyala.Mercury.Tests.Storage;
 
 /// <summary>
 /// <see cref="QuadStore.QueryMemories"/>: the store read of the words of Cognitive SPARQL (ADR-061 D6, D10), each
@@ -189,7 +189,7 @@ public class QueryMemoriesTests : IDisposable
     {
         using var store = new QuadStore(Path.Combine(_testDir, "store"), null, null, new StorageOptions { Profile = profile });
 
-        var refused = Assert.Throws<SkyOmega.Mercury.Abstractions.ProfileCapabilityException>(() =>
+        var refused = Assert.Throws<Canyala.Mercury.Abstractions.ProfileCapabilityException>(() =>
             store.QueryMemories(S, P, default));
         Assert.Contains(profile.ToString(), refused.Message);
     }

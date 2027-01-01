@@ -1,6 +1,6 @@
 using System;
 
-namespace SkyOmega.Mercury.Sparql.Types;
+namespace Canyala.Mercury.Sparql.Types;
 
 /// <summary>
 /// [73] ConstructTemplate: the triple patterns a CONSTRUCT instantiates per solution, in order and with no size limit.

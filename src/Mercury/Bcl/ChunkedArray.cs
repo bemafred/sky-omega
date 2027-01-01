@@ -1,6 +1,6 @@
 using System;
 
-namespace SkyOmega.Mercury.Bcl;
+namespace Canyala.Mercury.Bcl;
 
 /// <summary>
 /// Fixed-size array that supports more than <see cref="int.MaxValue"/> elements.

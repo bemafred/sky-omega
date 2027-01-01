@@ -1,4 +1,4 @@
-namespace SkyOmega.Mercury.Abstractions;
+namespace Canyala.Mercury.Abstractions;
 
 /// <summary>
 /// Thrown when a caller requests an operation that the store's <see cref="StoreSchema"/>

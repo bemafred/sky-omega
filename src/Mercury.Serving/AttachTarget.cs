@@ -1,9 +1,9 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
-using SkyOmega.Mercury.Runtime.IO;
+using Canyala.Mercury.Runtime.IO;
 
-namespace SkyOmega.Mercury.Serving;
+namespace Canyala.Mercury.Serving;
 
 /// <summary>What <c>mercury --attach</c> attaches to: a Mercury process that serves its REPL on a pipe.</summary>
 /// <param name="Description">The process, as the client names it to the user.</param>

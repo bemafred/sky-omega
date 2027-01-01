@@ -1,8 +1,8 @@
 using System.Linq;
-using SkyOmega.Mercury.Tests.Fixtures;
+using Canyala.Mercury.Tests.Fixtures;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Sparql;
+namespace Canyala.Mercury.Tests.Sparql;
 
 /// <summary>
 /// One property-list reader ([83] PropertyListPathNotEmpty) for a subject and for a blank-node property list, and a

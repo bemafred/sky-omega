@@ -17,7 +17,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>MercuryCrashTarget</AssemblyName>
-    <RootNamespace>SkyOmega.Mercury.CrashTarget</RootNamespace>
+    <RootNamespace>Canyala.Mercury.CrashTarget</RootNamespace>
   </PropertyGroup>
 
   <ItemGroup>

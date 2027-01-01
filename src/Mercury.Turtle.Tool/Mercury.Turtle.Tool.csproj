@@ -4,7 +4,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <LangVersion>14</LangVersion>
     <Nullable>enable</Nullable>
-    <RootNamespace>SkyOmega.Mercury.Turtle.Tool</RootNamespace>
+    <RootNamespace>Canyala.Mercury.Turtle.Tool</RootNamespace>
   </PropertyGroup>
 
   <ItemGroup>

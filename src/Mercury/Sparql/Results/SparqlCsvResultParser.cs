@@ -13,9 +13,9 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyOmega.Mercury.Sparql.Types;
+using Canyala.Mercury.Sparql.Types;
 
-namespace SkyOmega.Mercury.Sparql.Results;
+namespace Canyala.Mercury.Sparql.Results;
 
 /// <summary>
 /// Parses SPARQL Query Results in CSV or TSV format.

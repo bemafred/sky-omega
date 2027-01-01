@@ -14,9 +14,9 @@
 //   dotnet run tools/probes/service-lock-share/what-a-query-needs-the-store-for.cs
 using System.Diagnostics;
 using System.Globalization;
-using SkyOmega.Mercury;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Storage;
 
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 var root = Directory.CreateTempSubdirectory("lockshare");

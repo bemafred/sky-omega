@@ -2,11 +2,11 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.Text;
-using SkyOmega.Mercury.Http;
-using SkyOmega.Mercury.Tests.Fixtures;
+using Canyala.Mercury.Http;
+using Canyala.Mercury.Tests.Fixtures;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Http;
+namespace Canyala.Mercury.Tests.Http;
 
 /// <summary>
 /// The limits of Mercury's HTTP server (ADR-070 D3): the size of a request's head and of its body, the time a request

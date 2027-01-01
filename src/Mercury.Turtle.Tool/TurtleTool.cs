@@ -3,18 +3,18 @@
 
 using System.Diagnostics;
 using System.Text;
-using SkyOmega.Mercury;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Runtime;
-using SkyOmega.Mercury.Serving;
-using SkyOmega.Mercury.NQuads;
-using SkyOmega.Mercury.NTriples;
-using SkyOmega.Mercury.Rdf;
-using SkyOmega.Mercury.Rdf.Turtle;
-using SkyOmega.Mercury.Storage;
-using SkyOmega.Mercury.TriG;
+using Canyala.Mercury;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Runtime;
+using Canyala.Mercury.Serving;
+using Canyala.Mercury.NQuads;
+using Canyala.Mercury.NTriples;
+using Canyala.Mercury.Rdf;
+using Canyala.Mercury.Rdf.Turtle;
+using Canyala.Mercury.Storage;
+using Canyala.Mercury.TriG;
 
-namespace SkyOmega.Mercury.Turtle.Tool;
+namespace Canyala.Mercury.Turtle.Tool;
 
 /// <summary>
 /// Turtle tool - provides testable implementations of CLI functionality.

@@ -1,4 +1,4 @@
-namespace SkyOmega.Mercury.Sparql.Types;
+namespace Canyala.Mercury.Sparql.Types;
 
 /// <summary>
 /// [25] LimitOffsetClauses ::= LimitClause OffsetClause? | OffsetClause LimitClause? — the slice of a solution sequence

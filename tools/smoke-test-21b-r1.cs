@@ -6,9 +6,9 @@
 // prints results. Fails loudly if anything throws.
 
 using System.Diagnostics;
-using SkyOmega.Mercury;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Storage;
 
 // The outer directory (wiki-21b-ref-r1) is a QuadStorePool; the actual sealed
 // store lives under stores/<guid>/. Resolve the guid dynamically — there's

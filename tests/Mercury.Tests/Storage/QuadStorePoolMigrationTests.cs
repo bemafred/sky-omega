@@ -1,11 +1,11 @@
 using System.IO;
 using System.Linq;
 using System.Text.Json;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Storage;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Storage;
+namespace Canyala.Mercury.Tests.Storage;
 
 /// <summary>
 /// Tests for QuadStorePool flat-store auto-migration.

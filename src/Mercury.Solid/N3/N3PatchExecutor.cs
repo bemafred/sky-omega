@@ -5,10 +5,10 @@
 // No external dependencies, only BCL.
 // .NET 10 / C# 14
 
-using SkyOmega.Mercury.Storage;
-using SkyOmega.Mercury.Rdf;
+using Canyala.Mercury.Storage;
+using Canyala.Mercury.Rdf;
 
-namespace SkyOmega.Mercury.Solid.N3;
+namespace Canyala.Mercury.Solid.N3;
 
 /// <summary>
 /// Executes N3 Patch operations against a QuadStore.
@@ -268,7 +268,7 @@ public sealed class N3PatchExecutor
         int count = 0;
         // A blank node the insert formula writes is a new node, one per application of the formula; a blank node a
         // variable is bound to is a stored node and stays as it is
-        var blankNodes = new SkyOmega.Mercury.Rdf.BlankNodeScope();
+        var blankNodes = new Canyala.Mercury.Rdf.BlankNodeScope();
 
         foreach (var pattern in inserts.Patterns)
         {

@@ -1,7 +1,7 @@
 // OutputFormat.cs
 // SPARQL result output formats
 
-namespace SkyOmega.Mercury.Sparql.Tool;
+namespace Canyala.Mercury.Sparql.Tool;
 
 /// <summary>
 /// Output format for SPARQL SELECT query results.

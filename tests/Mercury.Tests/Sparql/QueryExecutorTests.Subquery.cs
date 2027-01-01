@@ -1,14 +1,14 @@
 using System.Collections.Generic;
-using SkyOmega.Mercury.Sparql.Types;
-using SkyOmega.Mercury.Sparql.Execution;
-using SkyOmega.Mercury.Sparql.Parsing;
-using SkyOmega.Mercury.Sparql.Patterns;
-using SkyOmega.Mercury.Storage;
-using SkyOmega.Mercury.Tests.Fixtures;
+using Canyala.Mercury.Sparql.Types;
+using Canyala.Mercury.Sparql.Execution;
+using Canyala.Mercury.Sparql.Parsing;
+using Canyala.Mercury.Sparql.Patterns;
+using Canyala.Mercury.Storage;
+using Canyala.Mercury.Tests.Fixtures;
 using Xunit;
-using SkyOmega.Mercury.Sparql.Execution.Operators;
+using Canyala.Mercury.Sparql.Execution.Operators;
 
-namespace SkyOmega.Mercury.Tests.Sparql;
+namespace Canyala.Mercury.Tests.Sparql;
 
 public partial class QueryExecutorTests
 {

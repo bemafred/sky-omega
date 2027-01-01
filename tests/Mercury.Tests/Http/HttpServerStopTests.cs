@@ -3,11 +3,11 @@
 
 using System.Net.Sockets;
 using System.Text;
-using SkyOmega.Mercury.Http;
-using SkyOmega.Mercury.Tests.Fixtures;
+using Canyala.Mercury.Http;
+using Canyala.Mercury.Tests.Fixtures;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Http;
+namespace Canyala.Mercury.Tests.Http;
 
 /// <summary>
 /// The stop of Mercury's HTTP server (ADR-070 D7, ADR-065 D3): it takes no connection after it begins, it lets the

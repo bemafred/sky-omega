@@ -9,7 +9,7 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <AssemblyName>mercuryd</AssemblyName>
-        <RootNamespace>SkyOmega.Mercury.Daemon</RootNamespace>
+        <RootNamespace>Canyala.Mercury.Daemon</RootNamespace>
         <PackAsTool>true</PackAsTool>
         <ToolCommandName>mercuryd</ToolCommandName>
         <PackageId>SkyOmega.Mercury.Daemon</PackageId>

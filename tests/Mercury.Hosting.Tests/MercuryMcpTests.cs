@@ -2,10 +2,10 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.Text.Json.Nodes;
-using SkyOmega.Mercury.Serving;
+using Canyala.Mercury.Serving;
 using Xunit;
 
-namespace SkyOmega.Mercury.Hosting.Tests;
+namespace Canyala.Mercury.Hosting.Tests;
 
 /// <summary>
 /// mercury-mcp servers side by side, each on a store of its own (ADR-068 D2, D3, D4), each started as an MCP client

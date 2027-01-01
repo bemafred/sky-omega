@@ -9,13 +9,13 @@ using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Security.Principal;
 using System.Text;
-using SkyOmega.Mercury.Runtime;
-using SkyOmega.Mercury.Runtime.IO;
-using SkyOmega.Mercury.Serving;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury.Runtime;
+using Canyala.Mercury.Runtime.IO;
+using Canyala.Mercury.Serving;
+using Canyala.Mercury.Storage;
 using Xunit;
 
-namespace SkyOmega.Mercury.Hosting.Tests;
+namespace Canyala.Mercury.Hosting.Tests;
 
 /// <summary>
 /// mercuryd, run as its own process (ADR-065 Step 4): it serves one store over HTTP and its attach socket until it

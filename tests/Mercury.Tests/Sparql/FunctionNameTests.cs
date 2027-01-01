@@ -1,11 +1,11 @@
 using System;
 using System.Linq;
 using Xunit;
-using SkyOmega.Mercury;
-using SkyOmega.Mercury.Runtime;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury;
+using Canyala.Mercury.Runtime;
+using Canyala.Mercury.Storage;
 
-namespace SkyOmega.Mercury.Tests.Sparql;
+namespace Canyala.Mercury.Tests.Sparql;
 
 /// <summary>
 /// SPARQL 1.1 §17.6: a function that is not a keyword of the grammar is named by an IRI ([128] iriOrFunction ::= iri

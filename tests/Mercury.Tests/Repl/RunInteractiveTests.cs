@@ -2,12 +2,12 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.IO;
-using SkyOmega.Mercury.Runtime;
-using SkyOmega.Mercury.Runtime.IO;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury.Runtime;
+using Canyala.Mercury.Runtime.IO;
+using Canyala.Mercury.Storage;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Repl;
+namespace Canyala.Mercury.Tests.Repl;
 
 /// <summary>
 /// Tests for ReplSession.RunInteractive() - the interactive REPL runner.

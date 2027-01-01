@@ -5,7 +5,7 @@
 
 using System;
 
-namespace SkyOmega.Mercury.Abstractions;
+namespace Canyala.Mercury.Abstractions;
 
 /// <summary>
 /// An internal error of the store. A write was committed to the log, and applying it to the indexes failed

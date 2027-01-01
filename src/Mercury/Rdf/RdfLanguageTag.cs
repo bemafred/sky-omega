@@ -1,6 +1,6 @@
 using System;
 
-namespace SkyOmega.Mercury.Rdf;
+namespace Canyala.Mercury.Rdf;
 
 /// <summary>
 /// What makes a language-tagged literal well-formed, the one rule the N-Triples / N-Quads, Turtle and TriG parsers

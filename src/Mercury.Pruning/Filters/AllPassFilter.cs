@@ -1,6 +1,6 @@
 using System.Runtime.CompilerServices;
 
-namespace SkyOmega.Mercury.Pruning.Filters;
+namespace Canyala.Mercury.Pruning.Filters;
 
 /// <summary>
 /// Filter that accepts all quads. Singleton pattern for zero allocation.

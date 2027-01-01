@@ -1,10 +1,10 @@
 using System.Text;
-using SkyOmega.Mercury.Runtime;
-using SkyOmega.Mercury.Sparql.Results;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury.Runtime;
+using Canyala.Mercury.Sparql.Results;
+using Canyala.Mercury.Storage;
 using Xunit;
 
-namespace SkyOmega.Mercury.Mcp.Tests;
+namespace Canyala.Mercury.Mcp.Tests;
 
 /// <summary>
 /// mercury_query returns SELECT results as SPARQL 1.1 TSV (W3C Recommendation 2013-03-21, section 4). It used to

@@ -1,12 +1,12 @@
 // Licensed under the MIT License.
 
 using System.Globalization;
-using SkyOmega.Mercury.Sparql.Execution;
-using SkyOmega.Mercury.Sparql.Parsing;
-using SkyOmega.Mercury.Tests.Fixtures;
+using Canyala.Mercury.Sparql.Execution;
+using Canyala.Mercury.Sparql.Parsing;
+using Canyala.Mercury.Tests.Fixtures;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Infrastructure;
+namespace Canyala.Mercury.Tests.Infrastructure;
 
 /// <summary>
 /// Tests that verify culture-invariant behavior for numeric formatting.

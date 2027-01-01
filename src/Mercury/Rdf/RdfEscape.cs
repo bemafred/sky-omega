@@ -1,7 +1,7 @@
 using System;
 using System.Text;
 
-namespace SkyOmega.Mercury.Rdf;
+namespace Canyala.Mercury.Rdf;
 
 /// <summary>
 /// The single source of truth for RDF/Turtle-family string-escape decoding: W3C Turtle <c>[159s] ECHAR</c>

@@ -3,7 +3,7 @@
 
 using System;
 
-namespace SkyOmega.Mercury.Rdf;
+namespace Canyala.Mercury.Rdf;
 
 /// <summary>
 /// Term type enumeration for RDF terms

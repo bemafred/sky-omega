@@ -1,7 +1,7 @@
 using System;
 using System.Runtime.CompilerServices;
 
-namespace SkyOmega.Mercury.Sparql;
+namespace Canyala.Mercury.Sparql;
 
 /// <summary>
 /// A SPARQL variable's identity. [108] Var ::= VAR1 | VAR2: <c>?x</c> and <c>$x</c> are one variable (SPARQL 1.1

@@ -1,11 +1,11 @@
 using System;
-using SkyOmega.Mercury.Sparql.Execution.Expressions;
-using SkyOmega.Mercury.Sparql.Patterns;
-using SkyOmega.Mercury.Sparql.Types;
+using Canyala.Mercury.Sparql.Execution.Expressions;
+using Canyala.Mercury.Sparql.Patterns;
+using Canyala.Mercury.Sparql.Types;
 using Xunit;
-using ValueType = SkyOmega.Mercury.Sparql.Execution.Expressions.ValueType;
+using ValueType = Canyala.Mercury.Sparql.Execution.Expressions.ValueType;
 
-namespace SkyOmega.Mercury.Tests.Sparql;
+namespace Canyala.Mercury.Tests.Sparql;
 
 /// <summary>
 /// ADR-049 reconciliation probe: drives the unified <c>[110] Expression</c> evaluator

@@ -1,13 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using SkyOmega.Mercury.Diagnostics;
-using SkyOmega.Mercury.Runtime;
-using SkyOmega.Mercury.Storage;
-using SkyOmega.Mercury.Tests.Fixtures;
+using Canyala.Mercury.Diagnostics;
+using Canyala.Mercury.Runtime;
+using Canyala.Mercury.Storage;
+using Canyala.Mercury.Tests.Fixtures;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Storage;
+namespace Canyala.Mercury.Tests.Storage;
 
 /// <summary>
 /// ADR-061 I14 and I19: a Cognitive rebuild derives GPOS, GOSP and TGSP from GSPO. It carries every entry of every

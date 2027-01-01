@@ -1,6 +1,6 @@
 using System;
 
-namespace SkyOmega.Mercury.Abstractions;
+namespace Canyala.Mercury.Abstractions;
 
 /// <summary>
 /// Cumulative <c>Intern</c> count + rate over the most recent interval. Validates Round 2

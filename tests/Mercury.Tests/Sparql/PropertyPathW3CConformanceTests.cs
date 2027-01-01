@@ -1,12 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using SkyOmega.Mercury;
-using SkyOmega.Mercury.Runtime;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury;
+using Canyala.Mercury.Runtime;
+using Canyala.Mercury.Storage;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Sparql;
+namespace Canyala.Mercury.Tests.Sparql;
 
 /// <summary>
 /// ADR-047 — the property-path correctness oracle for the cutover. WDBench breadth showed that on composite paths
@@ -95,11 +95,11 @@ public class PropertyPathW3CConformanceTests : IDisposable
         Assert.Equal(expected, XValues(tree));
     }
 
-    private static List<string> XValues(SkyOmega.Mercury.Abstractions.QueryResult r) =>
+    private static List<string> XValues(Canyala.Mercury.Abstractions.QueryResult r) =>
         (r.Rows ?? new List<Dictionary<string, string>>())
             .Select(row => row.GetValueOrDefault("x") ?? "")
             .OrderBy(v => v, StringComparer.Ordinal).ToList();
 
-    private static string Render(SkyOmega.Mercury.Abstractions.QueryResult r) =>
+    private static string Render(Canyala.Mercury.Abstractions.QueryResult r) =>
         r.Success ? $"{{{string.Join(",", XValues(r).Select(v => v.Replace("<urn:", "").Replace(">", "")))}}}" : $"ERR:{r.ErrorMessage}";
 }

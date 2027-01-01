@@ -1,7 +1,7 @@
 using System;
 using System.Runtime.CompilerServices;
 
-namespace SkyOmega.Mercury.Compression;
+namespace Canyala.Mercury.Compression;
 
 /// <summary>
 /// Inverse Burrows-Wheeler Transform via the Adler/Malbrain fast algorithm. ADR-036

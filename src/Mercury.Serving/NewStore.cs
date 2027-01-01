@@ -1,10 +1,10 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Storage;
 
-namespace SkyOmega.Mercury.Serving;
+namespace Canyala.Mercury.Serving;
 
 /// <summary>A store given by its name that does not exist (<see cref="QuadStorePool.Exists"/>). A name mistyped would
 /// open a new, empty store, so a tool that a person starts asks before it makes one (ADR-065 D7).</summary>

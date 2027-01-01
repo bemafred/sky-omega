@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 
-namespace SkyOmega.Mercury.Storage;
+namespace Canyala.Mercury.Storage;
 
 /// <summary>
 /// Build a sorted-vocabulary <see cref="SortedAtomStore"/> on disk from a sequence of

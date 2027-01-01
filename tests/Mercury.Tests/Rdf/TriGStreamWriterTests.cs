@@ -2,11 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
-using SkyOmega.Mercury.NQuads;
-using SkyOmega.Mercury.TriG;
+using Canyala.Mercury.NQuads;
+using Canyala.Mercury.TriG;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Rdf;
+namespace Canyala.Mercury.Tests.Rdf;
 
 /// <summary>
 /// Tests for TriGStreamWriter - streaming zero-GC TriG writer.

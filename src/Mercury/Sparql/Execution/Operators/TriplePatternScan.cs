@@ -2,12 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
-using SkyOmega.Mercury.Sparql.Patterns;
-using SkyOmega.Mercury.Storage;
-using SkyOmega.Mercury.Sparql.Types;
-using SkyOmega.Mercury.Rdf;
+using Canyala.Mercury.Sparql.Patterns;
+using Canyala.Mercury.Storage;
+using Canyala.Mercury.Sparql.Types;
+using Canyala.Mercury.Rdf;
 
-namespace SkyOmega.Mercury.Sparql.Execution.Operators;
+namespace Canyala.Mercury.Sparql.Execution.Operators;
 
 /// <summary>
 /// Scans a single triple pattern against the QuadStore.

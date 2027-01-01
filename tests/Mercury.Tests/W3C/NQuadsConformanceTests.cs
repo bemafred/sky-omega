@@ -1,9 +1,9 @@
 // Licensed under the MIT License.
 
-using SkyOmega.Mercury.NQuads;
+using Canyala.Mercury.NQuads;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.W3C;
+namespace Canyala.Mercury.Tests.W3C;
 
 /// <summary>
 /// W3C N-Quads conformance tests.

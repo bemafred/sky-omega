@@ -2,11 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyOmega.Mercury.Runtime;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury.Runtime;
+using Canyala.Mercury.Storage;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Infrastructure;
+namespace Canyala.Mercury.Tests.Infrastructure;
 
 /// <summary>
 /// Tests for CrossProcessStoreGate - cross-process coordination for QuadStore pool.

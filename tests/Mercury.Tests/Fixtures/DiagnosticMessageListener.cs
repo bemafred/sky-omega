@@ -1,7 +1,7 @@
-using SkyOmega.Mercury.Abstractions;
+using Canyala.Mercury.Abstractions;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Fixtures;
+namespace Canyala.Mercury.Tests.Fixtures;
 
 /// <summary>
 /// Sends Mercury's store-pool events to xunit's diagnostic messages.

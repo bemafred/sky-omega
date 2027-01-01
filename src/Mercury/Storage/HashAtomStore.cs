@@ -8,12 +8,12 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Diagnostics;
-using SkyOmega.Mercury.Runtime;
-using SkyOmega.Mercury.Runtime.Buffers;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Diagnostics;
+using Canyala.Mercury.Runtime;
+using Canyala.Mercury.Runtime.Buffers;
 
-namespace SkyOmega.Mercury.Storage;
+namespace Canyala.Mercury.Storage;
 
 /// <summary>
 /// Atom store for efficient string storage and retrieval using memory-mapped files.

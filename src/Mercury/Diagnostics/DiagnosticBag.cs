@@ -4,7 +4,7 @@
 using System.Buffers;
 using System.Runtime.CompilerServices;
 
-namespace SkyOmega.Mercury.Diagnostics;
+namespace Canyala.Mercury.Diagnostics;
 
 /// <summary>
 /// A collection of diagnostics with zero-allocation storage using pooled arrays.

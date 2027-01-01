@@ -2,14 +2,14 @@
 // SPARQL tool library - testable logic extracted from CLI
 
 using System.Text;
-using SkyOmega.Mercury;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Runtime;
-using SkyOmega.Mercury.Serving;
-using SkyOmega.Mercury.Sparql.Results;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Runtime;
+using Canyala.Mercury.Serving;
+using Canyala.Mercury.Sparql.Results;
+using Canyala.Mercury.Storage;
 
-namespace SkyOmega.Mercury.Sparql.Tool;
+namespace Canyala.Mercury.Sparql.Tool;
 
 /// <summary>
 /// SPARQL tool - provides testable implementations of CLI functionality.

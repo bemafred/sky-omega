@@ -1,10 +1,10 @@
 using System;
 using System.Globalization;
 using System.Runtime.CompilerServices;
-using SkyOmega.Mercury.Sparql.Types;
-using SkyOmega.Mercury.Sparql.Patterns;
+using Canyala.Mercury.Sparql.Types;
+using Canyala.Mercury.Sparql.Patterns;
 
-namespace SkyOmega.Mercury.Sparql.Execution.Expressions;
+namespace Canyala.Mercury.Sparql.Execution.Expressions;
 
 /// <summary>
 /// The single SPARQL <c>[110] Expression</c> evaluator (divergence S2 / ADR-049). Both FILTER and BIND consume the

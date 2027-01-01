@@ -1,9 +1,9 @@
 using System.Text;
-using SkyOmega.Mercury.Rdf;
-using SkyOmega.Mercury.Runtime.Buffers;
+using Canyala.Mercury.Rdf;
+using Canyala.Mercury.Runtime.Buffers;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Rdf;
+namespace Canyala.Mercury.Tests.Rdf;
 
 /// <summary>
 /// Utf8DocumentReader, the reading layer of the TriG, RDF/XML and N3 Patch parsers. Each test reads through

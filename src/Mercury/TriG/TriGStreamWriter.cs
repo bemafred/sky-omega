@@ -11,9 +11,9 @@ using System.IO;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyOmega.Mercury.Runtime.Buffers;
+using Canyala.Mercury.Runtime.Buffers;
 
-namespace SkyOmega.Mercury.TriG;
+namespace Canyala.Mercury.TriG;
 
 /// <summary>
 /// Zero-allocation streaming writer for RDF TriG format.

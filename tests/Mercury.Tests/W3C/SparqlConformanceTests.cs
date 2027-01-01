@@ -1,16 +1,16 @@
 using System.Linq;
 // Licensed under the MIT License.
 
-using SkyOmega.Mercury.Sparql.Types;
-using SkyOmega.Mercury.Sparql.Execution;
-using SkyOmega.Mercury.Sparql.Parsing;
-using SkyOmega.Mercury.Rdf;
-using SkyOmega.Mercury.Storage;
-using SkyOmega.Mercury.Rdf.Turtle;
-using SkyOmega.Mercury.Tests.Fixtures;
+using Canyala.Mercury.Sparql.Types;
+using Canyala.Mercury.Sparql.Execution;
+using Canyala.Mercury.Sparql.Parsing;
+using Canyala.Mercury.Rdf;
+using Canyala.Mercury.Storage;
+using Canyala.Mercury.Rdf.Turtle;
+using Canyala.Mercury.Tests.Fixtures;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.W3C;
+namespace Canyala.Mercury.Tests.W3C;
 
 /// <summary>
 /// W3C SPARQL 1.1 conformance tests.
@@ -1061,7 +1061,7 @@ public class SparqlConformanceTests
     /// </summary>
     /// <param name="store">The quad store.</param>
     /// <param name="graphIri">The graph IRI (null for default graph, or &lt;iri&gt; for named graph).</param>
-    private SparqlGraphResult ExtractGraphFromStore(SkyOmega.Mercury.Storage.QuadStore store, string? graphIri)
+    private SparqlGraphResult ExtractGraphFromStore(Canyala.Mercury.Storage.QuadStore store, string? graphIri)
     {
         var graph = new SparqlGraphResult();
 

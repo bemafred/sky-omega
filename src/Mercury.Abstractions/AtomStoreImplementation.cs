@@ -1,4 +1,4 @@
-namespace SkyOmega.Mercury.Abstractions;
+namespace Canyala.Mercury.Abstractions;
 
 /// <summary>
 /// Backing implementation for the atom store of a Mercury store. Chosen at store creation,

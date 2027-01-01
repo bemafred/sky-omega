@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
-using SkyOmega.Mercury.Compression;
+using Canyala.Mercury.Compression;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Compression;
+namespace Canyala.Mercury.Tests.Compression;
 
 /// <summary>
 /// ADR-036 Decision 2: two-level canonical Huffman decoder. Tests build canonical codes

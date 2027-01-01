@@ -1,4 +1,4 @@
-namespace SkyOmega.Mercury.Sparql.Types;
+namespace Canyala.Mercury.Sparql.Types;
 
 /// <summary>
 /// A property path expression for SPARQL 1.1 property paths.

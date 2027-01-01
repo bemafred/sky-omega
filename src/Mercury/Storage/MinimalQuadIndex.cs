@@ -1,9 +1,9 @@
 using System;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using SkyOmega.Mercury.Runtime;
+using Canyala.Mercury.Runtime;
 
-namespace SkyOmega.Mercury.Storage;
+namespace Canyala.Mercury.Storage;
 
 /// <summary>
 /// B+Tree index for RDF triples under the Minimal storage profile (ADR-029, with the model of ADR-064): Graph without

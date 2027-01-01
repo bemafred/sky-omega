@@ -101,7 +101,7 @@ dotnet run --project benchmarks/Mercury.Benchmarks -c Release -- \
   --filter "*.QueryBenchmarks.*"
 
 # Read the report (~18 lines per class)
-cat BenchmarkDotNet.Artifacts/results/SkyOmega.Mercury.Benchmarks.QueryBenchmarks-report-github.md
+cat BenchmarkDotNet.Artifacts/results/Canyala.Mercury.Benchmarks.QueryBenchmarks-report-github.md
 ```
 
 ### Key columns

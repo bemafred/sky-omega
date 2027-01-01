@@ -1,6 +1,6 @@
 using System.Diagnostics;
 
-namespace SkyOmega.Mercury.Runtime;
+namespace Canyala.Mercury.Runtime;
 
 /// <summary>
 /// Provides standardized temporary path generation for Mercury projects.

@@ -5,8 +5,8 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-        <AssemblyName>SkyOmega.Mercury.Solid</AssemblyName>
-        <RootNamespace>SkyOmega.Mercury.Solid</RootNamespace>
+        <AssemblyName>Canyala.Mercury.Solid</AssemblyName>
+        <RootNamespace>Canyala.Mercury.Solid</RootNamespace>
     </PropertyGroup>
 
     <ItemGroup>

@@ -1,10 +1,10 @@
 using System;
 using System.Linq;
 using System.Text;
-using SkyOmega.Mercury.Compression;
+using Canyala.Mercury.Compression;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Compression;
+namespace Canyala.Mercury.Tests.Compression;
 
 /// <summary>
 /// ADR-036 Decision 2: Burrows-Wheeler Transform inverse correctness. The inverse must

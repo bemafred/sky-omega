@@ -3,13 +3,13 @@
 
 using System.Net;
 using System.Text.Json;
-using SkyOmega.Mercury.Runtime;
-using SkyOmega.Mercury.Sparql.Protocol;
-using SkyOmega.Mercury.Storage;
-using SkyOmega.Mercury.Tests.Fixtures;
+using Canyala.Mercury.Runtime;
+using Canyala.Mercury.Sparql.Protocol;
+using Canyala.Mercury.Storage;
+using Canyala.Mercury.Tests.Fixtures;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Sparql;
+namespace Canyala.Mercury.Tests.Sparql;
 
 /// <summary>
 /// SERVICE from every tool (ADR-065 D10, Step 6): a query to one endpoint reads another endpoint's store with

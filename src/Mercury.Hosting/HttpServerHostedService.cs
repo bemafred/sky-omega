@@ -2,12 +2,12 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using Microsoft.Extensions.Hosting;
-using SkyOmega.Mercury.Diagnostics;
-using SkyOmega.Mercury.Runtime.IO;
-using SkyOmega.Mercury.Serving;
-using SkyOmega.Mercury.Sparql.Protocol;
+using Canyala.Mercury.Diagnostics;
+using Canyala.Mercury.Runtime.IO;
+using Canyala.Mercury.Serving;
+using Canyala.Mercury.Sparql.Protocol;
 
-namespace SkyOmega.Mercury.Hosting;
+namespace Canyala.Mercury.Hosting;
 
 /// <summary>The store's SPARQL endpoint, started and stopped with the host.</summary>
 public sealed class HttpServerHostedService : IHostedService, IDisposable, IAsyncDisposable

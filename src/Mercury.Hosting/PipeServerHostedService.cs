@@ -3,11 +3,11 @@
 
 using System.Net.Sockets;
 using Microsoft.Extensions.Hosting;
-using SkyOmega.Mercury.Diagnostics;
-using SkyOmega.Mercury.Runtime.IO;
-using SkyOmega.Mercury.Serving;
+using Canyala.Mercury.Diagnostics;
+using Canyala.Mercury.Runtime.IO;
+using Canyala.Mercury.Serving;
 
-namespace SkyOmega.Mercury.Hosting;
+namespace Canyala.Mercury.Hosting;
 
 /// <summary>The store's attach pipe, started and stopped with the host: each client that connects gets a REPL
 /// session of its own over the store (<see cref="ReplSessions"/>).</summary>

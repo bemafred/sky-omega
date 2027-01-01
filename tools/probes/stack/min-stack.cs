@@ -5,8 +5,8 @@
 
 // ADR-055 Q3: run one query shape on a thread of <stackKB> KB. Exit 0 = completed, 3 = query error,
 // anything else = the stack ran out. min-stack.py binary-searches the smallest stack.
-using SkyOmega.Mercury;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury;
+using Canyala.Mercury.Storage;
 // args: <stackKB> <kind> [tieredOff handled by env]
 int kb = int.Parse(args[0]); string kind = args[1];
 string Nest(int n) => new string('{', n) + " ?s ?p ?o " + new string('}', n);

@@ -1,4 +1,4 @@
-namespace SkyOmega.Mercury.Rdf;
+namespace Canyala.Mercury.Rdf;
 
 /// <summary>
 /// A literal in the form Mercury stores and passes terms in: <c>"</c>, the lexical form with its escapes decoded,

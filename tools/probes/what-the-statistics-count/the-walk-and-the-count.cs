@@ -12,9 +12,9 @@
 //
 //   dotnet run -c Release tools/probes/what-the-statistics-count/the-walk-and-the-count.cs -- <an empty directory> 2000000
 using System.Diagnostics;
-using SkyOmega.Mercury;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Storage;
 
 var root = args[0];
 var quads = int.Parse(args[1]);

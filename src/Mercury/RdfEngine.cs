@@ -5,17 +5,17 @@ using System.IO;
 using System.IO.Compression;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.JsonLd;
-using SkyOmega.Mercury.NQuads;
-using SkyOmega.Mercury.NTriples;
-using SkyOmega.Mercury.Rdf;
-using SkyOmega.Mercury.Rdf.Turtle;
-using SkyOmega.Mercury.RdfXml;
-using SkyOmega.Mercury.Storage;
-using SkyOmega.Mercury.TriG;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.JsonLd;
+using Canyala.Mercury.NQuads;
+using Canyala.Mercury.NTriples;
+using Canyala.Mercury.Rdf;
+using Canyala.Mercury.Rdf.Turtle;
+using Canyala.Mercury.RdfXml;
+using Canyala.Mercury.Storage;
+using Canyala.Mercury.TriG;
 
-namespace SkyOmega.Mercury;
+namespace Canyala.Mercury;
 
 /// <summary>
 /// Handler for zero-allocation triple parsing via <see cref="RdfEngine"/>.
@@ -236,14 +236,14 @@ public static class RdfEngine
     /// <summary>
     /// Wrap a stream with decompression based on detected compression type.
     /// GZip is BCL (System.IO.Compression). BZip2 is BCL-only via the substrate
-    /// <see cref="SkyOmega.Mercury.Compression.BZip2DecompressorStream"/> (ADR-036).
+    /// <see cref="Canyala.Mercury.Compression.BZip2DecompressorStream"/> (ADR-036).
     /// </summary>
     internal static Stream WrapWithDecompression(Stream stream, CompressionType compression)
     {
         return compression switch
         {
             CompressionType.GZip => new GZipStream(stream, CompressionMode.Decompress),
-            CompressionType.BZip2 => new SkyOmega.Mercury.Compression.BZip2DecompressorStream(stream, leaveOpen: false),
+            CompressionType.BZip2 => new Canyala.Mercury.Compression.BZip2DecompressorStream(stream, leaveOpen: false),
             _ => stream
         };
     }

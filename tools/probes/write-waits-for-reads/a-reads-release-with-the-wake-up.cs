@@ -12,7 +12,7 @@
 //
 //   dotnet run tools/probes/write-waits-for-reads/a-reads-release-with-the-wake-up.cs
 using System.Diagnostics;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury.Storage;
 
 var dir = Directory.CreateTempSubdirectory("mercury-probe-wake-up-");
 try

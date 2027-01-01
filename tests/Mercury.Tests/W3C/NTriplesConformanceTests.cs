@@ -1,9 +1,9 @@
 // Licensed under the MIT License.
 
-using SkyOmega.Mercury.NTriples;
+using Canyala.Mercury.NTriples;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.W3C;
+namespace Canyala.Mercury.Tests.W3C;
 
 /// <summary>
 /// W3C N-Triples conformance tests.

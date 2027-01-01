@@ -1,13 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using SkyOmega.Mercury;
-using SkyOmega.Mercury.Runtime;
-using SkyOmega.Mercury.Storage;
-using SkyOmega.Mercury.Tests.Fixtures;
+using Canyala.Mercury;
+using Canyala.Mercury.Runtime;
+using Canyala.Mercury.Storage;
+using Canyala.Mercury.Tests.Fixtures;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Storage;
+namespace Canyala.Mercury.Tests.Storage;
 
 /// <summary>
 /// ADR-054, as ADR-061 left it: on a Cognitive store a delete ends a fact's period instead of erasing it, so what was
@@ -547,7 +547,7 @@ public class DeleteEndsValidTimeTests : IDisposable
 
         // The store does not open, and its error names the cause (ADR-061 M7): the log is kept for the Mercury that
         // knows the operation.
-        var error = Assert.Throws<SkyOmega.Mercury.Abstractions.CommittedWriteNotAppliedException>(() => new QuadStore(dir));
+        var error = Assert.Throws<Canyala.Mercury.Abstractions.CommittedWriteNotAppliedException>(() => new QuadStore(dir));
         Assert.IsType<InvalidDataException>(error.InnerException);
         Assert.Contains("operation 200", error.Message);
     }

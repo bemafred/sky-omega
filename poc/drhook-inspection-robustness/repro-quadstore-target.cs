@@ -11,9 +11,9 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Threading;
-using SkyOmega.Mercury;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Storage;
 
 var dir = Path.Combine(Path.GetTempPath(), "drhook-repro-qs-" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(dir);

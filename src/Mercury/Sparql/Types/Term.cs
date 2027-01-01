@@ -1,4 +1,4 @@
-namespace SkyOmega.Mercury.Sparql.Types;
+namespace Canyala.Mercury.Sparql.Types;
 
 /// <summary>
 /// A term in a triple pattern - can be a variable, IRI, literal, blank node, or quoted triple.

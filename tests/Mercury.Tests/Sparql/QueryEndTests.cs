@@ -1,7 +1,7 @@
-using SkyOmega.Mercury.Tests.Fixtures;
+using Canyala.Mercury.Tests.Fixtures;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Sparql;
+namespace Canyala.Mercury.Tests.Sparql;
 
 /// <summary>
 /// A query ends after its [28] ValuesClause: [2] Query ::= Prologue ( SelectQuery | … ) ValuesClause. The parser

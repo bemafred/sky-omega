@@ -5,7 +5,7 @@ against the .NET base class library only ([ADR-036](../../adrs/mercury/ADR-036-b
 Wikidata publishes its dumps as bzip2, and reading them directly avoids the 3.1 TB uncompressed copy of
 `latest-all` that the first 21.3 B load needed. Mercury decompresses; it does not write bzip2.
 
-The code is in `src/Mercury/Compression/` (2,255 lines, namespace `SkyOmega.Mercury.Compression`), the tests in
+The code is in `src/Mercury/Compression/` (2,255 lines, namespace `Canyala.Mercury.Compression`), the tests in
 `tests/Mercury.Tests/Compression/`.
 
 ## Public API

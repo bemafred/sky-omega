@@ -1,9 +1,9 @@
 using System.Buffers;
 using System.Runtime.CompilerServices;
 using System.Text;
-using SkyOmega.Mercury.Runtime.Buffers;
+using Canyala.Mercury.Runtime.Buffers;
 
-namespace SkyOmega.Mercury.Rdf;
+namespace Canyala.Mercury.Rdf;
 
 /// <summary>
 /// A UTF-8 document read as code points, with lookahead that refills itself. <see cref="Peek"/>,

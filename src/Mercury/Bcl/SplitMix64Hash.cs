@@ -1,7 +1,7 @@
 using System;
 using System.Buffers.Binary;
 
-namespace SkyOmega.Mercury.Bcl;
+namespace Canyala.Mercury.Bcl;
 
 /// <summary>
 /// Deterministic 64-bit hash function suitable for MPHF construction, sketches, and

@@ -1,7 +1,7 @@
 using Xunit;
-using SkyOmega.Mercury.Tests.Fixtures;
+using Canyala.Mercury.Tests.Fixtures;
 
-namespace SkyOmega.Mercury.Tests.Sparql;
+namespace Canyala.Mercury.Tests.Sparql;
 
 /// <summary>
 /// SPARQL 1.1 §18.5.1.3: Sum is op:numeric-add over the values, so its type is the widest of theirs (integer,

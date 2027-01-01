@@ -2,16 +2,16 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.Collections.Generic;
-using SkyOmega.Mercury.Sparql.Types;
-using SkyOmega.Mercury.Sparql.Execution;
-using SkyOmega.Mercury.Sparql.Execution.Expressions;
-using SkyOmega.Mercury.Sparql.Parsing;
-using SkyOmega.Mercury.Storage;
-using SkyOmega.Mercury.Tests.Fixtures;
+using Canyala.Mercury.Sparql.Types;
+using Canyala.Mercury.Sparql.Execution;
+using Canyala.Mercury.Sparql.Execution.Expressions;
+using Canyala.Mercury.Sparql.Parsing;
+using Canyala.Mercury.Storage;
+using Canyala.Mercury.Tests.Fixtures;
 using Xunit;
-using SkyOmega.Mercury.Sparql.Execution.Operators;
+using Canyala.Mercury.Sparql.Execution.Operators;
 
-namespace SkyOmega.Mercury.Tests.Sparql;
+namespace Canyala.Mercury.Tests.Sparql;
 
 /// <summary>
 /// FILTER query correctness: queries with FILTERs over one or several patterns return the solutions the FILTER keeps.

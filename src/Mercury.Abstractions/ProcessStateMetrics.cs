@@ -1,6 +1,6 @@
 using System;
 
-namespace SkyOmega.Mercury.Abstractions;
+namespace Canyala.Mercury.Abstractions;
 
 /// <summary>
 /// Garbage-collection event captured via <c>GC.RegisterForFullGCNotification</c> /

@@ -1,6 +1,6 @@
 using System;
 
-namespace SkyOmega.Mercury.Abstractions;
+namespace Canyala.Mercury.Abstractions;
 
 /// <summary>
 /// One-shot configuration event emitted at the start of a bulk-load (or comparable

@@ -13,10 +13,10 @@ using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyOmega.Mercury.Rdf;
-using SkyOmega.Mercury.Sparql.Types;
+using Canyala.Mercury.Rdf;
+using Canyala.Mercury.Sparql.Types;
 
-namespace SkyOmega.Mercury.Sparql.Results;
+namespace Canyala.Mercury.Sparql.Results;
 
 /// <summary>
 /// Represents a SPARQL result value with type information.

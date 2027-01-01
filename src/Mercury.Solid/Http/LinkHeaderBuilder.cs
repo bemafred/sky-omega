@@ -6,9 +6,9 @@
 // .NET 10 / C# 14
 
 using System.Text;
-using SkyOmega.Mercury.Solid.Models;
+using Canyala.Mercury.Solid.Models;
 
-namespace SkyOmega.Mercury.Solid.Http;
+namespace Canyala.Mercury.Solid.Http;
 
 /// <summary>
 /// Builds Link headers for Solid resources following the Solid Protocol.

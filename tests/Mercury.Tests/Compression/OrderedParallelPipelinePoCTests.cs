@@ -6,11 +6,11 @@ using System.Threading.Channels;
 using System.Threading.Tasks;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Compression;
+namespace Canyala.Mercury.Tests.Compression;
 
 /// <summary>
 /// PoC for the ordered-parallel-pipeline orchestration that
-/// <see cref="SkyOmega.Mercury.Compression.ParallelBZip2DecompressorStream"/> uses.
+/// <see cref="Canyala.Mercury.Compression.ParallelBZip2DecompressorStream"/> uses.
 /// Strips away all bzip2 specifics — work items are integers, the "compute" is squaring,
 /// the result is a long. Tests the orchestration in isolation to determine whether the
 /// multi-block bz2 crash is caused by the parallelism protocol itself or by something

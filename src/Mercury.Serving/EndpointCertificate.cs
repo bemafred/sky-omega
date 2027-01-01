@@ -6,7 +6,7 @@ using System.Net.Security;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 
-namespace SkyOmega.Mercury.Serving;
+namespace Canyala.Mercury.Serving;
 
 /// <summary>
 /// The certificate an endpoint serves HTTPS with (ADR-070 D9), read from the two PEM files its operator names: the

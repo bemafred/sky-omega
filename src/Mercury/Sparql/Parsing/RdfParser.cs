@@ -2,10 +2,10 @@ using System;
 using System.Buffers;
 using System.IO;
 using System.Runtime.CompilerServices;
-using SkyOmega.Mercury.Sparql.Types;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury.Sparql.Types;
+using Canyala.Mercury.Storage;
 
-namespace SkyOmega.Mercury.Sparql.Parsing;
+namespace Canyala.Mercury.Sparql.Parsing;
 
 /// <summary>
 /// Zero-allocation N-Triples parser using streaming and Span&lt;T&gt;

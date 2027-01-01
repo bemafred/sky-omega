@@ -1,8 +1,8 @@
 using System.Linq;
-using SkyOmega.Mercury.Tests.Fixtures;
+using Canyala.Mercury.Tests.Fixtures;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Sparql;
+namespace Canyala.Mercury.Tests.Sparql;
 
 /// <summary>
 /// SPARQL 1.1 §4.1.4: a blank node in a graph pattern acts as a variable, and a labeled one (<c>_:b</c>) joins the

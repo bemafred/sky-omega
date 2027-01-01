@@ -3,7 +3,7 @@
 
 using System.Runtime.CompilerServices;
 
-namespace SkyOmega.Mercury.Diagnostics;
+namespace Canyala.Mercury.Diagnostics;
 
 /// <summary>
 /// Log level for runtime logging, ordered from most verbose to least.

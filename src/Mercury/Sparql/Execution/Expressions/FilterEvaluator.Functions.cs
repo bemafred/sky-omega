@@ -2,9 +2,9 @@ using System;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
-using SkyOmega.Mercury.Sparql.Types;
+using Canyala.Mercury.Sparql.Types;
 
-namespace SkyOmega.Mercury.Sparql.Execution.Expressions;
+namespace Canyala.Mercury.Sparql.Execution.Expressions;
 
 internal ref partial struct FilterEvaluator
 {

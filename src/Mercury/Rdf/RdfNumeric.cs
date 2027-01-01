@@ -1,6 +1,6 @@
 using System;
 
-namespace SkyOmega.Mercury.Rdf;
+namespace Canyala.Mercury.Rdf;
 
 /// <summary>
 /// The single source of truth for the xsd datatype of an RDF numeric/boolean literal and for the

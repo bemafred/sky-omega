@@ -1,11 +1,11 @@
 using System;
 using System.Linq;
 using Xunit;
-using SkyOmega.Mercury;
-using SkyOmega.Mercury.Runtime;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury;
+using Canyala.Mercury.Runtime;
+using Canyala.Mercury.Storage;
 
-namespace SkyOmega.Mercury.Tests.Sparql;
+namespace Canyala.Mercury.Tests.Sparql;
 
 /// <summary>
 /// A WHERE clause that is JUST a VALUES block (inline data, no triple patterns) produces the VALUES rows — including

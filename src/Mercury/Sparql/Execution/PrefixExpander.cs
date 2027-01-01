@@ -1,8 +1,8 @@
-using SkyOmega.Mercury.Sparql.Execution.Operators;
-using SkyOmega.Mercury.Sparql.Patterns;
-using SkyOmega.Mercury.Sparql.Types;
+using Canyala.Mercury.Sparql.Execution.Operators;
+using Canyala.Mercury.Sparql.Patterns;
+using Canyala.Mercury.Sparql.Types;
 
-namespace SkyOmega.Mercury.Sparql.Execution;
+namespace Canyala.Mercury.Sparql.Execution;
 
 /// <summary>
 /// The single SPARQL prefixed-name expander. Resolves <c>prefix:local</c> to a full IRI against the

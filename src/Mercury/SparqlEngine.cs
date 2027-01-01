@@ -2,16 +2,16 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Sparql;
-using SkyOmega.Mercury.Sparql.Execution;
-using SkyOmega.Mercury.Sparql.Execution.Federated;
-using SkyOmega.Mercury.Sparql.Execution.Operators;
-using SkyOmega.Mercury.Sparql.Parsing;
-using SkyOmega.Mercury.Sparql.Types;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Sparql;
+using Canyala.Mercury.Sparql.Execution;
+using Canyala.Mercury.Sparql.Execution.Federated;
+using Canyala.Mercury.Sparql.Execution.Operators;
+using Canyala.Mercury.Sparql.Parsing;
+using Canyala.Mercury.Sparql.Types;
+using Canyala.Mercury.Storage;
 
-namespace SkyOmega.Mercury;
+namespace Canyala.Mercury;
 
 /// <summary>
 /// Facade for SPARQL query and update operations against a QuadStore.

@@ -1,10 +1,10 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
-using SkyOmega.Mercury.Diagnostics;
+using Canyala.Mercury.Diagnostics;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Diagnostics;
+namespace Canyala.Mercury.Tests.Diagnostics;
 
 public class DiagnosticCodeTests
 {

@@ -4,7 +4,7 @@
 using System.Text;
 using System.Text.Json;
 
-namespace SkyOmega.Mercury.Diagnostics;
+namespace Canyala.Mercury.Diagnostics;
 
 /// <summary>
 /// Formats diagnostics as JSON for LSP and tooling integration.

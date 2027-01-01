@@ -1,9 +1,9 @@
 using BenchmarkDotNet.Attributes;
-using SkyOmega.Mercury.Compression;
-using SkyOmega.Mercury.NTriples;
-using SkyOmega.Mercury.Rdf.Turtle;
+using Canyala.Mercury.Compression;
+using Canyala.Mercury.NTriples;
+using Canyala.Mercury.Rdf.Turtle;
 
-namespace SkyOmega.Mercury.Benchmarks;
+namespace Canyala.Mercury.Benchmarks;
 
 /// <summary>
 /// The convert path, bzip2 → Turtle parser → N-Triples writer, on the generated 50 MB Wikidata-shaped document

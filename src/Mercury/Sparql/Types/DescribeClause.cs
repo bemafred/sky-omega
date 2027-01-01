@@ -1,4 +1,4 @@
-namespace SkyOmega.Mercury.Sparql.Types;
+namespace Canyala.Mercury.Sparql.Types;
 
 /// <summary>
 /// [11] DescribeQuery's <c>( VarOrIri+ | '*' )</c>: what a DESCRIBE describes. The targets are read from the query

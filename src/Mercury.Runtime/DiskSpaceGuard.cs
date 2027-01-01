@@ -1,8 +1,8 @@
 using System;
 using System.IO;
-using SkyOmega.Mercury.Abstractions;
+using Canyala.Mercury.Abstractions;
 
-namespace SkyOmega.Mercury.Runtime;
+namespace Canyala.Mercury.Runtime;
 
 /// <summary>
 /// Provides disk space checking utilities to prevent filling up disks during tests and operations.

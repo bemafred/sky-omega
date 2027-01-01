@@ -1,8 +1,8 @@
 using System;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Diagnostics;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Diagnostics;
 
-namespace SkyOmega.Mercury.Storage;
+namespace Canyala.Mercury.Storage;
 
 /// <summary>
 /// State producers for atom-store metrics (ADR-035 Phase 7a.3 — Category B). Each factory
@@ -11,7 +11,7 @@ namespace SkyOmega.Mercury.Storage;
 /// <remarks>
 /// <para>
 /// <see cref="HashAtomStore"/> is internal; producers live alongside it in
-/// <c>SkyOmega.Mercury.Storage</c>. The QuadStore exposes
+/// <c>Canyala.Mercury.Storage</c>. The QuadStore exposes
 /// <c>RegisterAtomStateProducers(JsonlMetricsListener)</c> as the public-facing API; CLI
 /// consumers go through that, not these factories directly.
 /// </para>

@@ -4,8 +4,8 @@
         <TargetFramework>net10.0</TargetFramework>
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
-        <AssemblyName>SkyOmega.Mercury.Pruning</AssemblyName>
-        <RootNamespace>SkyOmega.Mercury.Pruning</RootNamespace>
+        <AssemblyName>Canyala.Mercury.Pruning</AssemblyName>
+        <RootNamespace>Canyala.Mercury.Pruning</RootNamespace>
     </PropertyGroup>
 
     <ItemGroup>

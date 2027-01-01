@@ -1,6 +1,6 @@
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Fixtures;
+namespace Canyala.Mercury.Tests.Fixtures;
 
 /// <summary>
 /// Collection definition for tests sharing a QuadStorePool.

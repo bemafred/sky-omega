@@ -1,6 +1,6 @@
 using System;
 
-namespace SkyOmega.Mercury.Rdf;
+namespace Canyala.Mercury.Rdf;
 
 /// <summary>
 /// A scope of blank nodes as the store holds them. RDF scopes a blank-node label to its document (RDF 1.1 Concepts §3.4),

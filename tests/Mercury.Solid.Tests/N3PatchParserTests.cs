@@ -2,11 +2,11 @@
 // Tests for N3 Patch parser.
 
 using System.Text;
-using SkyOmega.Mercury.Solid.N3;
-using SkyOmega.Mercury.Tests.Rdf;
+using Canyala.Mercury.Solid.N3;
+using Canyala.Mercury.Tests.Rdf;
 using Xunit;
 
-namespace SkyOmega.Mercury.Solid.Tests;
+namespace Canyala.Mercury.Solid.Tests;
 
 public class N3PatchParserTests
 {

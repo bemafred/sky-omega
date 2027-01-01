@@ -1,10 +1,10 @@
 using System;
 using System.IO;
 using System.Reflection;
-using SkyOmega.Mercury.Compression;
+using Canyala.Mercury.Compression;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Compression;
+namespace Canyala.Mercury.Tests.Compression;
 
 /// <summary>
 /// ADR-036 Decision 6: round-trip verification against fixtures generated out-of-band

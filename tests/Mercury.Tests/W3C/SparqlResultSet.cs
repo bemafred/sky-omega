@@ -1,6 +1,6 @@
 // Licensed under the MIT License.
 
-namespace SkyOmega.Mercury.Tests.W3C;
+namespace Canyala.Mercury.Tests.W3C;
 
 /// <summary>
 /// Represents the type of an RDF term in SPARQL results.

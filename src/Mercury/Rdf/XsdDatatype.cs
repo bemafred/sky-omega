@@ -1,6 +1,6 @@
 using System;
 
-namespace SkyOmega.Mercury.Rdf;
+namespace Canyala.Mercury.Rdf;
 
 /// <summary>The class of value an XSD datatype has, as the SPARQL operator mapping tells them apart (§17.3).</summary>
 internal enum XsdKind : byte

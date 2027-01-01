@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
-using SkyOmega.Mercury.Storage;
-using SkyOmega.Mercury.Runtime;
+using Canyala.Mercury.Storage;
+using Canyala.Mercury.Runtime;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Storage;
+namespace Canyala.Mercury.Tests.Storage;
 
 /// <summary>
 /// Tests for deferred secondary indexing — bulk load builds GSPO only,

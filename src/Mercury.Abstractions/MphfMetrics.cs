@@ -1,6 +1,6 @@
 using System;
 
-namespace SkyOmega.Mercury.Abstractions;
+namespace Canyala.Mercury.Abstractions;
 
 /// <summary>
 /// One-shot start event emitted by <c>BBHashBuilder.Build</c> immediately after

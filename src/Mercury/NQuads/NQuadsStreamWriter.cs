@@ -10,10 +10,10 @@ using System.IO;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyOmega.Mercury.Runtime.Buffers;
-using SkyOmega.Mercury.Rdf;
+using Canyala.Mercury.Runtime.Buffers;
+using Canyala.Mercury.Rdf;
 
-namespace SkyOmega.Mercury.NQuads;
+namespace Canyala.Mercury.NQuads;
 
 /// <summary>
 /// Zero-allocation streaming writer for RDF N-Quads format, the one writer of N-Quads and of N-Triples, which is N-Quads

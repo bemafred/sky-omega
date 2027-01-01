@@ -39,5 +39,5 @@ path=sys.argv[1]; pat=re.compile(sys.argv[2]); top=int(sys.argv[3])
 f=frames(path)
 rows=[(max(a for t,a in v),k,",".join(sorted({t for t,a in v}))) for k,v in f.items() if pat.search(k)]
 rows.sort(reverse=True)
-for a,k,t in rows[:top]: print(f"{a:8,}  {k.replace('SkyOmega.Mercury.Sparql.','')}  [{t}]")
+for a,k,t in rows[:top]: print(f"{a:8,}  {k.replace('Canyala.Mercury.Sparql.','')}  [{t}]")
 print("methods:",len(rows))

@@ -12,8 +12,8 @@
 // load into each, in the mode the hypothesis names, and what each index answers.
 using System;
 using System.IO;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Storage;
 
 var root = Path.Combine(Path.GetTempPath(), "mercury-probe-reference-load-" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(root);

@@ -5,7 +5,7 @@
 
 using System.Text;
 
-namespace SkyOmega.Mercury.Http;
+namespace Canyala.Mercury.Http;
 
 /// <summary>
 /// One request, read whole by <see cref="HttpServer"/> before the server's respond function sees it.

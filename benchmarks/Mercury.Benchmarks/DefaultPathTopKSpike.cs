@@ -1,12 +1,12 @@
 using System;
 using System.IO;
 using BenchmarkDotNet.Attributes;
-using SkyOmega.Mercury;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Storage;
-using SkyOmega.Mercury.Runtime;
+using Canyala.Mercury;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Storage;
+using Canyala.Mercury.Runtime;
 
-namespace SkyOmega.Mercury.Benchmarks;
+namespace Canyala.Mercury.Benchmarks;
 
 /// <summary>
 /// ADR-047 — the memory bound for must-materialize ORDER BY, the "stream when reducible" half applied to ORDER BY +

@@ -2,7 +2,7 @@ using System;
 using System.Numerics;
 using System.Threading;
 
-namespace SkyOmega.Mercury.Diagnostics;
+namespace Canyala.Mercury.Diagnostics;
 
 /// <summary>
 /// HdrHistogram-mini, BCL-only. Bucketed reservoir with logarithmic bucket layout and

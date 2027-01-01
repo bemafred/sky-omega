@@ -5,11 +5,11 @@ using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
-using SkyOmega.Mercury.Serving;
-using SkyOmega.Mercury.Tests.Fixtures;
+using Canyala.Mercury.Serving;
+using Canyala.Mercury.Tests.Fixtures;
 using Xunit;
 
-namespace SkyOmega.Mercury.Hosting.Tests;
+namespace Canyala.Mercury.Hosting.Tests;
 
 /// <summary>
 /// Each tool that serves HTTP, run as a process with <c>--certificate</c> and <c>--certificate-key</c> (ADR-070 D9):

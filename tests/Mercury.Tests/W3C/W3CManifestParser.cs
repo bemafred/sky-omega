@@ -1,8 +1,8 @@
 // Licensed under the MIT License.
 
-using SkyOmega.Mercury.Rdf.Turtle;
+using Canyala.Mercury.Rdf.Turtle;
 
-namespace SkyOmega.Mercury.Tests.W3C;
+namespace Canyala.Mercury.Tests.W3C;
 
 /// <summary>
 /// Parses W3C test manifest files (Turtle format) into test case descriptors.

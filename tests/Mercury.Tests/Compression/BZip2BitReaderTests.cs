@@ -1,8 +1,8 @@
 using System;
-using SkyOmega.Mercury.Compression;
+using Canyala.Mercury.Compression;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Compression;
+namespace Canyala.Mercury.Tests.Compression;
 
 /// <summary>
 /// ADR-036 Decision 2: bit-level reader correctness. The reader is MSB-first within

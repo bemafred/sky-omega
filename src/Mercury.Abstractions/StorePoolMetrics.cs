@@ -1,6 +1,6 @@
 using System;
 
-namespace SkyOmega.Mercury.Abstractions;
+namespace Canyala.Mercury.Abstractions;
 
 /// <summary>
 /// What bounded a <c>QuadStorePool</c>'s capacity: the number of stores it can lease at once.

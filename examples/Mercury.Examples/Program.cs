@@ -1,4 +1,4 @@
-namespace SkyOmega.Mercury.Examples;
+namespace Canyala.Mercury.Examples;
 
 internal static class Program
 {

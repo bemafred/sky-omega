@@ -1,8 +1,8 @@
 using SkyOmega.DrHook.Capture;
 using SkyOmega.DrHook.Viz;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Runtime.IO;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Runtime.IO;
+using Canyala.Mercury.Storage;
 
 // DrHook capture — persists the live debug-state stream (the hypothesis-observation braid) to a dedicated
 // Graph-profile Mercury store, one named graph per session, for later analysis (mercury-cli / SERVICE

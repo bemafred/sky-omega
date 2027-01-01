@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using SkyOmega.Mercury.Bcl;
-using SkyOmega.Mercury.Abstractions;
+using Canyala.Mercury.Bcl;
+using Canyala.Mercury.Abstractions;
 
-namespace SkyOmega.Mercury.Storage.Mphf;
+namespace Canyala.Mercury.Storage.Mphf;
 
 /// <summary>
 /// ADR-042 Part 4: Span-based key access callback. The caller fills <paramref name="scratch"/>
@@ -40,7 +40,7 @@ internal interface IMphfTranslationSink
 /// <para>
 /// <b>Capacity discipline.</b> All per-key collections use long-typed
 /// <see cref="ChunkedList{T}"/> / <see cref="ChunkedArray{T}"/> from
-/// <c>SkyOmega.Mercury.Bcl</c>; no path is bounded by int32. Collision detection uses a
+/// <c>Canyala.Mercury.Bcl</c>; no path is bounded by int32. Collision detection uses a
 /// bit-vector pair (<c>seen</c> + <c>collided</c>) instead of
 /// <c>Dictionary&lt;long,int&gt;</c> — both for int32 immunity and memory
 /// economy: at 4 B atoms, the Dictionary alternative would have required &gt;96 GB

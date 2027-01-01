@@ -4,9 +4,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using SkyOmega.Mercury.Runtime.Buffers;
+using Canyala.Mercury.Runtime.Buffers;
 
-namespace SkyOmega.Mercury.Storage;
+namespace Canyala.Mercury.Storage;
 
 /// <summary>
 /// Write-Ahead Log for crash-safe triple storage.

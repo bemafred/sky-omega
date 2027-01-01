@@ -1,10 +1,10 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
-using SkyOmega.Mercury.Runtime;
+using Canyala.Mercury.Runtime;
 using Xunit;
 
-namespace SkyOmega.Mercury.Hosting.Tests;
+namespace Canyala.Mercury.Hosting.Tests;
 
 /// <summary>
 /// A prune has its store to itself: a mercury that serves its store over HTTP refuses <c>:prune</c>, and the store keeps

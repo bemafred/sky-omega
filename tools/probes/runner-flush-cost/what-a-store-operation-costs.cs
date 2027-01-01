@@ -11,9 +11,9 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO.MemoryMappedFiles;
 using System.Runtime.InteropServices;
-using SkyOmega.Mercury;
-using SkyOmega.Mercury.Runtime;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury;
+using Canyala.Mercury.Runtime;
+using Canyala.Mercury.Storage;
 
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 var condition = args.Length > 0 ? args[0] : "no condition named";

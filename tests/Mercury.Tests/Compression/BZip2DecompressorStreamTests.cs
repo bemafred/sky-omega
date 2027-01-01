@@ -1,9 +1,9 @@
 using System;
 using System.IO;
-using SkyOmega.Mercury.Compression;
+using Canyala.Mercury.Compression;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Compression;
+namespace Canyala.Mercury.Tests.Compression;
 
 /// <summary>
 /// ADR-036 Decision 1 + 5 + 6: BZip2DecompressorStream end-to-end. Tests cover:

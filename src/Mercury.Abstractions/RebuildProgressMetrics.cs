@@ -1,6 +1,6 @@
 using System;
 
-namespace SkyOmega.Mercury.Abstractions;
+namespace Canyala.Mercury.Abstractions;
 
 /// <summary>
 /// In-progress rebuild emission, mirroring the <see cref="LoadProgress"/>-style shape used

@@ -1,10 +1,10 @@
 using System;
 using System.Buffers;
 using System.Globalization;
-using SkyOmega.Mercury.Rdf;
-using SkyOmega.Mercury.Sparql.Types;
+using Canyala.Mercury.Rdf;
+using Canyala.Mercury.Sparql.Types;
 
-namespace SkyOmega.Mercury.Sparql.Execution.Expressions;
+namespace Canyala.Mercury.Sparql.Execution.Expressions;
 
 /// <summary>
 /// The kind of RDF term a <see cref="Value"/> is (ADR-056 D1). The literal kinds are the classes the SPARQL operator

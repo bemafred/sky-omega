@@ -1,14 +1,14 @@
 using System.Text;
-using SkyOmega.Mercury.JsonLd;
-using SkyOmega.Mercury.NQuads;
-using SkyOmega.Mercury.NTriples;
-using SkyOmega.Mercury.Rdf.Turtle;
-using SkyOmega.Mercury.RdfXml;
-using SkyOmega.Mercury.Sparql.Results;
-using SkyOmega.Mercury.TriG;
+using Canyala.Mercury.JsonLd;
+using Canyala.Mercury.NQuads;
+using Canyala.Mercury.NTriples;
+using Canyala.Mercury.Rdf.Turtle;
+using Canyala.Mercury.RdfXml;
+using Canyala.Mercury.Sparql.Results;
+using Canyala.Mercury.TriG;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Rdf;
+namespace Canyala.Mercury.Tests.Rdf;
 
 /// <summary>
 /// A document may begin with a UTF-8 byte order mark (EF BB BF), which each reader skips (Utf8ByteOrderMark). The

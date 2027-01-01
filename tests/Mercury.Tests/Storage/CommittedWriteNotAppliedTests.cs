@@ -2,15 +2,15 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using SkyOmega.Mercury;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Diagnostics;
-using SkyOmega.Mercury.Runtime;
-using SkyOmega.Mercury.Runtime.Buffers;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Diagnostics;
+using Canyala.Mercury.Runtime;
+using Canyala.Mercury.Runtime.Buffers;
+using Canyala.Mercury.Storage;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Storage;
+namespace Canyala.Mercury.Tests.Storage;
 
 /// <summary>
 /// ADR-061 M7: a store that could not apply a write its log has committed stops. It answers no read, takes no write
@@ -139,7 +139,7 @@ public class CommittedWriteNotAppliedTests : IDisposable
         Assert.Contains("The test's buffer manager has no buffer to give.", critical);
         Assert.Contains("The write is not lost", critical);
         Assert.Contains(lines, line => line.StartsWith("System.InvalidOperationException: The test's buffer manager has no buffer to give."));
-        Assert.Contains(lines, line => line.Contains("at SkyOmega.Mercury.Storage.TrigramIndex."));
+        Assert.Contains(lines, line => line.Contains("at Canyala.Mercury.Storage.TrigramIndex."));
 
         // The store opened again logs that it applied its log again.
         using (var log = new FileLogger(logPath))

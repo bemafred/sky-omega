@@ -3,11 +3,11 @@
 
 using System.IO.Pipes;
 using System.Text;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Runtime.IO;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Runtime.IO;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Repl;
+namespace Canyala.Mercury.Tests.Repl;
 
 /// <summary>
 /// The attach pipe's start and stop (ADR-065 D3): a pipe that cannot be made fails the start, and a stop returns only

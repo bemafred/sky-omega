@@ -1,10 +1,10 @@
 using System.Text;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Runtime;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Runtime;
+using Canyala.Mercury.Storage;
 using Xunit;
 
-namespace SkyOmega.Mercury.Mcp.Tests;
+namespace Canyala.Mercury.Mcp.Tests;
 
 /// <summary>
 /// mercury_query returns CONSTRUCT and DESCRIBE results as N-Triples. It used to join the stored term strings with

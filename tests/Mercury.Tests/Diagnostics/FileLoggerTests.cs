@@ -1,12 +1,12 @@
 using System;
 using System.IO;
-using SkyOmega.Mercury.Diagnostics;
-using SkyOmega.Mercury.Runtime;
-using SkyOmega.Mercury.Storage;
-using SkyOmega.Mercury.Tests.Fixtures;
+using Canyala.Mercury.Diagnostics;
+using Canyala.Mercury.Runtime;
+using Canyala.Mercury.Storage;
+using Canyala.Mercury.Tests.Fixtures;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Diagnostics;
+namespace Canyala.Mercury.Tests.Diagnostics;
 
 /// <summary>
 /// The log Mercury owns (ADR-061 M7): <see cref="FileLogger"/> appends what a store reports to a file, so that it

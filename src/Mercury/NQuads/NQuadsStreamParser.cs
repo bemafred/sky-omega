@@ -12,10 +12,10 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyOmega.Mercury.Runtime.Buffers;
-using SkyOmega.Mercury.Rdf;
+using Canyala.Mercury.Runtime.Buffers;
+using Canyala.Mercury.Rdf;
 
-namespace SkyOmega.Mercury.NQuads;
+namespace Canyala.Mercury.NQuads;
 
 /// <summary>
 /// Handler for zero-allocation quad parsing.

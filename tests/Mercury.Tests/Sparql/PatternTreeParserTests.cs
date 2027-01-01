@@ -1,9 +1,9 @@
 using System.Collections.Generic;
-using SkyOmega.Mercury.Sparql.Parsing;
-using SkyOmega.Mercury.Sparql.Patterns;
+using Canyala.Mercury.Sparql.Parsing;
+using Canyala.Mercury.Sparql.Patterns;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Sparql;
+namespace Canyala.Mercury.Tests.Sparql;
 
 /// <summary>
 /// ADR-045 Step 2: the recursive parser (<see cref="SparqlParser.ParsePatternTree"/>) produces the

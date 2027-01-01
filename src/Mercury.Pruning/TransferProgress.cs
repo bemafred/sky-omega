@@ -1,4 +1,4 @@
-namespace SkyOmega.Mercury.Pruning;
+namespace Canyala.Mercury.Pruning;
 
 /// <summary>
 /// Progress information for transfer operations.

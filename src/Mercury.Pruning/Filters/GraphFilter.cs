@@ -1,4 +1,4 @@
-namespace SkyOmega.Mercury.Pruning.Filters;
+namespace Canyala.Mercury.Pruning.Filters;
 
 /// <summary>
 /// Filters quads by graph IRI(s). Supports include/exclude modes.

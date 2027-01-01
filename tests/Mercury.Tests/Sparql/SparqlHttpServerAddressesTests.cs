@@ -2,14 +2,14 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.Net;
-using SkyOmega.Mercury.Runtime;
-using SkyOmega.Mercury.Runtime.IO;
-using SkyOmega.Mercury.Sparql.Protocol;
-using SkyOmega.Mercury.Storage;
-using SkyOmega.Mercury.Tests.Fixtures;
+using Canyala.Mercury.Runtime;
+using Canyala.Mercury.Runtime.IO;
+using Canyala.Mercury.Sparql.Protocol;
+using Canyala.Mercury.Storage;
+using Canyala.Mercury.Tests.Fixtures;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Sparql;
+namespace Canyala.Mercury.Tests.Sparql;
 
 /// <summary>
 /// A SPARQL endpoint on several addresses (ADR-065 D4): one port, every address answered; the service description

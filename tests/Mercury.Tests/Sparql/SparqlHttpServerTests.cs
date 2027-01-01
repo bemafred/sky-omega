@@ -4,13 +4,13 @@ using System.Net;
 using System.Net.Http;
 using System.Text;
 using System.Threading.Tasks;
-using SkyOmega.Mercury.Sparql.Protocol;
-using SkyOmega.Mercury.Storage;
-using SkyOmega.Mercury.Runtime;
-using SkyOmega.Mercury.Tests.Fixtures;
+using Canyala.Mercury.Sparql.Protocol;
+using Canyala.Mercury.Storage;
+using Canyala.Mercury.Runtime;
+using Canyala.Mercury.Tests.Fixtures;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Sparql;
+namespace Canyala.Mercury.Tests.Sparql;
 
 /// <summary>
 /// Tests for SPARQL HTTP Server, each on a port the system chooses for it. A server that does not start fails its

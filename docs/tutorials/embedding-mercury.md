@@ -36,7 +36,7 @@ reference:
 ### Basic store
 
 ```csharp
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury.Storage;
 
 // Creates the directory if it doesn't exist
 using var store = new QuadStore("/path/to/my-store");
@@ -232,7 +232,7 @@ materialization in a single call.
 ### SELECT queries
 
 ```csharp
-using SkyOmega.Mercury;
+using Canyala.Mercury;
 
 var result = SparqlEngine.Query(store,
     "SELECT ?name WHERE { ?person <http://xmlns.com/foaf/0.1/name> ?name }");
@@ -293,7 +293,7 @@ RDF/XML, N-Quads, TriG, JSON-LD) through a single API.
 ### Load a file into a store
 
 ```csharp
-using SkyOmega.Mercury;
+using Canyala.Mercury;
 
 // Format detected from file extension (.ttl, .nt, .rdf, .nq, .trig, .jsonld)
 long count = await RdfEngine.LoadFileAsync(store, "data.ttl");
@@ -340,7 +340,7 @@ foreach (var (subject, predicate, obj) in triples)
 ### Writing triples
 
 ```csharp
-using SkyOmega.Mercury;
+using Canyala.Mercury;
 
 var triples = new List<(string Subject, string Predicate, string Object)>
 {

@@ -1,12 +1,12 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Runtime.IO;
-using SkyOmega.Mercury.Serving;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Runtime.IO;
+using Canyala.Mercury.Serving;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Serving;
+namespace Canyala.Mercury.Tests.Serving;
 
 /// <summary>The store options the Mercury tools share (ADR-065 D11), read as mercury and mercury-mcp read them before.</summary>
 public sealed class StoreArgumentsTests
@@ -194,7 +194,7 @@ public sealed class StoreArgumentsTests
     [Fact]
     public void Certificate_IsReadFromItsTwoFiles()
     {
-        using var authority = new SkyOmega.Mercury.Tests.Fixtures.TestAuthority(["demo.example.org"]);
+        using var authority = new Canyala.Mercury.Tests.Fixtures.TestAuthority(["demo.example.org"]);
         var (store, _, _) = ReadAll(All, "--certificate-key", authority.KeyFile, "--certificate", authority.CertificateFile);
 
         using var certificate = store.ReadCertificate()!;

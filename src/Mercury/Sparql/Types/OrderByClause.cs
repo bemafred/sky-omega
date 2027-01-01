@@ -1,6 +1,6 @@
 using System;
 
-namespace SkyOmega.Mercury.Sparql.Types;
+namespace Canyala.Mercury.Sparql.Types;
 
 /// <summary>
 /// [22] OrderClause ::= 'ORDER' 'BY' OrderCondition+: the conditions in order, with no size limit. Read once per query

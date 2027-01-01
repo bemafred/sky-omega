@@ -6,7 +6,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
 
-namespace SkyOmega.Mercury.Hosting;
+namespace Canyala.Mercury.Hosting;
 
 /// <summary>
 /// IIS's module for ASP.NET Core, as the process it started sees it (ADR-069 D7): what it gives the process in its

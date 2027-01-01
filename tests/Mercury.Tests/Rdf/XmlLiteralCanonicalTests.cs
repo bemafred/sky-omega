@@ -2,10 +2,10 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using SkyOmega.Mercury.Abstractions;
+using Canyala.Mercury.Abstractions;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Rdf;
+namespace Canyala.Mercury.Tests.Rdf;
 
 /// <summary>
 /// RDF/XML §7.2.17: a parseType="Literal" property element's content is an rdf:XMLLiteral, in Exclusive XML

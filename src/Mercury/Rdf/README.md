@@ -44,5 +44,5 @@ TripleRef` is used to navigate the input stream.
 
 ## Integration
 This module is the "bridge" between:
-1. **Parsers**: , `SkyOmega.Mercury.Rdf.Turtle``SkyOmega.Mercury.Sparql`
-2. **Storage**: , `SkyOmega.Mercury.Storage`
+1. **Parsers**: , `Canyala.Mercury.Rdf.Turtle``Canyala.Mercury.Sparql`
+2. **Storage**: , `Canyala.Mercury.Storage`

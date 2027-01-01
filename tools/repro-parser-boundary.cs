@@ -5,7 +5,7 @@
 // If buffer sliding works correctly, this should parse at ANY buffer size.
 
 using System.Text;
-using SkyOmega.Mercury.Rdf.Turtle;
+using Canyala.Mercury.Rdf.Turtle;
 
 var turtle = """
     @prefix ex: <http://example.org/> .

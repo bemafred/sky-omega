@@ -7,8 +7,8 @@
         <TargetFramework>net10.0</TargetFramework>
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
-        <AssemblyName>SkyOmega.Mercury.Hosting</AssemblyName>
-        <RootNamespace>SkyOmega.Mercury.Hosting</RootNamespace>
+        <AssemblyName>Canyala.Mercury.Hosting</AssemblyName>
+        <RootNamespace>Canyala.Mercury.Hosting</RootNamespace>
     </PropertyGroup>
 
     <ItemGroup>

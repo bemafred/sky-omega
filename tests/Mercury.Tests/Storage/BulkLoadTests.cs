@@ -1,9 +1,9 @@
 using System;
-using SkyOmega.Mercury.Storage;
-using SkyOmega.Mercury.Runtime;
+using Canyala.Mercury.Storage;
+using Canyala.Mercury.Runtime;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Storage;
+namespace Canyala.Mercury.Tests.Storage;
 
 /// <summary>
 /// Tests for bulk load mode — WAL without fsync, GSPO-only indexing.

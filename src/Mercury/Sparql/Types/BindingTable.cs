@@ -1,7 +1,7 @@
 using System.Buffers;
 using System.Globalization;
 
-namespace SkyOmega.Mercury.Sparql.Types;
+namespace Canyala.Mercury.Sparql.Types;
 
 /// <summary>
 /// Binding table for variable bindings during query execution.

@@ -5,12 +5,12 @@
 // No external dependencies, only BCL.
 // .NET 10 / C# 14
 
-using SkyOmega.Mercury.Rdf;
-using SkyOmega.Mercury.Runtime.Buffers;
+using Canyala.Mercury.Rdf;
+using Canyala.Mercury.Runtime.Buffers;
 using System.Runtime.CompilerServices;
 using System.Text;
 
-namespace SkyOmega.Mercury.Solid.N3;
+namespace Canyala.Mercury.Solid.N3;
 
 /// <summary>
 /// Parses Solid N3 Patch documents.

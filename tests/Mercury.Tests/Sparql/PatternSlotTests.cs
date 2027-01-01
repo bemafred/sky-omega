@@ -3,11 +3,11 @@
 // Validates zero-GC discriminated union pattern implementation
 
 using System.Buffers;
-using SkyOmega.Mercury.Sparql.Types;
-using SkyOmega.Mercury.Sparql.Patterns;
+using Canyala.Mercury.Sparql.Types;
+using Canyala.Mercury.Sparql.Patterns;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Sparql;
+namespace Canyala.Mercury.Tests.Sparql;
 
 public class PatternSlotTests
 {

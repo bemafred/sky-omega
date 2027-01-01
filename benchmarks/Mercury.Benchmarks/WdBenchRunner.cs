@@ -4,10 +4,10 @@ using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
 using System.Threading;
-using SkyOmega.Mercury;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury;
+using Canyala.Mercury.Storage;
 
-namespace SkyOmega.Mercury.Benchmarks;
+namespace Canyala.Mercury.Benchmarks;
 
 /// <summary>
 /// Cold-baseline benchmark runner for external SPARQL query suites (WDBench, BSBM, SP2Bench, etc.).
@@ -24,7 +24,7 @@ namespace SkyOmega.Mercury.Benchmarks;
 /// </para>
 /// <para>
 /// Discipline: per-query hard timeout (default 5 min) with cancellation via the existing
-/// <see cref="SkyOmega.Mercury.SparqlEngine.Query(QuadStore, string, CancellationToken)"/>
+/// <see cref="Canyala.Mercury.SparqlEngine.Query(QuadStore, string, CancellationToken)"/>
 /// surface. Timeouts are recorded as a separate category from completed-but-slow queries —
 /// downstream consumers can filter them out of percentile computation if desired.
 /// </para>

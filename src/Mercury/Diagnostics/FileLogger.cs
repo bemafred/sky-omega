@@ -9,7 +9,7 @@ using System.IO;
 using System.Text;
 using System.Threading;
 
-namespace SkyOmega.Mercury.Diagnostics;
+namespace Canyala.Mercury.Diagnostics;
 
 /// <summary>
 /// Appends each message as a line to a file. It is the log a person or an agent reads after a failure: the

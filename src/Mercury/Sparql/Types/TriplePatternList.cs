@@ -1,7 +1,7 @@
 using System;
 using System.Buffers;
 
-namespace SkyOmega.Mercury.Sparql.Types;
+namespace Canyala.Mercury.Sparql.Types;
 
 /// <summary>
 /// The triple patterns an expansion produces (a collection, a blank-node property list, a quoted triple or a sequence

@@ -1,7 +1,7 @@
 using System.IO;
 using System.Text;
 
-namespace SkyOmega.Mercury.Storage;
+namespace Canyala.Mercury.Storage;
 
 /// <summary>
 /// Index construction state for a QuadStore. Persisted as a simple text file

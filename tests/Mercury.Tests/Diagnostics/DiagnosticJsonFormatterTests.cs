@@ -2,10 +2,10 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.Text.Json;
-using SkyOmega.Mercury.Diagnostics;
+using Canyala.Mercury.Diagnostics;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Diagnostics;
+namespace Canyala.Mercury.Tests.Diagnostics;
 
 public class DiagnosticJsonFormatterTests
 {

@@ -6,10 +6,10 @@
 using System;
 using System.Globalization;
 using System.IO;
-using SkyOmega.Mercury.Runtime.Buffers;
-using SkyOmega.Mercury.Sparql.Types;
+using Canyala.Mercury.Runtime.Buffers;
+using Canyala.Mercury.Sparql.Types;
 
-namespace SkyOmega.Mercury.Sparql.Results;
+namespace Canyala.Mercury.Sparql.Results;
 
 /// <summary>
 /// Supported SPARQL query result formats.

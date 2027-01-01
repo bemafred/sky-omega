@@ -4,13 +4,13 @@ Infrastructure abstractions, query optimization, full-text search, test infrastr
 
 ## Infrastructure Abstractions
 
-**ILogger** (`SkyOmega.Mercury.Diagnostics.ILogger`):
+**ILogger** (`Canyala.Mercury.Diagnostics.ILogger`):
 - BCL-only logging abstraction with zero-allocation hot path
 - Levels: Trace, Debug, Info, Warning, Error, Critical
 - `NullLogger.Instance` for production (no overhead)
 - `ConsoleLogger` for development/debugging
 
-**IBufferManager** (`SkyOmega.Mercury.Buffers.IBufferManager`):
+**IBufferManager** (`Canyala.Mercury.Runtime.Buffers.IBufferManager`):
 - Unified buffer allocation strategy across all components
 - `PooledBufferManager.Shared` uses `ArrayPool<T>` internally
 - `BufferLease<T>` ref struct for RAII-style automatic cleanup
@@ -152,7 +152,7 @@ dotnet run --project benchmarks/Mercury.Benchmarks -c Release -- \
 dotnet run --project benchmarks/Mercury.Benchmarks -c Release -- --filter "*.QueryBenchmarks.*"
 
 # Read the compact markdown report
-cat BenchmarkDotNet.Artifacts/results/SkyOmega.Mercury.Benchmarks.QueryBenchmarks-report-github.md
+cat BenchmarkDotNet.Artifacts/results/Canyala.Mercury.Benchmarks.QueryBenchmarks-report-github.md
 ```
 
 **Filter tips:**

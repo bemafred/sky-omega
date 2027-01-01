@@ -1,7 +1,7 @@
 using System;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury.Storage;
 
-namespace SkyOmega.Mercury.Tests.Fixtures;
+namespace Canyala.Mercury.Tests.Fixtures;
 
 /// <summary>
 /// Base class for tests that need a pooled QuadStore.

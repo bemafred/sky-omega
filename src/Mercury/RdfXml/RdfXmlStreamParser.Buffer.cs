@@ -6,9 +6,9 @@ using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyOmega.Mercury.Rdf;
+using Canyala.Mercury.Rdf;
 
-namespace SkyOmega.Mercury.RdfXml;
+namespace Canyala.Mercury.RdfXml;
 
 internal sealed partial class RdfXmlStreamParser
 {

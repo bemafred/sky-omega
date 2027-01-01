@@ -1,10 +1,10 @@
 using System.Collections.Generic;
-using SkyOmega.Mercury.Sparql.Parsing;
-using SkyOmega.Mercury.Sparql.Patterns;
-using SkyOmega.Mercury.Sparql.Types;
+using Canyala.Mercury.Sparql.Parsing;
+using Canyala.Mercury.Sparql.Patterns;
+using Canyala.Mercury.Sparql.Types;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Sparql;
+namespace Canyala.Mercury.Tests.Sparql;
 
 /// <summary>
 /// ADR-055 D1 / Q2 kind B: a query's WHERE is parsed once, into the pattern tree, from the '{' the parser records

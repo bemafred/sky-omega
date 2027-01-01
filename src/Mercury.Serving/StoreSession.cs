@@ -1,12 +1,12 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
-using SkyOmega.Mercury.Diagnostics;
-using SkyOmega.Mercury.Sparql.Protocol;
-using SkyOmega.Mercury.Runtime.IO;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury.Diagnostics;
+using Canyala.Mercury.Sparql.Protocol;
+using Canyala.Mercury.Runtime.IO;
+using Canyala.Mercury.Storage;
 
-namespace SkyOmega.Mercury.Serving;
+namespace Canyala.Mercury.Serving;
 
 /// <summary>
 /// One store, held by this process: the pool that holds it, and the log Mercury owns beside it (ADR-061 M7).

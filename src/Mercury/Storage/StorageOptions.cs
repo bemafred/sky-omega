@@ -1,9 +1,9 @@
 using System;
 using System.IO;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Runtime;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Runtime;
 
-namespace SkyOmega.Mercury.Storage;
+namespace Canyala.Mercury.Storage;
 
 /// <summary>
 /// Configuration options for storage components (IAtomStore, TemporalQuadIndex, WriteAheadLog, QuadStore).

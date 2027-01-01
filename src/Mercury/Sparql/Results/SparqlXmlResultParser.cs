@@ -13,9 +13,9 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Xml;
-using SkyOmega.Mercury.Sparql.Types;
+using Canyala.Mercury.Sparql.Types;
 
-namespace SkyOmega.Mercury.Sparql.Results;
+namespace Canyala.Mercury.Sparql.Results;
 
 /// <summary>
 /// Parses SPARQL Query Results in XML format.

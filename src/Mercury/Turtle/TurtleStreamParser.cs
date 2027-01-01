@@ -12,9 +12,9 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyOmega.Mercury.Runtime.Buffers;
+using Canyala.Mercury.Runtime.Buffers;
 
-namespace SkyOmega.Mercury.Rdf.Turtle;
+namespace Canyala.Mercury.Rdf.Turtle;
 
 /// <summary>
 /// Handler for zero-allocation triple parsing.

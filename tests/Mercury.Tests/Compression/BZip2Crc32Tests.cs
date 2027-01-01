@@ -1,9 +1,9 @@
 using System;
 using System.Text;
-using SkyOmega.Mercury.Compression;
+using Canyala.Mercury.Compression;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Compression;
+namespace Canyala.Mercury.Tests.Compression;
 
 /// <summary>
 /// ADR-036 Decision 2: bzip2 CRC32 correctness. Reference values are from running

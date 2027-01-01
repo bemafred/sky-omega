@@ -1,9 +1,9 @@
 using System.Runtime.CompilerServices;
-using SkyOmega.Mercury.Sparql.Execution;
+using Canyala.Mercury.Sparql.Execution;
 using Xunit;
-using SkyOmega.Mercury.Sparql.Execution.Operators;
+using Canyala.Mercury.Sparql.Execution.Operators;
 
-namespace SkyOmega.Mercury.Tests.Infrastructure;
+namespace Canyala.Mercury.Tests.Infrastructure;
 
 /// <summary>
 /// Tests documenting and enforcing stack size constraints for ref structs.

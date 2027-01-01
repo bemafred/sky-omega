@@ -4,13 +4,13 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using ModelContextProtocol.Server;
-using SkyOmega.Mercury;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Hosting;
-using SkyOmega.Mercury.Mcp;
-using SkyOmega.Mercury.Runtime;
-using SkyOmega.Mercury.Runtime.IO;
-using SkyOmega.Mercury.Serving;
+using Canyala.Mercury;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Hosting;
+using Canyala.Mercury.Mcp;
+using Canyala.Mercury.Runtime;
+using Canyala.Mercury.Runtime.IO;
+using Canyala.Mercury.Serving;
 
 // The host of mercury-mcp: its options, its words, and the MCP server. Opening the store, the HTTP endpoint, the
 // attach pipe and the stop handling are in Mercury.Serving and Mercury.Hosting (ADR-065 D11).
@@ -168,7 +168,7 @@ if (noPipe)
 {
     // In the log too: a mercury --attach that does not reach the server says only that it could not connect.
     Console.Error.WriteLine("  Pipe: none (--no-pipe)");
-    session.Log?.Log(SkyOmega.Mercury.Diagnostics.LogLevel.Info, "Serving no attach pipe (--no-pipe)");
+    session.Log?.Log(Canyala.Mercury.Diagnostics.LogLevel.Info, "Serving no attach pipe (--no-pipe)");
 }
 
 var builder = StoreHost.CreateBuilder(session);

@@ -6,13 +6,13 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Runtime;
-using SkyOmega.Mercury.Sparql;
-using SkyOmega.Mercury.Diagnostics;
-using SkyOmega.Mercury.Runtime.Buffers;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Runtime;
+using Canyala.Mercury.Sparql;
+using Canyala.Mercury.Diagnostics;
+using Canyala.Mercury.Runtime.Buffers;
 
-namespace SkyOmega.Mercury.Storage;
+namespace Canyala.Mercury.Storage;
 
 /// <summary>
 /// RDF quad store with multiple indexes for optimal query patterns.

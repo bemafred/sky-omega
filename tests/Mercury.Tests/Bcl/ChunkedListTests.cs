@@ -1,8 +1,8 @@
 using System;
-using SkyOmega.Mercury.Bcl;
+using Canyala.Mercury.Bcl;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Bcl;
+namespace Canyala.Mercury.Tests.Bcl;
 
 public class ChunkedListTests
 {

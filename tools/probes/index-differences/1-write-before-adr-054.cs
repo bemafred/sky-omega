@@ -26,7 +26,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Threading;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury.Storage;
 
 if (args.Length != 1 || Directory.Exists(args[0]))
 {

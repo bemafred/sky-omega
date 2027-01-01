@@ -2,7 +2,7 @@
 
 using System.Runtime.CompilerServices;
 
-namespace SkyOmega.Mercury.Rdf;
+namespace Canyala.Mercury.Rdf;
 
 /// <summary>
 /// The name characters of the RDF grammars: PN_CHARS_BASE, PN_CHARS_U and PN_CHARS, the same productions in

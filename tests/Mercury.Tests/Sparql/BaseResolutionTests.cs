@@ -1,8 +1,8 @@
-using SkyOmega.Mercury.Sparql.Parsing;
-using SkyOmega.Mercury.Tests.Fixtures;
+using Canyala.Mercury.Sparql.Parsing;
+using Canyala.Mercury.Tests.Fixtures;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Sparql;
+namespace Canyala.Mercury.Tests.Sparql;
 
 /// <summary>
 /// SPARQL 1.1 §4.1.1.1: a relative IRI is resolved against the base IRI (RFC 3986 §5.2), when the query is parsed.

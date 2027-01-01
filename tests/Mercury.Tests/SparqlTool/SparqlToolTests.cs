@@ -1,13 +1,13 @@
 using System;
 using System.IO;
 using System.Threading.Tasks;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Serving;
-using SkyOmega.Mercury.Sparql.Tool;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Serving;
+using Canyala.Mercury.Sparql.Tool;
 using Xunit;
-using SparqlToolLib = SkyOmega.Mercury.Sparql.Tool.SparqlTool;
+using SparqlToolLib = Canyala.Mercury.Sparql.Tool.SparqlTool;
 
-namespace SkyOmega.Mercury.Tests.SparqlTool;
+namespace Canyala.Mercury.Tests.SparqlTool;
 
 /// <summary>
 /// Tests for the SparqlTool library.

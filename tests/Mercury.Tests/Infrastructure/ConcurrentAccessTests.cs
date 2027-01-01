@@ -5,11 +5,11 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyOmega.Mercury.Storage;
-using SkyOmega.Mercury.Runtime;
+using Canyala.Mercury.Storage;
+using Canyala.Mercury.Runtime;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Infrastructure;
+namespace Canyala.Mercury.Tests.Infrastructure;
 
 /// <summary>
 /// Stress tests for concurrent access to QuadStore.

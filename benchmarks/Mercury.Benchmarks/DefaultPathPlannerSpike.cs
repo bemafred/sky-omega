@@ -1,11 +1,11 @@
 using System;
 using System.IO;
 using BenchmarkDotNet.Attributes;
-using SkyOmega.Mercury;
-using SkyOmega.Mercury.Storage;
-using SkyOmega.Mercury.Runtime;
+using Canyala.Mercury;
+using Canyala.Mercury.Storage;
+using Canyala.Mercury.Runtime;
 
-namespace SkyOmega.Mercury.Benchmarks;
+namespace Canyala.Mercury.Benchmarks;
 
 /// <summary>
 /// ADR-047 spike — the load-bearing question: does a selectivity-PLANNED tree match the old (planned) default path,

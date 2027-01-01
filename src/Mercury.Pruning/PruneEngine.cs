@@ -1,12 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Pruning;
-using SkyOmega.Mercury.Pruning.Filters;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Pruning;
+using Canyala.Mercury.Pruning.Filters;
+using Canyala.Mercury.Storage;
 
-namespace SkyOmega.Mercury;
+namespace Canyala.Mercury;
 
 /// <summary>
 /// Facade for store pruning operations.

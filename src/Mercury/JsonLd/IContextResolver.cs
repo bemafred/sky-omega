@@ -7,7 +7,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace SkyOmega.Mercury.JsonLd;
+namespace Canyala.Mercury.JsonLd;
 
 /// <summary>
 /// Interface for resolving external JSON-LD contexts.

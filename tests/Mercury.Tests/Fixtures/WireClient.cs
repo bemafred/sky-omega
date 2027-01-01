@@ -8,7 +8,7 @@ using System.Security.Authentication;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 
-namespace SkyOmega.Mercury.Tests.Fixtures;
+namespace Canyala.Mercury.Tests.Fixtures;
 
 /// <summary>
 /// One response as it came on a connection: the status line's code and words, the headers by name, and the body.

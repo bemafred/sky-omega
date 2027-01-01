@@ -1,4 +1,4 @@
-namespace SkyOmega.Mercury.Pruning;
+namespace Canyala.Mercury.Pruning;
 
 /// <summary>
 /// Result of post-transfer verification.

@@ -1,10 +1,10 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyOmega.Mercury.Diagnostics;
+using Canyala.Mercury.Diagnostics;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Diagnostics;
+namespace Canyala.Mercury.Tests.Diagnostics;
 
 /// <summary>
 /// Tests for <see cref="MetricEmissionThrottle"/> (ADR-043 Part 2). Validates the

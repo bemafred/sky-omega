@@ -1,10 +1,10 @@
 // Licensed under the MIT License.
 
-using SkyOmega.Mercury.TriG;
-using SkyOmega.Mercury.NQuads;
+using Canyala.Mercury.TriG;
+using Canyala.Mercury.NQuads;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.W3C;
+namespace Canyala.Mercury.Tests.W3C;
 
 /// <summary>
 /// W3C TriG conformance tests.

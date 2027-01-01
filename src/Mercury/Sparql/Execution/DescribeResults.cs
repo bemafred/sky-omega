@@ -1,10 +1,10 @@
 using System;
 using System.Buffers;
 using System.Collections.Generic;
-using SkyOmega.Mercury.Sparql.Types;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury.Sparql.Types;
+using Canyala.Mercury.Storage;
 
-namespace SkyOmega.Mercury.Sparql.Execution;
+namespace Canyala.Mercury.Sparql.Execution;
 
 /// <summary>
 /// The triples a DESCRIBE returns (SPARQL 1.1 §16.4): for each resource, the triples with it as subject, then those with

@@ -13,11 +13,11 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyOmega.Mercury.NQuads;
-using SkyOmega.Mercury.Rdf;
-using SkyOmega.Mercury.Runtime.Buffers;
+using Canyala.Mercury.NQuads;
+using Canyala.Mercury.Rdf;
+using Canyala.Mercury.Runtime.Buffers;
 
-namespace SkyOmega.Mercury.JsonLd;
+namespace Canyala.Mercury.JsonLd;
 
 /// <summary>
 /// Zero-allocation streaming parser for JSON-LD format.

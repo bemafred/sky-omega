@@ -1,4 +1,4 @@
-namespace SkyOmega.Mercury.Tests.Rdf;
+namespace Canyala.Mercury.Tests.Rdf;
 
 // Also compiled into Mercury.Solid.Tests (linked in its project file), so the N3 Patch parser is read the same way.
 

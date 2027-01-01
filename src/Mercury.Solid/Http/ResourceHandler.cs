@@ -9,16 +9,16 @@ using System.Globalization;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
-using SkyOmega.Mercury;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.NTriples;
-using SkyOmega.Mercury.Rdf;
-using SkyOmega.Mercury.Rdf.Turtle;
-using SkyOmega.Mercury.Solid.AccessControl;
-using SkyOmega.Mercury.Solid.Models;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.NTriples;
+using Canyala.Mercury.Rdf;
+using Canyala.Mercury.Rdf.Turtle;
+using Canyala.Mercury.Solid.AccessControl;
+using Canyala.Mercury.Solid.Models;
+using Canyala.Mercury.Storage;
 
-namespace SkyOmega.Mercury.Solid.Http;
+namespace Canyala.Mercury.Solid.Http;
 
 /// <summary>
 /// Handles GET, PUT, DELETE operations for Solid resources.
@@ -242,7 +242,7 @@ public sealed class ResourceHandler
             // Insert new triples
             // The body is one document: its blank nodes are its own. The triples are kept as stored, so the ETag below is
             // the one a GET computes from the store.
-            var blankNodes = new SkyOmega.Mercury.Rdf.BlankNodeScope();
+            var blankNodes = new Canyala.Mercury.Rdf.BlankNodeScope();
             var stored = new List<(string Subject, string Predicate, string Object)>(triples.Count);
             foreach (var (subject, predicate, obj) in triples)
                 stored.Add((blankNodes.Subject(subject).ToString(), predicate, blankNodes.Object(obj).ToString()));

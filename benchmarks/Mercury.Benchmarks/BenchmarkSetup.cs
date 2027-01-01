@@ -1,7 +1,7 @@
 using System.Runtime.CompilerServices;
-using SkyOmega.Mercury.Runtime;
+using Canyala.Mercury.Runtime;
 
-namespace SkyOmega.Mercury.Benchmarks;
+namespace Canyala.Mercury.Benchmarks;
 
 /// <summary>
 /// Assembly-level initialization for Mercury benchmarks.

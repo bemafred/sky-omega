@@ -2,10 +2,10 @@ using System;
 using System.IO;
 using System.Text;
 using System.Threading.Tasks;
-using SkyOmega.Mercury.Abstractions;
+using Canyala.Mercury.Abstractions;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Rdf;
+namespace Canyala.Mercury.Tests.Rdf;
 
 /// <summary>
 /// IRIREF ([18] in Turtle and TriG, [8] in N-Triples and N-Quads) is '&lt;' ([^#x00-#x20&lt;&gt;"{}|^`\] | UCHAR)* '&gt;',

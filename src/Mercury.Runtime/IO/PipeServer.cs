@@ -4,9 +4,9 @@
 using System.Collections.Concurrent;
 using System.IO.Pipes;
 using System.Text;
-using SkyOmega.Mercury.Abstractions;
+using Canyala.Mercury.Abstractions;
 
-namespace SkyOmega.Mercury.Runtime.IO;
+namespace Canyala.Mercury.Runtime.IO;
 
 /// <summary>
 /// Named pipe server that accepts REPL connections.

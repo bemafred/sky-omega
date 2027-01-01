@@ -8,14 +8,14 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
-using SkyOmega.Mercury.Sparql.Parsing;
-using SkyOmega.Mercury.Sparql.Patterns;
+using Canyala.Mercury.Sparql.Parsing;
+using Canyala.Mercury.Sparql.Patterns;
 using System.Linq;
-using SkyOmega.Mercury.Storage;
-using SkyOmega.Mercury.Sparql.Types;
-using SkyOmega.Mercury.Sparql.Execution.Operators;
+using Canyala.Mercury.Storage;
+using Canyala.Mercury.Sparql.Types;
+using Canyala.Mercury.Sparql.Execution.Operators;
 
-namespace SkyOmega.Mercury.Sparql.Execution;
+namespace Canyala.Mercury.Sparql.Execution;
 
 /// <summary>
 /// Type of operator in the query plan.

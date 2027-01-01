@@ -1,14 +1,14 @@
 using System;
 using System.Buffers;
 using System.Runtime.CompilerServices;
-using SkyOmega.Mercury.Sparql.Types;
-using SkyOmega.Mercury.Sparql.Patterns;
-using SkyOmega.Mercury.Storage;
-using SkyOmega.Mercury.Sparql.Execution.Expressions;
-using SkyOmega.Mercury.Sparql.Execution.Operators;
-using ValueType = SkyOmega.Mercury.Sparql.Execution.Expressions.ValueType;
+using Canyala.Mercury.Sparql.Types;
+using Canyala.Mercury.Sparql.Patterns;
+using Canyala.Mercury.Storage;
+using Canyala.Mercury.Sparql.Execution.Expressions;
+using Canyala.Mercury.Sparql.Execution.Operators;
+using ValueType = Canyala.Mercury.Sparql.Execution.Expressions.ValueType;
 
-namespace SkyOmega.Mercury.Sparql.Execution;
+namespace Canyala.Mercury.Sparql.Execution;
 
 internal ref partial struct QueryResults
 {

@@ -1,6 +1,6 @@
 using BenchmarkDotNet.Running;
 
-namespace SkyOmega.Mercury.Benchmarks;
+namespace Canyala.Mercury.Benchmarks;
 
 public class Program
 {

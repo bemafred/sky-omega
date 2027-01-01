@@ -1,6 +1,6 @@
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury.Storage;
 
-namespace SkyOmega.Mercury.Sparql.Execution;
+namespace Canyala.Mercury.Sparql.Execution;
 
 /// <summary>
 /// The matches of one store read in the graph a pattern reads: a single graph, or the default graph a dataset's FROM

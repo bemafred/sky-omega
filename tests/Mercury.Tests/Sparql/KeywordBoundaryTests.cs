@@ -1,7 +1,7 @@
-using SkyOmega.Mercury.Tests.Fixtures;
+using Canyala.Mercury.Tests.Fixtures;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Sparql;
+namespace Canyala.Mercury.Tests.Sparql;
 
 /// <summary>
 /// A keyword is a whole word: a prefixed name such as <c>graph:a</c> or <c>values:v</c> is a term, not GRAPH or VALUES.

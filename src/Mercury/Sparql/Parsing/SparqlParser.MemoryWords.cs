@@ -1,7 +1,7 @@
-using SkyOmega.Mercury.Sparql.Patterns;
-using SkyOmega.Mercury.Sparql.Types;
+using Canyala.Mercury.Sparql.Patterns;
+using Canyala.Mercury.Sparql.Types;
 
-namespace SkyOmega.Mercury.Sparql.Parsing;
+namespace Canyala.Mercury.Sparql.Parsing;
 
 // ═══════════════════════════════════════════════════════════════════════════
 // ADR-061 D6, D10 — the words of Cognitive SPARQL.

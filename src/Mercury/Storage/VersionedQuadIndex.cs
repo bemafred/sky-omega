@@ -1,9 +1,9 @@
 using System;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using SkyOmega.Mercury.Runtime;
+using Canyala.Mercury.Runtime;
 
-namespace SkyOmega.Mercury.Storage;
+namespace Canyala.Mercury.Storage;
 
 /// <summary>
 /// B+Tree index for RDF quads (graph + triple) that numbers each fact's states and keeps no time. ADR-029 Graph

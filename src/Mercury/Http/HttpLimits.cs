@@ -3,7 +3,7 @@
 // No external dependencies, only BCL
 // .NET 10 / C# 14
 
-namespace SkyOmega.Mercury.Http;
+namespace Canyala.Mercury.Http;
 
 /// <summary>
 /// The limits of <see cref="HttpServer"/> (ADR-070 D3). A request that passes one is answered with the status that

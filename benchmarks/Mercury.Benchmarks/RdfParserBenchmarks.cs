@@ -1,9 +1,9 @@
 using System.Text;
 using BenchmarkDotNet.Attributes;
-using SkyOmega.Mercury.NTriples;
-using SkyOmega.Mercury.Rdf.Turtle;
+using Canyala.Mercury.NTriples;
+using Canyala.Mercury.Rdf.Turtle;
 
-namespace SkyOmega.Mercury.Benchmarks;
+namespace Canyala.Mercury.Benchmarks;
 
 /// <summary>
 /// Benchmarks for N-Triples parser throughput.

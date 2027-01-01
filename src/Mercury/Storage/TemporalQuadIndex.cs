@@ -1,9 +1,9 @@
 using System;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using SkyOmega.Mercury.Runtime;
+using Canyala.Mercury.Runtime;
 
-namespace SkyOmega.Mercury.Storage;
+namespace Canyala.Mercury.Storage;
 
 /// <summary>
 /// B+Tree index for RDF quads (graph + triple) on memory time (ADR-061 D1): each entry is a period in which the quad

@@ -1,4 +1,4 @@
-namespace SkyOmega.Mercury.Abstractions;
+namespace Canyala.Mercury.Abstractions;
 
 /// <summary>
 /// Sink for <see cref="QueryMetrics"/> records emitted by SparqlEngine on every query.

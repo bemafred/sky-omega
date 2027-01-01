@@ -6,9 +6,9 @@
 // and CONTENT (pure ASCII 'x' vs multi-byte em-dash U+2014). Read back the LEXICAL length
 // (quotes stripped) and compare to requested.
 
-using SkyOmega.Mercury;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Storage;
 
 var dir = Path.Combine(Path.GetTempPath(), "mercury-literal-repro-" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(dir);

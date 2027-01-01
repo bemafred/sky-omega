@@ -1,10 +1,10 @@
 using System;
 using System.Runtime.CompilerServices;
-using SkyOmega.Mercury.Sparql.Types;
-using SkyOmega.Mercury.Sparql.Execution.Operators;
-using SkyOmega.Mercury.Sparql.Patterns;
+using Canyala.Mercury.Sparql.Types;
+using Canyala.Mercury.Sparql.Execution.Operators;
+using Canyala.Mercury.Sparql.Patterns;
 
-namespace SkyOmega.Mercury.Sparql.Parsing;
+namespace Canyala.Mercury.Sparql.Parsing;
 
 internal ref partial struct SparqlParser
 {

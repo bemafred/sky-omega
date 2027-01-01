@@ -4,7 +4,7 @@
 using System.Buffers;
 using System.Text;
 
-namespace SkyOmega.Mercury.Diagnostics;
+namespace Canyala.Mercury.Diagnostics;
 
 /// <summary>
 /// Message templates for diagnostic codes.

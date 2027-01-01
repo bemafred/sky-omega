@@ -1,9 +1,9 @@
 using System;
 using System.Linq;
-using SkyOmega.Mercury.Tests.Fixtures;
+using Canyala.Mercury.Tests.Fixtures;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Sparql;
+namespace Canyala.Mercury.Tests.Sparql;
 
 /// <summary>
 /// SPARQL 1.1 §18.2.4.1 computes the aggregates of the SELECT clause, HAVING and ORDER BY for each group. Through

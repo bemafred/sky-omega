@@ -6,17 +6,17 @@ using System.Net.Http;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Runtime;
-using SkyOmega.Mercury.Sparql.Protocol;
-using SkyOmega.Mercury.Sparql.Tool;
-using SkyOmega.Mercury.Storage;
-using SkyOmega.Mercury.Tests.Fixtures;
-using SkyOmega.Mercury.Tests.Repl;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Runtime;
+using Canyala.Mercury.Sparql.Protocol;
+using Canyala.Mercury.Sparql.Tool;
+using Canyala.Mercury.Storage;
+using Canyala.Mercury.Tests.Fixtures;
+using Canyala.Mercury.Tests.Repl;
 using Xunit;
-using SparqlToolLib = SkyOmega.Mercury.Sparql.Tool.SparqlTool;
+using SparqlToolLib = Canyala.Mercury.Sparql.Tool.SparqlTool;
 
-namespace SkyOmega.Mercury.Tests.Storage;
+namespace Canyala.Mercury.Tests.Storage;
 
 /// <summary>
 /// ADR-072: the statistics say two numbers. The quads are what the store asserts now, the number of quads a query for

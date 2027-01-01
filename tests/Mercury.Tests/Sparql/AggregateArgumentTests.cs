@@ -1,9 +1,9 @@
 using System;
 using System.Linq;
-using SkyOmega.Mercury.Tests.Fixtures;
+using Canyala.Mercury.Tests.Fixtures;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Sparql;
+namespace Canyala.Mercury.Tests.Sparql;
 
 /// <summary>
 /// [127] Aggregate takes any Expression as its argument, and a SELECT expression ([9]) is any Expression, an

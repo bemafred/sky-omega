@@ -5,15 +5,15 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-        <AssemblyName>SkyOmega.Mercury</AssemblyName>
-        <RootNamespace>SkyOmega.Mercury</RootNamespace>
+        <AssemblyName>Canyala.Mercury</AssemblyName>
+        <RootNamespace>Canyala.Mercury</RootNamespace>
     </PropertyGroup>
 
     <ItemGroup>
         <InternalsVisibleTo Include="Mercury.Tests" />
         <InternalsVisibleTo Include="Mercury.Benchmarks" />
-        <InternalsVisibleTo Include="SkyOmega.Mercury.Solid" />
-        <InternalsVisibleTo Include="SkyOmega.Mercury.Pruning" />
+        <InternalsVisibleTo Include="Canyala.Mercury.Solid" />
+        <InternalsVisibleTo Include="Canyala.Mercury.Pruning" />
         <InternalsVisibleTo Include="Mercury.Turtle.Tool" />
         <InternalsVisibleTo Include="Mercury.Sparql.Tool" />
         <!-- The MCP server writes SELECT results through SparqlCsvResultWriter; its tests read them back. -->
@@ -23,9 +23,9 @@
 
     <ItemGroup>
         <!-- Mercury's own page, which SparqlHttpServer serves at its address, with Edgar as the repository draws him. -->
-        <EmbeddedResource Include="Sparql\Protocol\Page\*" LogicalName="SkyOmega.Mercury.Page.%(Filename)%(Extension)" />
-        <EmbeddedResource Include="..\..\docs\assets\edgar.svg" LogicalName="SkyOmega.Mercury.Page.edgar.svg" />
-        <EmbeddedResource Include="..\..\docs\assets\edgar-favicon.svg" LogicalName="SkyOmega.Mercury.Page.favicon.svg" />
+        <EmbeddedResource Include="Sparql\Protocol\Page\*" LogicalName="Canyala.Mercury.Page.%(Filename)%(Extension)" />
+        <EmbeddedResource Include="..\..\docs\assets\edgar.svg" LogicalName="Canyala.Mercury.Page.edgar.svg" />
+        <EmbeddedResource Include="..\..\docs\assets\edgar-favicon.svg" LogicalName="Canyala.Mercury.Page.favicon.svg" />
     </ItemGroup>
 
     <ItemGroup>

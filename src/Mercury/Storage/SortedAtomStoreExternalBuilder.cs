@@ -3,10 +3,10 @@ using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Diagnostics;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Diagnostics;
 
-namespace SkyOmega.Mercury.Storage;
+namespace Canyala.Mercury.Storage;
 
 /// <summary>
 /// Disk-spilling external-merge-sort builder for <see cref="SortedAtomStore"/>. Suitable
@@ -499,7 +499,7 @@ internal static class SortedAtomStoreExternalBuilder
         ChunkReadAheadDispatcher? readAheadDispatcher = null;
         if (readAheadEnabled && chunkFiles.Count > 0)
         {
-            long availableMemoryBytes = SkyOmega.Mercury.Runtime.ProcessMemoryProbe.AvailablePhysicalBytes();
+            long availableMemoryBytes = Canyala.Mercury.Runtime.ProcessMemoryProbe.AvailablePhysicalBytes();
             double budgetFraction = 0.25;
             var fracEnv = Environment.GetEnvironmentVariable("MERCURY_READAHEAD_BUDGET_FRACTION");
             if (!string.IsNullOrEmpty(fracEnv) &&
@@ -856,7 +856,7 @@ internal static class SortedAtomStoreExternalBuilder
             {
                 memoryFraction = parsedFrac;
             }
-            long availableBytes = SkyOmega.Mercury.Runtime.ProcessMemoryProbe.AvailablePhysicalBytes();
+            long availableBytes = Canyala.Mercury.Runtime.ProcessMemoryProbe.AvailablePhysicalBytes();
             long projectedPeakBytes = atomCount * 4L;
             long maxAllowedBytes = (long)(availableBytes * memoryFraction);
             bool withinBudget = projectedPeakBytes <= maxAllowedBytes;

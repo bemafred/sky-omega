@@ -20,9 +20,9 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
-using SkyOmega.Mercury;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Storage;
 
 if (args.Length != 2 || (args[0] != "write" && args[0] != "read"))
 {

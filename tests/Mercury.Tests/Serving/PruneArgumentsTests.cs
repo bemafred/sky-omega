@@ -1,10 +1,10 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
-using SkyOmega.Mercury.Serving;
+using Canyala.Mercury.Serving;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Serving;
+namespace Canyala.Mercury.Tests.Serving;
 
 /// <summary>The options of the REPL's <c>:prune</c>, read as the CLI read them before ADR-065.</summary>
 public sealed class PruneArgumentsTests

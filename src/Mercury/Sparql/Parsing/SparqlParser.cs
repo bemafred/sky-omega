@@ -3,10 +3,10 @@ using System.Buffers;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using SkyOmega.Mercury.Sparql.Types;
-using SkyOmega.Mercury.Sparql.Execution.Operators;
+using Canyala.Mercury.Sparql.Types;
+using Canyala.Mercury.Sparql.Execution.Operators;
 
-namespace SkyOmega.Mercury.Sparql.Parsing;
+namespace Canyala.Mercury.Sparql.Parsing;
 
 /// <summary>
 /// Zero-allocation SPARQL 1.1 parser using stack-based parsing and Span&lt;T&gt;

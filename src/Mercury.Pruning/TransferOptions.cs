@@ -1,9 +1,9 @@
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Diagnostics;
-using SkyOmega.Mercury.Pruning.Filters;
-using SkyOmega.Mercury.Runtime.Buffers;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Diagnostics;
+using Canyala.Mercury.Pruning.Filters;
+using Canyala.Mercury.Runtime.Buffers;
 
-namespace SkyOmega.Mercury.Pruning;
+namespace Canyala.Mercury.Pruning;
 
 /// <summary>
 /// Configuration options for quad transfer.

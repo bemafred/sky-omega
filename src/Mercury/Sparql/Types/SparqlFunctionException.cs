@@ -1,4 +1,4 @@
-namespace SkyOmega.Mercury.Sparql.Types;
+namespace Canyala.Mercury.Sparql.Types;
 
 /// <summary>
 /// A query calls a function Mercury does not have. The text is a query (SPARQL 1.1 §17.6 leaves a function's IRI open, and

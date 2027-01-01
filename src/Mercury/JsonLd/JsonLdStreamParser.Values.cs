@@ -7,9 +7,9 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
-using SkyOmega.Mercury.NQuads;
+using Canyala.Mercury.NQuads;
 
-namespace SkyOmega.Mercury.JsonLd;
+namespace Canyala.Mercury.JsonLd;
 
 internal sealed partial class JsonLdStreamParser
 {

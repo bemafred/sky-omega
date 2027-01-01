@@ -3,11 +3,11 @@ using System.Net;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyOmega.Mercury.Sparql.Execution;
-using SkyOmega.Mercury.Sparql.Execution.Federated;
+using Canyala.Mercury.Sparql.Execution;
+using Canyala.Mercury.Sparql.Execution.Federated;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Sparql;
+namespace Canyala.Mercury.Tests.Sparql;
 
 /// <summary>
 /// Tests for HttpSparqlServiceExecutor - the client for remote SPARQL endpoints.

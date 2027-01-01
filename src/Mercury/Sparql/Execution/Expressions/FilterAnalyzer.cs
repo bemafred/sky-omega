@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
-using SkyOmega.Mercury.Sparql.Patterns;
-using SkyOmega.Mercury.Sparql.Types;
-using SkyOmega.Mercury.Sparql.Execution.Operators;
+using Canyala.Mercury.Sparql.Patterns;
+using Canyala.Mercury.Sparql.Types;
+using Canyala.Mercury.Sparql.Execution.Operators;
 
-namespace SkyOmega.Mercury.Sparql.Execution.Expressions;
+namespace Canyala.Mercury.Sparql.Execution.Expressions;
 
 /// <summary>
 /// Finds the text:match FILTERs of a pattern tree whose variable can be pre-filtered by the trigram index (ADR-024).

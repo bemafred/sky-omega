@@ -1,7 +1,7 @@
-using SkyOmega.Mercury.Tests.Fixtures;
+using Canyala.Mercury.Tests.Fixtures;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Sparql;
+namespace Canyala.Mercury.Tests.Sparql;
 
 /// <summary>
 /// SPARQL 1.1 and 1.2 §17.4.5: YEAR, MONTH, DAY, HOURS, MINUTES, SECONDS, TIMEZONE and TZ take an xsd:dateTime. Through

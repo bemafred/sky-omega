@@ -1,11 +1,11 @@
 using System.Diagnostics;
 using System.Text;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Diagnostics;
-using SkyOmega.Mercury.NQuads;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Diagnostics;
+using Canyala.Mercury.NQuads;
+using Canyala.Mercury.Storage;
 
-namespace SkyOmega.Mercury.Pruning;
+namespace Canyala.Mercury.Pruning;
 
 /// <summary>
 /// Orchestrates quad transfer between QuadStore instances with filtering. There is one way to prune (ADR-061 D12):

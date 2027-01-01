@@ -3,7 +3,7 @@
 
 using System.Runtime.CompilerServices;
 
-namespace SkyOmega.Mercury.Diagnostics;
+namespace Canyala.Mercury.Diagnostics;
 
 /// <summary>
 /// Represents a single diagnostic (error, warning, or info) with source location.

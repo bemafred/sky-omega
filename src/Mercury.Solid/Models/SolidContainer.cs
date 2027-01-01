@@ -5,7 +5,7 @@
 // No external dependencies, only BCL.
 // .NET 10 / C# 14
 
-namespace SkyOmega.Mercury.Solid.Models;
+namespace Canyala.Mercury.Solid.Models;
 
 /// <summary>
 /// Represents a Solid LDP container with its members.

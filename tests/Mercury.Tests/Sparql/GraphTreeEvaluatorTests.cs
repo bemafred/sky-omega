@@ -4,20 +4,20 @@ using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyOmega.Mercury;
-using SkyOmega.Mercury.Runtime;
-using SkyOmega.Mercury.Sparql.Execution;
-using SkyOmega.Mercury.Sparql.Execution.Expressions;
-using SkyOmega.Mercury.Sparql.Execution.Federated;
-using SkyOmega.Mercury.Sparql.Execution.Operators;
-using SkyOmega.Mercury.Sparql.Parsing;
-using SkyOmega.Mercury.Sparql.Patterns;
-using SkyOmega.Mercury.Sparql.Types;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury;
+using Canyala.Mercury.Runtime;
+using Canyala.Mercury.Sparql.Execution;
+using Canyala.Mercury.Sparql.Execution.Expressions;
+using Canyala.Mercury.Sparql.Execution.Federated;
+using Canyala.Mercury.Sparql.Execution.Operators;
+using Canyala.Mercury.Sparql.Parsing;
+using Canyala.Mercury.Sparql.Patterns;
+using Canyala.Mercury.Sparql.Types;
+using Canyala.Mercury.Storage;
 using Xunit;
-using ExprValueType = SkyOmega.Mercury.Sparql.Execution.Expressions.ValueType;
+using ExprValueType = Canyala.Mercury.Sparql.Execution.Expressions.ValueType;
 
-namespace SkyOmega.Mercury.Tests.Sparql;
+namespace Canyala.Mercury.Tests.Sparql;
 
 /// <summary>
 /// ADR-045 Step 4 (first evaluator increment) — the uniform tree-walking evaluator, ALONGSIDE.

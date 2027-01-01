@@ -2,10 +2,10 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.Globalization;
-using SkyOmega.Mercury.Runtime.IO;
-using SkyOmega.Mercury.Serving;
+using Canyala.Mercury.Runtime.IO;
+using Canyala.Mercury.Serving;
 
-namespace SkyOmega.Mercury.Hosting;
+namespace Canyala.Mercury.Hosting;
 
 /// <summary>
 /// mercuryd's options (ADR-065 D1, D2, D4, D5): the store it serves, where it serves it, and whether it takes updates.

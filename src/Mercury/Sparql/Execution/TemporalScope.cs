@@ -1,7 +1,7 @@
 using System;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury.Storage;
 
-namespace SkyOmega.Mercury.Sparql.Execution;
+namespace Canyala.Mercury.Sparql.Execution;
 
 /// <summary>
 /// What one triple pattern lets its scan see, and the times it binds (ADR-061 D6 to D10). Without the words of

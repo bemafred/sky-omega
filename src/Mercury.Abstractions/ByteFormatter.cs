@@ -3,7 +3,7 @@
 
 using System.Globalization;
 
-namespace SkyOmega.Mercury.Abstractions;
+namespace Canyala.Mercury.Abstractions;
 
 /// <summary>
 /// Culture-invariant byte size formatting utility.

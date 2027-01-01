@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury.Storage;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Storage;
+namespace Canyala.Mercury.Tests.Storage;
 
 /// <summary>
 /// Correctness and zero-allocation tests for the LSD radix sort introduced

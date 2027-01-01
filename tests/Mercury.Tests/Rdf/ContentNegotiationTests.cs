@@ -1,13 +1,13 @@
 using System;
 using System.IO;
-using SkyOmega.Mercury.NTriples;
-using SkyOmega.Mercury.Rdf;
-using SkyOmega.Mercury.Rdf.Turtle;
-using SkyOmega.Mercury.RdfXml;
-using SkyOmega.Mercury.Sparql.Results;
+using Canyala.Mercury.NTriples;
+using Canyala.Mercury.Rdf;
+using Canyala.Mercury.Rdf.Turtle;
+using Canyala.Mercury.RdfXml;
+using Canyala.Mercury.Sparql.Results;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Rdf;
+namespace Canyala.Mercury.Tests.Rdf;
 
 /// <summary>
 /// Tests for RDF and SPARQL result format content negotiation.

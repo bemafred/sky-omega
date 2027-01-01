@@ -1,7 +1,7 @@
-using SkyOmega.Mercury.Storage;
-using SkyOmega.Mercury.Runtime;
+using Canyala.Mercury.Storage;
+using Canyala.Mercury.Runtime;
 
-namespace SkyOmega.Mercury.Examples;
+namespace Canyala.Mercury.Examples;
 
 /// <summary>
 /// The store's clock, set by an example to show writes a day apart. A store's two times are readings of its own clock,

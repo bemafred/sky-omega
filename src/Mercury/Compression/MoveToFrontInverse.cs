@@ -1,7 +1,7 @@
 using System;
 using System.Runtime.CompilerServices;
 
-namespace SkyOmega.Mercury.Compression;
+namespace Canyala.Mercury.Compression;
 
 /// <summary>
 /// Move-to-front inverse for bzip2 block decode. ADR-036 Decision 2.

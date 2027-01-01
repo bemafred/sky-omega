@@ -7,7 +7,7 @@
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
     <OutputType>Exe</OutputType>
-    <RootNamespace>SkyOmega.Mercury.Tests</RootNamespace>
+    <RootNamespace>Canyala.Mercury.Tests</RootNamespace>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- Many tests block a thread of the pool they all share, and by itself the pool starts as many threads as there are
          processors and then adds one now and then. On four processors work waited up to 5.0 s for a thread, which is as

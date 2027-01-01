@@ -4,13 +4,13 @@
 using System.ComponentModel;
 using System.Text;
 using ModelContextProtocol.Server;
-using SkyOmega.Mercury;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Runtime;
-using SkyOmega.Mercury.Sparql.Results;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Runtime;
+using Canyala.Mercury.Sparql.Results;
+using Canyala.Mercury.Storage;
 
-namespace SkyOmega.Mercury.Mcp;
+namespace Canyala.Mercury.Mcp;
 
 /// <summary>
 /// Holds the resolved store path for DI injection.

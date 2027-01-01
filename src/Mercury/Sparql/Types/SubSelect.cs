@@ -1,4 +1,4 @@
-namespace SkyOmega.Mercury.Sparql.Types;
+namespace Canyala.Mercury.Sparql.Types;
 
 /// <summary>
 /// The clauses of a subquery, <c>{ SELECT ... WHERE { ... } ... }</c> inside an outer WHERE clause: its projection and

@@ -4,20 +4,20 @@
 
 using System.Runtime.CompilerServices;
 using System.Text;
-using SkyOmega.Mercury.NTriples;
-using SkyOmega.Mercury.NQuads;
-using SkyOmega.Mercury.Rdf.Turtle;
-using SkyOmega.Mercury.RdfXml;
-using SkyOmega.Mercury.Runtime.Buffers;
-using SkyOmega.Mercury.Sparql.Results;
-using SkyOmega.Mercury.Storage;
-using SkyOmega.Mercury.TriG;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Rdf;
-using SkyOmega.Mercury.Runtime;
+using Canyala.Mercury.NTriples;
+using Canyala.Mercury.NQuads;
+using Canyala.Mercury.Rdf.Turtle;
+using Canyala.Mercury.RdfXml;
+using Canyala.Mercury.Runtime.Buffers;
+using Canyala.Mercury.Sparql.Results;
+using Canyala.Mercury.Storage;
+using Canyala.Mercury.TriG;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Rdf;
+using Canyala.Mercury.Runtime;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Infrastructure;
+namespace Canyala.Mercury.Tests.Infrastructure;
 
 /// <summary>
 /// A buffer manager that tracks allocations for testing.

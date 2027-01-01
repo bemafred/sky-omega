@@ -1,7 +1,7 @@
 using System;
-using SkyOmega.Mercury.Abstractions;
+using Canyala.Mercury.Abstractions;
 
-namespace SkyOmega.Mercury.Storage;
+namespace Canyala.Mercury.Storage;
 
 /// <summary>
 /// Abstraction over atom-store implementations. Mercury today ships

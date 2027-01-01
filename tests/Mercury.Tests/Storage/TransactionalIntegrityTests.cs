@@ -1,12 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
-using SkyOmega.Mercury.Storage;
-using SkyOmega.Mercury.Runtime;
-using SkyOmega.Mercury.Tests.Fixtures;
+using Canyala.Mercury.Storage;
+using Canyala.Mercury.Runtime;
+using Canyala.Mercury.Tests.Fixtures;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Storage;
+namespace Canyala.Mercury.Tests.Storage;
 
 /// <summary>
 /// Tests for ADR-023: Transactional Integrity — WAL boundaries, batch rollback, replay idempotence, transaction time.

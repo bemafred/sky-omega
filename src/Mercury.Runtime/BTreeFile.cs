@@ -4,7 +4,7 @@ using System.IO.MemoryMappedFiles;
 using System.Runtime.CompilerServices;
 using System.Threading;
 
-namespace SkyOmega.Mercury.Runtime;
+namespace Canyala.Mercury.Runtime;
 
 /// <summary>
 /// A single B+Tree's persistent home on disk. One memory-mapped file organized into
@@ -30,7 +30,7 @@ namespace SkyOmega.Mercury.Runtime;
 /// </para>
 /// <para>
 /// <b>What this is not:</b> the B+Tree algorithm. Consumers (concrete <c>*QuadIndex</c>
-/// classes in <c>SkyOmega.Mercury.Storage</c>) define their own key layout, entry
+/// classes in <c>Canyala.Mercury.Storage</c>) define their own key layout, entry
 /// layout, comparison, mutation semantics, and split logic. They use this class for
 /// the file/mmap/page-allocation/metadata mechanics common to all four ADR-029
 /// profile indexes.

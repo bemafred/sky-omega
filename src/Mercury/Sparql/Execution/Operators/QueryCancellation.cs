@@ -1,7 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Threading;
 
-namespace SkyOmega.Mercury.Sparql.Execution.Operators;
+namespace Canyala.Mercury.Sparql.Execution.Operators;
 
 /// <summary>
 /// Thread-static cancellation token for query execution.

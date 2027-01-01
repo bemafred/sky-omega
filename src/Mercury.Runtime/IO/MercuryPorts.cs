@@ -1,7 +1,7 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
-namespace SkyOmega.Mercury.Runtime.IO;
+namespace Canyala.Mercury.Runtime.IO;
 
 /// <summary>
 /// Well-known ports and pipe names for Mercury instances.

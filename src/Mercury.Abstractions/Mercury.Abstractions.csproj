@@ -4,8 +4,8 @@
         <TargetFramework>net10.0</TargetFramework>
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
-        <AssemblyName>SkyOmega.Mercury.Abstractions</AssemblyName>
-        <RootNamespace>SkyOmega.Mercury.Abstractions</RootNamespace>
+        <AssemblyName>Canyala.Mercury.Abstractions</AssemblyName>
+        <RootNamespace>Canyala.Mercury.Abstractions</RootNamespace>
     </PropertyGroup>
 
 </Project>

@@ -4,7 +4,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <LangVersion>14</LangVersion>
     <Nullable>enable</Nullable>
-    <RootNamespace>SkyOmega.Mercury.Sparql.Tool</RootNamespace>
+    <RootNamespace>Canyala.Mercury.Sparql.Tool</RootNamespace>
   </PropertyGroup>
 
   <ItemGroup>

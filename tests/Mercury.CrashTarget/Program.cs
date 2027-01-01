@@ -30,8 +30,8 @@
 // Each step prints one line on stdout, so a test can tell how far the target got.
 
 using System.Diagnostics;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Storage;
 
 if (args.Length < 4)
 {

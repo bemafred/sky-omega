@@ -2,7 +2,7 @@
 
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.W3C;
+namespace Canyala.Mercury.Tests.W3C;
 
 /// <summary>
 /// Tests for W3CManifestParser functionality.

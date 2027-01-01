@@ -2,7 +2,7 @@ using System;
 using System.Buffers.Binary;
 using System.Runtime.CompilerServices;
 
-namespace SkyOmega.Mercury.Compression;
+namespace Canyala.Mercury.Compression;
 
 /// <summary>
 /// CRC-32 for bzip2 streams. Standard CRC-32-IEEE polynomial 0x04C11DB7 with

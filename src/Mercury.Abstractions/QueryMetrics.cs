@@ -1,6 +1,6 @@
 using System;
 
-namespace SkyOmega.Mercury.Abstractions;
+namespace Canyala.Mercury.Abstractions;
 
 /// <summary>
 /// Per-query timing and shape captured at <c>SparqlEngine.Query</c> boundaries. Emitted

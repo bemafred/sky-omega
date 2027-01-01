@@ -1,7 +1,7 @@
-using SkyOmega.Mercury.Runtime;
+using Canyala.Mercury.Runtime;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Storage;
+namespace Canyala.Mercury.Tests.Storage;
 
 /// <summary>
 /// ADR-040 / ADR-042 Part 5: smoke tests for the host-physical-memory probe.

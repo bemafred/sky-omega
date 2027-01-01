@@ -3,10 +3,10 @@ using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
-using SkyOmega.Mercury.Abstractions;
+using Canyala.Mercury.Abstractions;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Rdf;
+namespace Canyala.Mercury.Tests.Rdf;
 
 /// <summary>
 /// RDF/XML §5.1: the RDF namespace "is typically used in XML with the prefix rdf although other prefix strings may be

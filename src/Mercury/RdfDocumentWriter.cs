@@ -2,16 +2,16 @@
 
 using System;
 using System.IO;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.JsonLd;
-using SkyOmega.Mercury.NQuads;
-using SkyOmega.Mercury.NTriples;
-using SkyOmega.Mercury.Rdf;
-using SkyOmega.Mercury.Rdf.Turtle;
-using SkyOmega.Mercury.RdfXml;
-using SkyOmega.Mercury.TriG;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.JsonLd;
+using Canyala.Mercury.NQuads;
+using Canyala.Mercury.NTriples;
+using Canyala.Mercury.Rdf;
+using Canyala.Mercury.Rdf.Turtle;
+using Canyala.Mercury.RdfXml;
+using Canyala.Mercury.TriG;
 
-namespace SkyOmega.Mercury;
+namespace Canyala.Mercury;
 
 /// <summary>
 /// An RDF document in one format, written statement by statement: the one map from <see cref="RdfFormat"/> to its

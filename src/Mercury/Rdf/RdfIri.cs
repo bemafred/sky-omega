@@ -1,7 +1,7 @@
 using System;
 using System.Text;
 
-namespace SkyOmega.Mercury.Rdf;
+namespace Canyala.Mercury.Rdf;
 
 /// <summary>
 /// The single source of truth for resolving a relative IRI reference against a base IRI, implementing the

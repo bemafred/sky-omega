@@ -3,11 +3,11 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
-using SkyOmega.Mercury.Rdf;
-using SkyOmega.Mercury.Sparql.Types;
-using SkyOmega.Mercury.Sparql.Patterns;
+using Canyala.Mercury.Rdf;
+using Canyala.Mercury.Sparql.Types;
+using Canyala.Mercury.Sparql.Patterns;
 
-namespace SkyOmega.Mercury.Sparql.Execution.Expressions;
+namespace Canyala.Mercury.Sparql.Execution.Expressions;
 
 /// <summary>
 /// The SPARQL <c>[110] Expression</c> evaluator, for FILTER, BIND and every other expression (ADR-049). It reads the

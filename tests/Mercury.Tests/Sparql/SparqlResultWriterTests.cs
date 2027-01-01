@@ -1,10 +1,10 @@
 using System;
 using System.IO;
-using SkyOmega.Mercury.Sparql.Types;
-using SkyOmega.Mercury.Sparql.Results;
+using Canyala.Mercury.Sparql.Types;
+using Canyala.Mercury.Sparql.Results;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Sparql;
+namespace Canyala.Mercury.Tests.Sparql;
 
 /// <summary>
 /// Tests for SPARQL result format writers (JSON, XML, CSV, TSV).

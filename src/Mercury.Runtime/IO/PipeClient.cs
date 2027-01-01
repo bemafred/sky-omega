@@ -4,7 +4,7 @@
 using System.IO.Pipes;
 using System.Text;
 
-namespace SkyOmega.Mercury.Runtime.IO;
+namespace Canyala.Mercury.Runtime.IO;
 
 /// <summary>
 /// Named pipe client for connecting to a remote Mercury REPL.

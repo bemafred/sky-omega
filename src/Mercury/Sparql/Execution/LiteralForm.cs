@@ -1,10 +1,10 @@
 using System;
 using System.Text;
-using SkyOmega.Mercury.Rdf;
-using SkyOmega.Mercury.Sparql.Types;
-using SkyOmega.Mercury.Sparql.Patterns;
+using Canyala.Mercury.Rdf;
+using Canyala.Mercury.Sparql.Types;
+using Canyala.Mercury.Sparql.Patterns;
 
-namespace SkyOmega.Mercury.Sparql.Execution;
+namespace Canyala.Mercury.Sparql.Execution;
 
 /// <summary>
 /// Canonicalization of SPARQL source literals to the wrapped-decoded atom-store form.

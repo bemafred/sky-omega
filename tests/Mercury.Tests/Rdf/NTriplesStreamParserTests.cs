@@ -3,11 +3,11 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Threading.Tasks;
-using SkyOmega.Mercury.NTriples;
-using SkyOmega.Mercury.Rdf;
+using Canyala.Mercury.NTriples;
+using Canyala.Mercury.Rdf;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Rdf;
+namespace Canyala.Mercury.Tests.Rdf;
 
 /// <summary>
 /// Tests for NTriplesStreamParser - streaming zero-GC N-Triples parser.

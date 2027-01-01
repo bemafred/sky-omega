@@ -1,7 +1,7 @@
 using System;
 using System.Globalization;
 
-namespace SkyOmega.Mercury.Sparql.Execution.Expressions;
+namespace Canyala.Mercury.Sparql.Execution.Expressions;
 
 /// <summary>
 /// The value of an <c>xsd:dateTime</c> or <c>xsd:date</c> lexical form, as the operator mapping compares them

@@ -5,11 +5,11 @@
 // No external dependencies, only BCL.
 // .NET 10 / C# 14
 
-using SkyOmega.Mercury.Solid.AccessControl;
-using SkyOmega.Mercury.Solid.N3;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury.Solid.AccessControl;
+using Canyala.Mercury.Solid.N3;
+using Canyala.Mercury.Storage;
 
-namespace SkyOmega.Mercury.Solid.Http;
+namespace Canyala.Mercury.Solid.Http;
 
 /// <summary>
 /// Handles PATCH requests for Solid resources using N3 Patch format.

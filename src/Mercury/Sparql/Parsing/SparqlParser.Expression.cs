@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using SkyOmega.Mercury.Sparql.Types;
+using Canyala.Mercury.Sparql.Types;
 
-namespace SkyOmega.Mercury.Sparql.Parsing;
+namespace Canyala.Mercury.Sparql.Parsing;
 
 internal ref partial struct SparqlParser
 {

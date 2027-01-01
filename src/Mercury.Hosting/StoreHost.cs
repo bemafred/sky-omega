@@ -4,9 +4,9 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using SkyOmega.Mercury.Serving;
+using Canyala.Mercury.Serving;
 
-namespace SkyOmega.Mercury.Hosting;
+namespace Canyala.Mercury.Hosting;
 
 /// <summary>Where a store host serves its store.</summary>
 public sealed class StoreEndpointOptions

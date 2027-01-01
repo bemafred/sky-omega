@@ -3,10 +3,10 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Threading.Tasks;
-using SkyOmega.Mercury.Sparql.Results;
+using Canyala.Mercury.Sparql.Results;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Sparql;
+namespace Canyala.Mercury.Tests.Sparql;
 
 /// <summary>
 /// Tests for SPARQL result parsers (JSON, XML, CSV, TSV).

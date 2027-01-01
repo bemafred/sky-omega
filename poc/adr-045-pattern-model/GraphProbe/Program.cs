@@ -5,8 +5,8 @@
 // FromMaterializedWithGraphContext, which receives a pre-built list + a separate limit.)
 
 using System.Diagnostics;
-using SkyOmega.Mercury;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury;
+using Canyala.Mercury.Storage;
 
 int n = args.Length > 0 ? int.Parse(args[0]) : 50000;
 

@@ -8,8 +8,8 @@
 // Run it on a copy of a copy: the rebuild changes the store it is given when it does not refuse.
 using System;
 using System.IO;
-using SkyOmega.Mercury.Runtime.IO;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury.Runtime.IO;
+using Canyala.Mercury.Storage;
 
 if (args.Length != 1 || !Directory.Exists(args[0]))
 {

@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace SkyOmega.Mercury.Abstractions;
+namespace Canyala.Mercury.Abstractions;
 
 /// <summary>
 /// Per-phase timing emitted as each secondary index (GPOS, GOSP, TGSP, Trigram) is

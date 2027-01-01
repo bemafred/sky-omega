@@ -1,8 +1,8 @@
 using BenchmarkDotNet.Attributes;
-using SkyOmega.Mercury.Storage;
-using SkyOmega.Mercury.Runtime;
+using Canyala.Mercury.Storage;
+using Canyala.Mercury.Runtime;
 
-namespace SkyOmega.Mercury.Benchmarks;
+namespace Canyala.Mercury.Benchmarks;
 
 /// <summary>
 /// ADR-062 D7: what a row costs through each index's cursor, the one read of an index. The cursor is moved by an

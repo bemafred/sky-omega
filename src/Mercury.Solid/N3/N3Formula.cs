@@ -5,7 +5,7 @@
 // No external dependencies, only BCL.
 // .NET 10 / C# 14
 
-namespace SkyOmega.Mercury.Solid.N3;
+namespace Canyala.Mercury.Solid.N3;
 
 /// <summary>
 /// Represents an N3 formula (graph pattern) containing triple patterns.

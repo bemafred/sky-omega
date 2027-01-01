@@ -1,9 +1,9 @@
 // Licensed under the MIT License.
 
 using Xunit;
-using SkyOmega.Mercury.Rdf.Turtle;
+using Canyala.Mercury.Rdf.Turtle;
 
-namespace SkyOmega.Mercury.Tests.W3C;
+namespace Canyala.Mercury.Tests.W3C;
 
 /// <summary>
 /// Diagnostic tests for W3C manifest parsing.

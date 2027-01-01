@@ -7,7 +7,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace SkyOmega.Mercury.Rdf.Turtle;
+namespace Canyala.Mercury.Rdf.Turtle;
 
 internal sealed partial class TurtleStreamParser
 {

@@ -1,11 +1,11 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
-using SkyOmega.Mercury.Runtime;
-using SkyOmega.Mercury.Runtime.IO;
+using Canyala.Mercury.Runtime;
+using Canyala.Mercury.Runtime.IO;
 using Xunit;
 
-namespace SkyOmega.Mercury.Hosting.Tests;
+namespace Canyala.Mercury.Hosting.Tests;
 
 /// <summary>
 /// <c>mercury --attach</c> with a store given attaches to the server of that store, mercury-mcp or mercuryd, at the

@@ -10,11 +10,11 @@ using System.Net;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Rdf;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Rdf;
+using Canyala.Mercury.Storage;
 
-namespace SkyOmega.Mercury.Sparql.Execution.Federated;
+namespace Canyala.Mercury.Sparql.Execution.Federated;
 
 /// <summary>
 /// Options for configuring LoadExecutor behavior and limits.

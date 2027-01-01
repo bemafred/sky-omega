@@ -1,6 +1,6 @@
 using System;
 
-namespace SkyOmega.Mercury.Storage;
+namespace Canyala.Mercury.Storage;
 
 /// <summary>
 /// LSD radix sort for fixed-width composite keys used by Mercury's secondary

@@ -1,8 +1,8 @@
-using SkyOmega.Mercury.Sparql.Types;
-using SkyOmega.Mercury.Sparql.Parsing;
+using Canyala.Mercury.Sparql.Types;
+using Canyala.Mercury.Sparql.Parsing;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Sparql;
+namespace Canyala.Mercury.Tests.Sparql;
 
 /// <summary>
 /// Tests for SPARQL parser

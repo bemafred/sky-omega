@@ -1,10 +1,10 @@
 using System;
 using System.IO;
 using System.Threading.Tasks;
-using SkyOmega.Mercury.NQuads;
+using Canyala.Mercury.NQuads;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Rdf;
+namespace Canyala.Mercury.Tests.Rdf;
 
 /// <summary>
 /// Tests for NQuadsStreamWriter - streaming zero-GC N-Quads writer.

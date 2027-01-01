@@ -2,14 +2,14 @@ using System;
 using System.IO;
 using System.Text;
 using System.Threading.Tasks;
-using SkyOmega.Mercury.NTriples;
-using SkyOmega.Mercury.NQuads;
-using SkyOmega.Mercury.Rdf;
-using SkyOmega.Mercury.Rdf.Turtle;
-using SkyOmega.Mercury.TriG;
+using Canyala.Mercury.NTriples;
+using Canyala.Mercury.NQuads;
+using Canyala.Mercury.Rdf;
+using Canyala.Mercury.Rdf.Turtle;
+using Canyala.Mercury.TriG;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Rdf;
+namespace Canyala.Mercury.Tests.Rdf;
 
 /// <summary>
 /// A language-tagged literal is well-formed the same way in every format (docs/divergence S1f): its tag matches

@@ -1,4 +1,4 @@
-namespace SkyOmega.Mercury.Sparql.Types;
+namespace Canyala.Mercury.Sparql.Types;
 
 /// <summary>
 /// The words of Cognitive SPARQL after one triple pattern (ADR-061 D6, D10), as offsets into the query's source:

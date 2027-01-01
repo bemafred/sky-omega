@@ -4,7 +4,7 @@
 using System.Buffers;
 using System.Runtime.CompilerServices;
 
-namespace SkyOmega.Mercury.Runtime.Buffers;
+namespace Canyala.Mercury.Runtime.Buffers;
 
 /// <summary>
 /// Abstraction for buffer allocation strategies.

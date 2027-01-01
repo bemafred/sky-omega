@@ -7,7 +7,7 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using Xunit;
 
-namespace SkyOmega.Mercury.Hosting.Tests;
+namespace Canyala.Mercury.Hosting.Tests;
 
 /// <summary>
 /// A mercury-mcp process a test started, as an MCP client starts it: the client's messages go to its input and its

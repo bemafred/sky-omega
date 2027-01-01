@@ -3,12 +3,12 @@
 
 using System.Reflection;
 using System.Reflection.Emit;
-using SkyOmega.Mercury.Runtime;
-using SkyOmega.Mercury.Runtime.IO;
-using SkyOmega.Mercury.Serving;
+using Canyala.Mercury.Runtime;
+using Canyala.Mercury.Runtime.IO;
+using Canyala.Mercury.Serving;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Serving;
+namespace Canyala.Mercury.Tests.Serving;
 
 /// <summary>What <c>mercury --attach</c> attaches to, by the target named or the store given (ADR-068 D3), and the
 /// client's answer when nothing is there; the version line.</summary>

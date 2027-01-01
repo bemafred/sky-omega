@@ -1,13 +1,13 @@
 using System;
 using System.IO;
 using System.Threading.Tasks;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Serving;
-using SkyOmega.Mercury.Turtle.Tool;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Serving;
+using Canyala.Mercury.Turtle.Tool;
 using Xunit;
-using TurtleToolLib = SkyOmega.Mercury.Turtle.Tool.TurtleTool;
+using TurtleToolLib = Canyala.Mercury.Turtle.Tool.TurtleTool;
 
-namespace SkyOmega.Mercury.Tests.TurtleTool;
+namespace Canyala.Mercury.Tests.TurtleTool;
 
 /// <summary>
 /// Tests for the TurtleTool library.

@@ -1,9 +1,9 @@
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Runtime;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Runtime;
+using Canyala.Mercury.Storage;
 using Xunit;
 
-namespace SkyOmega.Mercury.Mcp.Tests;
+namespace Canyala.Mercury.Mcp.Tests;
 
 /// <summary>
 /// mercury_stats says two numbers (ADR-072 D5): the quads a query returns now, and the entries the store holds, which

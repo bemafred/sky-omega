@@ -1,4 +1,4 @@
-namespace SkyOmega.Mercury.Pruning;
+namespace Canyala.Mercury.Pruning;
 
 /// <summary>
 /// Predicate to determine if a quad should be included in the transfer.

@@ -1,7 +1,7 @@
 using System;
 using System.Numerics;
 
-namespace SkyOmega.Mercury.Bcl;
+namespace Canyala.Mercury.Bcl;
 
 /// <summary>
 /// Compact bit array backed by <c>ulong[]</c>. Supports get/set + precomputed

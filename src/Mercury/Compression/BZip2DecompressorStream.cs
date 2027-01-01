@@ -1,7 +1,7 @@
 using System;
 using System.IO;
 
-namespace SkyOmega.Mercury.Compression;
+namespace Canyala.Mercury.Compression;
 
 /// <summary>
 /// Streaming bzip2 decompressor. Wraps an underlying compressed <see cref="Stream"/> and

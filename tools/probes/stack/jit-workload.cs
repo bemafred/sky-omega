@@ -4,8 +4,8 @@
 #:property PublishAot=false
 
 // ADR-055 Q3: a parse + execute workload to run under DOTNET_JitDisasm='*'; frames.py reads the listing.
-using SkyOmega.Mercury;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury;
+using Canyala.Mercury.Storage;
 using var store = new QuadStore(Path.Combine(Path.GetTempPath(), "q3-" + Guid.NewGuid().ToString("N")));
 store.AddCurrent("<http://ex/s>", "<http://ex/p>", "<http://ex/o>", "<http://ex/g>");
 foreach (var q in new[] {

@@ -7,7 +7,7 @@
         <IsPackable>false</IsPackable>
         <IsTestProject>true</IsTestProject>
         <OutputType>Exe</OutputType>
-        <RootNamespace>SkyOmega.Mercury.Solid.Tests</RootNamespace>
+        <RootNamespace>Canyala.Mercury.Solid.Tests</RootNamespace>
     </PropertyGroup>
 
     <ItemGroup>

@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
-using SkyOmega.Mercury.Storage;
-using SkyOmega.Mercury.Sparql.Types;
+using Canyala.Mercury.Storage;
+using Canyala.Mercury.Sparql.Types;
 
-namespace SkyOmega.Mercury.Sparql.Execution;
+namespace Canyala.Mercury.Sparql.Execution;
 
 /// <summary>
 /// SPARQL query planner that determines optimal pattern execution order

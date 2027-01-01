@@ -7,9 +7,9 @@ using System.IO;
 using SkyOmega.DrHook.Capture;
 using SkyOmega.DrHook.Viz;
 using SkyOmega.DrHook.Wire;
-using SkyOmega.Mercury;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Storage;
 using Xunit;
 
 namespace SkyOmega.DrHook.Capture.Tests;

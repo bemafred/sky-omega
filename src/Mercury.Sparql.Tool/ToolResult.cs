@@ -1,7 +1,7 @@
 // ToolResult.cs
 // Shared result type for CLI tool operations
 
-namespace SkyOmega.Mercury.Sparql.Tool;
+namespace Canyala.Mercury.Sparql.Tool;
 
 /// <summary>
 /// Result of a tool operation.

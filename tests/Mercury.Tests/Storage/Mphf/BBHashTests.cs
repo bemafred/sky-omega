@@ -3,12 +3,12 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Runtime;
-using SkyOmega.Mercury.Storage.Mphf;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Runtime;
+using Canyala.Mercury.Storage.Mphf;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Storage.Mphf;
+namespace Canyala.Mercury.Tests.Storage.Mphf;
 
 /// <summary>
 /// ADR-039 Phase 2 / B3: BBHash MPHF round-trip tests. Covers correctness of

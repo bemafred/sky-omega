@@ -4,9 +4,9 @@
 using System.Net;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
-using SkyOmega.Mercury.Runtime;
+using Canyala.Mercury.Runtime;
 
-namespace SkyOmega.Mercury.Tests.Fixtures;
+namespace Canyala.Mercury.Tests.Fixtures;
 
 /// <summary>
 /// A certificate authority made for one test, with .NET's own library: a root, an intermediate authority the root

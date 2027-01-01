@@ -3,12 +3,12 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Rdf;
-using SkyOmega.Mercury.Tests.Fixtures;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Rdf;
+using Canyala.Mercury.Tests.Fixtures;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Rdf;
+namespace Canyala.Mercury.Tests.Rdf;
 
 /// <summary>
 /// RDF scopes a blank-node label to its document (RDF 1.1 Concepts §3.4): two documents that both write <c>_:n</c> mean two

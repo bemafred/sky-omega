@@ -11,10 +11,10 @@ using System.IO;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyOmega.Mercury.Rdf;
-using SkyOmega.Mercury.Runtime.Buffers;
+using Canyala.Mercury.Rdf;
+using Canyala.Mercury.Runtime.Buffers;
 
-namespace SkyOmega.Mercury.RdfXml;
+namespace Canyala.Mercury.RdfXml;
 
 /// <summary>
 /// Zero-allocation streaming writer for RDF/XML format.

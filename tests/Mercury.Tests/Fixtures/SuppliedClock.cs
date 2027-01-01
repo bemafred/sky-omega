@@ -1,6 +1,6 @@
 using System;
 
-namespace SkyOmega.Mercury.Tests.Fixtures;
+namespace Canyala.Mercury.Tests.Fixtures;
 
 /// <summary>
 /// A store's clock whose reading the test sets (<c>StorageOptions.Clock</c>, ADR-061 D4 and I11). It stands still

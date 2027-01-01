@@ -3,14 +3,14 @@
 
 using System.Text.Encodings.Web;
 using System.Text.Json;
-using SkyOmega.Mercury;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Diagnostics;
-using SkyOmega.Mercury.Runtime;
-using SkyOmega.Mercury.Runtime.IO;
-using SkyOmega.Mercury.Serving;
-using SkyOmega.Mercury.Sparql.Protocol;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Diagnostics;
+using Canyala.Mercury.Runtime;
+using Canyala.Mercury.Runtime.IO;
+using Canyala.Mercury.Serving;
+using Canyala.Mercury.Sparql.Protocol;
+using Canyala.Mercury.Storage;
 
 // Opening the store, the REPL session and the attach client are in Mercury.Serving, shared with mercury-mcp and
 // mercuryd (ADR-065 D11).

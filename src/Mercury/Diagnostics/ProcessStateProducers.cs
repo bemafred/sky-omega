@@ -1,10 +1,10 @@
 using System;
 using System.Diagnostics;
 using System.IO;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Runtime;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Runtime;
 
-namespace SkyOmega.Mercury.Diagnostics;
+namespace Canyala.Mercury.Diagnostics;
 
 /// <summary>
 /// Process-level state producers for the periodic <see cref="JsonlMetricsListener"/> timer

@@ -1,8 +1,8 @@
 using System;
 using System.Globalization;
-using SkyOmega.Mercury.Rdf;
+using Canyala.Mercury.Rdf;
 
-namespace SkyOmega.Mercury.Sparql.Execution.Expressions;
+namespace Canyala.Mercury.Sparql.Execution.Expressions;
 
 /// <summary>
 /// The value of an <c>xsd:duration</c>, <c>xsd:dayTimeDuration</c> or <c>xsd:yearMonthDuration</c> lexical form

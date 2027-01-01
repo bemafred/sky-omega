@@ -10,7 +10,7 @@ using System.Net.Security;
 using System.Security.Authentication;
 using System.Net.Sockets;
 
-namespace SkyOmega.Mercury.Http;
+namespace Canyala.Mercury.Http;
 
 /// <summary>
 /// An HTTP/1.1 server on one or more addresses, the same on every platform (ADR-070 D1). It reads each request whole

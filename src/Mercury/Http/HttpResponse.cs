@@ -6,7 +6,7 @@
 using System.Globalization;
 using System.Text;
 
-namespace SkyOmega.Mercury.Http;
+namespace Canyala.Mercury.Http;
 
 /// <summary>
 /// The status and headers of the response to one request. The server's respond function sets them and returns the

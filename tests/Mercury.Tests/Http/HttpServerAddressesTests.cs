@@ -5,11 +5,11 @@ using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Text;
-using SkyOmega.Mercury.Http;
-using SkyOmega.Mercury.Tests.Fixtures;
+using Canyala.Mercury.Http;
+using Canyala.Mercury.Tests.Fixtures;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Http;
+namespace Canyala.Mercury.Tests.Http;
 
 /// <summary>
 /// Where Mercury's HTTP server listens and which names it answers to (ADR-070 D6), and what a start that fails says

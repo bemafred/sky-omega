@@ -2,13 +2,13 @@ using System;
 using System.IO;
 using System.Text;
 using System.Threading.Tasks;
-using SkyOmega.Mercury.NTriples;
-using SkyOmega.Mercury.NQuads;
-using SkyOmega.Mercury.TriG;
-using SkyOmega.Mercury.Rdf.Turtle;
+using Canyala.Mercury.NTriples;
+using Canyala.Mercury.NQuads;
+using Canyala.Mercury.TriG;
+using Canyala.Mercury.Rdf.Turtle;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Rdf;
+namespace Canyala.Mercury.Tests.Rdf;
 
 /// <summary>
 /// Cross-format escape-decode identity (docs/divergence S1a). The N-Triples, N-Quads, Turtle, and TriG

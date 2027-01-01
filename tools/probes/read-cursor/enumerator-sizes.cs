@@ -10,20 +10,20 @@
 // Unsafe.SizeOf. No store is opened, no file is written, nothing is asserted.
 using System.Runtime.CompilerServices;
 
-var assembly = typeof(SkyOmega.Mercury.SparqlEngine).Assembly;
+var assembly = typeof(Canyala.Mercury.SparqlEngine).Assembly;
 var sizeOf = typeof(Unsafe).GetMethod("SizeOf", Type.EmptyTypes)!;
 
 foreach (var name in new[]
 {
-    "SkyOmega.Mercury.Storage.TemporalResultEnumerator",                        // what every profile's read returns
-    "SkyOmega.Mercury.Storage.TemporalQuadIndex+TemporalQuadEnumerator",        // Cognitive
-    "SkyOmega.Mercury.Storage.VersionedQuadIndex+VersionedQuadEnumerator",      // Graph
-    "SkyOmega.Mercury.Storage.ReferenceQuadIndex+ReferenceQuadEnumerator",      // Reference
-    "SkyOmega.Mercury.Storage.MinimalQuadIndex+MinimalQuadEnumerator",          // Minimal
-    "SkyOmega.Mercury.Storage.NamedGraphEnumerator",                            // two enumerators and a mode (Q5)
-    "SkyOmega.Mercury.Sparql.Execution.MergedGraphEnumerator",                  // the default graph as a merge
-    "SkyOmega.Mercury.Storage.ResolvedTemporalQuad",                            // the result every profile yields
-    "SkyOmega.Mercury.Storage.TemporalQuad",
+    "Canyala.Mercury.Storage.TemporalResultEnumerator",                        // what every profile's read returns
+    "Canyala.Mercury.Storage.TemporalQuadIndex+TemporalQuadEnumerator",        // Cognitive
+    "Canyala.Mercury.Storage.VersionedQuadIndex+VersionedQuadEnumerator",      // Graph
+    "Canyala.Mercury.Storage.ReferenceQuadIndex+ReferenceQuadEnumerator",      // Reference
+    "Canyala.Mercury.Storage.MinimalQuadIndex+MinimalQuadEnumerator",          // Minimal
+    "Canyala.Mercury.Storage.NamedGraphEnumerator",                            // two enumerators and a mode (Q5)
+    "Canyala.Mercury.Sparql.Execution.MergedGraphEnumerator",                  // the default graph as a merge
+    "Canyala.Mercury.Storage.ResolvedTemporalQuad",                            // the result every profile yields
+    "Canyala.Mercury.Storage.TemporalQuad",
 })
 {
     var type = assembly.GetType(name);

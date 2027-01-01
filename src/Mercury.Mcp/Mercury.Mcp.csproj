@@ -6,7 +6,7 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <AssemblyName>mercury-mcp</AssemblyName>
-        <RootNamespace>SkyOmega.Mercury.Mcp</RootNamespace>
+        <RootNamespace>Canyala.Mercury.Mcp</RootNamespace>
         <PackAsTool>true</PackAsTool>
         <ToolCommandName>mercury-mcp</ToolCommandName>
         <PackageId>SkyOmega.Mercury.Mcp</PackageId>

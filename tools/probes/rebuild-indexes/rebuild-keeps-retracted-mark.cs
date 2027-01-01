@@ -11,7 +11,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury.Storage;
 
 var dir = Path.Combine(Path.GetTempPath(), "mercury-probe-rebuild-retracted-" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(dir);

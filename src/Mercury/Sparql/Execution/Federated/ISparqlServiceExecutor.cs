@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyOmega.Mercury.Sparql.Types;
+using Canyala.Mercury.Sparql.Types;
 
-namespace SkyOmega.Mercury.Sparql.Execution.Federated;
+namespace Canyala.Mercury.Sparql.Execution.Federated;
 
 /// <summary>
 /// Interface for executing SPARQL queries against remote endpoints.

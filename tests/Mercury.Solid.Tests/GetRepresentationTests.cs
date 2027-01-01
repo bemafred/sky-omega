@@ -1,13 +1,13 @@
 // GetRepresentationTests.cs
 // The body of a Solid GET is UTF-8 with no byte order mark.
 
-using SkyOmega.Mercury.Runtime;
-using SkyOmega.Mercury.Solid.AccessControl;
-using SkyOmega.Mercury.Solid.Http;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury.Runtime;
+using Canyala.Mercury.Solid.AccessControl;
+using Canyala.Mercury.Solid.Http;
+using Canyala.Mercury.Storage;
 using Xunit;
 
-namespace SkyOmega.Mercury.Solid.Tests;
+namespace Canyala.Mercury.Solid.Tests;
 
 public class GetRepresentationTests : IDisposable
 {
@@ -74,7 +74,7 @@ public class GetRepresentationTests : IDisposable
 
         Assert.Equal("text/turtle", result.ContentType);
         var triples = new List<string>();
-        await SkyOmega.Mercury.RdfEngine.ParseAsync(new MemoryStream(result.Body!), SkyOmega.Mercury.Abstractions.RdfFormat.Turtle,
+        await Canyala.Mercury.RdfEngine.ParseAsync(new MemoryStream(result.Body!), Canyala.Mercury.Abstractions.RdfFormat.Turtle,
             (s, p, o) => triples.Add($"{s} {p} {o}"), ct: TestContext.Current.CancellationToken);
         Assert.Equal(new[]
         {

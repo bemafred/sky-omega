@@ -10,8 +10,8 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Threading;
-using SkyOmega.Mercury;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury;
+using Canyala.Mercury.Storage;
 
 string dir = Path.Combine(Path.GetTempPath(), $"adr014-finale-{Environment.ProcessId}");
 Directory.CreateDirectory(dir);

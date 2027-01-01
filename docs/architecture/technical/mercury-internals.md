@@ -2,7 +2,7 @@
 
 Detailed technical reference for Mercury's storage, durability, concurrency, and zero-GC design.
 
-## Storage Layer (`SkyOmega.Mercury.Storage`)
+## Storage Layer (`Canyala.Mercury.Storage`)
 
 | Component      | Purpose                                                                |
 |----------------|------------------------------------------------------------------------|
@@ -66,7 +66,7 @@ QuadStore supports RDF named graphs for domain isolation. See [api-usage.md#name
 - **TemporalKey**: 56 bytes (GraphAtom + SubjectAtom + PredicateAtom + ObjectAtom + MemorizedAt + ForgottenAt + LegacyTransactionTime)
 - **WAL record**: 80 bytes (v2: includes GraphId, TransactionTimeTicks, BeginTx/CommitTx markers). On a Graph or Minimal store every record is `NextVersion`, the change decided at the write: the fact goes from the version in bytes 48 to 55 to the next, and the other time fields are 0 (ADR-064 D5).
 
-## Pruning (`SkyOmega.Mercury.Pruning`)
+## Pruning (`Canyala.Mercury.Pruning`)
 
 Dual-instance pruning system using copy-and-switch pattern. Transfers quads between QuadStore instances with filtering. There is one way to prune ([ADR-061](../../adrs/mercury/ADR-061-a-facts-own-times.md) D12):
 - What is remembered is transferred, each memory with the time it was memorized; the target's period begins then, not at the prune. The copy that carries the time is internal to Mercury (`QuadStore.CopyRememberedBatched`): no ordinary writer states a time.
@@ -192,7 +192,7 @@ finally { results.Dispose(); }
 | JSON-LD Writer | Allocates | Collects quads, outputs on flush |
 | RDF/XML Parser | Near Zero-GC | Allocates for namespace dictionary + async boundaries |
 
-## Turtle Parser (`SkyOmega.Mercury.Turtle`)
+## Turtle Parser (`Canyala.Mercury.Rdf.Turtle`)
 
 `TurtleStreamParser` is a `partial class` split across files:
 - `TurtleStreamParser.cs` - Main parser logic and `ParseAsync()` entry points

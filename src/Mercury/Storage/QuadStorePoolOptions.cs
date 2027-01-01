@@ -3,7 +3,7 @@
 // No external dependencies, only BCL.
 // .NET 10 / C# 14
 
-namespace SkyOmega.Mercury.Storage;
+namespace Canyala.Mercury.Storage;
 
 /// <summary>
 /// Configuration options for <see cref="QuadStorePool"/>.
@@ -32,7 +32,7 @@ public sealed class QuadStorePoolOptions
     public StorageOptions StorageOptions { get; init; } = StorageOptions.Default;
 
     /// <summary>
-    /// Enable cross-process coordination via <see cref="SkyOmega.Mercury.Runtime.CrossProcessStoreGate"/>.
+    /// Enable cross-process coordination via <see cref="Canyala.Mercury.Runtime.CrossProcessStoreGate"/>.
     /// When enabled, store creation blocks until a global slot is available across ALL processes.
     /// Useful for parallel test execution to prevent disk exhaustion.
     /// Default: false.
@@ -44,16 +44,16 @@ public sealed class QuadStorePoolOptions
     /// <see cref="QuadStorePool.Rent"/> that has to wait for a store and when that wait ends.
     /// Default: null (no events).
     /// </summary>
-    public SkyOmega.Mercury.Abstractions.IObservabilityListener? ObservabilityListener { get; init; }
+    public Canyala.Mercury.Abstractions.IObservabilityListener? ObservabilityListener { get; init; }
 
     /// <summary>
     /// Given to every store the pool opens, which logs to it: that it was opened, that it applied its log
     /// again, a warning, an error, and the internal error of a committed write that was not applied.
-    /// A tool gives a <see cref="SkyOmega.Mercury.Diagnostics.FileLogger"/> here, so that what a store reported
+    /// A tool gives a <see cref="Canyala.Mercury.Diagnostics.FileLogger"/> here, so that what a store reported
     /// can be read after a failure. The pool does not dispose it.
     /// Default: null (the stores log nothing).
     /// </summary>
-    public SkyOmega.Mercury.Diagnostics.ILogger? Logger { get; init; }
+    public Canyala.Mercury.Diagnostics.ILogger? Logger { get; init; }
 
     /// <summary>
     /// Default options suitable for production use.

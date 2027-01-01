@@ -1,8 +1,8 @@
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Tests.Fixtures;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Tests.Fixtures;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Sparql;
+namespace Canyala.Mercury.Tests.Sparql;
 
 [Collection("QuadStore")]
 public class SparqlEngineTests : PooledStoreTestBase

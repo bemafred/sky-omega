@@ -1,4 +1,4 @@
-namespace SkyOmega.Mercury.Pruning.Filters;
+namespace Canyala.Mercury.Pruning.Filters;
 
 /// <summary>
 /// Combines multiple filters with AND/OR logic.

@@ -1,7 +1,7 @@
 using System;
 using System.IO;
 
-namespace SkyOmega.Mercury.Compression;
+namespace Canyala.Mercury.Compression;
 
 /// <summary>
 /// Sequential bit-aligned scanner that finds bzip2 block boundaries in a compressed stream

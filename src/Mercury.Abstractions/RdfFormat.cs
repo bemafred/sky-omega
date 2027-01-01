@@ -3,7 +3,7 @@
 // No external dependencies, only BCL.
 // .NET 10 / C# 14
 
-namespace SkyOmega.Mercury.Abstractions;
+namespace Canyala.Mercury.Abstractions;
 
 /// <summary>
 /// Supported RDF serialization formats.

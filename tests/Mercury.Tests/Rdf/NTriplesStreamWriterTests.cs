@@ -2,10 +2,10 @@ using System;
 using System.IO;
 using System.Text;
 using System.Threading.Tasks;
-using SkyOmega.Mercury.NTriples;
+using Canyala.Mercury.NTriples;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Rdf;
+namespace Canyala.Mercury.Tests.Rdf;
 
 /// <summary>
 /// Tests for NTriplesStreamWriter - streaming zero-GC N-Triples writer.
@@ -490,7 +490,7 @@ public class NTriplesStreamWriterTests
         var ntWriter = new StreamWriter(ntMem, leaveOpen: true);
         var writer = new NTriplesStreamWriter(ntWriter);
         var ttlStream = new MemoryStream(Encoding.UTF8.GetBytes(turtle));
-        var parser = new SkyOmega.Mercury.Rdf.Turtle.TurtleStreamParser(ttlStream);
+        var parser = new Canyala.Mercury.Rdf.Turtle.TurtleStreamParser(ttlStream);
         await parser.ParseAsync((s, p, o) => writer.WriteTriple(s, p, o), TestContext.Current.CancellationToken);
         writer.Flush();
         ntWriter.Flush();
@@ -499,7 +499,7 @@ public class NTriplesStreamWriterTests
         // Now parse the N-Triples back to ensure it round-trips without error
         var ntBytes = Encoding.UTF8.GetBytes(ntText);
         using var ntInput = new MemoryStream(ntBytes);
-        var ntParser = new SkyOmega.Mercury.NTriples.NTriplesStreamParser(ntInput);
+        var ntParser = new Canyala.Mercury.NTriples.NTriplesStreamParser(ntInput);
         var roundTripped = new List<(string S, string P, string O)>();
         await ntParser.ParseAsync((s, p, o) =>
             roundTripped.Add((s.ToString(), p.ToString(), o.ToString())), TestContext.Current.CancellationToken);

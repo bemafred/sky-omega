@@ -1,8 +1,8 @@
 using BenchmarkDotNet.Attributes;
-using SkyOmega.Mercury.Storage;
-using SkyOmega.Mercury.Runtime;
+using Canyala.Mercury.Storage;
+using Canyala.Mercury.Runtime;
 
-namespace SkyOmega.Mercury.Benchmarks;
+namespace Canyala.Mercury.Benchmarks;
 
 /// <summary>
 /// The store's clock, set by the benchmark: a write's times are readings of it (ADR-061 I11), and no writer states one.

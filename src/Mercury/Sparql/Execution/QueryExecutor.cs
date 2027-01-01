@@ -3,17 +3,17 @@ using System.Buffers;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Threading;
-using SkyOmega.Mercury.Runtime.Buffers;
-using SkyOmega.Mercury.Sparql.Types;
-using SkyOmega.Mercury.Sparql.Parsing;
-using SkyOmega.Mercury.Sparql.Patterns;
-using SkyOmega.Mercury.Storage;
-using SkyOmega.Mercury.Sparql.Execution.Expressions;
-using SkyOmega.Mercury.Sparql.Execution.Federated;
-using SkyOmega.Mercury.Sparql.Execution.Operators;
-using ValueType = SkyOmega.Mercury.Sparql.Execution.Expressions.ValueType;
+using Canyala.Mercury.Runtime.Buffers;
+using Canyala.Mercury.Sparql.Types;
+using Canyala.Mercury.Sparql.Parsing;
+using Canyala.Mercury.Sparql.Patterns;
+using Canyala.Mercury.Storage;
+using Canyala.Mercury.Sparql.Execution.Expressions;
+using Canyala.Mercury.Sparql.Execution.Federated;
+using Canyala.Mercury.Sparql.Execution.Operators;
+using ValueType = Canyala.Mercury.Sparql.Execution.Expressions.ValueType;
 
-namespace SkyOmega.Mercury.Sparql.Execution;
+namespace Canyala.Mercury.Sparql.Execution;
 
 /// <summary>
 /// SPARQL query executor using specialized operators.
@@ -330,7 +330,7 @@ internal partial class QueryExecutor : IDisposable
         // The heap retains `capacity` (= OFFSET + LIMIT) rows. Bound that by a fraction of available physical memory so
         // a pathological OFFSET+LIMIT cannot itself OOM the heap; above the cap, fall back to full materialization (the
         // streaming-presentation territory, not this fold). This is the "adapted to system memory availability" budget.
-        long budget = SkyOmega.Mercury.Runtime.ProcessMemoryProbe.AvailablePhysicalBytes() / 8;
+        long budget = Canyala.Mercury.Runtime.ProcessMemoryProbe.AvailablePhysicalBytes() / 8;
         const long AssumedRowBytes = 512;
         long capCap = System.Math.Max(100_000, budget / AssumedRowBytes);
         if (capacity64 <= 0 || capacity64 > capCap) return false;

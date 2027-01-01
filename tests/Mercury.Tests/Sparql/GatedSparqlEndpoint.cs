@@ -2,9 +2,9 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.Text;
-using SkyOmega.Mercury.Http;
+using Canyala.Mercury.Http;
 
-namespace SkyOmega.Mercury.Tests.Sparql;
+namespace Canyala.Mercury.Tests.Sparql;
 
 /// <summary>
 /// A SPARQL endpoint of a test's own, which answers each query with one row, <c>?gate</c> bound to "opened", only once

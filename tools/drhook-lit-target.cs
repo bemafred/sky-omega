@@ -4,9 +4,9 @@
 // DrHook target: reproduce the >=1023-char literal silent-drop. Insert a 1023-char literal,
 // then SELECT ?o — the read-back drops the ?o binding (suspected BindingTable.Bind buffer overflow).
 
-using SkyOmega.Mercury;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Storage;
 
 var dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "drhook-lit-" + System.Guid.NewGuid().ToString("N"));
 System.IO.Directory.CreateDirectory(dir);

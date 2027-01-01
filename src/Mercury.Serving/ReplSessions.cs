@@ -1,10 +1,10 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
-using SkyOmega.Mercury.Pruning;
-using SkyOmega.Mercury.Runtime.IO;
+using Canyala.Mercury.Pruning;
+using Canyala.Mercury.Runtime.IO;
 
-namespace SkyOmega.Mercury.Serving;
+namespace Canyala.Mercury.Serving;
 
 /// <summary>The REPL's commands that a tool offers beyond queries, updates, <c>:stats</c>, <c>:graphs</c> and
 /// <c>:store</c>, which every session has.</summary>

@@ -9,7 +9,7 @@ using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace SkyOmega.Mercury.Storage;
+namespace Canyala.Mercury.Storage;
 
 /// <summary>
 /// JSON-serializable metadata for a QuadStorePool, persisted to pool.json.

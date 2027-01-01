@@ -1,6 +1,6 @@
 // Licensed under the MIT License.
 
-namespace SkyOmega.Mercury.Tests.W3C;
+namespace Canyala.Mercury.Tests.W3C;
 
 /// <summary>
 /// Represents a single W3C test case extracted from a manifest file.

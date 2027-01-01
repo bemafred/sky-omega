@@ -1,10 +1,10 @@
 // Licensed under the MIT License.
 
-using SkyOmega.Mercury.Rdf.Turtle;
-using SkyOmega.Mercury.NTriples;
+using Canyala.Mercury.Rdf.Turtle;
+using Canyala.Mercury.NTriples;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.W3C;
+namespace Canyala.Mercury.Tests.W3C;
 
 /// <summary>
 /// W3C Turtle conformance tests.

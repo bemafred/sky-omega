@@ -6,7 +6,7 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <AssemblyName>mercury</AssemblyName>
-        <RootNamespace>SkyOmega.Mercury.Cli</RootNamespace>
+        <RootNamespace>Canyala.Mercury.Cli</RootNamespace>
         <PackAsTool>true</PackAsTool>
         <ToolCommandName>mercury</ToolCommandName>
         <PackageId>SkyOmega.Mercury.Cli</PackageId>

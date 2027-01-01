@@ -2,9 +2,9 @@ using System;
 using System.Buffers.Binary;
 using System.IO;
 using System.IO.MemoryMappedFiles;
-using SkyOmega.Mercury.Bcl;
+using Canyala.Mercury.Bcl;
 
-namespace SkyOmega.Mercury.Storage.Mphf;
+namespace Canyala.Mercury.Storage.Mphf;
 
 /// <summary>
 /// Translation table mapping <c>mphf_pos → sorted_pos</c>. ADR-039: required because

@@ -1,10 +1,10 @@
 using System;
 using System.IO;
-using SkyOmega.Mercury.Runtime;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury.Runtime;
+using Canyala.Mercury.Storage;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Storage;
+namespace Canyala.Mercury.Tests.Storage;
 
 /// <summary>
 /// Tests for ReferenceQuadIndex — ADR-029 Phase 2c: 32-byte keys, no temporal

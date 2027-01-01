@@ -12,7 +12,7 @@
     <TieredCompilationQuickJit>true</TieredCompilationQuickJit>
     <PublishTrimmed>false</PublishTrimmed>
     <InvariantGlobalization>false</InvariantGlobalization>
-    <RootNamespace>SkyOmega.Mercury.Cli.Sparql</RootNamespace>
+    <RootNamespace>Canyala.Mercury.Cli.Sparql</RootNamespace>
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>mercury-sparql</ToolCommandName>
     <PackageId>SkyOmega.Mercury.Cli.Sparql</PackageId>

@@ -3,10 +3,10 @@ using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
-using SkyOmega.Mercury.Abstractions;
+using Canyala.Mercury.Abstractions;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Rdf;
+namespace Canyala.Mercury.Tests.Rdf;
 
 /// <summary>
 /// Namespaces in XML §6.1: a namespace declaration's scope is the element it is on and that element's content.

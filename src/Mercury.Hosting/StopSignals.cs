@@ -3,7 +3,7 @@
 
 using System.Runtime.InteropServices;
 
-namespace SkyOmega.Mercury.Hosting;
+namespace Canyala.Mercury.Hosting;
 
 /// <summary>
 /// SIGTERM and SIGINT, handled until this is disposed: a signal cancels <see cref="Token"/>, and the process is not

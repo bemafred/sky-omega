@@ -11,11 +11,11 @@ using System.IO;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyOmega.Mercury.Runtime.Buffers;
-using SkyOmega.Mercury.Sparql.Types;
-using SkyOmega.Mercury.Rdf;
+using Canyala.Mercury.Runtime.Buffers;
+using Canyala.Mercury.Sparql.Types;
+using Canyala.Mercury.Rdf;
 
-namespace SkyOmega.Mercury.Sparql.Results;
+namespace Canyala.Mercury.Sparql.Results;
 
 /// <summary>
 /// Writes SPARQL SELECT query results in JSON format.

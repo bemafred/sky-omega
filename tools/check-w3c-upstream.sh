@@ -97,7 +97,7 @@ if $run && [ "${#changed[@]}" -gt 0 ]; then
   done
 
   results="$(mktemp -d)"
-  dotnet test --project "$ROOT/tests/Mercury.Tests" --filter "FullyQualifiedName~SkyOmega.Mercury.Tests.W3C" \
+  dotnet test --project "$ROOT/tests/Mercury.Tests" --filter "FullyQualifiedName~Canyala.Mercury.Tests.W3C" \
     --results-directory "$results" > "$results/w3c-upstream.ansi.txt" 2>&1 || status=1
   # In Actions the runner colours its lines even into a file, and --no-ansi does not stop it: the greps below read the
   # text without its escape sequences

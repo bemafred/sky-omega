@@ -3,7 +3,7 @@
 // No external dependencies, only BCL
 // .NET 10 / C# 14
 
-namespace SkyOmega.Mercury.Http;
+namespace Canyala.Mercury.Http;
 
 /// <summary>
 /// The header fields of a request or a response, in the order they were given. A name may be given more than once.

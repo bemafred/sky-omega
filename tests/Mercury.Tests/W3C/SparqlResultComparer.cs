@@ -2,7 +2,7 @@
 
 using System.Text;
 
-namespace SkyOmega.Mercury.Tests.W3C;
+namespace Canyala.Mercury.Tests.W3C;
 
 /// <summary>
 /// Compares SPARQL result sets for equivalence.

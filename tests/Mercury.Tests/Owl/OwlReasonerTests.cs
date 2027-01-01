@@ -1,11 +1,11 @@
 using System;
 using System.IO;
-using SkyOmega.Mercury.Owl;
-using SkyOmega.Mercury.Storage;
-using SkyOmega.Mercury.Tests.Fixtures;
+using Canyala.Mercury.Owl;
+using Canyala.Mercury.Storage;
+using Canyala.Mercury.Tests.Fixtures;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Owl;
+namespace Canyala.Mercury.Tests.Owl;
 
 /// <summary>
 /// Tests for OWL/RDFS reasoning.

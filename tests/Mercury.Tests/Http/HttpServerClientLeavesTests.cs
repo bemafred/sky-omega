@@ -2,11 +2,11 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.Text;
-using SkyOmega.Mercury.Http;
-using SkyOmega.Mercury.Tests.Fixtures;
+using Canyala.Mercury.Http;
+using Canyala.Mercury.Tests.Fixtures;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Http;
+namespace Canyala.Mercury.Tests.Http;
 
 /// <summary>
 /// A client that leaves while its response is made (ADR-070 D5): the server sees the connection close, and cancels

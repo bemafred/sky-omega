@@ -3,11 +3,11 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
-using SkyOmega.Mercury.JsonLd;
-using SkyOmega.Mercury.NQuads;
+using Canyala.Mercury.JsonLd;
+using Canyala.Mercury.NQuads;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.W3C;
+namespace Canyala.Mercury.Tests.W3C;
 
 /// <summary>
 /// W3C JSON-LD conformance tests.

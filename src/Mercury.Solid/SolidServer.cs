@@ -5,12 +5,12 @@
 // No external dependencies, only BCL.
 // .NET 10 / C# 14
 
-using SkyOmega.Mercury.Http;
-using SkyOmega.Mercury.Solid.AccessControl;
-using SkyOmega.Mercury.Solid.Http;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury.Http;
+using Canyala.Mercury.Solid.AccessControl;
+using Canyala.Mercury.Solid.Http;
+using Canyala.Mercury.Storage;
 
-namespace SkyOmega.Mercury.Solid;
+namespace Canyala.Mercury.Solid;
 
 /// <summary>
 /// Solid Protocol HTTP server, on Mercury's own HTTP server (<see cref="HttpServer"/>, ADR-070).

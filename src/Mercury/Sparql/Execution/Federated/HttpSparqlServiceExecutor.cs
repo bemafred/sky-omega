@@ -7,9 +7,9 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyOmega.Mercury.Sparql.Types;
+using Canyala.Mercury.Sparql.Types;
 
-namespace SkyOmega.Mercury.Sparql.Execution.Federated;
+namespace Canyala.Mercury.Sparql.Execution.Federated;
 
 /// <summary>
 /// Default implementation of ISparqlServiceExecutor using BCL HttpClient.

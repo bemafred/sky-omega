@@ -1,10 +1,10 @@
 // AccessControlTests.cs
 // Tests for Solid access control (WAC and ACP).
 
-using SkyOmega.Mercury.Solid.AccessControl;
+using Canyala.Mercury.Solid.AccessControl;
 using Xunit;
 
-namespace SkyOmega.Mercury.Solid.Tests;
+namespace Canyala.Mercury.Solid.Tests;
 
 public class AccessControlTests
 {

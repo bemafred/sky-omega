@@ -4,11 +4,11 @@ using System.IO;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
-using SkyOmega.Mercury.JsonLd;
-using SkyOmega.Mercury.NQuads;
+using Canyala.Mercury.JsonLd;
+using Canyala.Mercury.NQuads;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Rdf;
+namespace Canyala.Mercury.Tests.Rdf;
 
 /// <summary>
 /// Tests for JsonLdStreamWriter - RDF to JSON-LD writer.

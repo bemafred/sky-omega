@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using SkyOmega.Mercury.Abstractions;
-using SkyOmega.Mercury.Diagnostics;
+using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Diagnostics;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Diagnostics;
+namespace Canyala.Mercury.Tests.Diagnostics;
 
 /// <summary>
 /// ADR-035 Decision 3: MetricsScope correlation behavior. Verifies enter/exit firing,

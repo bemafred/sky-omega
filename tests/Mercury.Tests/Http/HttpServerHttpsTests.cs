@@ -6,12 +6,12 @@ using System.Net.Security;
 using System.Net.Sockets;
 using System.Security.Authentication;
 using System.Text;
-using SkyOmega.Mercury.Http;
-using SkyOmega.Mercury.Serving;
-using SkyOmega.Mercury.Tests.Fixtures;
+using Canyala.Mercury.Http;
+using Canyala.Mercury.Serving;
+using Canyala.Mercury.Tests.Fixtures;
 using Xunit;
 
-namespace SkyOmega.Mercury.Tests.Http;
+namespace Canyala.Mercury.Tests.Http;
 
 /// <summary>
 /// Mercury's HTTP server with a certificate (ADR-070 D9): HTTPS on every address and no HTTP beside it, a handshake

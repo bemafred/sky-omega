@@ -1,6 +1,6 @@
 using System;
 
-namespace SkyOmega.Mercury.Storage;
+namespace Canyala.Mercury.Storage;
 
 /// <summary>
 /// Common administrative surface shared by every concrete quad-index implementation in

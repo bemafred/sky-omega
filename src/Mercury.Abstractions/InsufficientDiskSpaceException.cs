@@ -5,7 +5,7 @@
 
 using System.IO;
 
-namespace SkyOmega.Mercury.Abstractions;
+namespace Canyala.Mercury.Abstractions;
 
 /// <summary>
 /// Exception thrown when a storage operation would reduce free disk space

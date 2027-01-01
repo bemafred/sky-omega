@@ -8,9 +8,9 @@ using System;
 using System.Buffers;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
-using SkyOmega.Mercury.Storage;
+using Canyala.Mercury.Storage;
 
-namespace SkyOmega.Mercury.Owl;
+namespace Canyala.Mercury.Owl;
 
 /// <summary>
 /// Inference rule types supported by the reasoner.
