@@ -56,7 +56,10 @@ instruction, in memory of no module, with the record of an illegal-instruction e
 (`ThreadAtNoInstruction`, Windows arm64). The flawed target's getter `Work.RunsWhereNoInstructionIs` brings the state about on any Windows
 arm64 machine: a zeroed executable page, a handler of its own that answers each illegal instruction with "go on", and a call with no
 transition, so that the runtime takes the thread to be in managed code. On omega-windows the session then ends as on the runner, and of 40
-readings of the thread 37 had all three marks; DrHook reads each thread up to three times. ADR-023, decision 9:
+readings of the thread 37 had all three marks; DrHook reads each thread up to three times. A healthy program is not disturbed by the
+looking and not mistaken: with 8 threads passing one breakpoint 25 times each and a look without a pause beside them, 20 runs on
+omega-windows (10 on .NET 10.0.16, 10 on 11.0.1) had 11,982 looks that read the threads, each run ended with its 200 hits judged, and no
+thread was taken for one at no instruction. ADR-023, decision 9:
 
 - When the halt for an evaluation is not answered, the loss carries the thread, and the reply names it in place of "why is not known".
 - When `drhook_pause` has no answer in its 10 s, and when a launch, an attach, a continue or a step has had no stop in its 2 minutes,

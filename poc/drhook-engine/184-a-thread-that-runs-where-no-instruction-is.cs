@@ -21,9 +21,12 @@
 // (2) While the program stands so, this process can read, with nothing asked of .NET: each thread's processor time, and for a thread
 // that uses it, its program counter, the word there and the kind of memory it is in. (3) Exactly one thread uses processor time, and
 // where it is read, its program counter is at a zero word in memory of no module. Falsified by another end of the session, by a read
-// that fails, by no thread or several that run, or by a program counter that is never at such a word.
+// that fails, by no thread or several that run, or by a program counter that is never at such a word. (4) A healthy program whose threads
+// pass a breakpoint, looked at without a pause by DrHook's own reading (ThreadAtNoInstruction.In), runs as it should, and no thread of it
+// is taken for one at no instruction. Falsified by a round that ends otherwise, or by one look that takes a thread.
 //
-// Arguments: [the target's DOTNET_ROLL_FORWARD: Minor for .NET 10, LatestMajor for the newest installed; Minor] [reads of the program counter, 40].
+// Arguments: [the target's DOTNET_ROLL_FORWARD: Minor for .NET 10, LatestMajor for the newest installed; Minor] [reads of the program counter, 40]
+// [rounds of the healthy program, 5].
 // Run from poc/drhook-engine:
 //   dotnet run --no-cache 184-a-thread-that-runs-where-no-instruction-is.cs
 // Windows arm64.
@@ -35,6 +38,7 @@ using SkyOmega.DrHook.Engine;
 
 string rollForward = args.Length > 0 ? args[0] : "Minor";
 int reads = args.Length > 1 ? int.Parse(args[1], CultureInfo.InvariantCulture) : 40;
+int healthyRounds = args.Length > 2 ? int.Parse(args[2], CultureInfo.InvariantCulture) : 5;
 if (!OperatingSystem.IsWindows() || RuntimeInformation.OSArchitecture != Architecture.Arm64) { Console.WriteLine("RESULT(2): this probe is for Windows arm64"); return 2; }
 string project = Path.GetFullPath(Path.Combine("..", "..", "tests", "DrHook.Engine.IntegrationTargets.Flawed"));
 string source = Path.Combine(project, "Program.cs");
@@ -157,8 +161,60 @@ finally
     Console.WriteLine($"the session's end took {clock.ElapsedMilliseconds - disposing} ms; the program {(gone ? "has ended" : "is still there after 5 s")}");
     if (!gone) asExpected = false;
 }
+
+// (4) A healthy program, looked at all the while. 8 threads pass one breakpoint 25 times each; its condition calls a getter and is true once for
+// each thread (EvaluationRunsAloneTest's sequence), so every hit is judged and every thread passes the breakpoint through .NET's side buffer.
+// Beside it a thread of this process looks for a thread at no instruction without a pause: each look holds each thread of the program for a reading.
+for (int round = 1; round <= healthyRounds; round++)
+{
+    var quiet = new BoundedAnomalySink(64);
+    DebugSession healthy = DebugSession.Launch(dotnetHost, new[] { dll, "laps", "8", "25" }, workingDirectory: null, sink: quiet,
+        entryModule: "DrHookFlawedTarget", env: new Dictionary<string, string> { ["DOTNET_ROLL_FORWARD"] = rollForward });
+    try
+    {
+        StopInfo? entry = healthy.WaitForStop(TimeSpan.FromSeconds(20));
+        if (entry?.Reason != StopReason.EntryModuleLoaded) { Console.WriteLine($"RESULT(1): healthy round {round}: the first stop was {entry?.Reason.ToString() ?? "none in 20 s"}"); return 1; }
+        int breakpoint = healthy.SetBreakpointAtLine(source, here, healthy.Compile(new BreakpointPolicySpec(Condition: "work.Number >= 0 && lap == 7")));
+        int looks = 0, taken = 0, over = 0, pid = healthy.ProcessId;
+        // How long a look took: under 30 microseconds, under 100, under 300, under 1000, more. A look at a program that has ended returns at once, and
+        // the program's end is told some time after it: the looks of 300 microseconds and more are the ones that read the threads of a living program.
+        int[] lookUs = new int[5];
+        var looker = new Thread(() =>
+        {
+            while (Volatile.Read(ref over) == 0)
+            {
+                long t = Stopwatch.GetTimestamp();
+                if (ThreadAtNoInstruction.In(pid) is not null) Interlocked.Increment(ref taken);
+                double us = Stopwatch.GetElapsedTime(t).TotalMicroseconds;
+                lookUs[us < 30 ? 0 : us < 100 ? 1 : us < 300 ? 2 : us < 1000 ? 3 : 4]++;
+                Interlocked.Increment(ref looks);
+            }
+        }) { IsBackground = true, Name = "looks" };
+        looker.Start();
+        int stops = 0, toldLate = 0;
+        StopInfo? stop;
+        long began = clock.ElapsedMilliseconds;
+        while (true)
+        {
+            healthy.Resume();
+            stop = healthy.WaitForStop(TimeSpan.FromSeconds(60));
+            if (stop is null || stop.EndsSession) break;
+            if (stop.Detail is not null) toldLate++; else stops++;
+        }
+        Volatile.Write(ref over, 1);
+        looker.Join();
+        int hits = stop is null ? -1 : healthy.GetBreakpointHits(breakpoint);
+        bool right = stop is { Reason: StopReason.ProcessExited } && hits == 200 && stops + toldLate == 8 && taken == 0 && lookUs[3] + lookUs[4] > 0;
+        Console.WriteLine($"healthy round {round}: {clock.ElapsedMilliseconds - began} ms, {lookUs[3] + lookUs[4]} looks that read the threads (of {looks}; by length under 30 microseconds, 100, 300, 1000, more: " +
+            $"{string.Join(", ", lookUs)}), {taken} took a thread for one at no instruction; " +
+            $"{stops} stops and {toldLate} told late of 8, {hits} hits of 200, the end: {stop?.Reason.ToString() ?? "no stop in 60 s"} {stop?.Detail}" +
+            (right ? "" : $". Anomalies: {string.Join(" | ", quiet.Peek().Anomalies.Select(a => $"{a.Kind} {a.Operation}: {a.Observed}"))}"));
+        if (!right) asExpected = false;
+    }
+    finally { healthy.Dispose(); }
+}
 Console.WriteLine(asExpected
-    ? "RESULT(0): the program did not halt, one thread ran, and it was read at a zero word in memory of no module"
+    ? "RESULT(0): the program did not halt, one thread ran, and it was read at a zero word in memory of no module; a healthy program looked at all the while ran as it should, and no thread of it was taken for one"
     : "RESULT(1): see above");
 return asExpected ? 0 : 1;
 
