@@ -169,11 +169,14 @@ others stand and a stop keeps its turn, 200.
    with a hit told late on .NET 10.0.16 and 1 on .NET 11.0.1, on omega-windows 1 and none; in all 1,200 sessions the hits were the
    program's passes, and nothing else was told.
 
-7. **A program that does not halt, on GitHub's Windows arm64 runner.** About one session in twenty of probe 183 there, none on the
-   other five runners or on omega-windows. Decision 8 ends such a session and says so; why the program does not halt is not known,
-   and whether DrHook's own freezing of the threads (decision 1) has a part in it is not ruled out
-   ([finding 180](../../../poc/drhook-engine/findings/180-a-target-that-does-not-halt-for-an-evaluation.md)). The program's own
-   threads have to be read where it happens, before this is Completed.
+7. **A program that does not halt, on GitHub's Windows arm64 runner.** About one session in twenty of probe 183 there in one run and
+   one in a hundred in another, none on the other five runners or on omega-windows. Decision 8 ends such a session and says so. Read
+   from a dump of one on 2027-01-01 ([finding 180](../../../poc/drhook-engine/findings/180-a-target-that-does-not-halt-for-an-evaluation.md)):
+   one thread of the program runs for ever inside .NET's own pass over a breakpoint, because the processor's single step that ends the
+   pass did not come, and .NET ignores every other exception there. DrHook's freezing of the threads (decision 1) is not what keeps
+   the program from halting: no thread is held. Not read: what takes the single step away. Finding 177 has .NET's own halting signal
+   meet a thread at that place, and each halt that decisions 2 and 4 ask for sends that signal, so how often DrHook halts may bear on
+   how often this is met. Open before this is Completed: whether that is so, and whether DrHook should halt less readily on Windows arm64.
 
 ## Evidence
 

@@ -1,6 +1,7 @@
 # Finding 180: a target that does not halt for an evaluation
 
-**2026-12-31. Mended in DrHook; the cause in the target is not known.**
+**2026-12-31, cause read 2027-01-01. Mended in DrHook. In the target one thread runs for ever inside .NET's pass over a breakpoint, the
+place of [finding 177](177-a-step-among-threads-ends-the-program.md); what takes the processor's single-step flag away there is not read.**
 
 ## What was seen
 
@@ -49,14 +50,58 @@ Against the engine as it was the test fails after 45 s with the discarded worker
 A target frozen from outside before the evaluation does not show it: the request that starts the evaluation waits then, which is another
 gap (see below).
 
+## What the target was doing (read from a dump, 2027-01-01)
+
+With the mend pushed (`68f5fb92`), probe 183 ran twice on GitHub's runners. Run 53097469107: all six runners 100 of 100 rounds. Run
+53098146765: five runners 100 of 100; on Windows arm64, round 1 of the step made of breakpoints on .NET 10.0.16 did not halt for an
+evaluation. The session ended by the mend after 15 s, said why, and the probe wrote a dump of the target (113 MB, all memory) and of its
+own process before it ended the target. The other 99 rounds there were right.
+
+Read from the two dumps, with lldb on omega for threads, registers and memory, Microsoft's public symbols for the names, and .NET's
+source at v10.0.16:
+
+1. **One thread runs; nothing holds the others.** No thread of the target has a suspend count. Seven of the eight lap threads have
+   each used at most 30 ms of processor time and wait in `Thread::WaitSuspendEventsHelper` under `Thread::RareDisablePreemptiveGC`,
+   the place .NET parks a thread for the debugger, and so does the main thread. The eighth, `laps 7`, has used 10.6 s in the kernel
+   and 1.0 s in user mode.
+2. **That thread stands in .NET's side buffer, past its one instruction.** Its program counter is `0x1fb69c020a4`, in no module. The
+   word before it, at `…20a0`, is `ldr w0, [x29, #0x2c]`, a copy of an instruction of the lap method; the word at `…20a4` is zero,
+   which is no instruction. This is the buffer from which .NET runs the one instruction under a breakpoint when a thread passes it
+   (`DebuggerPatchSkip`, finding 177's step 2).
+3. **It raises "illegal instruction" there, again and again.** On its stack lies the record of exception `0xC000001D` at `…20a4`, and
+   under it the path through `CLRVectoredExceptionHandlerShim`, `Debugger::FirstChanceNativeException`,
+   `DebuggerController::DispatchNativeException` and `DispatchExceptionHook`. In the probe's process the thread of .NET's debugger
+   library that receives Windows' debug events (`CordbWin32EventThread`) has used 3.5 s, more than any other thread there: each of these exceptions goes through it.
+4. **.NET takes each one as its own and lets the thread go on where it stands.** On Windows arm64
+   `DebuggerPatchSkip::TriggerExceptionHook` answers every exception that is not a single step with "ignore"
+   (`if (!IsSingleStep(exception->ExceptionCode)) return TPR_IGNORE_AND_STOP;`, `controller.cpp` 4883 to 4887 at v10.0.16). The thread
+   goes on at the same address, and the same exception comes. Nothing ends this.
+5. **The single step that should have taken it back did not come.** A copy of the thread's context deeper on its stack has the
+   program counter at the buffer's first word and the processor's single-step flag set (`Cpsr` `0x60201040`): .NET had set the pass up
+   rightly. The context of the exception has the flag clear and the program counter one instruction on. The instruction ran, and no
+   single-step exception followed it.
+6. **So the program cannot halt.** The thread runs .NET-managed code as far as the runtime knows, and never comes to a place where it
+   can be stopped; the runtime waits for it without a limit, and so does `ICorDebugController::Stop` in the debugger. In the probe's
+   process the pump's worker waits in `CordbProcess::StopInternal`, and the thread that receives the debug events waits for the next.
+
 ## What is not known
 
-- **Why the target does not halt on that runner.** Nothing is known to hold it. Its own threads were not read: there is no dump of it.
-- **Whether DrHook has a part in it.** ADR-023 freezes the other threads while an evaluation runs. A frozen thread that holds something
-  the runtime needs in order to halt would give this picture. That is a thought, not a reading. The four silent rounds had no evaluation
-  under way when the probe looked, and the target was silent there too.
-- **Whether it ends by itself.** Finding 129's stall has taken up to 37 s. Here nothing came in 65 s.
-- **Why only that machine.** The Windows build differs from omega-windows' (26200 against 26300); that is a difference, not a cause.
+- **What takes the single-step flag away.** Finding 177 has this place on omega-windows with another end: .NET's own signal to halt
+  a thread (a special APC) reaches it at the buffer's first word, the step fires inside Windows, and the program dies of a fatal error.
+  Here the same stack holds what is left of an APC's dispatch at that depth (`RtlDispatchAPC`), but the APC's own record is
+  overwritten by the exceptions that came after, so that it met the thread at that word is not read. Each of DrHook's halts makes
+  .NET send that signal to every thread, and probe 183 halts at once after it lets the program run, when the threads that stood at the
+  breakpoint begin their pass.
+- **Why the end differs between the two machines.** omega-windows (build 26300, Parallels) has shown the fatal error and never this;
+  the runner (build 26200, Azure) has shown this. No fatal error was seen in the runner's rounds.
+- **Whether the four silent rounds of the first run, and Build and test 53097458895, are this.** In that run on `68f5fb92` the Windows
+  arm64 job failed in `EvaluationRunsAloneTest.AConditionThatCallsAGetter_JudgesEveryHitOfEveryThread_AndNothingElseRuns`: after the
+  eighth stop the target gave no stop and no end in 30 s, with no evaluation under way. A thread that runs for ever gives that picture
+  too. There is no dump of those.
+
+**DrHook's part.** DrHook freezes no thread of this program at that moment and holds nothing: ADR-023's freezing of the other threads
+is not what keeps it from halting. What DrHook does is halt often and soon, which is when .NET's signal can meet a thread in its pass.
+That is permitted use of the debugger's interface; a user's pause does the same.
 
 ## Still open in DrHook
 
@@ -64,4 +109,5 @@ gap (see below).
   the session's end then costs the detach's 15 s.
 - Other requests to .NET that wait for the target have no limit either: the one that starts an evaluation, for a target that is held
   before it (seen when this finding's test first froze its target from outside: `workerDiscarded` after 30 s).
-- The next step here: probe 183 dumps the target where a round goes silent, with the runtime's stress log on, as probe 181 did.
+- Whether DrHook can keep a thread out of .NET's pass over a breakpoint on Windows arm64 is not looked into.
+- The dumps are the artifact `dumps/` of probe run 53098146765 (Windows arm64), kept on omega under `~/diag/p183/run-53098146765/`.
