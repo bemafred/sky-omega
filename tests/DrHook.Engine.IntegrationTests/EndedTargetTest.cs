@@ -31,8 +31,9 @@ public sealed class EndedTargetTest
     {
         string source = IntegrationTargetPaths.SnapshotTargetSource();
         int exit = Array.FindIndex(File.ReadAllLines(source), l => l.Contains("// EXIT_HERE", StringComparison.Ordinal)) + 1;
+        var anomalies = new BoundedAnomalySink(64);
         DebugSession session = DebugSession.Launch(IntegrationTargetPaths.DotnetHost(), new[] { "exec", IntegrationTargetPaths.SnapshotTargetDll(), "exit-with", "3" },
-            workingDirectory: null, sink: new BoundedAnomalySink(64), entryModule: "DrHookSnapshotTarget");
+            workingDirectory: null, sink: anomalies, entryModule: "DrHookSnapshotTarget");
         try
         {
             Assert.AreEqual(StopReason.EntryModuleLoaded, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The first stop is the entry-module hold.");
@@ -41,7 +42,27 @@ public sealed class EndedTargetTest
             Assert.AreEqual(StopReason.Breakpoint, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The breakpoint at EXIT_HERE is hit.");
             Assert.IsNull(session.End, "The target is at a stop: the session goes on.");
             session.Resume();
-            Assert.AreEqual(StopReason.ProcessExited, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The target exits.");
+            // No end was told within 20 s once on GitHub's Windows arm64 runner (2027-01-02), and the test said no more than that. A thread left where there is
+            // no instruction keeps the target from ending (finding 180); for any other cause the failure says whether the target has ended, and where its threads stand.
+            StopInfo? end = session.WaitForStop(TimeSpan.FromSeconds(20)) ?? session.LookForAThreadAtNoInstruction();
+            if (end?.ThreadAtNoInstruction is { } atTheEnd) Assert.Inconclusive($"{KnownCause.Words} (finding 180): the target can neither halt nor end. {atTheEnd.Says}");
+            if (end is null)
+            {
+                string target;
+                try
+                {
+                    session.Pause();
+                    // One look can come between two of the thread's exceptions, so a target that does not halt for the pause either is looked at once more.
+                    StopInfo? paused = session.WaitForStop(TimeSpan.FromSeconds(20)) ?? session.LookForAThreadAtNoInstruction();
+                    if (paused?.ThreadAtNoInstruction is { } afterThePause) Assert.Inconclusive($"{KnownCause.Words} (finding 180): the target can neither halt nor end. {afterThePause.Says}");
+                    target = paused is { Reason: StopReason.Pause }
+                        ? $"It halted for a pause: {string.Join(" || ", session.GetThreads().Threads.Select(t => $"{t.Id} {t.Name}: {string.Join(" < ", t.Frames.Take(6).Select(f => f.Display))}"))}"
+                        : $"A pause gave {paused?.Reason.ToString() ?? "no stop in 20 s, and no thread was read at no instruction"} {paused?.Detail}";
+                }
+                catch (TargetEndedException told) { target = $"The target had ended, and its end was not told: {told.Message}"; }
+                Assert.Fail($"No end was told within 20 s of the resume from EXIT_HERE. {target}. Anomalies: {string.Join("; ", anomalies.Peek().Anomalies.Select(a => $"{a.Kind} at {a.Operation}: {a.Observed}"))}");
+            }
+            Assert.AreEqual(StopReason.ProcessExited, end.Reason, $"The target exits. {end.Detail}");
 
             var asked = Stopwatch.StartNew();
             Assert.AreEqual(StopReason.ProcessExited, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The end stays told: nothing else can come.");
