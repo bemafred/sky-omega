@@ -218,6 +218,8 @@ public sealed record StoreSchema(
 /// <summary>Thrown when <c>store-schema.json</c> is malformed, unknown, or incompatible.</summary>
 public sealed class InvalidStoreSchemaException : System.Exception
 {
+    /// <summary>A schema that cannot be used, as <paramref name="message"/> says.</summary>
     public InvalidStoreSchemaException(string message) : base(message) { }
+    /// <summary>A schema that cannot be used, with the exception that led to it.</summary>
     public InvalidStoreSchemaException(string message, System.Exception inner) : base(message, inner) { }
 }

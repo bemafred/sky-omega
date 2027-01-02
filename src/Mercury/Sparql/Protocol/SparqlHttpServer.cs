@@ -551,8 +551,10 @@ public sealed class SparqlHttpServer : IDisposable, IAsyncDisposable
         return null;
     }
 
+    /// <summary>Stop the server and free what it holds. The store stays open.</summary>
     public void Dispose() => _server.Dispose();
 
+    /// <summary>Stop the server and free what it holds. The store stays open.</summary>
     public ValueTask DisposeAsync() => _server.DisposeAsync();
 }
 

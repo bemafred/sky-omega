@@ -22,6 +22,7 @@ public sealed class StoreInUseException : IOException
     /// </summary>
     public int? OwnerProcessId { get; }
 
+    /// <summary>The store at <paramref name="storePath"/> is held by another process, whose ID may be unknown.</summary>
     public StoreInUseException(string storePath, int? ownerProcessId)
         : base(FormatMessage(storePath, ownerProcessId))
     {

@@ -358,6 +358,6 @@ internal sealed class BBHashBuilder
         public void Set(long mphfPos, long inputIdx) => _translation[mphfPos] = inputIdx;
     }
 
-    /// <summary>Result of <see cref="Build"/>: the MPHF + a translation array <c>mphf_pos → input_index</c>.</summary>
+    /// <summary>Result of <c>Build</c>: the MPHF + a translation array <c>mphf_pos → input_index</c>.</summary>
     internal sealed record BuildResult(BBHash Mphf, ChunkedArray<long> Translation);
 }

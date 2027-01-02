@@ -28,7 +28,7 @@ namespace Canyala.Mercury.Storage;
 /// sequential read per refill) makes per-refill <c>open() + seek() ≈ 12 µs</c>
 /// negligible against the ~10 ms cold-page read or ~0.3 ms cached-page read of
 /// a 4 MB buffer fill. Eliminating shared mutable state from the readahead path
-/// is the right tradeoff. <see cref="FillBack"/> seeks to its tracked file
+/// is the right tradeoff. <see cref="ChunkReadAheadBuffer.FillBack"/> seeks to its tracked file
 /// position itself, so a fresh stream per refill is always at the correct offset.
 /// </para>
 /// <para>

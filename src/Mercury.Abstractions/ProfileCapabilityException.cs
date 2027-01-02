@@ -11,6 +11,8 @@ namespace Canyala.Mercury.Abstractions;
 /// </summary>
 public sealed class ProfileCapabilityException : System.InvalidOperationException
 {
+    /// <summary>An operation the store's profile does not have, as <paramref name="message"/> says.</summary>
     public ProfileCapabilityException(string message) : base(message) { }
+    /// <summary>An operation the store's profile does not have, with the exception that led to it.</summary>
     public ProfileCapabilityException(string message, System.Exception inner) : base(message, inner) { }
 }

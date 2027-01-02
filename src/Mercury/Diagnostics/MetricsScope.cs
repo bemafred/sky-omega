@@ -51,9 +51,12 @@ public readonly struct MetricsScope : IDisposable
     /// <summary>Current thread-local scope id (0 if no active scope).</summary>
     public static long CurrentScopeId => _currentScopeId;
 
+    /// <summary>The scope's number, unique in the process.</summary>
     public long Id => _scopeId;
+    /// <summary>The number of the scope this one was opened in; 0 when there was none.</summary>
     public long ParentId => _parentScopeId;
 
+    /// <summary>End the scope: the listener is told how long it lasted, and the scope around it is the current one again.</summary>
     public void Dispose()
     {
         if (_scopeId == 0) return;

@@ -9,7 +9,7 @@ namespace Canyala.Mercury.Storage;
 /// ADR-034 introduces <see cref="SortedAtomStore"/> for the Reference profile, where the
 /// dump-sourced read-after-bulk semantic admits a sorted-vocabulary layout with binary-search
 /// (or future BBHash MPHF) lookup. <see cref="QuadStore"/> dispatches between implementations
-/// at open time per <see cref="StoreSchema.AtomStoreImplementation"/>.
+/// at open time per <see cref="StoreSchema.AtomStore"/>.
 /// </summary>
 /// <remarks>
 /// <para>

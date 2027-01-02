@@ -7,7 +7,7 @@ namespace Canyala.Mercury.Compression;
 /// <summary>
 /// CRC-32 for bzip2 streams. Standard CRC-32-IEEE polynomial 0x04C11DB7 with
 /// **non-reflected** input/output bit ordering — distinct from the reflected variant
-/// used by gzip/zlib (and from .NET's <see cref="System.IO.Hashing.Crc32"/>). Slicing-by-8
+/// used by gzip/zlib (and from .NET's <c>System.IO.Hashing.Crc32</c>). Slicing-by-8
 /// implementation: 8 KB of precomputed tables, ~1 ns/byte on contemporary hardware.
 /// ADR-036 Decision 2.
 /// </summary>

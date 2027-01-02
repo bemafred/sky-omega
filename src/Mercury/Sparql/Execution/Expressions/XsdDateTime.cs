@@ -110,7 +110,7 @@ internal static class XsdDateTime
     /// The fields of a valid <c>xsd:dateTime</c> lexical form <c>yyyy-MM-ddThh:mm:ss(.s+)?(Z|±hh:mm)?</c>, or of an
     /// <c>xsd:date</c> <c>yyyy-MM-dd(Z|±hh:mm)?</c>, as written, except that <c>24:00:00</c> is the next day's
     /// <c>00:00:00</c>: SPARQL's YEAR … TZ read them with no timezone conversion (§17.4.5). The one reader of the
-    /// form: <see cref="TryParse"/> computes the instant from these fields.
+    /// form: <see cref="TryParse(ReadOnlySpan{char}, bool, out long)"/> computes the instant from these fields.
     /// False when the form is not valid (a month, day, hour, minute, second or timezone out of range included).
     /// </summary>
     public static bool TryRead(ReadOnlySpan<char> lexical, bool isDate, out XsdDateTimeFields fields)

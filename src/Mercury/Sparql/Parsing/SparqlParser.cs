@@ -1301,16 +1301,6 @@ internal ref partial struct SparqlParser
     }
 
     /// <summary>
-    /// Apply trailing modifiers (quantifier and/or sequence/alternative composition) to a parsed primary.
-    /// Called after parsing an inverse primary (^iri or ^(X)) so that combinations like
-    ///   ^iri/iri2,  ^iri*,  ^(X)+,  (^A/B),  ^((A|B))+
-    /// reach the same composition stage as base-term and group primaries.
-    /// </summary>
-    /// <param name="term">The inner Term carried through as the predicate (used in Sequence/Alternative AST).</param>
-    /// <param name="primary">The PropertyPath produced for the primary (Inverse or InverseGroup).</param>
-    /// <param name="primaryStart">Source position where the primary started (typically the position of '^').</param>
-    /// <param name="primaryIsInverse">True when the primary came from ^iri or ^(X). Drives the trailing-quantifier rewrite.</param>
-    /// <summary>
     /// SPARQL transitive-closure quantifier composition. Given an outer quantifier character
     /// (<c>*</c>, <c>+</c>, <c>?</c>) and an inner quantifier <see cref="PathType"/> (must be one
     /// of ZeroOrMore/OneOrMore/ZeroOrOne), returns the algebraically-reduced result PathType.
@@ -1324,6 +1314,8 @@ internal ref partial struct SparqlParser
     ///   + + = +
     ///   ? ? = ?
     /// </remarks>
+    /// <param name="outer">The quantifier written outside the group.</param>
+    /// <param name="inner">The quantifier inside it.</param>
     private static PathType ComposeQuantifiers(char outer, PathType inner)
     {
         // Either contains '*' → result is ZeroOrMore (the strongest, reflexive transitive closure).
@@ -1943,13 +1935,13 @@ internal ref partial struct SparqlParser
         return Term.BlankNode(start, _position - start);
     }
 
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     /// <summary>
     /// [93] PathMod ::= '?' | '*' | '+' at the cursor: the modifier, or '\0' for none. Tokens are matched longest
     /// first (§19.8), so a '?' that begins a VARNAME (?x, ?1) is a variable, and a '+' that begins INTEGER_POSITIVE,
     /// DECIMAL_POSITIVE or DOUBLE_POSITIVE (+5, +.5) is a number: <c>:p +5</c> is :p with the object +5, not :p+. The
     /// one reading of a path modifier for every path parse.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private char PathModAt()
     {
         char ch = Peek();

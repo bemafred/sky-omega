@@ -167,7 +167,7 @@ internal sealed class MphfTranslationTable : IDisposable
 
 /// <summary>
 /// ADR-042 Part 2: mmap-backed streaming writer for <c>atoms.idx</c>. Exposes an
-/// <see cref="IMphfTranslationSink"/> for <see cref="BBHashBuilder.Build(long, int, GetKeyDelegate, IMphfTranslationSink, IObservabilityListener?)"/>
+/// <see cref="IMphfTranslationSink"/> for <see cref="BBHashBuilder"/>'s <c>Build</c>
 /// to write each <c>(mphf_pos, input_idx)</c> pair into directly. Dispose flushes
 /// the mmap and releases the file handle.
 /// </summary>
@@ -205,7 +205,7 @@ internal sealed class MphfTranslationWriter : IDisposable
     /// <summary>
     /// Inner sink implementation. Writes each translation entry as a uint32 to the
     /// mmap'd view at offset <c>HeaderBytes + 4 × mphfPos</c>. Validates that
-    /// <paramref name="inputIdx"/> fits in uint32 — bounded by atom count which is
+    /// <c>inputIdx</c> fits in uint32 — bounded by atom count which is
     /// ≤ 4 B ≤ 2³² at any practical scale.
     /// </summary>
     private sealed class Sink : IMphfTranslationSink

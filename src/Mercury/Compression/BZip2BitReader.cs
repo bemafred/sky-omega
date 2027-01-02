@@ -37,7 +37,7 @@ internal ref struct BZip2BitReader
 
     /// <summary>
     /// Reconstruct from saved accumulator state plus a fresh source buffer. Used by the
-    /// streaming decompressor to persist bit-level position across <see cref="Stream.Read"/>
+    /// streaming decompressor to persist bit-level position across <see cref="Stream.Read(Span{byte})"/>
     /// calls: bzip2 codes don't align to byte boundaries, so the accumulator can hold up
     /// to 63 leftover bits between calls and must survive buffer slides.
     /// </summary>

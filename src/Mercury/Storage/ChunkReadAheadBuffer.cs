@@ -28,7 +28,7 @@ namespace Canyala.Mercury.Storage;
 /// </para>
 /// <para>
 /// <b>Concurrency contract:</b> exactly TWO threads access this object —
-/// the consumer (the merge loop calling <see cref="Read"/> + <see cref="Swap"/>) and
+/// the consumer (the merge loop calling <see cref="Read"/>, which swaps the buffers) and
 /// one producer (a refill worker calling <see cref="FillBack"/>). The semaphores
 /// enforce strict alternation: producer fills empty back; consumer swaps when front
 /// drains; producer fills again. No locks needed beyond the semaphores.

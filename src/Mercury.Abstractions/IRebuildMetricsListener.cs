@@ -8,6 +8,8 @@ namespace Canyala.Mercury.Abstractions;
 /// </summary>
 public interface IRebuildMetricsListener
 {
+    /// <summary>One phase of the rebuild has ended.</summary>
     void OnRebuildPhase(in RebuildPhaseMetrics phase);
+    /// <summary>The rebuild has ended.</summary>
     void OnRebuildComplete(RebuildMetrics summary);
 }

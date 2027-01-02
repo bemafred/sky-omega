@@ -3756,6 +3756,7 @@ public struct ResultEnumerator
         _bufferOffset = 0;
     }
 
+    /// <summary>Move to the next quad; false when there is none.</summary>
     public bool MoveNext()
     {
         // Reset buffer offset for new result - reuse same buffer
@@ -3781,6 +3782,7 @@ public struct ResultEnumerator
         return false;
     }
 
+    /// <summary>The quad the enumerator is at. Its text is valid until the next <see cref="MoveNext"/>.</summary>
     public ResolvedQuad Current
     {
         get
@@ -3877,6 +3879,7 @@ public struct ResultEnumerator
         }
     }
 
+    /// <summary>The enumerator itself, so that <c>foreach</c> can be used on it.</summary>
     public ResultEnumerator GetEnumerator() => this;
 }
 
@@ -3894,8 +3897,10 @@ public struct TemporalResultEnumerator
 
     internal TemporalResultEnumerator(ResultEnumerator quads) => _quads = quads;
 
+    /// <summary>Move to the next memory; false when there is none.</summary>
     public bool MoveNext() => _quads.MoveNext();
 
+    /// <summary>The memory the enumerator is at. Its text is valid until the next <see cref="MoveNext"/>.</summary>
     public ResolvedTemporalQuad Current
     {
         get
@@ -3910,6 +3915,7 @@ public struct TemporalResultEnumerator
     /// <summary>Return the pooled buffer. Call this when done iterating.</summary>
     public void Dispose() => _quads.Dispose();
 
+    /// <summary>The enumerator itself, so that <c>foreach</c> can be used on it.</summary>
     public TemporalResultEnumerator GetEnumerator() => this;
 }
 
@@ -3932,9 +3938,13 @@ internal enum TermOrder
 /// </summary>
 public readonly ref struct ResolvedQuad
 {
+    /// <summary>The graph's IRI; empty for the default graph.</summary>
     public readonly ReadOnlySpan<char> Graph;
+    /// <summary>The subject, as it was stored.</summary>
     public readonly ReadOnlySpan<char> Subject;
+    /// <summary>The predicate, as it was stored.</summary>
     public readonly ReadOnlySpan<char> Predicate;
+    /// <summary>The object, as it was stored.</summary>
     public readonly ReadOnlySpan<char> Object;
 
     internal ResolvedQuad(
@@ -3955,9 +3965,13 @@ public readonly ref struct ResolvedQuad
 /// </summary>
 public readonly ref struct ResolvedTemporalQuad
 {
+    /// <summary>The graph's IRI; empty for the default graph.</summary>
     public readonly ReadOnlySpan<char> Graph;
+    /// <summary>The subject, as it was stored.</summary>
     public readonly ReadOnlySpan<char> Subject;
+    /// <summary>The predicate, as it was stored.</summary>
     public readonly ReadOnlySpan<char> Predicate;
+    /// <summary>The object, as it was stored.</summary>
     public readonly ReadOnlySpan<char> Object;
 
     /// <summary>When the period was memorized: the store's clock reading at the write (ADR-061 D1).</summary>
@@ -4005,6 +4019,7 @@ public ref struct NamedGraphEnumerator
     /// <summary>The named graphs of the entries a GSPO cursor yields.</summary>
     /// <param name="entries">A cursor over GSPO, in its order: on a Cognitive store what is remembered now, or every
     /// entry (<see cref="QuadStore.GetNamedGraphsHoldingAPeriod"/>); on a Graph store what is asserted now.</param>
+    /// <param name="atoms">The store's atoms.</param>
     internal NamedGraphEnumerator(QuadIndexCursor entries, IAtomStore atoms)
     {
         _entries = entries;
@@ -4073,5 +4088,6 @@ public ref struct NamedGraphEnumerator
         return true;
     }
 
+    /// <summary>The enumerator itself, so that <c>foreach</c> can be used on it.</summary>
     public NamedGraphEnumerator GetEnumerator() => this;
 }

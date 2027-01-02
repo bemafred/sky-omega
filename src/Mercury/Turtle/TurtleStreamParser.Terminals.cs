@@ -26,7 +26,7 @@ internal sealed partial class TurtleStreamParser
     }
     
     /// <summary>
-    /// [38] IRIREF ::= '<' ([^#x00-#x20<>"{}|^`\] | UCHAR)* '>'
+    /// [38] IRIREF ::= '&lt;' ([^#x00-#x20&lt;&gt;"{}|^`\] | UCHAR)* '&gt;'
     /// Returns IRI with angle brackets for compatibility with SPARQL and QuadStore.
     /// </summary>
     private string ParseIriRef()

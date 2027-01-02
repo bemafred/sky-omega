@@ -67,6 +67,8 @@ internal ref partial struct FilterEvaluator
     /// An expression evaluated for <paramref name="solution"/>, which other expressions are evaluated for too: a
     /// SELECT clause's expressions, of one row or one group.
     /// </summary>
+    /// <param name="expression">The expression's text.</param>
+    /// <param name="now">NOW()'s value, or null where there is none: NOW() is then an error.</param>
     /// <param name="solution">The solution's number, from <see cref="NewSolution"/>.</param>
     public FilterEvaluator(ReadOnlySpan<char> expression, DateTimeOffset? now, long solution) : this(expression, now)
     {

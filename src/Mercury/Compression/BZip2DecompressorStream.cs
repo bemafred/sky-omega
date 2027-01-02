@@ -10,7 +10,7 @@ namespace Canyala.Mercury.Compression;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Stream format: 4-byte 'BZh<level>' header (level digit 1–9 selects max block size,
+/// Stream format: 4-byte 'BZh&lt;level&gt;' header (level digit 1–9 selects max block size,
 /// informational), then one or more blocks each starting with the pi block magic, ending
 /// with the sqrt(pi) end-of-stream sentinel + 32-bit combined CRC. Multiple bzip2 streams
 /// may be concatenated; this decompressor continues across boundaries until EOF.
@@ -22,7 +22,7 @@ namespace Canyala.Mercury.Compression;
 /// is refilled from the underlying stream.
 /// </para>
 /// <para>
-/// Per-block CRC is verified during <see cref="Read"/> against the value stored in the
+/// Per-block CRC is verified during <see cref="Read(Span{byte})"/> against the value stored in the
 /// block header. Stream-combined CRC (each block CRC mixed in by left-rotate-1 + XOR) is
 /// verified at end-of-stream against the value in the trailer. CRC mismatches throw
 /// <see cref="InvalidDataException"/> immediately — no opt-out.
@@ -69,23 +69,33 @@ public sealed class BZip2DecompressorStream : Stream
         _leaveOpen = leaveOpen;
     }
 
+    /// <inheritdoc/>
     public override bool CanRead => !_disposed;
+    /// <inheritdoc/>
     public override bool CanSeek => false;
+    /// <inheritdoc/>
     public override bool CanWrite => false;
 
+    /// <inheritdoc/>
     public override long Length => throw new NotSupportedException("bzip2 stream length is not known");
+    /// <inheritdoc/>
     public override long Position
     {
         get => throw new NotSupportedException("bzip2 stream is forward-only");
         set => throw new NotSupportedException("bzip2 stream is forward-only");
     }
 
+    /// <inheritdoc/>
     public override void Flush() { }
 
+    /// <inheritdoc/>
     public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+    /// <inheritdoc/>
     public override void SetLength(long value) => throw new NotSupportedException();
+    /// <inheritdoc/>
     public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
 
+    /// <inheritdoc/>
     public override int Read(byte[] buffer, int offset, int count)
     {
         if (buffer is null) throw new ArgumentNullException(nameof(buffer));
@@ -94,6 +104,7 @@ public sealed class BZip2DecompressorStream : Stream
         return Read(buffer.AsSpan(offset, count));
     }
 
+    /// <inheritdoc/>
     public override int Read(Span<byte> output)
     {
         if (_disposed) throw new ObjectDisposedException(nameof(BZip2DecompressorStream));
@@ -245,6 +256,7 @@ public sealed class BZip2DecompressorStream : Stream
             && _compressedBuffer[3] >= (byte)'1' && _compressedBuffer[3] <= (byte)'9';
     }
 
+    /// <inheritdoc/>
     protected override void Dispose(bool disposing)
     {
         if (!_disposed)

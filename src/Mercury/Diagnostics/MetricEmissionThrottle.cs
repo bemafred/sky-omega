@@ -8,7 +8,7 @@ namespace Canyala.Mercury.Diagnostics;
 /// ADR-043 Part 2 — time-based emission throttle for high-bandwidth progress events.
 ///
 /// Switches metric emission from "every N records" (workload-rate dependent) to
-/// "at least <paramref name="minInterval"/> apart" (workload-rate independent). At a 5s
+/// "at least <c>minInterval</c> apart" (workload-rate independent). At a 5s
 /// default + ~300 bytes/event, the metric channel is ~60 bytes/sec — three orders of
 /// magnitude below any plausible SSD I/O queue contention with the workload, regardless
 /// of workload throughput.

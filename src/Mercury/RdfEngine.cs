@@ -42,8 +42,11 @@ public delegate void RdfQuadHandler(
 /// </summary>
 public sealed class LoadProgress
 {
+    /// <summary>How many triples have been loaded so far.</summary>
     public long TriplesLoaded { get; init; }
+    /// <summary>How long the load has taken so far.</summary>
     public TimeSpan Elapsed { get; init; }
+    /// <summary>The load's speed from its start until now.</summary>
     public double TriplesPerSecond => Elapsed.TotalSeconds > 0 ? TriplesLoaded / Elapsed.TotalSeconds : 0;
 
     /// <summary>GC heap size in bytes.</summary>

@@ -33,6 +33,7 @@ public sealed class CommittedWriteNotAppliedException : Exception
     /// </summary>
     public string StorePath { get; }
 
+    /// <summary>The store at <paramref name="storePath"/> could not apply a committed write, because of <paramref name="cause"/>.</summary>
     public CommittedWriteNotAppliedException(string storePath, Exception cause)
         : base(FormatMessage(storePath, cause), cause)
     {

@@ -6,6 +6,9 @@
     <Version>1.14.0-preview</Version>
     <Version Condition="'$(PreviewNumber)' != ''">$(Version).$(PreviewNumber)</Version>
 
+    <!-- A tool's package has no use for the help texts of the libraries in it: they are for an editor. -->
+    <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
+
     <!-- Package metadata -->
     <Authors>Canyala</Authors>
     <Company>Canyala</Company>

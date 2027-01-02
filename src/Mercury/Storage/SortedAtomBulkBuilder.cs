@@ -27,7 +27,7 @@ namespace Canyala.Mercury.Storage;
 /// <c>List&lt;byte[]&gt;</c> before invoking the merge-sort. At 100 M Reference triples this is
 /// ~32 GB heap (1 M × 4 atoms × ~80 bytes). At 1 B it would be ~320 GB — exceeding any
 /// practical host. Phase 1B-5e replaces the buffer with an incremental chunk spill: every
-/// <see cref="AddTriple"/> appends to a bounded in-memory buffer (default 256 MB) which
+/// <c>AddTriple</c> appends to a bounded in-memory buffer (default 256 MB) which
 /// is sorted and spilled to a chunk file when full. <see cref="Finalize"/> flushes the
 /// trailing partial chunk and runs the existing
 /// <see cref="SortedAtomStoreExternalBuilder.MergeAndWrite"/> over the accumulated chunks.
@@ -403,7 +403,7 @@ internal sealed class SortedAtomBulkBuilder : IDisposable
 
     /// <summary>
     /// Stream resolved per-triple atom IDs in original input order. <see cref="Finalize"/>
-    /// must have been called. Each yielded tuple corresponds to one <see cref="AddTriple"/>
+    /// must have been called. Each yielded tuple corresponds to one <c>AddTriple</c>
     /// call: <c>(GraphId, SubjectId, PredicateId, ObjectId)</c>. Empty atom occurrences
     /// (e.g. the default graph) yield 0 — the sentinel.
     /// </summary>

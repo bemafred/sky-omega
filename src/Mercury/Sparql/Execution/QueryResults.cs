@@ -352,11 +352,6 @@ internal ref partial struct QueryResults
         // unreachable; returning false is the safe terminal.
         return false;
     }
-
-    /// <summary>
-    /// Try to match optional patterns and extend bindings.
-    /// If a pattern doesn't match, we continue without it (left outer join).
-    /// </summary>
 }
 
 /// <summary>
@@ -522,6 +517,7 @@ internal sealed class GroupedRow
         }
     }
 
+    /// <param name="bindings">One solution of the group.</param>
     /// <param name="prefixes">The query's prefixes, which an aggregate's argument is read with as any expression is.</param>
     /// <param name="source">The text the prefixes were declared in.</param>
     /// <param name="now">NOW()'s value: the time of the query execution the group is part of.</param>
@@ -732,8 +728,3 @@ internal sealed class GroupedRow
         }
     }
 }
-
-/// <summary>
-/// Results from CONSTRUCT query execution. Yields constructed triples.
-/// Must be disposed to return pooled resources.
-/// </summary>

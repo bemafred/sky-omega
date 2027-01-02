@@ -132,9 +132,3 @@ internal ref struct DescribeResults
         }
     }
 }
-
-/// <summary>
-/// Scans a single triple pattern against the store.
-/// Binds matching values to variables.
-/// Supports property paths: inverse (^), zero-or-more (*), one-or-more (+), zero-or-one (?).
-/// </summary>

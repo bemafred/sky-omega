@@ -36,8 +36,8 @@ namespace Canyala.Mercury.Storage;
 /// at 64 KB max record this is ~64 MB. Output is written sequentially with small buffers.
 /// </para>
 /// <para>
-/// Temp files live under <paramref name="tempDir"/> and are deleted when the build
-/// completes (success or failure). Default <paramref name="tempDir"/> is a randomly
+/// Temp files live under <c>tempDir</c> and are deleted when the build
+/// completes (success or failure). Default <c>tempDir</c> is a randomly
 /// named subdirectory of the system temp.
 /// </para>
 /// </remarks>

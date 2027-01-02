@@ -25,6 +25,7 @@ public readonly struct PredicateStats
     /// <summary>Transaction ID when statistics were last computed.</summary>
     public readonly long LastUpdatedTxId;
 
+    /// <summary>The statistics of one predicate, as counted at transaction <paramref name="lastUpdatedTxId"/>.</summary>
     public PredicateStats(long predicateAtomId, long tripleCount,
         long distinctSubjects, long distinctObjects, long lastUpdatedTxId)
     {

@@ -438,7 +438,7 @@ internal partial class QueryExecutor : IDisposable
     private bool UsesGrouping() => QueryResults.UsesGrouping(_buffer.GetGroupByClause(), _buffer.GetSelectClause());
 
     /// <summary>The store's result-row cap (<c>StorageOptions.MaxResultRows</c>; 0 = unbounded) — the drain loops
-    /// check it via <see cref="ResultLimitExceededException.ThrowIfExceeded"/>. The unbounded-result guard.</summary>
+    /// check it via <c>ResultLimitExceededException.ThrowIfExceeded</c>. The unbounded-result guard.</summary>
     internal long MaxResultRows => _store.MaxResultRows;
 
     /// <summary>

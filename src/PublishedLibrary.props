@@ -9,6 +9,10 @@
     <Version>1.0.0-preview</Version>
     <Version Condition="'$(PreviewNumber)' != '' and $(Version.EndsWith('-preview'))">$(Version).$(PreviewNumber)</Version>
 
+    <!-- What an editor shows about a type or a method is in the package. A public member without a comment, and a
+         comment that names what is not there, stop the build. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+
     <Product>Mercury</Product>
     <PackageProjectUrl>https://github.com/canyala/sky-omega</PackageProjectUrl>
     <PackageTags>rdf;sparql;triplestore;quadstore;knowledge-graph;embedded-database;turtle;json-ld;temporal</PackageTags>

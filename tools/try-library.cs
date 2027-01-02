@@ -4,6 +4,7 @@
 // Tries the library packages, before a release is published (ADR-012, A4):
 //   - Canyala.Mercury needs Canyala.Mercury.Abstractions, in exactly its own version, and nothing else (A2). The build
 //     puts the exact version there by way of a target that is NuGet's own, so it is read here from the package;
+//   - each package has the help texts an editor shows, with one of a member a program uses;
 //   - a program with one reference to Canyala.Mercury builds and runs. It is the example in the package's own readme;
 //   - another process then reads from the store what that program wrote.
 //
@@ -27,6 +28,9 @@ try
 {
     Expect("Canyala.Mercury.Abstractions needs", "", Needs("Canyala.Mercury.Abstractions"));
     Expect("Canyala.Mercury needs", $"Canyala.Mercury.Abstractions [{version}]", Needs("Canyala.Mercury"));
+
+    Expect("SparqlEngine.Query is explained", "True", $"{Explains("Canyala.Mercury", "M:Canyala.Mercury.SparqlEngine.Query(")}");
+    Expect("QueryResult.Rows is explained", "True", $"{Explains("Canyala.Mercury.Abstractions", "P:Canyala.Mercury.Abstractions.QueryResult.Rows")}");
 
     Write("outside.csproj", $"""
         <Project Sdk="Microsoft.NET.Sdk">
@@ -90,7 +94,8 @@ void Write(string file, string text) => File.WriteAllText(Path.Combine(outside, 
 string Text(string package, string file)
 {
     using var archive = ZipFile.OpenRead(Path.Combine(packages, $"{package}.{version}.nupkg"));
-    using var reader = new StreamReader(archive.GetEntry(file)!.Open());
+    var entry = archive.GetEntry(file) ?? throw new InvalidOperationException($"{package} has no {file}");
+    using var reader = new StreamReader(entry.Open());
     return reader.ReadToEnd();
 }
 
@@ -98,6 +103,10 @@ string Needs(string package) =>
     string.Join(' ', from element in XDocument.Parse(Text(package, $"{package}.nuspec")).Descendants()
                      where element.Name.LocalName == "dependency"
                      select $"{(string?)element.Attribute("id")} {(string?)element.Attribute("version")}");
+
+bool Explains(string package, string member) =>
+    XDocument.Parse(Text(package, $"lib/net10.0/{package}.xml")).Descendants("member")
+        .Any(element => ((string?)element.Attribute("name"))!.StartsWith(member) && element.Element("summary") is { Value.Length: > 0 });
 
 // Builds the program outside, runs it, and gives what it says.
 async Task<string> Run()

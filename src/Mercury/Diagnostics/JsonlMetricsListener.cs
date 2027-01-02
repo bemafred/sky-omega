@@ -154,6 +154,7 @@ public sealed class JsonlMetricsListener : IObservabilityListener, IQueryMetrics
         }
     }
 
+    /// <inheritdoc/>
     public void OnQueryMetrics(in QueryMetrics metrics)
     {
         using var buffer = new MemoryStream();
@@ -173,6 +174,7 @@ public sealed class JsonlMetricsListener : IObservabilityListener, IQueryMetrics
         WriteBufferedLine(buffer);
     }
 
+    /// <inheritdoc/>
     public void OnRebuildPhase(in RebuildPhaseMetrics phase)
     {
         using var buffer = new MemoryStream();
@@ -187,6 +189,7 @@ public sealed class JsonlMetricsListener : IObservabilityListener, IQueryMetrics
         WriteBufferedLine(buffer);
     }
 
+    /// <inheritdoc/>
     public void OnRebuildProgress(in RebuildProgressMetrics progress)
     {
         using var buffer = new MemoryStream();
@@ -206,6 +209,7 @@ public sealed class JsonlMetricsListener : IObservabilityListener, IQueryMetrics
         WriteBufferedLine(buffer);
     }
 
+    /// <inheritdoc/>
     public void OnDrainProgress(in DrainProgressEvent progress)
     {
         using var buffer = new MemoryStream();
@@ -226,6 +230,7 @@ public sealed class JsonlMetricsListener : IObservabilityListener, IQueryMetrics
         WriteBufferedLine(buffer);
     }
 
+    /// <inheritdoc/>
     public void OnRebuildComplete(RebuildMetrics summary)
     {
         using var buffer = new MemoryStream();
@@ -241,6 +246,7 @@ public sealed class JsonlMetricsListener : IObservabilityListener, IQueryMetrics
         WriteBufferedLine(buffer);
     }
 
+    /// <inheritdoc/>
     public void OnLoadProgress(in LoadProgressMetrics progress)
     {
         using var buffer = new MemoryStream();
@@ -258,6 +264,7 @@ public sealed class JsonlMetricsListener : IObservabilityListener, IQueryMetrics
         WriteBufferedLine(buffer);
     }
 
+    /// <inheritdoc/>
     public void OnGcEvent(in GcEvent ev)
     {
         using var buffer = new MemoryStream();
@@ -272,6 +279,7 @@ public sealed class JsonlMetricsListener : IObservabilityListener, IQueryMetrics
         WriteBufferedLine(buffer);
     }
 
+    /// <inheritdoc/>
     public void OnLohDelta(in LohDeltaEvent ev)
     {
         using var buffer = new MemoryStream();
@@ -285,6 +293,7 @@ public sealed class JsonlMetricsListener : IObservabilityListener, IQueryMetrics
         WriteBufferedLine(buffer);
     }
 
+    /// <inheritdoc/>
     public void OnRssState(in RssState state)
     {
         using var buffer = new MemoryStream();
@@ -298,6 +307,7 @@ public sealed class JsonlMetricsListener : IObservabilityListener, IQueryMetrics
         WriteBufferedLine(buffer);
     }
 
+    /// <inheritdoc/>
     public void OnDiskFreeState(in DiskFreeState state)
     {
         using var buffer = new MemoryStream();
@@ -312,6 +322,7 @@ public sealed class JsonlMetricsListener : IObservabilityListener, IQueryMetrics
         WriteBufferedLine(buffer);
     }
 
+    /// <inheritdoc/>
     public void OnAtomInternRate(in AtomInternRate rate)
     {
         using var buffer = new MemoryStream();
@@ -325,6 +336,7 @@ public sealed class JsonlMetricsListener : IObservabilityListener, IQueryMetrics
         WriteBufferedLine(buffer);
     }
 
+    /// <inheritdoc/>
     public void OnAtomLoadFactor(in AtomLoadFactor lf)
     {
         using var buffer = new MemoryStream();
@@ -339,6 +351,7 @@ public sealed class JsonlMetricsListener : IObservabilityListener, IQueryMetrics
         WriteBufferedLine(buffer);
     }
 
+    /// <inheritdoc/>
     public void OnAtomProbeDistance(in AtomProbeDistance dist)
     {
         using var buffer = new MemoryStream();
@@ -356,6 +369,7 @@ public sealed class JsonlMetricsListener : IObservabilityListener, IQueryMetrics
         WriteBufferedLine(buffer);
     }
 
+    /// <inheritdoc/>
     public void OnAtomRehash(in AtomRehashEvent ev)
     {
         using var buffer = new MemoryStream();
@@ -370,6 +384,7 @@ public sealed class JsonlMetricsListener : IObservabilityListener, IQueryMetrics
         WriteBufferedLine(buffer);
     }
 
+    /// <inheritdoc/>
     public void OnAtomFileGrowth(in AtomFileGrowthEvent ev)
     {
         using var buffer = new MemoryStream();
@@ -384,6 +399,7 @@ public sealed class JsonlMetricsListener : IObservabilityListener, IQueryMetrics
         WriteBufferedLine(buffer);
     }
 
+    /// <inheritdoc/>
     public void OnRunConfiguration(in RunConfigurationEvent ev)
     {
         using var buffer = new MemoryStream();
@@ -409,6 +425,7 @@ public sealed class JsonlMetricsListener : IObservabilityListener, IQueryMetrics
         WriteBufferedLine(buffer);
     }
 
+    /// <inheritdoc/>
     public void OnMergePoolState(in MergePoolState state)
     {
         using var buffer = new MemoryStream();
@@ -428,6 +445,7 @@ public sealed class JsonlMetricsListener : IObservabilityListener, IQueryMetrics
         WriteBufferedLine(buffer);
     }
 
+    /// <inheritdoc/>
     public void OnSpill(in SpillEvent ev)
     {
         using var buffer = new MemoryStream();
@@ -445,6 +463,7 @@ public sealed class JsonlMetricsListener : IObservabilityListener, IQueryMetrics
         WriteBufferedLine(buffer);
     }
 
+    /// <inheritdoc/>
     public void OnBulkBuilderCompleted(in BulkBuilderCompletedEvent ev)
     {
         using var buffer = new MemoryStream();
@@ -465,6 +484,7 @@ public sealed class JsonlMetricsListener : IObservabilityListener, IQueryMetrics
         WriteBufferedLine(buffer);
     }
 
+    /// <inheritdoc/>
     public void OnMergeProgress(in MergeProgressEvent ev)
     {
         using var buffer = new MemoryStream();
@@ -483,6 +503,7 @@ public sealed class JsonlMetricsListener : IObservabilityListener, IQueryMetrics
         WriteBufferedLine(buffer);
     }
 
+    /// <inheritdoc/>
     public void OnMergeCompleted(in MergeCompletedEvent ev)
     {
         using var buffer = new MemoryStream();
@@ -508,6 +529,7 @@ public sealed class JsonlMetricsListener : IObservabilityListener, IQueryMetrics
         WriteBufferedLine(buffer);
     }
 
+    /// <inheritdoc/>
     public void OnMphfBuildStarted(in MphfBuildStartedEvent ev)
     {
         using var buffer = new MemoryStream();
@@ -524,6 +546,7 @@ public sealed class JsonlMetricsListener : IObservabilityListener, IQueryMetrics
         WriteBufferedLine(buffer);
     }
 
+    /// <inheritdoc/>
     public void OnMphfLevelCompleted(in MphfLevelCompletedEvent ev)
     {
         using var buffer = new MemoryStream();
@@ -545,6 +568,7 @@ public sealed class JsonlMetricsListener : IObservabilityListener, IQueryMetrics
         WriteBufferedLine(buffer);
     }
 
+    /// <inheritdoc/>
     public void OnMphfDenseFallback(in MphfDenseFallbackEvent ev)
     {
         using var buffer = new MemoryStream();
@@ -558,6 +582,7 @@ public sealed class JsonlMetricsListener : IObservabilityListener, IQueryMetrics
         WriteBufferedLine(buffer);
     }
 
+    /// <inheritdoc/>
     public void OnMphfBuildCompleted(in MphfBuildCompletedEvent ev)
     {
         using var buffer = new MemoryStream();
@@ -576,6 +601,7 @@ public sealed class JsonlMetricsListener : IObservabilityListener, IQueryMetrics
         WriteBufferedLine(buffer);
     }
 
+    /// <inheritdoc/>
     public void OnBulkTmpCleanup(in BulkTmpCleanupEvent ev)
     {
         using var buffer = new MemoryStream();
@@ -594,6 +620,7 @@ public sealed class JsonlMetricsListener : IObservabilityListener, IQueryMetrics
         WriteBufferedLine(buffer);
     }
 
+    /// <inheritdoc/>
     public void OnReadAheadBudget(in ReadAheadBudgetEvent ev)
     {
         using var buffer = new MemoryStream();
@@ -613,6 +640,7 @@ public sealed class JsonlMetricsListener : IObservabilityListener, IQueryMetrics
         WriteBufferedLine(buffer);
     }
 
+    /// <inheritdoc/>
     public void OnMphfMemoryBudget(in MphfMemoryBudgetEvent ev)
     {
         using var buffer = new MemoryStream();
@@ -631,6 +659,7 @@ public sealed class JsonlMetricsListener : IObservabilityListener, IQueryMetrics
         WriteBufferedLine(buffer);
     }
 
+    /// <inheritdoc/>
     public void OnStorePoolCapacity(in StorePoolCapacityEvent ev)
     {
         using var buffer = new MemoryStream();
@@ -651,6 +680,7 @@ public sealed class JsonlMetricsListener : IObservabilityListener, IQueryMetrics
         WriteBufferedLine(buffer);
     }
 
+    /// <inheritdoc/>
     public void OnStorePoolRentBlocked(in StorePoolRentBlockedEvent ev)
     {
         using var buffer = new MemoryStream();
@@ -665,6 +695,7 @@ public sealed class JsonlMetricsListener : IObservabilityListener, IQueryMetrics
         WriteBufferedLine(buffer);
     }
 
+    /// <inheritdoc/>
     public void OnStorePoolRentResumed(in StorePoolRentResumedEvent ev)
     {
         using var buffer = new MemoryStream();
@@ -679,6 +710,7 @@ public sealed class JsonlMetricsListener : IObservabilityListener, IQueryMetrics
         WriteBufferedLine(buffer);
     }
 
+    /// <inheritdoc/>
     public void OnScopeEnter(long scopeId, long parentScopeId, string name, DateTimeOffset timestamp)
     {
         using var buffer = new MemoryStream();
@@ -693,6 +725,7 @@ public sealed class JsonlMetricsListener : IObservabilityListener, IQueryMetrics
         WriteBufferedLine(buffer);
     }
 
+    /// <inheritdoc/>
     public void OnScopeExit(long scopeId, TimeSpan duration, DateTimeOffset timestamp)
     {
         using var buffer = new MemoryStream();
@@ -740,6 +773,7 @@ public sealed class JsonlMetricsListener : IObservabilityListener, IQueryMetrics
         }
     }
 
+    /// <summary>Write what is buffered to the stream.</summary>
     public void Flush()
     {
         lock (_gate)
@@ -749,6 +783,7 @@ public sealed class JsonlMetricsListener : IObservabilityListener, IQueryMetrics
         }
     }
 
+    /// <summary>Stop the timers and write what is buffered. The stream is closed when the listener owns it.</summary>
     public void Dispose()
     {
         _stateTimer?.Dispose();

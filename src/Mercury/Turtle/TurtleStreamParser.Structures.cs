@@ -360,7 +360,7 @@ internal sealed partial class TurtleStreamParser
     private const string RdfObjectProp = "<http://www.w3.org/1999/02/22-rdf-syntax-ns#object>";
 
     /// <summary>
-    /// [29] reifiedTriple ::= '<<' rtSubject verb rtObject reifier? '>>'
+    /// [29] reifiedTriple ::= '&lt;&lt;' rtSubject verb rtObject reifier? '&gt;&gt;'
     /// Emits standard RDF reification triples for queryability.
     /// </summary>
     private string ParseReifiedTriple()
@@ -462,7 +462,7 @@ internal sealed partial class TurtleStreamParser
     }
     
     /// <summary>
-    /// [32] tripleTerm ::= '<<(' ttSubject verb ttObject ')>>'
+    /// [32] tripleTerm ::= '&lt;&lt;(' ttSubject verb ttObject ')&gt;&gt;'
     /// </summary>
     private string ParseTripleTerm()
     {

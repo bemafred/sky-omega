@@ -34,6 +34,9 @@ public sealed class LatencyHistogram
     private readonly long _highestTrackable;
     private long _totalCount;
 
+    /// <summary>An empty histogram.</summary>
+    /// <param name="highestTrackable">The highest value it tells apart; a higher one is counted as this.</param>
+    /// <param name="subBucketBits">How fine it is, 1 to 14: each step halves the error and nearly doubles the memory.</param>
     public LatencyHistogram(long highestTrackable = 3_600_000_000L, int subBucketBits = 7)
     {
         if (highestTrackable <= 0)
@@ -52,10 +55,13 @@ public sealed class LatencyHistogram
         _counts = new long[bucketCount * _subBucketCount];
     }
 
+    /// <summary>The highest value it tells apart; a higher one is counted as this.</summary>
     public long HighestTrackableValue => _highestTrackable;
 
+    /// <summary>How many values have been recorded since the last <see cref="Reset"/>.</summary>
     public long Count => Interlocked.Read(ref _totalCount);
 
+    /// <summary>Count one value. A negative one is counted as zero.</summary>
     public void Record(long value)
     {
         if (value < 0) value = 0;
@@ -65,6 +71,8 @@ public sealed class LatencyHistogram
         Interlocked.Increment(ref _totalCount);
     }
 
+    /// <summary>The value that <paramref name="percentile"/> percent of the recorded values are at or below; 0 when there are none.</summary>
+    /// <param name="percentile">From 0 to 100.</param>
     public long Percentile(double percentile)
     {
         if (percentile < 0 || percentile > 100)
@@ -84,6 +92,7 @@ public sealed class LatencyHistogram
         return _highestTrackable;
     }
 
+    /// <summary>Forget every recorded value.</summary>
     public void Reset()
     {
         for (int i = 0; i < _counts.Length; i++)

@@ -45,14 +45,14 @@ internal sealed class ResolveRecordChunkSorter : IChunkSorter<ResolveRecord>
 /// </summary>
 /// <remarks>
 /// <para><strong>Caller-owned buffers (ADR-032 Section 7).</strong> The
-/// in-memory chunk buffer (<typeparamref name="T"/>[<paramref name="chunkSize"/>])
+/// in-memory chunk buffer (<typeparamref name="T"/>[<c>chunkSize</c>])
 /// and its scratch counterpart are allocated once in the constructor and reused
 /// across every chunk. Both live on the LOH for the sorter's lifetime; on
 /// <see cref="Dispose"/> they become collectable.</para>
 ///
 /// <para><strong>Temp file lifecycle.</strong> Chunk files live under
 /// <c>{tempDir}/chunk-NNNNNN.bin</c> as raw blittable arrays of T (no header).
-/// On <see cref="Dispose"/> the entire <paramref name="tempDir"/> is removed
+/// On <see cref="Dispose"/> the entire <c>tempDir</c> is removed
 /// recursively. If a prior session crashed leaving an orphan tempDir, the
 /// constructor wipes it before starting (idempotent).</para>
 ///
@@ -64,7 +64,7 @@ internal sealed class ResolveRecordChunkSorter : IChunkSorter<ResolveRecord>
 /// <para><strong>Memory budget at scale.</strong> 16M-entry chunks (the ADR
 /// baseline) are 512 MB for ReferenceKey (32 B) or 192 MB for TrigramEntry
 /// (12 B). The merge phase opens <c>chunkCount</c> readers, each with a
-/// <paramref name="readBufferEntries"/> read-ahead buffer (default 8K entries =
+/// <c>readBufferEntries</c> read-ahead buffer (default 8K entries =
 /// 256 KB / 96 KB). For 100M ReferenceKey input → 7 chunks → ~1.8 MB of
 /// merge-time read buffers. At 21.3 B → ~1330 chunks → ~340 MB; if that becomes
 /// problematic, hierarchical merge (per ADR Section 2) is the fix.</para>

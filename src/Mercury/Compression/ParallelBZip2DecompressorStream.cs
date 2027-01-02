@@ -85,6 +85,10 @@ public sealed class ParallelBZip2DecompressorStream : Stream
     private bool _disposed;
     private bool _endOfStreamSeen;
 
+    /// <summary>Wrap an existing stream. It is disposed with this one unless <paramref name="leaveOpen"/> is true.</summary>
+    /// <param name="compressed">The bzip2 stream to read.</param>
+    /// <param name="workerCount">How many threads decode blocks; zero or less for four fifths of the processors.</param>
+    /// <param name="leaveOpen">Whether <paramref name="compressed"/> stays open when this stream is disposed.</param>
     public ParallelBZip2DecompressorStream(Stream compressed, int workerCount = -1, bool leaveOpen = false)
     {
         _compressed = compressed ?? throw new ArgumentNullException(nameof(compressed));
@@ -108,21 +112,31 @@ public sealed class ParallelBZip2DecompressorStream : Stream
         });
     }
 
+    /// <inheritdoc/>
     public override bool CanRead => !_disposed;
+    /// <inheritdoc/>
     public override bool CanSeek => false;
+    /// <inheritdoc/>
     public override bool CanWrite => false;
+    /// <inheritdoc/>
     public override long Length => throw new NotSupportedException("bzip2 stream length is not known");
+    /// <inheritdoc/>
     public override long Position
     {
         get => throw new NotSupportedException("bzip2 stream is forward-only");
         set => throw new NotSupportedException("bzip2 stream is forward-only");
     }
 
+    /// <inheritdoc/>
     public override void Flush() { }
+    /// <inheritdoc/>
     public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+    /// <inheritdoc/>
     public override void SetLength(long value) => throw new NotSupportedException();
+    /// <inheritdoc/>
     public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
 
+    /// <inheritdoc/>
     public override int Read(byte[] buffer, int offset, int count)
     {
         if (buffer is null) throw new ArgumentNullException(nameof(buffer));
@@ -131,6 +145,7 @@ public sealed class ParallelBZip2DecompressorStream : Stream
         return Read(buffer.AsSpan(offset, count));
     }
 
+    /// <inheritdoc/>
     public override int Read(Span<byte> output)
     {
         if (_disposed) throw new ObjectDisposedException(nameof(ParallelBZip2DecompressorStream));
@@ -366,6 +381,7 @@ public sealed class ParallelBZip2DecompressorStream : Stream
             throw new InvalidDataException("Parallel bzip2 decode failed.", _firstError);
     }
 
+    /// <inheritdoc/>
     protected override void Dispose(bool disposing)
     {
         if (!_disposed)

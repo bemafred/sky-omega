@@ -28,9 +28,14 @@ public readonly record struct QueryMetrics(
 /// </summary>
 public enum QueryMetricsKind
 {
+    /// <summary>A SELECT, or a query that could not be parsed.</summary>
     Select,
+    /// <summary>An ASK.</summary>
     Ask,
+    /// <summary>A CONSTRUCT.</summary>
     Construct,
+    /// <summary>A DESCRIBE.</summary>
     Describe,
+    /// <summary>An update. Mercury reports queries only, so no record has it.</summary>
     Update
 }

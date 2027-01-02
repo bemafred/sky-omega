@@ -58,6 +58,10 @@ internal class UpdateExecutor
     }
 
     /// <summary>One operation of a request.</summary>
+    /// <param name="store">The store to change.</param>
+    /// <param name="source">The request's text, which the operation's terms are spans of.</param>
+    /// <param name="update">The operation.</param>
+    /// <param name="loadExecutor">What LOAD fetches with; null when the request may not LOAD.</param>
     /// <param name="now">NOW()'s value: the time the request started, the same for each of its operations.</param>
     public UpdateExecutor(QuadStore store, ReadOnlySpan<char> source, UpdateOperation update, LoadExecutor? loadExecutor,
         DateTimeOffset now)

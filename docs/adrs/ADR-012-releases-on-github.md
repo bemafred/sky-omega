@@ -187,7 +187,9 @@ internals (`Mercury.Solid`, `Mercury.Pruning`, the two tool libraries, `mercury-
    version goes to nuget.org, since a name once used there stays used: *done 2027-01-02.* Then A2 and A6 in the
    projects, with the symbols inside the libraries (Q5): *done 2027-01-02, in `src/PublishedLibrary.props`.* Then A1,
    A4, A9 and Q7 in the workflow, with `tools/try-library.cs`: *done 2027-01-02.* `v1.14.0-preview.2` is the first
-   prerelease with the libraries, as `1.0.0-preview.2`, on GitHub. Nothing has gone to nuget.org yet.
+   prerelease with the libraries, as `1.0.0-preview.2`, on GitHub. Nothing has gone to nuget.org yet. After it, the
+   packages also have the help texts an editor shows (A6). A public member without one stops the build, except a
+   record's parameters, which the compiler does not report.
 3. A3 and A5 in the workflow. The first push is a prerelease.
 4. The README and the API document say how to reference Mercury from a program, with the `using` lines.
 

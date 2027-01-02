@@ -5,7 +5,8 @@ namespace Canyala.Mercury.Sparql.Types;
 
 /// <summary>
 /// The in-scope variables of a pattern (SPARQL 1.1 §18.2.1), each once, in the order the query first mentions them
-/// (the tree's order differs where a blank-node property list expands), as spans of the query source with their sigils. Filled by <see cref="Parsing.SparqlParser.AddInScopeVariables"/>.
+/// (the tree's order differs where a blank-node property list expands), as spans of the query source with their sigils.
+/// Filled by <see cref="Parsing.SparqlParser.AddInScopeVariables(int, ref InScopeVariables)"/>.
 /// Its storage is a pooled array, rented on the first variable; must be disposed.
 /// </summary>
 internal ref struct InScopeVariables

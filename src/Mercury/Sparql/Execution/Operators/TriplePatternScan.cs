@@ -11,7 +11,6 @@ namespace Canyala.Mercury.Sparql.Execution.Operators;
 
 /// <summary>
 /// Scans a single triple pattern against the QuadStore.
-/// Conforms to <see cref="IScan"/> contract (duck typing).
 /// </summary>
 internal ref struct TriplePatternScan
 {
@@ -100,11 +99,17 @@ internal ref struct TriplePatternScan
     {
     }
 
+    /// <param name="store">The store to read.</param>
+    /// <param name="source">The query's text, which the pattern's terms are spans of.</param>
+    /// <param name="pattern">The pattern.</param>
+    /// <param name="initialBindings">What is bound before the scan: a bound variable is matched as its value.</param>
     /// <param name="graph">The graph the pattern reads: a GRAPH's IRI, or empty for the default graph.</param>
     /// <param name="defaultGraphs">With an empty <paramref name="graph"/>, a dataset's FROM graphs, read as their merge
     /// (empty: FROM NAMED alone, an empty default graph); null when the query has no dataset clause, and the default
     /// graph is the store's.</param>
     /// <param name="scope">What the pattern sees: what is remembered, or the periods its words select.</param>
+    /// <param name="prefixes">The query's prefixes.</param>
+    /// <param name="trigramObjectCandidates">When given, the atoms an object must be one of (ADR-024).</param>
     public TriplePatternScan(QuadStore store, ReadOnlySpan<char> source,
         TriplePattern pattern, BindingTable initialBindings, ReadOnlySpan<char> graph, string[]? defaultGraphs,
         TemporalScope scope, PrefixMapping[]? prefixes = null, HashSet<long>? trigramObjectCandidates = null)
@@ -615,15 +620,10 @@ internal ref struct TriplePatternScan
     }
 
     /// <summary>
-    /// Executes a grouped sequence path from a given start node.
-    /// For example, for (p1/p2/p3)*, this executes the full sequence p1→p2→p3
-    /// and returns all nodes reachable at the end of the sequence.
-    /// </summary>
-    /// <summary>
     /// Walks the grouped sequence in the direction implied by the path AST.
     /// For Grouped{ZeroOrMore,OneOrMore,ZeroOrOne} with <see cref="PropertyPath.IsInverseGroup"/> set
     /// (e.g., from parsing ^(P)*, ^(A|B)+, ^iri?), each step traverses the inner content backward.
-    /// Otherwise, walks forward via <see cref="ExecuteGroupedSequence"/>.
+    /// Otherwise, walks forward: for (p1/p2/p3)*, the sequence p1→p2→p3, whose end nodes are returned.
     /// </summary>
     private List<string> ExecuteGroupedSequenceDirected(string startNode)
     {

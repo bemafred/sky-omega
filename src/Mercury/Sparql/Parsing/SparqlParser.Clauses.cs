@@ -32,7 +32,7 @@ internal ref partial struct SparqlParser
 
     /// <summary>
     /// A SELECT query's scope rules: what a grouped query projects (<see cref="ValidateGroupBySemantics"/>) and where
-    /// a SELECT expression assigns (<see cref="ThrowIfAssignedInScope"/>), checked against the WHERE group at
+    /// a SELECT expression assigns (<c>ThrowIfAssignedInScope</c>), checked against the WHERE group at
     /// <paramref name="whereGroupStart"/> and the trailing VALUES.
     /// </summary>
     private void ValidateSelectScope(SelectClause selectClause, GroupByClause groupBy, ValuesClause values, int whereGroupStart)

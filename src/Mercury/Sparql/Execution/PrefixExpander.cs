@@ -16,7 +16,7 @@ namespace Canyala.Mercury.Sparql.Execution;
 /// UpdateExecutor, TriplePatternScan), each with the same silent <c>return term</c> on a prefix miss.</para>
 ///
 /// <para>Zero-GC on the pass-through and lookup; one string allocation per genuine expansion (the built
-/// IRI), held by the caller's <paramref name="scratch"/> field so the returned span stays valid.</para>
+/// IRI), held by the caller's <c>scratch</c> field so the returned span stays valid.</para>
 /// </summary>
 internal static class PrefixExpander
 {
@@ -73,7 +73,7 @@ internal static class PrefixExpander
     }
 
     /// <summary>Build the <see cref="PrefixMapping"/> set from a parsed <see cref="Prologue"/> — the form
-    /// the executors that hold only a prologue pass to <see cref="Expand"/>. Null when no prefixes.</summary>
+    /// the executors that hold only a prologue pass to <see cref="TryExpand"/>. Null when no prefixes.</summary>
     public static PrefixMapping[]? Extract(in Prologue prologue)
     {
         if (prologue.PrefixCount == 0)

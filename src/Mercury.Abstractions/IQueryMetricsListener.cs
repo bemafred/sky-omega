@@ -8,5 +8,6 @@ namespace Canyala.Mercury.Abstractions;
 /// </summary>
 public interface IQueryMetricsListener
 {
+    /// <summary>A query has ended, or failed.</summary>
     void OnQueryMetrics(in QueryMetrics metrics);
 }

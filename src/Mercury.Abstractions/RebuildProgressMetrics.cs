@@ -3,7 +3,7 @@ using System;
 namespace Canyala.Mercury.Abstractions;
 
 /// <summary>
-/// In-progress rebuild emission, mirroring the <see cref="LoadProgress"/>-style shape used
+/// In-progress rebuild emission, mirroring the <c>LoadProgress</c>-style shape used
 /// by bulk-load. Fires periodically inside a rebuild phase (per-1M entries throttled, terminal
 /// display ~10s) so a long-running rebuild is observable live and in JSONL — closes the
 /// observability gap surfaced during Phase 6's silent trigram phase.

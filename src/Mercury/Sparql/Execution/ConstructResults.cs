@@ -252,9 +252,3 @@ internal readonly ref struct ConstructedTriple
         Object = obj;
     }
 }
-
-/// <summary>
-/// Results from DESCRIBE query execution. Yields triples describing matched resources.
-/// For each resource, returns triples where the resource appears as subject or object.
-/// Must be disposed to return pooled resources.
-/// </summary>

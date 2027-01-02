@@ -23,6 +23,7 @@ public sealed class ResultLimitExceededException : Exception
     /// <summary>The row count at which the guard tripped (greater than <see cref="MaxResultRows"/>).</summary>
     public long RowsProduced { get; }
 
+    /// <summary>A result that reached <paramref name="rowsProduced"/> rows, over the cap <paramref name="maxResultRows"/>.</summary>
     public ResultLimitExceededException(long maxResultRows, long rowsProduced)
         : base($"Query result exceeded the maximum of {maxResultRows:N0} rows (StorageOptions.MaxResultRows). " +
                "Add a LIMIT clause to bound the result, or raise the cap (0 = unbounded). The substrate materializes " +

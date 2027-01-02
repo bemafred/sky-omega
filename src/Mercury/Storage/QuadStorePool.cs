@@ -689,6 +689,7 @@ public sealed class QuadStorePool : IDisposable
 
     #region Dispose
 
+    /// <summary>Close every store of the pool. A temporary pool's stores are deleted.</summary>
     public void Dispose()
     {
         if (_disposed) return;

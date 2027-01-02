@@ -319,7 +319,7 @@ internal sealed unsafe class TrigramIndex : IDisposable
 
     /// <summary>
     /// Bulk-rebuild surface (ADR-032 Phase 4): set the indexed-atom counter at the
-    /// end of a bulk rebuild. The per-atom path uses <see cref="Interlocked.Increment"/>;
+    /// end of a bulk rebuild. The per-atom path uses <see cref="Interlocked.Increment(ref long)"/>;
     /// the bulk path tallies once and writes the total here.
     /// </summary>
     internal void SetIndexedAtomCount(long count)

@@ -44,14 +44,33 @@ public enum ExecutionResultKind
 /// </summary>
 public sealed class QueryResult
 {
+    /// <summary>Whether the query ran to its end. When false, <see cref="ErrorMessage"/> says why.</summary>
     public bool Success { get; init; }
+    /// <summary>
+    /// Which kind of query it was, and so which of the properties below has the answer; <see cref="ExecutionResultKind.Error"/>
+    /// when it failed.
+    /// </summary>
     public ExecutionResultKind Kind { get; init; }
+    /// <summary>
+    /// A SELECT's variables, without the question mark: the projected ones first, then the names given with AS. Null for
+    /// other queries.
+    /// </summary>
     public string[]? Variables { get; init; }
+    /// <summary>
+    /// A SELECT's rows: each has the terms its variables are bound to, by the variable's name without the question mark.
+    /// A variable the row does not bind is not in it. A term is written as SPARQL writes it: <c>&lt;http://example.org/a&gt;</c>,
+    /// <c>"Bob"</c>, <c>"2"^^&lt;http://www.w3.org/2001/XMLSchema#integer&gt;</c>. Null for other queries.
+    /// </summary>
     public List<Dictionary<string, string>>? Rows { get; init; }
+    /// <summary>An ASK's answer. Null for other queries.</summary>
     public bool? AskResult { get; init; }
+    /// <summary>The triples of a CONSTRUCT or a DESCRIBE, their terms written as in <see cref="Rows"/>. Null for other queries.</summary>
     public List<(string Subject, string Predicate, string Object)>? Triples { get; init; }
+    /// <summary>Why the query failed. Null when it did not.</summary>
     public string? ErrorMessage { get; init; }
+    /// <summary>How long the query's text took to parse.</summary>
     public TimeSpan ParseTime { get; init; }
+    /// <summary>How long the query took to run, its results collected. Zero when it did not run to its end.</summary>
     public TimeSpan ExecutionTime { get; init; }
 }
 
@@ -60,10 +79,21 @@ public sealed class QueryResult
 /// </summary>
 public sealed class UpdateResult
 {
+    /// <summary>
+    /// Whether every operation of the request was done. When false, <see cref="ErrorMessage"/> says why, and the operations
+    /// before the one that failed are done.
+    /// </summary>
     public bool Success { get; init; }
+    /// <summary>
+    /// How many quads the request changed: one added that was there already, or deleted that was not, does not count. LOAD
+    /// counts every quad it read.
+    /// </summary>
     public int AffectedCount { get; init; }
+    /// <summary>Why the update failed. Null when it did not.</summary>
     public string? ErrorMessage { get; init; }
+    /// <summary>How long the request's text took to parse.</summary>
     public TimeSpan ParseTime { get; init; }
+    /// <summary>How long the request took to run.</summary>
     public TimeSpan ExecutionTime { get; init; }
 }
 
@@ -72,12 +102,22 @@ public sealed class UpdateResult
 /// </summary>
 public sealed class PruneResult
 {
+    /// <summary>Whether the store was pruned. When false, <see cref="ErrorMessage"/> says why.</summary>
     public bool Success { get; init; }
+    /// <summary>Why the pruning failed. Null when it did not.</summary>
     public string? ErrorMessage { get; init; }
+    /// <summary>How many quads were read from the store.</summary>
     public long QuadsScanned { get; init; }
+    /// <summary>How many quads were written to the pruned copy; on a dry run, how many would have been.</summary>
     public long QuadsWritten { get; init; }
+    /// <summary>
+    /// How many bytes less the pruned copy has of atoms' text and log than the store had. A dry run makes no copy, so it says
+    /// nothing there.
+    /// </summary>
     public long BytesSaved { get; init; }
+    /// <summary>How long the pruning took.</summary>
     public TimeSpan Duration { get; init; }
+    /// <summary>Whether the pruning was only tried: a dry run changes nothing.</summary>
     public bool DryRun { get; init; }
 }
 
@@ -86,6 +126,7 @@ public sealed class PruneResult
 /// </summary>
 public sealed class StoreStatistics
 {
+    /// <summary>The store's profile, chosen when it was created.</summary>
     public StoreProfile Profile { get; init; }
 
     /// <summary>
@@ -121,9 +162,14 @@ public sealed class StoreStatistics
         _ => "quads"
     };
 
+    /// <summary>How many atoms the store has: the text of a term is stored once, however many quads it is in.</summary>
     public long AtomCount { get; init; }
+    /// <summary>The bytes of the atoms' text and the log. The indexes are not in it.</summary>
     public long TotalBytes { get; init; }
+    /// <summary>The number of the last transaction in the log. Zero on a store without a log.</summary>
     public long WalTxId { get; init; }
+    /// <summary>The number of the last transaction the indexes are known to hold on disk. Zero on a store without a log.</summary>
     public long WalCheckpoint { get; init; }
+    /// <summary>The size of the log, in bytes. Zero on a store without a log.</summary>
     public long WalSize { get; init; }
 }
