@@ -57,7 +57,7 @@ Directory.Delete(tempPath, recursive: true);
 For testing, use reduced file sizes:
 
 ```csharp
-using var store = new QuadStore(path, storageOptions: StorageOptions.ForTesting);
+using var store = new QuadStore(path, null, StorageOptions.ForTesting);
 ```
 
 `StorageOptions.ForTesting` uses 64 MB indexes instead of the default 1 GB,

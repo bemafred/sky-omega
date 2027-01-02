@@ -1,11 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+    <Import Project="../PublishedLibrary.props" />
+
     <PropertyGroup>
         <TargetFramework>net10.0</TargetFramework>
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <AssemblyName>Canyala.Mercury.Abstractions</AssemblyName>
         <RootNamespace>Canyala.Mercury.Abstractions</RootNamespace>
+        <Description>The types Canyala.Mercury gives and takes: query results, store profiles, RDF formats and metrics. Canyala.Mercury brings it; you need not add it yourself.</Description>
     </PropertyGroup>
 
 </Project>

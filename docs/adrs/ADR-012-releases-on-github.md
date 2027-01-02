@@ -130,8 +130,7 @@ internals (`Mercury.Solid`, `Mercury.Pruning`, the two tool libraries, `mercury-
   lasts an hour, on the strength of GitHub's statement of which repository and which workflow file is running. No
   secret is kept in the repository. Only the job that publishes may ask for that statement.
 - **A6. A package says what it is.** Each has its own description, a short readme of its own (what it is, a few
-  lines of use, where the rest is), the repository's address, the licence and an icon. Today all carry the
-  repository's whole README and one general description.
+  lines of use, where the rest is), the repository's address, the licence and an icon.
 - **A7. Our names are reserved.** The prefixes `Canyala.*` and `SkyOmega.*` are applied for at nuget.org, for the
   organization Canyala, so that nobody else can publish under them. The second also closes, for good, the risk in this
   ADR's Context: a package of somebody else's under one of our tools' names.
@@ -182,8 +181,8 @@ internals (`Mercury.Solid`, `Mercury.Pruning`, the two tool libraries, `mercury-
    are there, and the prefixes are applied for. The policy comes with step 3.*
 2. The libraries' new names (ADR-013, D6): *done 2027-01-01.* The end of `Mercury.Runtime` (ADR-013, Q1), before any
    version goes to nuget.org, since a name once used there stays used: *done 2027-01-02.* Then A2 and A6 in the
-   projects, and A1, A4 and A9 in the workflow. A prerelease then has the libraries on GitHub, and nothing has gone to
-   nuget.org yet.
+   projects, with the symbols inside the libraries (Q5): *done 2027-01-02, in `src/PublishedLibrary.props`.* Then A1,
+   A4 and A9 in the workflow. A prerelease then has the libraries on GitHub, and nothing has gone to nuget.org yet.
 3. A3 and A5 in the workflow. The first push is a prerelease.
 4. The README and the API document say how to reference Mercury from a program, with the `using` lines.
 

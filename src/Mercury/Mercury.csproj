@@ -1,5 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
+    <Import Project="../PublishedLibrary.props" />
+
     <PropertyGroup>
         <TargetFramework>net10.0</TargetFramework>
         <ImplicitUsings>enable</ImplicitUsings>
@@ -7,6 +9,7 @@
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <AssemblyName>Canyala.Mercury</AssemblyName>
         <RootNamespace>Canyala.Mercury</RootNamespace>
+        <Description>An RDF store with SPARQL 1.1 that runs inside your program, and remembers when each fact was memorized and forgotten. No server, and nothing but .NET under it.</Description>
     </PropertyGroup>
 
     <ItemGroup>

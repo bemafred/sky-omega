@@ -8,10 +8,11 @@
     <Company>Canyala</Company>
     <Product>Sky Omega</Product>
     <Description>Semantic-aware storage and query engine with zero-GC performance design</Description>
-    <Copyright>Copyright (c) 2026 Sky Omega Contributors</Copyright>
+    <Copyright>Copyright (c) 2026 Canyala</Copyright>
 
     <!-- Repository information -->
     <RepositoryType>git</RepositoryType>
+    <RepositoryUrl>https://github.com/canyala/sky-omega</RepositoryUrl>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
 

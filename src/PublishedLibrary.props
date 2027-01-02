@@ -1,0 +1,34 @@
+<Project>
+
+  <!-- What the two published libraries have in common, Canyala.Mercury and Canyala.Mercury.Abstractions (ADR-012's
+       amendment, A2 and A6). Each says its own description, and has its own README.md beside its project file. -->
+
+  <PropertyGroup>
+    <Product>Mercury</Product>
+    <PackageProjectUrl>https://github.com/canyala/sky-omega</PackageProjectUrl>
+    <PackageTags>rdf;sparql;triplestore;quadstore;knowledge-graph;embedded-database;turtle;json-ld;temporal</PackageTags>
+    <PackageIcon>icon.png</PackageIcon>
+
+    <!-- The symbols are in the library, so every debugger finds them (A-Q5). -->
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The library's own readme, in place of the repository's (Directory.Build.props). -->
+    <None Remove="$(MSBuildThisFileDirectory)../README.md" />
+    <None Include="$(MSBuildProjectDirectory)/README.md" Pack="true" PackagePath="/" />
+    <None Include="$(MSBuildThisFileDirectory)../docs/assets/edgar-icon.png" Pack="true" PackagePath="/icon.png" Visible="false" />
+  </ItemGroup>
+
+  <!-- A library depends on exactly the version of the other that it was built with (A2). NuGet has no setting for it, and
+       writes "this version or later": the brackets are put on between its reading the versions and its writing them. The
+       target's name is NuGet's own and not promised, so what the package says must be read after it is packed. -->
+  <Target Name="DependOnExactVersions" AfterTargets="_GetProjectReferenceVersions">
+    <ItemGroup>
+      <_ProjectReferencesWithVersions>
+        <ProjectVersion>[%(_ProjectReferencesWithVersions.ProjectVersion)]</ProjectVersion>
+      </_ProjectReferencesWithVersions>
+    </ItemGroup>
+  </Target>
+
+</Project>
