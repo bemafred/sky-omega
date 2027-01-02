@@ -70,7 +70,7 @@ public sealed class QueryResult
     public string? ErrorMessage { get; init; }
     /// <summary>How long the query's text took to parse.</summary>
     public TimeSpan ParseTime { get; init; }
-    /// <summary>How long the query took to run, its results collected. Zero when it did not run to its end.</summary>
+    /// <summary>How long the query ran, to its end or until it failed. Zero when it could not be parsed.</summary>
     public TimeSpan ExecutionTime { get; init; }
 }
 
@@ -93,7 +93,7 @@ public sealed class UpdateResult
     public string? ErrorMessage { get; init; }
     /// <summary>How long the request's text took to parse.</summary>
     public TimeSpan ParseTime { get; init; }
-    /// <summary>How long the request took to run.</summary>
+    /// <summary>How long the request ran, to its end or until it failed. Zero when it could not be parsed.</summary>
     public TimeSpan ExecutionTime { get; init; }
 }
 

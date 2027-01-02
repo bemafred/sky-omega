@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using Canyala.Mercury.Abstractions;
+using Canyala.Mercury.Storage;
 using Canyala.Mercury.Tests.Fixtures;
 using Xunit;
 
@@ -133,6 +135,83 @@ public class SparqlEngineTests : PooledStoreTestBase
         Assert.True(result.Success);
         Assert.True(result.ParseTime >= TimeSpan.Zero);
         Assert.True(result.ExecutionTime >= TimeSpan.Zero);
+    }
+
+    /// <summary>
+    /// A query that fails while it runs took its time running: the time is in ExecutionTime, and ParseTime has the
+    /// parsing alone. The two are parts of the call, so together they are never more than it took: running time put in
+    /// both would be.
+    /// </summary>
+    [Fact]
+    public void Query_FailsWhileRunning_TheTimeItRanIsExecutionTime()
+    {
+        // 200 x 200 pairs are made before the count of them is over what the store allows
+        var path = TempPath.Test("failed-query-times");
+        path.MarkOwnership();
+        try
+        {
+            using var store = new QuadStore(path, null, null, new StorageOptions { MaxResultRows = 39_999 });
+            store.BeginBatch();
+            for (int i = 0; i < 200; i++)
+                store.AddCurrentBatched($"<http://ex/s{i}>", "<http://ex/p>", $"<http://ex/o{i}>");
+            store.CommitBatch();
+            const string query = "SELECT ?a ?b WHERE { ?a <http://ex/p> ?x . ?b <http://ex/p> ?y }";
+            SparqlEngine.Query(store, query, TestContext.Current.CancellationToken); // the code is compiled by this one
+
+            var call = Stopwatch.StartNew();
+            var result = SparqlEngine.Query(store, query, TestContext.Current.CancellationToken);
+            var took = call.Elapsed;
+
+            Assert.False(result.Success);
+            Assert.Contains("39", result.ErrorMessage);
+            Assert.True(result.ExecutionTime > TimeSpan.Zero, "the query ran, and its ExecutionTime is zero");
+            Assert.True(result.ParseTime > TimeSpan.Zero, "the query was parsed, and its ParseTime is zero");
+            Assert.True(result.ParseTime + result.ExecutionTime <= took,
+                $"parsing {result.ParseTime} and running {result.ExecutionTime} are more than the whole call, {took}");
+        }
+        finally
+        {
+            TempPath.SafeCleanup(path);
+        }
+    }
+
+    /// <summary>A query that cannot be parsed has not run: all its time is ParseTime.</summary>
+    [Fact]
+    public void Query_ParseError_HasNoExecutionTime()
+    {
+        var result = SparqlEngine.Query(Store, "SELECT * WHERE { ?s ?p }", TestContext.Current.CancellationToken);
+
+        Assert.False(result.Success);
+        Assert.True(result.ParseTime > TimeSpan.Zero);
+        Assert.Equal(TimeSpan.Zero, result.ExecutionTime);
+    }
+
+    /// <summary>An update that is cancelled after it was parsed was running: that time is ExecutionTime.</summary>
+    [Fact]
+    public void Update_Cancelled_TheTimeItRanIsExecutionTime()
+    {
+        using var cancelled = new CancellationTokenSource();
+        cancelled.Cancel();
+
+        var call = Stopwatch.StartNew();
+        var result = SparqlEngine.Update(Store, "INSERT DATA { <http://ex/a> <http://ex/p> \"1\" }", cancelled.Token);
+        var took = call.Elapsed;
+
+        Assert.Equal("Update cancelled", result.ErrorMessage);
+        Assert.True(result.ExecutionTime > TimeSpan.Zero, "the update ran, and its ExecutionTime is zero");
+        Assert.True(result.ParseTime > TimeSpan.Zero, "the update was parsed, and its ParseTime is zero");
+        Assert.True(result.ParseTime + result.ExecutionTime <= took);
+    }
+
+    /// <summary>An update that cannot be parsed has not run: all its time is ParseTime.</summary>
+    [Fact]
+    public void Update_ParseError_HasNoExecutionTime()
+    {
+        var result = SparqlEngine.Update(Store, "INSERT DATAA { }", TestContext.Current.CancellationToken);
+
+        Assert.False(result.Success);
+        Assert.True(result.ParseTime > TimeSpan.Zero);
+        Assert.Equal(TimeSpan.Zero, result.ExecutionTime);
     }
 
     [Fact]

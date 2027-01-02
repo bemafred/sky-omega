@@ -62,7 +62,7 @@ public static class SparqlEngine
 
     private static QueryResult QueryCore(QuadStore store, string sparql, CancellationToken ct, bool reorderBgp = false)
     {
-        var sw = Stopwatch.StartNew();
+        var times = RequestTimes.Start();
         QueryResult result;
         var queryKind = QueryMetricsKind.Select; // updated once the parser identifies the query type
 
@@ -78,14 +78,13 @@ public static class SparqlEngine
             }
             catch (SparqlParseException ex)
             {
-                result = new QueryResult { Success = false, Kind = ExecutionResultKind.Error, ErrorMessage = ex.Message, ParseTime = sw.Elapsed };
+                result = new QueryResult { Success = false, Kind = ExecutionResultKind.Error, ErrorMessage = ex.Message, ParseTime = times.Parsing, ExecutionTime = times.Running };
                 EmitQueryMetrics(store, queryKind, result);
                 return result;
             }
 
             queryKind = MapQueryKind(parsed.Type);
-            var parseTime = sw.Elapsed;
-            sw.Restart();
+            times.Parsed();
 
             QueryCancellation.SetToken(ct);
             store.AcquireReadLock();
@@ -98,24 +97,24 @@ public static class SparqlEngine
 
                 result = parsed.Type switch
                 {
-                    QueryType.Select => ExecuteSelect(executor, sparql, parsed, parseTime, sw),
+                    QueryType.Select => ExecuteSelect(executor, sparql, parsed, in times),
                     QueryType.Ask => new QueryResult
                     {
                         Success = true,
                         Kind = ExecutionResultKind.Ask,
                         AskResult = executor.ExecuteAsk(),
-                        ParseTime = parseTime,
-                        ExecutionTime = sw.Elapsed
+                        ParseTime = times.Parsing,
+                        ExecutionTime = times.Running
                     },
-                    QueryType.Construct => ExecuteConstruct(executor, parseTime, sw),
-                    QueryType.Describe => ExecuteDescribe(executor, parseTime, sw),
+                    QueryType.Construct => ExecuteConstruct(executor, in times),
+                    QueryType.Describe => ExecuteDescribe(executor, in times),
                     _ => new QueryResult
                     {
                         Success = false,
                         Kind = ExecutionResultKind.Error,
                         ErrorMessage = $"Unsupported query type: {parsed.Type}",
-                        ParseTime = parseTime,
-                        ExecutionTime = sw.Elapsed
+                        ParseTime = times.Parsing,
+                        ExecutionTime = times.Running
                     }
                 };
             }
@@ -127,11 +126,11 @@ public static class SparqlEngine
         }
         catch (OperationCanceledException)
         {
-            result = new QueryResult { Success = false, Kind = ExecutionResultKind.Error, ErrorMessage = "Query cancelled", ParseTime = sw.Elapsed };
+            result = new QueryResult { Success = false, Kind = ExecutionResultKind.Error, ErrorMessage = "Query cancelled", ParseTime = times.Parsing, ExecutionTime = times.Running };
         }
         catch (Exception ex)
         {
-            result = new QueryResult { Success = false, Kind = ExecutionResultKind.Error, ErrorMessage = ex.Message, ParseTime = sw.Elapsed };
+            result = new QueryResult { Success = false, Kind = ExecutionResultKind.Error, ErrorMessage = ex.Message, ParseTime = times.Parsing, ExecutionTime = times.Running };
         }
 
         EmitQueryMetrics(store, queryKind, result);
@@ -183,7 +182,7 @@ public static class SparqlEngine
     /// <returns>An <see cref="UpdateResult"/> with the operation result and timing information.</returns>
     public static UpdateResult Update(QuadStore store, string sparql, CancellationToken ct = default)
     {
-        var sw = Stopwatch.StartNew();
+        var times = RequestTimes.Start();
 
         try
         {
@@ -199,11 +198,10 @@ public static class SparqlEngine
             }
             catch (SparqlParseException ex)
             {
-                return new UpdateResult { Success = false, ErrorMessage = ex.Message, ParseTime = sw.Elapsed };
+                return new UpdateResult { Success = false, ErrorMessage = ex.Message, ParseTime = times.Parsing, ExecutionTime = times.Running };
             }
 
-            var parseTime = sw.Elapsed;
-            sw.Restart();
+            times.Parsed();
 
             QueryCancellation.SetToken(ct);
             try
@@ -216,8 +214,8 @@ public static class SparqlEngine
                     Success = result.Success,
                     AffectedCount = result.AffectedCount,
                     ErrorMessage = result.ErrorMessage,
-                    ParseTime = parseTime,
-                    ExecutionTime = sw.Elapsed
+                    ParseTime = times.Parsing,
+                    ExecutionTime = times.Running
                 };
             }
             finally
@@ -227,11 +225,11 @@ public static class SparqlEngine
         }
         catch (OperationCanceledException)
         {
-            return new UpdateResult { Success = false, ErrorMessage = "Update cancelled", ParseTime = sw.Elapsed };
+            return new UpdateResult { Success = false, ErrorMessage = "Update cancelled", ParseTime = times.Parsing, ExecutionTime = times.Running };
         }
         catch (Exception ex)
         {
-            return new UpdateResult { Success = false, ErrorMessage = ex.Message, ParseTime = sw.Elapsed };
+            return new UpdateResult { Success = false, ErrorMessage = ex.Message, ParseTime = times.Parsing, ExecutionTime = times.Running };
         }
     }
 
@@ -337,9 +335,31 @@ public static class SparqlEngine
         };
     }
 
+    /// <summary>
+    /// The times of one request, whatever becomes of it: it is being parsed until <see cref="Parsed"/>, and running
+    /// from then on. What fails while it is parsed has not run.
+    /// </summary>
+    private struct RequestTimes
+    {
+        private long _since;
+        private TimeSpan? _parsing;
+
+        public static RequestTimes Start() => new() { _since = Stopwatch.GetTimestamp() };
+
+        public void Parsed()
+        {
+            _parsing = Stopwatch.GetElapsedTime(_since);
+            _since = Stopwatch.GetTimestamp();
+        }
+
+        public readonly TimeSpan Parsing => _parsing ?? Stopwatch.GetElapsedTime(_since);
+
+        public readonly TimeSpan Running => _parsing is null ? TimeSpan.Zero : Stopwatch.GetElapsedTime(_since);
+    }
+
     #region Private Helpers
 
-    private static QueryResult ExecuteSelect(QueryExecutor executor, string sparql, Query parsed, TimeSpan parseTime, Stopwatch sw)
+    private static QueryResult ExecuteSelect(QueryExecutor executor, string sparql, Query parsed, in RequestTimes times)
     {
         var results = executor.Execute();
         var rows = new List<Dictionary<string, string>>();
@@ -408,12 +428,12 @@ public static class SparqlEngine
             Kind = ExecutionResultKind.Select,
             Variables = projectedNames,
             Rows = rows,
-            ParseTime = parseTime,
-            ExecutionTime = sw.Elapsed
+            ParseTime = times.Parsing,
+            ExecutionTime = times.Running
         };
     }
 
-    private static QueryResult ExecuteConstruct(QueryExecutor executor, TimeSpan parseTime, Stopwatch sw)
+    private static QueryResult ExecuteConstruct(QueryExecutor executor, in RequestTimes times)
     {
         var triples = new List<(string Subject, string Predicate, string Object)>();
         var results = executor.ExecuteConstruct();
@@ -437,12 +457,12 @@ public static class SparqlEngine
             Success = true,
             Kind = ExecutionResultKind.Construct,
             Triples = triples,
-            ParseTime = parseTime,
-            ExecutionTime = sw.Elapsed
+            ParseTime = times.Parsing,
+            ExecutionTime = times.Running
         };
     }
 
-    private static QueryResult ExecuteDescribe(QueryExecutor executor, TimeSpan parseTime, Stopwatch sw)
+    private static QueryResult ExecuteDescribe(QueryExecutor executor, in RequestTimes times)
     {
         var triples = new List<(string Subject, string Predicate, string Object)>();
         var results = executor.ExecuteDescribe();
@@ -466,8 +486,8 @@ public static class SparqlEngine
             Success = true,
             Kind = ExecutionResultKind.Describe,
             Triples = triples,
-            ParseTime = parseTime,
-            ExecutionTime = sw.Elapsed
+            ParseTime = times.Parsing,
+            ExecutionTime = times.Running
         };
     }
 
