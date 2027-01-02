@@ -34,13 +34,11 @@
 // the program's code runs, and the probe only lets it run on from each to the next. And set-anew: the same, but at every stop all breakpoints
 // but the one the thread stands at are removed and set again, which is what a step does.
 //
-// Found on omega (macOS arm64) 2027-01-02, way compiles, 4 throwing threads: the hypothesis is falsified. Steps: 9 wrong ends in about 133,000,
-// the thread at rest in each. Most passed the next statement's breakpoint with no hit told of the stepped thread; two were told the user's
-// breakpoint they stood at once more, not having moved, which is the picture of the proving run. Breakpoints set once: none in 107,314, but for
-// one hit told late (finding 179). Breakpoints set anew, no step at all: 2 in 38,632. The runtime refused none. So what loses a hit is that
-// breakpoints are removed and set again while the program stands still, and not the step's judgment.
+// Found 2027-01-02, way compiles, 4 throwing threads: the hypothesis is falsified (finding 181). On omega (macOS arm64) a place the thread came to
+// was passed with nothing told, the thread at rest at every stop: 9 in 139,030 steps made of breakpoints, 2 in 38,632 passes with breakpoints
+// set anew, 1 in 134,768 of .NET's own steps, none in 119,834 passes with breakpoints set once. On omega-windows and omega-ubuntu: none.
 //
-// Arguments: [way, compiles] [seconds, 45] [steps, breakpoints or set-anew; steps] [throwing threads, 4]. The probe and its target run on the newest .NET installed; DOTNET_ROLL_FORWARD=Minor keeps both on .NET 10.
+// Arguments: [way, compiles] [seconds, 45] [steps, breakpoints, set-anew, or own for the step .NET makes itself; steps] [throwing threads, 4]. The probe and its target run on the newest .NET installed; DOTNET_ROLL_FORWARD=Minor keeps both on .NET 10.
 //
 // The assembly takes the name of the engine's integration tests to reach the step made of breakpoints on every platform.
 
@@ -55,7 +53,7 @@ if (args is ["target", var mapped, var crossing, var throwing]) { Target.Run(map
 
 string way = args.Length > 0 ? args[0] : "compiles";
 int seconds = args.Length > 1 ? int.Parse(args[1]) : 45;
-bool byStep = args.Length < 3 || args[2] == "steps", setAnew = args.Length > 2 && args[2] == "set-anew";
+bool own = args.Length > 2 && args[2] == "own", byStep = own || args.Length < 3 || args[2] == "steps", setAnew = args.Length > 2 && args[2] == "set-anew";
 int throwers = args.Length > 3 ? int.Parse(args[3]) : 4;
 string source = SourcePath();
 string[] text = File.ReadAllLines(source);
@@ -68,13 +66,14 @@ using MemoryMappedViewAccessor count = map.CreateViewAccessor(0, 8);
 
 int walks = 0, steps = 0, named = 0, ranDuringAStop = 0, notWhereSaid = 0, wrongEnds = 0, wrongWithTheThreadAtRest = 0, refused = 0;
 var said = new List<string>();
+var calls = new Calls(() => count.ReadInt64(0));
 DebugSession session = DebugSession.Launch(dotnet, [Path.Combine(AppContext.BaseDirectory, "DrHook.Engine.IntegrationTests.dll"), "target", file, way, $"{throwers}"],
-    workingDirectory: null, sink: new BoundedAnomalySink(256), entryModule: "DrHook.Engine.IntegrationTests");
-Heard heard = null!;
+    workingDirectory: null, sink: calls, entryModule: "DrHook.Engine.IntegrationTests");
+Heard? heard = null;
 var clock = Stopwatch.StartNew();
 try
 {
-        session.StepByBreakpoints(step => heard = new Heard(step, () => count.ReadInt64(0)));
+    if (!own) session.StepByBreakpoints(step => heard = new Heard(step, () => count.ReadInt64(0)));
     if (session.WaitForStop(TimeSpan.FromSeconds(30))?.Reason != StopReason.EntryModuleLoaded) { Console.WriteLine("RESULT(2) no start"); return 2; }
     var placed = new Dictionary<int, int>();
     for (int line = first; line < (byStep ? first + 1 : last); line++) placed[line] = session.SetBreakpointAtLine(source, line);
@@ -87,7 +86,9 @@ try
         bool notHeld = false, wrong = false;
         for (int line = first; line < last && !wrong; line++)
         {
-            if (line > first) { 
+            if (line > first)
+            {
+                calls.Begin();
                 // As a step does: every breakpoint but the one the thread stands at goes, and is set again before the program runs.
                 if (setAnew)
                 {
@@ -119,7 +120,7 @@ try
         if (!wrong) { if (notHeld && said.Count < 6) said.Add($"walk {walks}, every step right, thread not held:\n      {string.Join("\n      ", walk.Where(w => w.Contains("then") || w.Contains("not that") || w.Contains("named")))}"); continue; }
         wrongEnds++;
         if (!notHeld) wrongWithTheThreadAtRest++;
-        if (said.Count < 12) said.Add($"walk {walks}, WRONG END, thread {(notHeld ? "not held" : "at rest at every stop")}:\n      {string.Join("\n      ", walk.TakeLast(5))}\n      what the step that went wrong was told, in order:\n        {string.Join("\n        ", heard.SinceMade.TakeLast(16))}");
+        if (said.Count < 12) said.Add($"walk {walks}, WRONG END, thread {(notHeld ? "not held" : "at rest at every stop")}:\n      {string.Join("\n      ", walk.TakeLast(5))}\n      what the step that went wrong was told, in order:\n        {string.Join("\n        ", (heard?.SinceMade ?? calls.SinceBegun).TakeLast(16))}");
         // On to the walk's last breakpoint, so that the next walk begins at its first.
         while (!byStep && !over && session.GetStackFrameLocations().FirstOrDefault()?.Line != last - 1)
         {
@@ -133,8 +134,8 @@ foreach (string one in said) Console.WriteLine($"    {one}");
 count.Dispose();
 map.Dispose();
 try { File.Delete(file); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Console.WriteLine($"    left behind, the target has it open still: {file}"); }
-Console.WriteLine($"RESULT({(wrongWithTheThreadAtRest == 0 ? 0 : 1)}) {way}, {(byStep ? "steps" : setAnew ? "breakpoints set anew" : "breakpoints")}, {throwers} throwers: {walks} walks, {steps} steps; stops with the thread not held: {ranDuringAStop} ran during the stop, {notWhereSaid} not where .NET said, {named} named by the session; "
-    + $"wrong ends {wrongEnds}, of them with the thread at rest {wrongWithTheThreadAtRest}; refused {refused + heard.Refused}; {RuntimeInformation.OSDescription} {RuntimeInformation.ProcessArchitecture}, .NET {Environment.Version}");
+Console.WriteLine($"RESULT({(wrongWithTheThreadAtRest == 0 ? 0 : 1)}) {way}, {(own ? "the runtime's own steps" : byStep ? "steps" : setAnew ? "breakpoints set anew" : "breakpoints")}, {throwers} throwers: {walks} walks, {steps} steps; stops with the thread not held: {ranDuringAStop} ran during the stop, {notWhereSaid} not where .NET said, {named} named by the session; "
+    + $"wrong ends {wrongEnds}, of them with the thread at rest {wrongWithTheThreadAtRest}; refused {refused + (heard?.Refused ?? 0)}; {RuntimeInformation.OSDescription} {RuntimeInformation.ProcessArchitecture}, .NET {Environment.Version}");
 return wrongWithTheThreadAtRest == 0 ? 0 : 1;
 
 static string SourcePath([System.Runtime.CompilerServices.CallerFilePath] string path = "") => path;
@@ -181,6 +182,20 @@ internal sealed class Heard(IStepBreakpoints step, Func<long> count) : IStepBrea
     public void GiveUp() { Say("given up"); step.GiveUp(); }
     public void Forget() => step.Forget();
     public void Loaded(nint module) => step.Loaded(module);
+}
+
+// What .NET called back with since the step began, for the steps .NET makes itself. The end of a step that DrHook took for one given up is
+// among them as StepComplete: DrHook lets the program run on from it.
+internal sealed class Calls(Func<long> count) : IDebugEventSink
+{
+    private readonly object _gate = new();
+    private readonly List<string> _since = [];
+
+    public IReadOnlyList<string> SinceBegun { get { lock (_gate) return [.. _since]; } }
+
+    public void Begin() { lock (_gate) _since.Clear(); }
+    public void OnEvent(string name) { lock (_gate) _since.Add($"{name}, count {count()}"); }
+    public void OnAnomaly(EngineAnomaly anomaly) { lock (_gate) _since.Add($"anomaly {anomaly.Kind}: {anomaly.Observed}"); }
 }
 
 internal static unsafe class Target
