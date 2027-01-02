@@ -46,16 +46,11 @@ public interface IObservabilityListener
     /// <summary>A rebuild of the secondary indexes has ended.</summary>
     void OnRebuildComplete(RebuildMetrics summary) { }
 
-    /// <summary>
-    /// How far a load has come. Mercury does not send this one: a load tells its progress to the callback it is given.
-    /// </summary>
-    void OnLoadProgress(in LoadProgressMetrics progress) { }
-
     /// <summary>A garbage collection, seen at a tick of <c>ProcessStateProducers</c>.</summary>
     void OnGcEvent(in GcEvent ev) { }
 
     /// <summary>How much the process has allocated since the last tick of <c>ProcessStateProducers</c>, on all its heaps.</summary>
-    void OnLohDelta(in LohDeltaEvent ev) { }
+    void OnAllocationDelta(in AllocationDeltaEvent ev) { }
 
     /// <summary>The process's memory, at a tick of <c>ProcessStateProducers</c>.</summary>
     void OnRssState(in RssState state) { }
@@ -83,9 +78,6 @@ public interface IObservabilityListener
     /// long-running operation). Discloses every load-bearing tuning + dispatch decision.
     /// </summary>
     void OnRunConfiguration(in RunConfigurationEvent ev) { }
-
-    /// <summary>Live <c>BoundedFileStreamPool</c> state during merge.</summary>
-    void OnMergePoolState(in MergePoolState state) { }
 
     /// <summary>
     /// Per-chunk spill in <c>SortedAtomBulkBuilder.AddOneAtomOccurrence</c>. Measures

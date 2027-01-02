@@ -35,7 +35,5 @@ public enum QueryMetricsKind
     /// <summary>A CONSTRUCT.</summary>
     Construct,
     /// <summary>A DESCRIBE.</summary>
-    Describe,
-    /// <summary>An update. Mercury reports queries only, so no record has it.</summary>
-    Update
+    Describe
 }

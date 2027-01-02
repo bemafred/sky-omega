@@ -13,11 +13,10 @@ public readonly record struct GcEvent(
     long HeapSizeAfterBytes);
 
 /// <summary>
-/// Large-object-heap allocation delta over the most recent interval, computed from
-/// <c>GC.GetTotalAllocatedBytes</c> snapshots. Validates zero-GC discipline; spots
-/// regressions when LOH growth correlates with operation slowdown. ADR-035 Phase 7a.2.
+/// What the process has allocated since the last sample, on all its heaps, and since its start: two readings of
+/// <c>GC.GetTotalAllocatedBytes</c>. Shows where the zero-GC discipline does not hold. ADR-035 Phase 7a.2.
 /// </summary>
-public readonly record struct LohDeltaEvent(
+public readonly record struct AllocationDeltaEvent(
     DateTimeOffset Timestamp,
     long DeltaBytes,
     long TotalAllocatedBytes);

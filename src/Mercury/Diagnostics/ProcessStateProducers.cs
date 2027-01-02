@@ -52,11 +52,11 @@ public static class ProcessStateProducers
     }
 
     /// <summary>
-    /// LOH-and-total-allocation sampler: emits <see cref="LohDeltaEvent"/> with the delta
-    /// since the previous tick. Uses <see cref="GC.GetTotalAllocatedBytes(bool)"/> with
+    /// Allocation sampler: emits <see cref="AllocationDeltaEvent"/> with what the process has allocated, on all its
+    /// heaps, since the previous tick. Uses <see cref="GC.GetTotalAllocatedBytes(bool)"/> with
     /// <c>precise=true</c> for reliable cross-thread totals.
     /// </summary>
-    public static JsonlMetricsListener.StateProducer Loh()
+    public static JsonlMetricsListener.StateProducer Allocation()
     {
         long lastTotal = GC.GetTotalAllocatedBytes(precise: true);
         return listener =>
@@ -64,7 +64,7 @@ public static class ProcessStateProducers
             long current = GC.GetTotalAllocatedBytes(precise: true);
             long delta = current - lastTotal;
             lastTotal = current;
-            listener.OnLohDelta(new LohDeltaEvent(
+            listener.OnAllocationDelta(new AllocationDeltaEvent(
                 Timestamp: DateTimeOffset.UtcNow,
                 DeltaBytes: delta,
                 TotalAllocatedBytes: current));
@@ -114,14 +114,14 @@ public static class ProcessStateProducers
     }
 
     /// <summary>
-    /// Register all Category G producers on the listener: Gc, Loh, Rss, and (when
+    /// Register all Category G producers on the listener: Gc, Allocation, Rss, and (when
     /// <paramref name="diskPath"/> is non-null) DiskFree(diskPath).
     /// </summary>
     public static void RegisterAll(JsonlMetricsListener listener, string? diskPath = null)
     {
         if (listener is null) throw new ArgumentNullException(nameof(listener));
         listener.RegisterStateProducer(Gc());
-        listener.RegisterStateProducer(Loh());
+        listener.RegisterStateProducer(Allocation());
         listener.RegisterStateProducer(Rss());
         if (diskPath is not null)
             listener.RegisterStateProducer(DiskFree(diskPath));

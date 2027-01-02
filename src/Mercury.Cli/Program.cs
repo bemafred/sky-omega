@@ -210,7 +210,7 @@ if (showHelp)
           --min-free-space <GB>      Minimum free disk space (default: 100 for bulk, 1 otherwise)
           --limit <N>                Cap triples added (--bulk-load/--load) or emitted (--convert) at N
           --metrics-out <file>       Append JSONL metrics records (one per progress tick) for convert/load/rebuild
-          --metrics-state-interval <seconds>  Periodic GC/RSS/LOH/disk-free state emission (default 0 = off)
+          --metrics-state-interval <seconds>  Periodic GC/RSS/allocation/disk-free state emission (default 0 = off)
           --no-repl                  Skip the REPL after --load/--bulk-load/--rebuild-indexes/--rebuild-mphf (for profilers, CI, or pipes that stay open)
 
         Examples:
@@ -278,7 +278,7 @@ if (attach)
 // mid-byte, which destroys downstream analysis. One writer, one truth.
 // ADR-035 Phase 7a.2 (Category G): when --metrics-state-interval is set, the listener
 // runs a periodic timer that ticks the registered ProcessStateProducers — GC events,
-// LOH allocation deltas, RSS/working set, disk-free for the store path.
+// allocation deltas, RSS/working set, disk-free for the store path.
 JsonlMetricsListener? jsonlListener = metricsOutPath != null
     ? new JsonlMetricsListener(
         metricsOutPath,
@@ -436,7 +436,7 @@ if (jsonlListener is not null)
 
     // Category G + B state producers fire only when the timer is active. Category B
     // (atom-store) reads the live IAtomStore via the QuadStore's RegisterAtomStateProducers
-    // method; Category G samples process-level state (GC/LOH/RSS/disk-free) with the
+    // method; Category G samples process-level state (GC/allocation/RSS/disk-free) with the
     // resolved store path used as the disk-free target.
     if (metricsStateIntervalSeconds > 0)
     {

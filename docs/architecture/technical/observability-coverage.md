@@ -40,7 +40,7 @@ The rationale is the EEE methodology: an operation without progress emission is 
 
 | Signal | Source | Coverage |
 |---|---|---|
-| RSS, GC heap, LOH delta | `ProcessStateProducer` | ✓ per `--metrics-state-interval` |
+| RSS, GC heap, allocation delta | `ProcessStateProducer` | ✓ per `--metrics-state-interval` |
 | Disk free | `DiskFreeProducer` | ✓ per-tick |
 | Triple count (current store) | `StoreStateProducer` | ✓ |
 

@@ -28,19 +28,6 @@ public readonly record struct RunConfigurationEvent(
     long? Limit);
 
 /// <summary>
-/// Live state of the <c>BoundedFileStreamPool</c> during merge. Streaming pool stats
-/// (vs the single end-of-merge line) so eviction storms, capacity saturation, and
-/// hit-rate degradation are observable in flight rather than after the fact.
-/// </summary>
-public readonly record struct MergePoolState(
-    DateTimeOffset Timestamp,
-    int OpenCount,
-    int PeakOpenCount,
-    int MaxOpen,
-    long Hits,
-    long Misses);
-
-/// <summary>
 /// Per-chunk spill in <c>SortedAtomBulkBuilder</c>. One record per <c>SpillOneChunk</c>
 /// call — directly measures the inherent spill cost (sort + write per chunk).
 /// <para>

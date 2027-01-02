@@ -17,13 +17,13 @@ public class ProcessStateProducersTests
     private sealed class CapturingListener : IObservabilityListener
     {
         public readonly List<GcEvent> Gc = new();
-        public readonly List<LohDeltaEvent> Loh = new();
+        public readonly List<AllocationDeltaEvent> Allocation = new();
         public readonly List<RssState> Rss = new();
         public readonly List<DiskFreeState> Disk = new();
         private readonly object _gate = new();
 
         public void OnGcEvent(in GcEvent ev) { lock (_gate) Gc.Add(ev); }
-        public void OnLohDelta(in LohDeltaEvent ev) { lock (_gate) Loh.Add(ev); }
+        public void OnAllocationDelta(in AllocationDeltaEvent ev) { lock (_gate) Allocation.Add(ev); }
         public void OnRssState(in RssState s) { lock (_gate) Rss.Add(s); }
         public void OnDiskFreeState(in DiskFreeState s) { lock (_gate) Disk.Add(s); }
     }
@@ -53,10 +53,10 @@ public class ProcessStateProducersTests
     }
 
     [Fact]
-    public void Loh_Producer_TracksAllocationDeltas()
+    public void Allocation_Producer_TracksAllocationDeltas()
     {
         var captured = new CapturingListener();
-        var producer = ProcessStateProducers.Loh();
+        var producer = ProcessStateProducers.Allocation();
 
         // Wrap the capturing listener in a real JsonlMetricsListener to pass to the
         // producer (the StateProducer signature takes JsonlMetricsListener). Use a
@@ -76,7 +76,7 @@ public class ProcessStateProducersTests
 
         buffer.Position = 0;
         using var reader = new StreamReader(buffer, leaveOpen: true);
-        int lohRecords = 0;
+        int allocationRecords = 0;
         long latestDelta = 0;
         long latestTotal = 0;
         string? line;
@@ -86,9 +86,9 @@ public class ProcessStateProducersTests
             using var doc = System.Text.Json.JsonDocument.Parse(line);
             latestDelta = doc.RootElement.GetProperty("delta_bytes").GetInt64();
             latestTotal = doc.RootElement.GetProperty("total_allocated_bytes").GetInt64();
-            lohRecords++;
+            allocationRecords++;
         }
-        Assert.Equal(2, lohRecords);
+        Assert.Equal(2, allocationRecords);
         Assert.True(latestDelta >= 10_000_000,
             $"second-tick delta {latestDelta} should reflect the 10MB allocation");
         Assert.True(latestTotal >= 10_000_000,

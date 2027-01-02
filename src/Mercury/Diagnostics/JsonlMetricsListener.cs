@@ -247,24 +247,6 @@ public sealed class JsonlMetricsListener : IObservabilityListener, IQueryMetrics
     }
 
     /// <inheritdoc/>
-    public void OnLoadProgress(in LoadProgressMetrics progress)
-    {
-        using var buffer = new MemoryStream();
-        using (var json = new Utf8JsonWriter(buffer, WriterOptions))
-        {
-            WriteHeader(json, "load_progress", "event", progress.Timestamp);
-            json.WriteNumber("triples", progress.TriplesLoaded);
-            json.WriteNumber("elapsed_ms", progress.Elapsed.TotalMilliseconds);
-            json.WriteNumber("triples_per_sec", progress.TriplesPerSecond);
-            json.WriteNumber("recent_triples_per_sec", progress.RecentTriplesPerSecond);
-            json.WriteNumber("gc_heap_bytes", progress.GcHeapBytes);
-            json.WriteNumber("rss_bytes", progress.WorkingSetBytes);
-            json.WriteEndObject();
-        }
-        WriteBufferedLine(buffer);
-    }
-
-    /// <inheritdoc/>
     public void OnGcEvent(in GcEvent ev)
     {
         using var buffer = new MemoryStream();
@@ -280,11 +262,12 @@ public sealed class JsonlMetricsListener : IObservabilityListener, IQueryMetrics
     }
 
     /// <inheritdoc/>
-    public void OnLohDelta(in LohDeltaEvent ev)
+    public void OnAllocationDelta(in AllocationDeltaEvent ev)
     {
         using var buffer = new MemoryStream();
         using (var json = new Utf8JsonWriter(buffer, WriterOptions))
         {
+            // The record keeps the name it has in the files of schema version 1 (docs/architecture/technical/metrics-emission.md).
             WriteHeader(json, "loh_delta", "event", ev.Timestamp);
             json.WriteNumber("delta_bytes", ev.DeltaBytes);
             json.WriteNumber("total_allocated_bytes", ev.TotalAllocatedBytes);
@@ -420,26 +403,6 @@ public sealed class JsonlMetricsListener : IObservabilityListener, IQueryMetrics
                 json.WriteString("source_file", ev.SourceFilePath);
             if (ev.Limit.HasValue)
                 json.WriteNumber("limit", ev.Limit.Value);
-            json.WriteEndObject();
-        }
-        WriteBufferedLine(buffer);
-    }
-
-    /// <inheritdoc/>
-    public void OnMergePoolState(in MergePoolState state)
-    {
-        using var buffer = new MemoryStream();
-        using (var json = new Utf8JsonWriter(buffer, WriterOptions))
-        {
-            WriteHeader(json, "merge_pool", "state", state.Timestamp);
-            json.WriteNumber("open_count", state.OpenCount);
-            json.WriteNumber("peak_open_count", state.PeakOpenCount);
-            json.WriteNumber("max_open", state.MaxOpen);
-            json.WriteNumber("hits", state.Hits);
-            json.WriteNumber("misses", state.Misses);
-            long totalGets = state.Hits + state.Misses;
-            double hitRate = totalGets > 0 ? (double)state.Hits / totalGets : 0.0;
-            json.WriteNumber("hit_rate", hitRate);
             json.WriteEndObject();
         }
         WriteBufferedLine(buffer);

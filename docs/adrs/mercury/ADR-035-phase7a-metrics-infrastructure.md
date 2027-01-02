@@ -36,6 +36,16 @@ Introduce `IObservabilityListener` in `Mercury.Diagnostics` with default-noop me
 
 Existing `IQueryMetricsListener` and `IRebuildMetricsListener` are retained as derived specializations for callers wanting a subset only. `JsonlMetricsListener` migrates to implement `IObservabilityListener` directly. Existing call sites in `RdfEngine.LoadFileAsync`, `QueryExecutor`, `RebuildReferenceSecondaryIndexes` rebind to the umbrella's specialized methods. Backwards compatibility is preserved through derived-interface retention.
 
+**Amended 2027-01-02**, before the library's first version on nuget.org: the interface offers what Mercury sends, and no
+more.
+
+- `OnLoadProgress` and its `LoadProgressMetrics` are removed. Nothing sent them: a load tells its progress to the
+  callback it is given, `LoadProgress` in `RdfEngine`.
+- `QueryMetricsKind.Update` is removed. Only queries are measured.
+- `OnMergePoolState` and its `MergePoolState` are removed. They came in May 2026 for a producer that was never written.
+- `OnLohDelta` is named `OnAllocationDelta`, and its event `AllocationDeltaEvent`. It reads `GC.GetTotalAllocatedBytes`,
+  which counts every heap. The JSONL record is still `loh_delta` (Decision 4).
+
 ### 2 — HdrHistogram-mini (BCL-only, ~150 lines)
 
 Introduce `Mercury.Diagnostics.LatencyHistogram` — BCL-only bucketed reservoir supporting p50/p95/p99/p999. Power-of-two bucket exponents, configurable max value, atomic increment via `Interlocked` for cross-thread emission. Validation test compares against scipy/numpy reference percentiles on a synthetic distribution; max bucket-aliasing error documented at 1% at p99.

@@ -31,6 +31,8 @@ Every record carries a top-level `"schema_version": "1"` field (Decision 4). Fut
 - **Breaking changes** (renamed fields, changed semantics, type changes) bump schema_version and document the migration in this file.
 - **JSONL consumers should branch on schema_version** if and only if a documented migration affects them.
 
+The record `loh_delta` holds what the process has allocated on all its heaps, not on the large object heap alone. Its event is named `OnAllocationDelta`; the record keeps its name, since another name would be a breaking change.
+
 ## Producer obligations
 
 Producers emitting through `IObservabilityListener`:
