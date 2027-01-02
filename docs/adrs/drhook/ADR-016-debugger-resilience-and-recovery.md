@@ -1572,6 +1572,55 @@ DrHook is production-ready when each of these holds:
 | Continuous regression | ordinary, failure-injection and soak suites run at suitable intervals, keeping machine-readable evidence |
 | Safety | every test and probe runs within enforced limits and isolation, with the risk it may pose to its machine defined and accepted beforehand; attach, evaluation and termination are authorized before DrHook runs across hosts |
 
+### The bar: a check for each gate, and where each stands
+
+*Drafted 2027-01-02, after Martin asked how a bar for "hardened" is stated. Not decided until he has read it.*
+
+DrHook is hardened when this ADR is Completed: each gate above holds, and the two rules below hold with it. A gate holds
+when its check has been run and has passed, and the check is one that can fail. A property that is only stated does not
+hold.
+
+A gate **holds**, holds **partly** (there is evidence for a part of it, and the gap is named) or is **open** (there is
+no evidence). A gate whose test is inconclusive on one platform holds partly. The reading of 2026-12-23 counted such
+gates as holding and came to 8, 3 and 2; this one comes to 6, 6 and 1, and no ground was lost between them.
+
+The states are read from this ADR, the integration tests, the findings and the gate runs. Nothing was run for them.
+
+| Gate | Its check | Stands 2027-01-02 | Evidence, and what is missing |
+|------|-----------|-------------------|-------------------------------|
+| Natural completion | probe 147: 1,000 sessions in a row on each system, each started and ended as asked, none lost | holds | `LaunchRepeatedTest`, `TargetExitTest`, `RuntimeFilesTest`; a worker for each session; [finding 147](../../../poc/drhook-engine/findings/147-many-sessions.md) on macOS, Linux and Windows arm64 |
+| Cooperative shutdown | `SessionEndTest`'s cases on all six runners, a refusal and a timeout each reported by name | holds | `SessionEndTest`; Windows' exit request (6.4). An attached Windows target has no exit request, as 6.4 says |
+| Ordinary ends | a list, kept here, of every place the code sends a terminating signal: each belongs to `drhook_kill` or to a declared contract. Read again when a session's end changes | holds, by the record of 6.2 | `Stop_OfALaunchedTargetThatRefusesToExit_LeavesItRunning_AndKillEndsIt`. Missing: the list; the code was not read for it on this date |
+| Extraordinary termination | a test for each such end (a kill, a stack overflow, `FailFast`, a native fault, `abort()`, a kill from outside at a stop): the reply names the consequence, and the next session works | holds | `ExceptionStopDefaultTest`, `EndedTargetTest`, `FrozenTargetTest`, `drhook_kill`'s `killedWhile`; [finding 104](../../../poc/drhook-engine/findings/104-crash-boundary.md) |
+| Native deadlock | a fault run: the worker is frozen during each kind of tool call, and every call returns within its stated limit; on all six platforms | partly | the supervisor's limits; `AWorkerThatStopsAnswering_IsDiscarded_ItsOwnedTargetIsEnded_AndAFreshSessionWorks`; a thread at no instruction is read and told ([finding 180](../../../poc/drhook-engine/findings/180-a-target-that-does-not-halt-for-an-evaluation.md)). Missing: that test is inconclusive on Windows; only one kind of call is frozen; native requests inside the engine that wait for the target without a limit |
+| Worker recovery | the same run: a fresh session works after the discard, and the reply has the lost target's last known state, when it was observed and how certain it is; on all six | partly | the same test, `JournalTest`, `FrozenTargetTest`. Missing: Windows |
+| Target preservation | after a detach, and after a discarded worker, the attached program still does its work; on all six | holds, with the Windows limits this gate names | `BorrowedIdleDetachTest`, `AttachDisposeTest`, `DetachingFromAnAttachedTargetThatIsFrozen_Ends_AndSaysWhatBecomesOfIt` |
+| State correctness | probe 145, every tool in every session state, clean on every platform before each release | holds | [finding 145](../../../poc/drhook-engine/findings/145-every-tool-in-every-state.md) on three systems with .NET 10 and 11; `EndedTargetTest`; `AnswersTest` |
+| Scenarios | a test for each scenario that reaches the end its row names, on each platform claimed for it | partly | tests for a probe, a failing test (MTP and VSTest), an attach, a hang (`HangTest`, and live from start to finish on 2026-12-23) and a crash. Missing: a program with a window from start to finish (probe 88 and the visual capture cover parts); a server or a service (probe 112, no test); hunting an intermittent failure, ADR-015 not being built |
+| Resource stability | budgets in numbers, stated here; probe 147 fails when one is passed, or when a level still grows between session 400 and session 1,000 | partly | finding 147: threads and handles level off by 400 sessions on three systems. Missing: the budgets; whether the managed heap levels off on Linux arm64 (0.8 MB more over the last 900 sessions); x64 |
+| Cross-platform evidence | a table of the claimed capabilities against the platforms, each cell naming its test or probe; an empty cell is a capability not claimed there | partly | six runners on every push, the proving workflow's 12 jobs, probes on the runners and on four machines of ours. Missing: the table; macOS x64 and Windows x64 have runners only; probes 02 to 56 have not run on every platform; the runtime distribution claimed is Microsoft's build alone since the distribution's was advised against |
+| Continuous regression | a scheduled workflow runs the proving cases, probe 147 and the fault run, and keeps its results as files | open | the gate on every push; the proving workflow, started by hand; the job summary's count of known causes. No run of DrHook's is scheduled, and the fault run does not exist |
+| Safety | as the gate says for tests and probes. Authorization is not claimed until DrHook runs across hosts | partly | every fixed wait in the tests says what it stands for (`tools/check-test-waits.cs`); the hang watcher; Step 0's machines. Missing: authorization, which nothing needs yet |
+
+**Every fault DrHook meets is mended, or named by DrHook when it happens.** A fault that is not DrHook's to mend is told
+in the reply or as an anomaly at the moment it is met, the session stays truthful, and it ends cleanly. No fault is
+silent. A test that meets such a fault ends as inconclusive with the cause named, and every other failure fails
+(decided 2027-01-01).
+
+**The unexplained are counted.** A failure whose cause is not known has a written record, and is on this list until its
+cause is known or it is named by DrHook. How many the bar accepts is not decided. On 2027-01-02:
+
+1. A step on Windows arm64 with .NET 10 told no end in 20 s (proving run 53245722107).
+2. A target's end was not told within 20 s on Windows arm64 (Build and test 53264938184). The test says more since.
+3. The test host's exit 139 on Linux arm64 (Build and test 53130747648).
+4. `GcMonitorTest` met its limit on Windows arm64 (Build and test 53178101893).
+5. A step now and then passes its end on macOS ([finding 181](../../../poc/drhook-engine/findings/181-a-step-passes-its-end-on-macos.md)): written
+   down, and not named by DrHook when it happens.
+6. Two older ones, not looked at again: a step into that ended at no line on Linux x64, and a target held on Windows x64.
+
+The development milestone of 10 green runs in a row is not met: among the last 30 runs on `develop` the longest row is
+6. That count does not tell a failure of DrHook's from one of another part of the repository, and the milestone should.
+
 ## Not in this ADR
 
 Separate items, to be taken up with Martin:
