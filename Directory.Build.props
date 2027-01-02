@@ -1,7 +1,10 @@
 <Project>
   <PropertyGroup>
-    <!-- Version information: AssemblyVersion, FileVersion and InformationalVersion derive from Version -->
+    <!-- Version information: AssemblyVersion, FileVersion and InformationalVersion derive from Version. The release
+         workflow gives a prerelease its number; the published libraries have a version of their own, in
+         src/PublishedLibrary.props (ADR-012). -->
     <Version>1.14.0-preview</Version>
+    <Version Condition="'$(PreviewNumber)' != ''">$(Version).$(PreviewNumber)</Version>
 
     <!-- Package metadata -->
     <Authors>Canyala</Authors>

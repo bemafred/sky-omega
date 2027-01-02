@@ -138,9 +138,11 @@ internals (`Mercury.Solid`, `Mercury.Pruning`, the two tool libraries, `mercury-
   taken back: a version on nuget.org can be hidden from search but not removed, and a name once used stays used.
 - **A9. The libraries have a version of their own,** from `1.0.0` (ADR-013, D4). It is written in one place, as the
   tools' is in `Directory.Build.props`. Decision 1's "one version" is then the tools', and a release's notes name the
-  library's beside it. The workflow gives every project the tag's version today (`-p:Version`, which overrides what a
-  project says), so it has to change for this. A version at nuget.org stays as it is, so a release whose libraries are
-  unchanged publishes none, and one whose libraries have changed must have a new number for them; see Q7.
+  library's beside it. The place is `src/PublishedLibrary.props`. A tag gives a build only the prerelease's number,
+  which goes after `-preview` in both versions. After a release the library's stays as it is until the library
+  changes: the first change gives it a new one, with `-preview` until the release that publishes it. A version at
+  nuget.org stays as it is, so a release whose libraries are unchanged publishes none, and one whose libraries have
+  changed must have a new number for them; see Q7.
 
 ### Questions
 
@@ -172,7 +174,9 @@ internals (`Mercury.Solid`, `Mercury.Pruning`, the two tool libraries, `mercury-
   paths, and DrHook reads source from the disk of the machine it shows it on.
 - **Q7. How does the workflow know that the libraries have changed?** *Proposal:* it compares their source with the
   commit that published their version last, and refuses the tag when they differ under the same number. A prerelease
-  takes its number from the release's tag: `v1.14.0-preview.2` gives `1.0.0-preview.2`. Not tried.
+  takes its number from the release's tag: `v1.14.0-preview.2` gives `1.0.0-preview.2`. *Built 2027-01-02:* the commit
+  is that of the GitHub release which has the library at that version. Its sources, its icon and the build rules in
+  `Directory.Build.props` are compared, without the line that says the tools' version.
 
 ### Steps
 
@@ -182,7 +186,8 @@ internals (`Mercury.Solid`, `Mercury.Pruning`, the two tool libraries, `mercury-
 2. The libraries' new names (ADR-013, D6): *done 2027-01-01.* The end of `Mercury.Runtime` (ADR-013, Q1), before any
    version goes to nuget.org, since a name once used there stays used: *done 2027-01-02.* Then A2 and A6 in the
    projects, with the symbols inside the libraries (Q5): *done 2027-01-02, in `src/PublishedLibrary.props`.* Then A1,
-   A4 and A9 in the workflow. A prerelease then has the libraries on GitHub, and nothing has gone to nuget.org yet.
+   A4, A9 and Q7 in the workflow, with `tools/try-library.cs`: *written 2027-01-02, and its steps run on zbook; no tag
+   has run it yet.* A prerelease then has the libraries on GitHub, and nothing has gone to nuget.org yet.
 3. A3 and A5 in the workflow. The first push is a prerelease.
 4. The README and the API document say how to reference Mercury from a program, with the `using` lines.
 

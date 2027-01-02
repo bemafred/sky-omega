@@ -4,6 +4,11 @@
        amendment, A2 and A6). Each says its own description, and has its own README.md beside its project file. -->
 
   <PropertyGroup>
+    <!-- The libraries' own version (A9). A change to them after a release needs a new one here, with "-preview" until the
+         release that publishes it: the release workflow refuses a tag when they differ from what has this version. -->
+    <Version>1.0.0-preview</Version>
+    <Version Condition="'$(PreviewNumber)' != '' and $(Version.EndsWith('-preview'))">$(Version).$(PreviewNumber)</Version>
+
     <Product>Mercury</Product>
     <PackageProjectUrl>https://github.com/canyala/sky-omega</PackageProjectUrl>
     <PackageTags>rdf;sparql;triplestore;quadstore;knowledge-graph;embedded-database;turtle;json-ld;temporal</PackageTags>

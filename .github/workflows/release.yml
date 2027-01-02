@@ -1,5 +1,6 @@
 # Publishes a version of the tools on GitHub (ADR-012): the eight tool packages, the install scripts, SHA256SUMS, and
-# notes. A tag starts it:
+# notes. With them go the two library packages, Canyala.Mercury and Canyala.Mercury.Abstractions, when their own version
+# is not published yet. A tag starts it:
 #   v1.13.0 on main makes the release 1.13.0, with the notes in docs/releases;
 #   v1.13.0-preview.1 on develop makes a prerelease, while the version there is 1.13.0-preview.
 # The packages are built once, tried on every platform, and published only when they work on all of them. What is
@@ -28,6 +29,7 @@ jobs:
     outputs:
       version: ${{ steps.tag.outputs.version }}
       prerelease: ${{ steps.tag.outputs.prerelease }}
+      library: ${{ steps.library.outputs.version }}
     steps:
       - name: Check out
         uses: actions/checkout@v4
@@ -67,16 +69,46 @@ jobs:
           green=$(gh api "$runs?head_sha=$commit&branch=$branch&event=push&status=success" --jq .total_count)
           [ "$green" -gt 0 ] ||
             refuse "Build and test is not green on $commit on $branch."
-          printf '%s\n' "version=$version" "prerelease=$prerelease" | tee -a "$GITHUB_OUTPUT"
+          number=; [ "$prerelease" = false ] || number=${version##*.}
+          printf '%s\n' "version=$version" "prerelease=$prerelease" "number=$number" | tee -a "$GITHUB_OUTPUT"
 
-      # Built as tools/install-tools.sh builds them, with the tag's version: a prerelease's number is only there.
-      - name: Pack the tools
+      # The libraries' version is theirs (A9), and a prerelease's number is the tag's. A version is published once. When
+      # a release here has it already, the libraries must be as they were there, and they are left out of this one.
+      - name: Refuse libraries that have changed under a published version
+        id: library
         env:
-          VERSION: ${{ steps.tag.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+          PRERELEASE: ${{ steps.tag.outputs.prerelease }}
+          PreviewNumber: ${{ steps.tag.outputs.number }}
         run: |
-          dotnet build SkyOmega.sln -c Release -m:1 -p:Version="$VERSION"
-          for project in $(grep -l '<PackAsTool>true' src/*/*.csproj); do
-            dotnet pack "$project" -c Release --no-build -o packages -p:Version="$VERSION"
+          refuse() { echo "::error::$1"; exit 1; }
+          version=$(dotnet msbuild src/Mercury/Mercury.csproj -getProperty:Version)
+          package="Canyala.Mercury.$version.nupkg"
+          published=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" \
+            --jq ".[] | select(any(.assets[]; .name == \"$package\")) | .tag_name")
+          if [ -n "$published" ]; then
+            git fetch -q --depth 1 origin "refs/tags/$published:refs/tags/$published"
+            git diff --exit-code --stat -I'<Version' "$published" HEAD -- src/Mercury src/Mercury.Abstractions \
+              src/PublishedLibrary.props Directory.Build.props docs/assets/edgar-icon.png ||
+              refuse "The libraries are $version, as in $published, and have changed since. They need a new version, in src/PublishedLibrary.props."
+            echo "The libraries are unchanged since $published, which has them as $version."
+            exit 0
+          fi
+          [[ "$version" == *-preview* ]] && preview=true || preview=false
+          [ "$preview" = "$PRERELEASE" ] ||
+            refuse "The libraries are $version, which is not published, and $GITHUB_REF_NAME cannot publish it: a release has no preview in it, and a prerelease nothing else. Their version is in src/PublishedLibrary.props."
+          echo "version=$version" | tee -a "$GITHUB_OUTPUT"
+
+      # Built as tools/install-tools.sh builds them, with the tag's number: it is only there.
+      - name: Pack the tools and the libraries
+        env:
+          LIBRARY: ${{ steps.library.outputs.version }}
+          PreviewNumber: ${{ steps.tag.outputs.number }}
+        run: |
+          dotnet build SkyOmega.sln -c Release -m:1
+          for project in $(grep -l '<PackAsTool>true' src/*/*.csproj) \
+                         ${LIBRARY:+$(grep -l 'PublishedLibrary.props' src/*/*.csproj)}; do
+            dotnet pack "$project" -c Release --no-build -o packages
           done
           cp tools/install-tools.sh tools/install-tools.ps1 packages
           cd packages
@@ -158,6 +190,12 @@ jobs:
           VERSION: ${{ needs.pack.outputs.version }}
         run: dotnet run tools/try-tools.cs "$RUNNER_TEMP/home/.dotnet/tools" "$VERSION+$(git rev-parse HEAD)"
 
+      - name: Try the libraries
+        if: needs.pack.outputs.library != ''
+        env:
+          LIBRARY: ${{ needs.pack.outputs.library }}
+        run: dotnet run tools/try-library.cs packages "$LIBRARY"
+
   publish:
     name: Publish
     needs: [pack, try]
@@ -182,14 +220,20 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.pack.outputs.version }}
           PRERELEASE: ${{ needs.pack.outputs.prerelease }}
+          LIBRARY: ${{ needs.pack.outputs.library }}
         run: |
           (cd packages && sha256sum --check --strict SHA256SUMS)
           at="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
-          if [ "$PRERELEASE" = true ]; then
-            echo "What will be ${VERSION%-preview.*}, as it is on develop at [this commit]($at/commits/$GITHUB_REF_NAME)."
-          else
-            sed -E "s|\]\(([^):#][^):]*)\)|]($at/blob/$GITHUB_REF_NAME/docs/releases/\1)|g" "docs/releases/$VERSION.md"
-          fi > "$RUNNER_TEMP/notes.md"
+          {
+            if [ "$PRERELEASE" = true ]; then
+              echo "What will be ${VERSION%-preview.*}, as it is on develop at [this commit]($at/commits/$GITHUB_REF_NAME)."
+            else
+              sed -E "s|\]\(([^):#][^):]*)\)|]($at/blob/$GITHUB_REF_NAME/docs/releases/\1)|g" "docs/releases/$VERSION.md"
+            fi
+            if [ -n "$LIBRARY" ]; then
+              printf '\nWith it is the library for programs that embed Mercury, `Canyala.Mercury` %s.\n' "$LIBRARY"
+            fi
+          } > "$RUNNER_TEMP/notes.md"
           gh release create "$GITHUB_REF_NAME" packages/* --verify-tag --prerelease="$PRERELEASE" \
             --title "Sky Omega $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
           [ "$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$GITHUB_REF_NAME" --jq .immutable)" = true ] ||
