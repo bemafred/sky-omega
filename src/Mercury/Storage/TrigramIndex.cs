@@ -38,6 +38,11 @@ namespace Canyala.Mercury.Storage;
 /// <item><description><c>.hash</c> - Fixed-size hash table mapping trigram hash to posting list offset</description></item>
 /// <item><description><c>.posts</c> - Append-only posting lists containing atom IDs</description></item>
 /// </list>
+///
+/// <para><strong>After a crash (ADR-058):</strong> the index has no log of its own. A killed process leaves every
+/// write it made, and the store's replay indexes the atoms of the log's records again, which adds only what is
+/// missing. For that no new list may take the space of one that is there: <see cref="LoadMetadata"/> begins the free
+/// space after the last list, whatever the header says.</para>
 /// </remarks>
 internal sealed unsafe class TrigramIndex : IDisposable
 {
@@ -296,9 +301,7 @@ internal sealed unsafe class TrigramIndex : IDisposable
                 var dst = (long*)(_postingPtr + offset + sizeof(int) + sizeof(int));
                 for (int i = 0; i < writeCount; i++) dst[i] = atomIds[i];
 
-                entry.Trigram = trigram;
-                entry.PostingOffset = offset;
-                entry.PostingCount = writeCount;
+                TakeBucket(ref entry, trigram, offset, postingCount: writeCount);
                 Interlocked.Increment(ref _totalTrigrams);
                 return;
             }
@@ -524,9 +527,7 @@ internal sealed unsafe class TrigramIndex : IDisposable
             if (entry.Trigram == 0 && entry.PostingOffset == 0)
             {
                 var offset = AllocatePostingList(atomId);
-                entry.Trigram = trigram;
-                entry.PostingOffset = offset;
-                entry.PostingCount = 1;
+                TakeBucket(ref entry, trigram, offset, postingCount: 1);
                 Interlocked.Increment(ref _totalTrigrams);
                 return;
             }
@@ -541,6 +542,17 @@ internal sealed unsafe class TrigramIndex : IDisposable
 
         // Hash table full - should not happen with 1M buckets
         throw new InvalidOperationException($"Trigram hash table overflow after {MaxProbeDistance} probes.");
+    }
+
+    /// <summary>
+    /// Point an empty bucket to a trigram's new posting list. The trigram is written last: until then the bucket
+    /// matches no trigram, so a process killed in between leaves no trigram without its list (ADR-058).
+    /// </summary>
+    private static void TakeBucket(ref HashBucket entry, uint trigram, long postingOffset, int postingCount)
+    {
+        entry.PostingOffset = postingOffset;
+        entry.PostingCount = postingCount;
+        Volatile.Write(ref entry.Trigram, trigram);
     }
 
     /// <summary>
@@ -788,8 +800,7 @@ internal sealed unsafe class TrigramIndex : IDisposable
             _postingAccessor.Read(8, out _indexedAtomCount);
             _postingAccessor.Read(16, out _totalTrigrams);
 
-            if (_postingPosition < 64)
-                _postingPosition = 64;
+            _postingPosition = Math.Max(Math.Max(_postingPosition, 64), EndOfLastPostingList());
         }
         else
         {
@@ -798,6 +809,27 @@ internal sealed unsafe class TrigramIndex : IDisposable
             _totalTrigrams = 0;
             SaveMetadata();
         }
+    }
+
+    /// <summary>
+    /// Where the last posting list ends. The saved position lies before it when the process was killed after it had
+    /// allocated lists: the position is saved at a checkpoint and at a close, not with each list (ADR-058).
+    /// </summary>
+    private long EndOfLastPostingList()
+    {
+        const int listHeader = sizeof(int) + sizeof(int);
+        long end = 0;
+        foreach (ref readonly var entry in new ReadOnlySpan<HashBucket>(_hashTable, HashTableBuckets))
+        {
+            // A list that ends before the end found so far, however long it is, need not be read.
+            if (entry.PostingOffset == 0 || entry.PostingOffset + listHeader + MaxPostingListSize * sizeof(long) <= end)
+                continue;
+
+            // Mercury before 1.14.0 could write one list over another: what is read as a capacity can be any number.
+            var capacity = Math.Clamp(*(int*)(_postingPtr + entry.PostingOffset + sizeof(int)), 0, MaxPostingListSize);
+            end = Math.Max(end, entry.PostingOffset + listHeader + (long)capacity * sizeof(long));
+        }
+        return end;
     }
 
     private void SaveMetadata()

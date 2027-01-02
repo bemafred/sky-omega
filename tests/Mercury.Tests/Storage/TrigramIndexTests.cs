@@ -358,6 +358,29 @@ public class TrigramIndexTests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData(1)]      // "hello" and "world" have lists of the first size
+    [InlineData(100)]    // their lists have grown, so the last list is a longer one
+    public void ASavedPositionBehindTheLists_ANewTrigramTakesNoneOfTheirSpace(int atoms)
+    {
+        // What a killed process leaves: the lists are in the files, and the header says that the free space begins
+        // where it did at the last checkpoint, here at the start.
+        var indexPath = GetIndexPath();
+        using (var index = new TrigramIndex(indexPath))
+            for (var atom = 1; atom <= atoms; atom++)
+                index.IndexAtom(atom, "\"hello world\""u8);
+        using (var postings = File.OpenWrite(indexPath + ".posts"))
+            postings.Write(BitConverter.GetBytes(64L));
+
+        using (var index = new TrigramIndex(indexPath))
+        {
+            index.IndexAtom(1001, "\"quick brown fox\""u8);
+
+            Assert.Equal(Enumerable.Range(1, atoms).Select(atom => (long)atom), index.QueryCandidates("hello world").Order());
+            Assert.Equal([1001L], index.QueryCandidates("quick brown fox"));
+        }
+    }
+
     #endregion
 
     #region Edge Cases

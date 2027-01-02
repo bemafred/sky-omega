@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using Canyala.Mercury.Storage;
 using Canyala.Mercury.Tests.Fixtures;
@@ -119,6 +120,33 @@ public class CrashRecoveryTests : IDisposable
         CrashTarget.Run("dispose-killed", store, "during", 5, delayMs).AssertSawStep("committed");
 
         AssertTriples(store, ("before", 5), ("during", 5));
+    }
+
+    [Fact]
+    public void Killed_ThenAnotherSession_TheSearchStillFindsTheEarlierText()
+    {
+        // The killed session's text has trigrams that no list held, and so has the next session's. If the next one
+        // takes the killed one's lists as free space, it writes over them.
+        var store = StorePath();
+        CrashTarget.Run("commit", store, "juniper", 3).AssertKilledAfter("committed");
+        CrashTarget.Run("clean", store, "mangrove", 3).AssertExitedCleanly();
+
+        using var reopened = new QuadStore(store);
+        foreach (var tag in new[] { "juniper", "mangrove" })
+        {
+            for (var i = 0; i < 3; i++)
+            {
+                var (s, _, o, g) = Triples.Get(tag, i);
+                var found = SparqlEngine.Query(reopened,
+                    $"SELECT ?s WHERE {{ GRAPH {g} {{ ?s ?p ?o . FILTER(text:match(?o, {o})) }} }}",
+                    TestContext.Current.CancellationToken);
+                Assert.True(found.Success, found.ErrorMessage);
+                Assert.Equal([s], found.Rows!.Select(row => row["s"]));
+
+                // The query above scans when the index has no candidate at all, so the index is asked too.
+                Assert.Contains(reopened.Atoms.GetAtomId(o), reopened.QueryTrigramCandidates(o.Trim('"')));
+            }
+        }
     }
 
     // ---- assertions over a reopened store ----

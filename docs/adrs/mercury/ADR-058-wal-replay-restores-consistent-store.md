@@ -4,6 +4,8 @@
 
 **Status:** Accepted — 2026-11-04
 
+Amendment D8 (an index page is changed whole or not at all) is proposed, 2027-01-02, and not built.
+
 Found by a scripted SIGKILL + restart repro of mercury-mcp 1.8.32 against a scratch
 store (recorded in Mercury memory as `urn:finding:mercury-crash-recovery-root-cause`,
 severity critical, deterministic). ADR-023 declared transactional integrity complete
@@ -297,6 +299,60 @@ reused atoms form an unbroken chain (the newer session wrote at least as many
 atoms as the older one had), the store looks consistent, and only outside evidence
 shows that older quads point at reassigned IDs. What a repair does is Q6.
 
+### D8. An index page is changed whole or not at all (amendment, proposed 2027-01-02)
+
+D4 takes for granted that replay finds trees it can insert into. A process killed while it changes a page leaves one
+that it cannot. Measured at `0d5a6644`, on throwaway stores on zbook, Cognitive and Graph alike, with kill points
+placed in a scratch copy of the code:
+
+| Killed | What is left after replay, for good |
+|---|---|
+| in a leaf split, before the parent knows the new page | the moved entries: a scan finds them, a lookup does not (93), or they are there twice (187) |
+| in the split of an inner page, or before the new root is saved | the same for a whole subtree: 8,650 of 18,900 entries |
+| while a leaf moves its entries to make room | one entry committed earlier is gone from that index, and its neighbour is there twice |
+
+Replay inserts the operation's own quad again, and nothing else: the log's records name quads, not pages. Of 284 random
+kills during writing, with no kill points, 7 left such an index: 5 in a split, 2 in a leaf insert. A split's window
+holds flushes, so it is milliseconds, not microseconds.
+
+**The decision.** Before an operation changes a page of a tree, the index copies that page to a place kept for it in
+the same file, the page's *before-image*. An operation is one insert or one removal, with every split it causes. When
+it is done, the index clears the count of images it holds. An open that finds the count above zero puts the pages back,
+with the root and the next page as they were, and then replays the log. The operation in flight came from a record that
+was committed, and the log still has it, since a checkpoint runs between operations: replay does it again, on a whole
+tree.
+
+- **Which pages.** The leaf and, when it is full, its parents up to the first that has room, and the header's root and
+  next page. A new page needs no image: with the header put back, it is free again. The children of a split inner page
+  need none: only their `ParentPageId` changes, which nothing reads, and which this change removes.
+- **The order.** The image, then its page number, then the count; the pages are changed after that. A kill at any
+  point, also while an open puts pages back, leaves either whole pages or images to put back.
+- **The file.** The images lie in pages the index allocates at its first open for writing, and the reserved page 0 says
+  where. A file written before this has none until then. An older Mercury opens the file and ignores them.
+- **Changes of one field** (a period's end, a fact's version) are one write, and need no image.
+- **Bulk load** makes no images: a load that is killed is loaded again, as now.
+
+**What it does not do.**
+
+- It does not find or mend damage that is already there. Rebuilding the secondary indexes mends those; it reads GSPO,
+  so it does not mend GSPO. Whether to do it is the administrator's decision.
+- It promises nothing more under a power loss. There the image has to reach the disk before the page changes, which
+  costs a flush. A second copy of each page is one of the repairs ADR-067 weighs (Q2), and its Q1 comes first.
+
+**Considered and not chosen.**
+
+- *Lookups that follow the leaf chain past a split* (the right links of Lehman and Yao). They mend the split, and not
+  the entry lost in a leaf insert, and every lookup pays for it.
+- *Pages that are never overwritten while live* (LMDB). A new storage format, and the larger answer that belongs to
+  ADR-067.
+- *Checking every index at an open after a crash, and rebuilding what is wrong.* The time grows with the store, and a
+  loss in GSPO is found and not mended.
+
+**Validation.** The crash target gets kill points at each step above, for each profile with a log. After each kill and
+reopen, a scan and a lookup of every quad agree in every index, in order, each quad once, with the exact count; the
+same after a further session. Each test fails when the image, its order or the putting back is taken away. The cost of
+one insert and of a batch is measured before and after.
+
 ## Consequences
 
 - Every checkpoint pays the cost of two more `msync`s per index file (four indexes
@@ -484,16 +540,22 @@ terms and 200 `CommitBatch` of 50): a single write went from 4.0–4.3 ms to 6.5
 (the three atom msyncs), and a batch of 50 stayed within noise (127 ms before,
 127–136 ms after).
 
+Done since:
+
+- **The Graph profile's count** is right after a crash. [ADR-064](ADR-064-a-facts-states.md) M5 logs the decided change,
+  which counts by its transaction. Checked 2027-01-02: exact in every index after every one of 284 random kills.
+- **The trigram index after a crash** (2027-01-02). The position where its free space begins was saved only at a
+  checkpoint and at a close. After a kill, the next session took the killed one's posting lists as free space and wrote
+  over them, and `text:match` left rows out without an error: of 1,971 words asked through SPARQL, 61 were answered
+  wrongly, with one killed session of three. An open now begins the free space after the last list there is, whatever
+  the header says, which costs 3 ms. With it, no word was answered wrongly, and no literal was missing after 60 random
+  kills, where 218 of 224 had left some missing. An open does not bring back lists that were written over before: a
+  rebuild of the indexes does.
+
 Not done yet:
 
-- **The Graph profile.** It gets the atom fix (D6, D7) and the checkpoint order, but
-  its keys carry no transaction time, so replay cannot tell an entry the crashed
-  process inserted from a duplicate Add. Its count can stay low after a crash. The
-  crash target only writes Cognitive stores so far.
-- **The trigram index after a crash** is not covered by a test.
-- **A kill inside a leaf split.** The entries move to the new page before the parent
-  learns about it, so a kill in that window (microseconds per split) can leave entries
-  reachable only through the leaf chain. This predates this ADR and is not addressed.
+- **A kill inside a change of an index page** leaves damage that replay does not mend.
+  It predates this ADR. D8 is the proposal for it.
 - **Power loss on Windows.** `MemoryMappedViewAccessor.Flush` there is
   `FlushViewOfFile`, which does not reach the disk without `FlushFileBuffers`. This
   holds for every mmap'd file Mercury writes, not only the atoms.
