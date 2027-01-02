@@ -1,6 +1,6 @@
 # DrHook: the faults met, where, and whose they are
 
-**Drafted:** 2027-01-02, for Martin's reading. Read from the findings, DRHOOK.md and the runs they name; nothing was run for it.
+**Surfaced:** 2027-01-02, read from the findings, DRHOOK.md and the runs they name; nothing was run for it.
 **Last reviewed:** 2027-01-02
 
 One row for each fault that is met under DrHook and is not DrHook's to mend, or whose cause is not known. It answers four

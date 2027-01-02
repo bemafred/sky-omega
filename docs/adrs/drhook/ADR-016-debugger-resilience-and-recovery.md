@@ -1574,7 +1574,7 @@ DrHook is production-ready when each of these holds:
 
 ### The bar: a check for each gate, and where each stands
 
-*Drafted 2027-01-02, after Martin asked how a bar for "hardened" is stated. Not decided until he has read it.*
+*Added 2027-01-02, approved by Martin the same day.*
 
 DrHook is hardened when this ADR is Completed: each gate above holds, and the two rules below hold with it. A gate holds
 when its check has been run and has passed, and the check is one that can fail. A property that is only stated does not
