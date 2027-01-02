@@ -13,6 +13,7 @@ using Canyala.Mercury.Runtime;
 using Canyala.Mercury.Runtime.IO;
 using Canyala.Mercury.Serving;
 using Canyala.Mercury.Storage;
+using Canyala.Mercury.Tests.Fixtures;
 using Xunit;
 
 namespace Canyala.Mercury.Hosting.Tests;
@@ -424,6 +425,7 @@ public sealed class MercurydTests : IDisposable
             Assert.Equal(HttpStatusCode.OK, update.StatusCode);
             killed.Kill();
             await killed.Ended(ct);
+            KilledStore.WaitUntilReleased(_store);
         }
 
         // On Linux and macOS the killed process left its socket file in the store's directory.

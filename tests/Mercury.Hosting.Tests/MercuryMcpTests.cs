@@ -3,6 +3,7 @@
 
 using System.Text.Json.Nodes;
 using Canyala.Mercury.Serving;
+using Canyala.Mercury.Tests.Fixtures;
 using Xunit;
 
 namespace Canyala.Mercury.Hosting.Tests;
@@ -175,6 +176,7 @@ public sealed class MercuryMcpTests : IDisposable
         using var _ = killed;
         killed.Kill();
         await killed.Ended(ct);
+        KilledStore.WaitUntilReleased(store);
         // A pipe on Windows goes with its process; a socket on Linux and macOS is a file, and stays.
         Assert.Equal(!OperatingSystem.IsWindows(), File.Exists(Path.Combine(store, "mercury.sock")));
 

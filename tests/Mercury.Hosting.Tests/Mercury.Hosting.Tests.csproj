@@ -27,6 +27,8 @@
   <ItemGroup>
     <!-- The certificate authority a test makes for itself: one source, with Mercury.Tests (ADR-070 D9). -->
     <Compile Include="..\Mercury.Tests\Fixtures\TestAuthority.cs" Link="TestAuthority.cs" />
+    <!-- The wait for a killed store's files, likewise. -->
+    <Compile Include="..\Mercury.Tests\Fixtures\KilledStore.cs" Link="KilledStore.cs" />
   </ItemGroup>
 
   <ItemGroup>

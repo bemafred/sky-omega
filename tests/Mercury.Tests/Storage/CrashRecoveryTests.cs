@@ -5,6 +5,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using Canyala.Mercury.Runtime;
 using Canyala.Mercury.Storage;
+using Canyala.Mercury.Tests.Fixtures;
 using Xunit;
 
 namespace Canyala.Mercury.Tests.Storage;
@@ -212,6 +213,7 @@ internal static class CrashTarget
                 $"expected a clean exit (exit {ExitCode}, steps [{string.Join(", ", Steps)}], stderr: {Stderr})");
     }
 
+    /// <summary>Runs the target to its end. When it returns, the store's files are free to open.</summary>
     public static Result Run(string mode, string storePath, string tag, int count, int delayMs = 0)
     {
         var psi = new ProcessStartInfo(DotnetHost())
@@ -235,6 +237,7 @@ internal static class CrashTarget
             process.Kill();
             throw new TimeoutException($"crash target did not end within 60 s (mode {mode})");
         }
+        KilledStore.WaitUntilReleased(storePath);
         var steps = stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         return new Result(process.ExitCode, steps, stderrTask.Result);
     }
