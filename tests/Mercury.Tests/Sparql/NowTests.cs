@@ -185,7 +185,7 @@ public class NowTests : PooledStoreTestBase
     public void TwoExecutions_ReadTwoValues()
     {
         // Each execution reads the store's clock once. The test supplies a reading for each execution.
-        var path = Canyala.Mercury.Runtime.TempPath.Test("now-two-executions");
+        var path = Canyala.Mercury.Storage.TempPath.Test("now-two-executions");
         path.MarkOwnership();
         try
         {
@@ -204,7 +204,7 @@ public class NowTests : PooledStoreTestBase
         }
         finally
         {
-            Canyala.Mercury.Runtime.TempPath.SafeCleanup(path);
+            Canyala.Mercury.Storage.TempPath.SafeCleanup(path);
         }
     }
 }

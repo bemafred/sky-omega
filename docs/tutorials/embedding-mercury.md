@@ -22,13 +22,6 @@ repository and reference the project directly:
 Mercury has **no external dependencies** -- it uses only the BCL. This means
 no transitive package conflicts.
 
-For runtime utilities (store paths, cross-process coordination), also
-reference:
-
-```xml
-<ProjectReference Include="../sky-omega/src/Mercury.Runtime/Mercury.Runtime.csproj" />
-```
-
 ---
 
 ## Creating a Store

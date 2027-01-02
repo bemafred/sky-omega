@@ -10,7 +10,7 @@ using Canyala.Mercury.NQuads;
 using Canyala.Mercury.NTriples;
 using Canyala.Mercury.Rdf.Turtle;
 using Canyala.Mercury.RdfXml;
-using Canyala.Mercury.Runtime.Buffers;
+using Canyala.Mercury.Buffers;
 
 namespace Canyala.Mercury.Rdf;
 

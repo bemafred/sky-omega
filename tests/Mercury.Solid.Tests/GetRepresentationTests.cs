@@ -1,7 +1,6 @@
 // GetRepresentationTests.cs
 // The body of a Solid GET is UTF-8 with no byte order mark.
 
-using Canyala.Mercury.Runtime;
 using Canyala.Mercury.Solid.AccessControl;
 using Canyala.Mercury.Solid.Http;
 using Canyala.Mercury.Storage;

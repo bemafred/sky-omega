@@ -3,7 +3,6 @@ using System.IO;
 using BenchmarkDotNet.Attributes;
 using Canyala.Mercury;
 using Canyala.Mercury.Storage;
-using Canyala.Mercury.Runtime;
 
 namespace Canyala.Mercury.Benchmarks;
 

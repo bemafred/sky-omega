@@ -3,7 +3,6 @@
 
 using Canyala.Mercury.Diagnostics;
 using Canyala.Mercury.Sparql.Protocol;
-using Canyala.Mercury.Runtime.IO;
 using Canyala.Mercury.Storage;
 
 namespace Canyala.Mercury.Serving;

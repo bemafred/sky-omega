@@ -1,5 +1,4 @@
 using System.Text;
-using Canyala.Mercury.Runtime;
 using Canyala.Mercury.Sparql.Results;
 using Canyala.Mercury.Storage;
 using Xunit;

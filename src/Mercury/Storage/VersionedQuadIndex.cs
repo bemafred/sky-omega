@@ -1,7 +1,6 @@
 using System;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using Canyala.Mercury.Runtime;
 
 namespace Canyala.Mercury.Storage;
 
@@ -22,7 +21,7 @@ namespace Canyala.Mercury.Storage;
 /// <see cref="QueryHeld"/> yields every fact the index holds, retracted ones too, for the store's own
 /// operations.</para>
 /// <para><b>Backing file:</b> FileStream + mmap + page-cache + metadata header are
-/// delegated to <see cref="BTreeFile"/> in <c>Mercury.Runtime</c>.</para>
+/// delegated to <see cref="BTreeFile"/>.</para>
 /// <para><b>INTERNAL USE ONLY.</b> Public surface is via <see cref="QuadStore"/>.</para>
 /// </remarks>
 internal sealed unsafe class VersionedQuadIndex : IQuadIndex

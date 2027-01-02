@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using Xunit;
 using Canyala.Mercury;
-using Canyala.Mercury.Runtime;
 using Canyala.Mercury.Storage;
 
 namespace Canyala.Mercury.Tests.Sparql;

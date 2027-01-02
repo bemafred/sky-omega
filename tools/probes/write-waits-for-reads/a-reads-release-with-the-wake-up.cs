@@ -19,7 +19,7 @@ try
 {
     foreach (var way in new[] { "alone", "a write waits" })
     {
-        using var store = new QuadStore(Path.Combine(dir.FullName, way.Replace(' ', '-')), null, null,
+        using var store = new QuadStore(Path.Combine(dir.FullName, way.Replace(' ', '-')), null,
             StorageOptions.ForTesting);
         store.AddCurrent("<urn:s>", "<urn:p>", "\"warm\"");
 

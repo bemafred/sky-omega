@@ -3,7 +3,7 @@ using System.Buffers;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Threading;
-using Canyala.Mercury.Runtime.Buffers;
+using Canyala.Mercury.Buffers;
 using Canyala.Mercury.Sparql.Types;
 using Canyala.Mercury.Sparql.Parsing;
 using Canyala.Mercury.Sparql.Patterns;
@@ -330,7 +330,7 @@ internal partial class QueryExecutor : IDisposable
         // The heap retains `capacity` (= OFFSET + LIMIT) rows. Bound that by a fraction of available physical memory so
         // a pathological OFFSET+LIMIT cannot itself OOM the heap; above the cap, fall back to full materialization (the
         // streaming-presentation territory, not this fold). This is the "adapted to system memory availability" budget.
-        long budget = Canyala.Mercury.Runtime.ProcessMemoryProbe.AvailablePhysicalBytes() / 8;
+        long budget = Canyala.Mercury.Diagnostics.ProcessMemoryProbe.AvailablePhysicalBytes() / 8;
         const long AssumedRowBytes = 512;
         long capCap = System.Math.Max(100_000, budget / AssumedRowBytes);
         if (capacity64 <= 0 || capacity64 > capCap) return false;

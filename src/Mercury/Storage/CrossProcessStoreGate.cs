@@ -4,7 +4,7 @@ using System.IO;
 using System.Text;
 using System.Threading;
 
-namespace Canyala.Mercury.Runtime;
+namespace Canyala.Mercury.Storage;
 
 /// <summary>
 /// Cross-process coordination gate that limits the total number of concurrent QuadStore
@@ -40,7 +40,7 @@ namespace Canyala.Mercury.Runtime;
 /// </code>
 /// </para>
 /// </remarks>
-public sealed class CrossProcessStoreGate : IDisposable
+internal sealed class CrossProcessStoreGate : IDisposable
 {
     /// <summary>
     /// Default maximum stores across all processes. Conservative default.

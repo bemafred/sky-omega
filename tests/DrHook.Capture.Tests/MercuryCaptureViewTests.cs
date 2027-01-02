@@ -23,7 +23,7 @@ public sealed class MercuryCaptureViewTests : IDisposable
     [Fact]
     public void Capture_PersistsBraidAndSession_ToAGraphStore_QueryableBack()
     {
-        using var store = new QuadStore(_dir, null, null, new StorageOptions { Profile = StoreProfile.Graph });
+        using var store = new QuadStore(_dir, null, new StorageOptions { Profile = StoreProfile.Graph });
         Assert.Equal(StoreProfile.Graph, store.Schema.Profile);
 
         var diag = new StringWriter();

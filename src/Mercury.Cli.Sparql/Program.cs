@@ -5,7 +5,6 @@ using System;
 using System.Threading.Tasks;
 using Canyala.Mercury;
 using Canyala.Mercury.Abstractions;
-using Canyala.Mercury.Runtime;
 using Canyala.Mercury.Serving;
 using Canyala.Mercury.Sparql.Tool;
 using Canyala.Mercury.Storage;

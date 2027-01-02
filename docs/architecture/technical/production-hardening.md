@@ -10,7 +10,7 @@ Infrastructure abstractions, query optimization, full-text search, test infrastr
 - `NullLogger.Instance` for production (no overhead)
 - `ConsoleLogger` for development/debugging
 
-**IBufferManager** (`Canyala.Mercury.Runtime.Buffers.IBufferManager`):
+**IBufferManager** (`Canyala.Mercury.Buffers.IBufferManager`, internal):
 - Unified buffer allocation strategy across all components
 - `PooledBufferManager.Shared` uses `ArrayPool<T>` internally
 - `BufferLease<T>` ref struct for RAII-style automatic cleanup
@@ -185,7 +185,7 @@ The test fixture uses `StorageOptions.ForTesting` automatically.
 
 | Component | File | Purpose |
 |-----------|------|---------|
-| `CrossProcessStoreGate` | `Mercury.Runtime/CrossProcessStoreGate.cs` | Global store slot coordination |
+| `CrossProcessStoreGate` | `Mercury/Storage/CrossProcessStoreGate.cs` | Global store slot coordination |
 | `QuadStorePool` (updated) | `Mercury/Storage/QuadStorePool.cs` | Uses gate when `useCrossProcessGate: true` |
 | `QuadStorePoolFixture` | `Mercury.Tests/Fixtures/QuadStorePoolFixture.cs` | Enables gate for all tests |
 

@@ -13,6 +13,8 @@
   <ItemGroup>
     <ProjectReference Include="..\DrHook.Viz\DrHook.Viz.csproj" />
     <ProjectReference Include="..\Mercury\Mercury.csproj" />
+    <!-- Where the stores are on this machine: MercuryPaths. -->
+    <ProjectReference Include="..\Mercury.Serving\Mercury.Serving.csproj" />
   </ItemGroup>
 
 </Project>

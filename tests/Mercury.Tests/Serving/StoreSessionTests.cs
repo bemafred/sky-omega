@@ -4,7 +4,6 @@
 using System.Net;
 using System.Text;
 using Canyala.Mercury.Abstractions;
-using Canyala.Mercury.Runtime;
 using Canyala.Mercury.Serving;
 using Canyala.Mercury.Storage;
 using Canyala.Mercury.Tests.Fixtures;

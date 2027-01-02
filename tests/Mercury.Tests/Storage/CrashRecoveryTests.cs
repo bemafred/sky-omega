@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
-using Canyala.Mercury.Runtime;
 using Canyala.Mercury.Storage;
 using Canyala.Mercury.Tests.Fixtures;
 using Xunit;

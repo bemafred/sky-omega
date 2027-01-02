@@ -3,7 +3,6 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using Xunit;
-using Canyala.Mercury.Runtime;
 using Canyala.Mercury.Storage;
 
 namespace Canyala.Mercury.Tests.Storage;

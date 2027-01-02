@@ -4,7 +4,6 @@ using BenchmarkDotNet.Attributes;
 using Canyala.Mercury.Sparql.Parsing;
 using Canyala.Mercury.Sparql.Execution;
 using Canyala.Mercury.Storage;
-using Canyala.Mercury.Runtime;
 
 namespace Canyala.Mercury.Benchmarks;
 

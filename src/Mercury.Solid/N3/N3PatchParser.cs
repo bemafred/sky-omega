@@ -6,7 +6,7 @@
 // .NET 10 / C# 14
 
 using Canyala.Mercury.Rdf;
-using Canyala.Mercury.Runtime.Buffers;
+using Canyala.Mercury.Buffers;
 using System.Runtime.CompilerServices;
 using System.Text;
 

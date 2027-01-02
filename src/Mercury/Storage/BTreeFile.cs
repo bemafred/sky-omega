@@ -4,7 +4,7 @@ using System.IO.MemoryMappedFiles;
 using System.Runtime.CompilerServices;
 using System.Threading;
 
-namespace Canyala.Mercury.Runtime;
+namespace Canyala.Mercury.Storage;
 
 /// <summary>
 /// A single B+Tree's persistent home on disk. One memory-mapped file organized into
@@ -57,7 +57,7 @@ namespace Canyala.Mercury.Runtime;
 /// replay as no-ops, so they would otherwise never be counted).
 /// </para>
 /// </remarks>
-public sealed unsafe class BTreeFile : IDisposable
+internal sealed unsafe class BTreeFile : IDisposable
 {
     /// <summary>B+Tree page size: 16 KB. Same across all four ADR-029 profiles.</summary>
     public const int PageSize = 16384;

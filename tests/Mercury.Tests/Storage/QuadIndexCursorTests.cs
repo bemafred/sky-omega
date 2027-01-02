@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
-using Canyala.Mercury.Runtime;
 using Canyala.Mercury.Storage;
 using Xunit;
 

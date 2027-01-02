@@ -2,7 +2,6 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using Canyala.Mercury.Abstractions;
-using Canyala.Mercury.Runtime;
 using Canyala.Mercury.Serving;
 using Canyala.Mercury.Storage;
 using Xunit;

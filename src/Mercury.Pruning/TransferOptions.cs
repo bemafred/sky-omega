@@ -1,7 +1,7 @@
 using Canyala.Mercury.Abstractions;
 using Canyala.Mercury.Diagnostics;
 using Canyala.Mercury.Pruning.Filters;
-using Canyala.Mercury.Runtime.Buffers;
+using Canyala.Mercury.Buffers;
 
 namespace Canyala.Mercury.Pruning;
 

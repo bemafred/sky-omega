@@ -43,7 +43,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Mercury\Mercury.csproj" />
-    <ProjectReference Include="..\..\src\Mercury.Runtime\Mercury.Runtime.csproj" />
     <ProjectReference Include="..\..\src\Mercury.Pruning\Mercury.Pruning.csproj" />
     <ProjectReference Include="..\..\src\Mercury.Serving\Mercury.Serving.csproj" />
     <ProjectReference Include="..\..\src\Mercury.Sparql.Tool\Mercury.Sparql.Tool.csproj" />

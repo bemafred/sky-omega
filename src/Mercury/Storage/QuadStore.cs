@@ -7,10 +7,9 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading;
 using Canyala.Mercury.Abstractions;
-using Canyala.Mercury.Runtime;
 using Canyala.Mercury.Sparql;
 using Canyala.Mercury.Diagnostics;
-using Canyala.Mercury.Runtime.Buffers;
+using Canyala.Mercury.Buffers;
 
 namespace Canyala.Mercury.Storage;
 
@@ -177,22 +176,22 @@ public sealed class QuadStore : IDisposable
     public QuadStore(string baseDirectory, ILogger? logger) : this(baseDirectory, logger, null, null) { }
 
     /// <summary>
-    /// Creates a new QuadStore at the specified directory with logging and buffer management.
+    /// Creates a new QuadStore at the specified directory with logging and storage options.
     /// </summary>
     /// <param name="baseDirectory">Directory for store files.</param>
     /// <param name="logger">Logger for diagnostics (null for no logging).</param>
-    /// <param name="bufferManager">Buffer manager for allocations (null for default pooled manager).</param>
-    public QuadStore(string baseDirectory, ILogger? logger, IBufferManager? bufferManager)
-        : this(baseDirectory, logger, bufferManager, null) { }
+    /// <param name="storageOptions">Storage options including disk space limits (null for defaults).</param>
+    public QuadStore(string baseDirectory, ILogger? logger, StorageOptions? storageOptions)
+        : this(baseDirectory, logger, null, storageOptions) { }
 
     /// <summary>
-    /// Creates a new QuadStore at the specified directory with full configuration.
+    /// Creates a new QuadStore at the specified directory with full configuration, its buffer manager included.
     /// </summary>
     /// <param name="baseDirectory">Directory for store files.</param>
     /// <param name="logger">Logger for diagnostics (null for no logging).</param>
     /// <param name="bufferManager">Buffer manager for allocations (null for default pooled manager).</param>
     /// <param name="storageOptions">Storage options including disk space limits (null for defaults).</param>
-    public QuadStore(string baseDirectory, ILogger? logger, IBufferManager? bufferManager, StorageOptions? storageOptions)
+    internal QuadStore(string baseDirectory, ILogger? logger, IBufferManager? bufferManager, StorageOptions? storageOptions)
     {
         _baseDirectory = baseDirectory;
         _logger = logger ?? NullLogger.Instance;

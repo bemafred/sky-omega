@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using BenchmarkDotNet.Attributes;
-using Canyala.Mercury.Runtime;
 using Canyala.Mercury.Sparql.Types;
 using Canyala.Mercury.Sparql.Execution;
 using Canyala.Mercury.Sparql.Parsing;

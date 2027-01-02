@@ -1,6 +1,6 @@
 using System.Text;
 using Canyala.Mercury.Rdf;
-using Canyala.Mercury.Runtime.Buffers;
+using Canyala.Mercury.Buffers;
 using Xunit;
 
 namespace Canyala.Mercury.Tests.Rdf;

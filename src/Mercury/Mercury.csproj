@@ -19,6 +19,11 @@
         <!-- The MCP server writes SELECT results through SparqlCsvResultWriter; its tests read them back. -->
         <InternalsVisibleTo Include="mercury-mcp" />
         <InternalsVisibleTo Include="Mercury.Mcp.Tests" />
+        <!-- The CLI prints the free space where the store is (DiskSpaceGuard), before and after a load. -->
+        <InternalsVisibleTo Include="mercury" />
+        <!-- Their stores are in directories named by TempPath. -->
+        <InternalsVisibleTo Include="Mercury.Hosting.Tests" />
+        <InternalsVisibleTo Include="Mercury.Solid.Tests" />
     </ItemGroup>
 
     <ItemGroup>
@@ -30,7 +35,6 @@
 
     <ItemGroup>
         <ProjectReference Include="..\Mercury.Abstractions\Mercury.Abstractions.csproj" />
-        <ProjectReference Include="..\Mercury.Runtime\Mercury.Runtime.csproj" />
     </ItemGroup>
 
 </Project>

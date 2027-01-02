@@ -4,7 +4,6 @@
 using System.Net.Sockets;
 using Microsoft.Extensions.Hosting;
 using Canyala.Mercury.Diagnostics;
-using Canyala.Mercury.Runtime.IO;
 using Canyala.Mercury.Serving;
 
 namespace Canyala.Mercury.Hosting;

@@ -108,7 +108,7 @@ All tools support `-v`/`--version`.
 
 `mercury` and `mercury-mcp` keep a log at `<stores>/<name>/mercury.log` (`<stores>/mcp/mercury.log` for the MCP server): each run's start and stop, each store opened, each time a store applied its log again, and every warning and error a store reported, with the stack of an internal error. Read it after a failure. It is bounded: 4 MB, with one older file `mercury.log.1`.
 
-`<stores>` is resolved per platform by `MercuryPaths.Store` (`src/Mercury.Runtime/IO/MercuryPaths.cs`):
+`<stores>` is resolved per platform by `MercuryPaths.Store` (`src/Mercury.Serving/MercuryPaths.cs`):
 
 | Platform | `<stores>` |
 |----------|------------|
@@ -223,6 +223,7 @@ SkyOmega.sln
 ├── src/
 │   ├── Mercury/             # Knowledge substrate - RDF storage and SPARQL (BCL only)
 │   │   ├── Bcl/             # What .NET lacks: ChunkedList/ChunkedArray, BitVector, SplitMix64Hash; internal (ADR-013 D8)
+│   │   ├── Buffers/         # Pooled buffers: IBufferManager, PooledBufferManager; internal (ADR-013 Q1)
 │   │   ├── Http/            # Mercury's own HTTP/1.1 server on sockets (ADR-070), under SparqlHttpServer and SolidServer
 │   │   ├── NTriples/        # Streaming N-Triples parser
 │   │   ├── Rdf/             # Triple data structures
@@ -238,8 +239,7 @@ SkyOmega.sln
 │   │   ├── Storage/         # B+Tree indexes, atom storage, WAL
 │   │   └── Turtle/          # Streaming RDF Turtle parser
 │   ├── Mercury.Abstractions/ # Shared interfaces and types (RdfFormat, Results)
-│   ├── Mercury.Runtime/     # Runtime utilities (BTreeFile, CrossProcessStoreGate, DiskSpaceGuard, ProcessMemoryProbe, SparseFile, TempPath, ToolVersion; IO: MercuryPorts, PipeServer, PipeClient, ReplSession)
-│   ├── Mercury.Serving/     # What a process that holds one store does (ADR-065 D11), BCL only: StoreSession, StoreArguments, ReplSessions, AttachClient, EndpointCertificate. Used by mercury, mercury-mcp, mercuryd, mercury-sparql, mercury-turtle
+│   ├── Mercury.Serving/     # What a process that holds one store does (ADR-065 D11), BCL only: StoreSession, StoreArguments, ReplSessions, AttachClient, EndpointCertificate, and the tools' ReplSession, LineEditor, PipeServer, PipeClient, MercuryPorts, MercuryPaths, ToolVersion. Used by mercury, mercury-mcp, mercuryd, mercury-sparql, mercury-turtle
 │   ├── Mercury.Hosting/     # A store served until it is stopped, on the Generic Host (ADR-065 D11): StoreHost, the HTTP and attach-pipe hosted services, StopSignals, IisModule (what IIS's module for ASP.NET Core gives mercuryd). Used by mercury-mcp, mercuryd
 │   ├── Mercury.Daemon/      # mercuryd: one store served until it is stopped, as a service (ADR-065); a minimal host over Mercury.Hosting
 │   ├── Mercury.Cli/         # Mercury CLI tool (persistent store)

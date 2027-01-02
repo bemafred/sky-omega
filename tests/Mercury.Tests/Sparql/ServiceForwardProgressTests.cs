@@ -4,7 +4,6 @@
 using System.Diagnostics;
 using System.Net;
 using Canyala.Mercury.Abstractions;
-using Canyala.Mercury.Runtime;
 using Canyala.Mercury.Sparql.Protocol;
 using Canyala.Mercury.Storage;
 using Canyala.Mercury.Tests.Fixtures;

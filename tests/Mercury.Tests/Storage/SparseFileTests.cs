@@ -1,7 +1,7 @@
 using System;
 using System.IO;
 using System.IO.MemoryMappedFiles;
-using Canyala.Mercury.Runtime;
+using Canyala.Mercury.Storage;
 using Xunit;
 
 namespace Canyala.Mercury.Tests.Storage;

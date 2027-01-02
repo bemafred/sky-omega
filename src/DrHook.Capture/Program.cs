@@ -1,7 +1,7 @@
 using SkyOmega.DrHook.Capture;
 using SkyOmega.DrHook.Viz;
 using Canyala.Mercury.Abstractions;
-using Canyala.Mercury.Runtime.IO;
+using Canyala.Mercury.Serving;
 using Canyala.Mercury.Storage;
 
 // DrHook capture — persists the live debug-state stream (the hypothesis-observation braid) to a dedicated
@@ -46,7 +46,7 @@ for (int i = 0; i < args.Length; i++)
 storeDir ??= MercuryPaths.Store("drhook");
 Directory.CreateDirectory(storeDir);
 
-using var store = new QuadStore(storeDir, null, null, new StorageOptions { Profile = StoreProfile.Graph });
+using var store = new QuadStore(storeDir, null, new StorageOptions { Profile = StoreProfile.Graph });
 
 var options = new DebugStateClientOptions();
 if (socketPath is not null) options.SocketPath = socketPath;

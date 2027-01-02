@@ -6,7 +6,6 @@ using System.Text;
 using System.Threading.Tasks;
 using Canyala.Mercury.Sparql.Protocol;
 using Canyala.Mercury.Storage;
-using Canyala.Mercury.Runtime;
 using Canyala.Mercury.Tests.Fixtures;
 using Xunit;
 

@@ -32,7 +32,7 @@ public sealed class QuadStorePoolOptions
     public StorageOptions StorageOptions { get; init; } = StorageOptions.Default;
 
     /// <summary>
-    /// Enable cross-process coordination via <see cref="Canyala.Mercury.Runtime.CrossProcessStoreGate"/>.
+    /// Enable cross-process coordination via <see cref="Canyala.Mercury.Storage.CrossProcessStoreGate"/>.
     /// When enabled, store creation blocks until a global slot is available across ALL processes.
     /// Useful for parallel test execution to prevent disk exhaustion.
     /// Default: false.

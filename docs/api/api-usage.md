@@ -43,7 +43,6 @@ This document provides code examples for the Mercury public API. For architectur
   - [curl Examples](#curl-examples)
 - [Infrastructure](#infrastructure)
   - [Logging](#logging)
-  - [Buffer Management](#buffer-management)
 - [CLI Tools](#cli-tools)
   - [Mercury.Cli.Sparql](#mercuryclisparql)
   - [Mercury.Cli.Turtle](#mercurycliturtle)
@@ -740,28 +739,6 @@ if (logger.IsEnabled(LogLevel.Debug))
 // Extension methods
 logger.Info("Store opened".AsSpan());
 logger.Warning("Large result set: {0}".AsSpan(), rowCount);
-```
-
-### Buffer Management
-
-```csharp
-// Simple pooled buffer
-using var lease = PooledBufferManager.Shared.RentCharBuffer(1024);
-var span = lease.Span;
-// buffer automatically returned at end of scope
-
-// Smart allocation: stack for small, pool for large
-Span<char> stackBuffer = stackalloc char[256];
-var span = PooledBufferManager.Shared.AllocateSmartChar(
-    neededLength, stackBuffer, out var rented);
-try
-{
-    // use span...
-}
-finally
-{
-    rented.Dispose(); // no-op if stack was used
-}
 ```
 
 ---

@@ -3,7 +3,7 @@
 
 using System.Diagnostics;
 using Canyala.Mercury.Abstractions;
-using Canyala.Mercury.Runtime.IO;
+using Canyala.Mercury.Serving;
 using Canyala.Mercury.Sparql.Types;
 using Canyala.Mercury.Sparql.Execution;
 using Canyala.Mercury.Sparql.Parsing;

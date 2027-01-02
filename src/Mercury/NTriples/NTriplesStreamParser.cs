@@ -13,7 +13,7 @@ using System.Threading.Tasks;
 using Canyala.Mercury.NQuads;
 using Canyala.Mercury.Rdf;
 using Canyala.Mercury.Rdf.Turtle;
-using Canyala.Mercury.Runtime.Buffers;
+using Canyala.Mercury.Buffers;
 
 namespace Canyala.Mercury.NTriples;
 

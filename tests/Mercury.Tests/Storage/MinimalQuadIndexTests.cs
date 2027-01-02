@@ -2,7 +2,6 @@ using System;
 using System.IO;
 using System.Runtime.InteropServices;
 using Canyala.Mercury.Storage;
-using Canyala.Mercury.Runtime;
 using Xunit;
 
 namespace Canyala.Mercury.Tests.Storage;

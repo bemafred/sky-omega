@@ -5,8 +5,8 @@
 **Related:** [ADR-003 — Mercury's public types](ADR-003-mercury-encapsulation-and-api-surface.md); [ADR-009 — Dependency policy](ADR-009-substrate-dependency-policy.md); [ADR-012 — Releases on GitHub](ADR-012-releases-on-github.md), whose amendment follows from this; [Mira ADR-005 — Dialog](Mira/ADR-005-messages-between-participants-kept-in-a-store.md)
 
 Written by zbook from a discussion with Martin on 2027-01-01, and accepted by him the same day. sky-omega read it for
-DrHook before that, and D1, D2, D4 and D6 say what it added. D8 and the renaming in D6 are built for Mercury. Of the
-questions, Q1 has to be worked out before the library is first published.
+DrHook before that, and D1, D2, D4 and D6 say what it added. D8, the renaming in D6 and the answer to Q1 are built for
+Mercury.
 
 ## Context
 
@@ -155,13 +155,16 @@ Only Mercury uses the library, for the perfect hash that finds its atoms, so not
 
 ## Questions
 
-- **Q1. What of `Mercury.Runtime`?** D8's reason holds for it too. Its 22 public types are mostly general: a sparse
-  file, a temporary directory, a line editor, named pipes, a measure of memory. Mercury's own public types show one of
-  them, `IBufferManager`, in two of `QuadStore`'s constructors. `DrHook.Capture`, which embeds Mercury today, also
-  needs `MercuryPaths` to find where stores are kept. As a package, all 22 would be a promise. *Proposal:* before
-  `1.0.0`, what an embedding program needs is moved to where it belongs, and the rest becomes internal or stays with
-  the tools that use it. Then `Canyala.Mercury` and `Canyala.Mercury.Abstractions` are the only two packages. Not
-  worked out.
+- **Q1. What of `Mercury.Runtime`?** *Answered by Martin 2027-01-02:* it is dissolved, for D8's reason. As a package,
+  its 22 public types would all be a promise. It held two things:
+  - **what the store needs,** now in Mercury and internal: the file under each index, pooled buffers, the gate between
+    processes, the guard on disk space, sparse files, temporary directories, the measure of memory;
+  - **what the tools need,** now in `Mercury.Serving`, which all five tools use and which is not published: the line
+    editor, the REPL session, the attach pipe, ports, the stores' directories, a tool's version.
+
+  `Canyala.Mercury` and `Canyala.Mercury.Abstractions` are the two packages. `QuadStore` lost the two public
+  constructors that took an `IBufferManager`, and has one with a logger and storage options in their place.
+  `DrHook.Capture`, which is not published either, finds the stores' directory through `Mercury.Serving`.
 - **Q2. Do the tools keep one version among them?** *Proposal:* yes, until a product needs to be released alone.
 - **Q3. Who is named as the packages' author?** *Answered by Martin 2027-01-01:* Canyala, in one place,
   `Directory.Build.props`.
@@ -170,7 +173,7 @@ Only Mercury uses the library, for the perfect hash that finds its atoms, so not
 
 ## Consequences
 
-- The library is three packages at most, and two if Q1 goes as proposed.
+- The library is two packages (Q1).
 - Mercury gets a front door of its own: a name, a readme and a version that a stranger can judge it by.
 - There are two version numbers to explain. `mercury --version` gives the release; the library's version is the
   package's.
@@ -193,4 +196,12 @@ warning. Mercury's four test projects have 7,262 tests, with the 12 that came fr
 `Canyala.Mercury`, and the tools' packages under the names they had. Eight programs in `tools` and `poc` do not build,
 and did not before.
 
-Not tried: a program that uses the package `Canyala.Mercury`.
+The end of `Mercury.Runtime`, on zbook at `2711d065`, 2027-01-02: fifteen files moved, changed in their namespace,
+usings and visibility alone. Read from the compiled library, Mercury has the same 31 public types, and the only public
+change is `QuadStore`'s constructors. The solution builds without a warning. The same 7,262 tests: none failed, 160
+skipped. `DrHook.Capture`'s one test passed. Of the programs in `tools` and `poc`, the nine that did not build before
+are the nine that do not build now. `dotnet pack` gives `Canyala.Mercury`, which depends on
+`Canyala.Mercury.Abstractions` and nothing else.
+
+A program outside the repository, with one reference to `Canyala.Mercury` from those packages, wrote a store, opened it
+again and read it with SPARQL. Two of our files were beside it. Tried on zbook alone.

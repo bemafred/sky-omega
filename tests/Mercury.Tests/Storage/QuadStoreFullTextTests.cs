@@ -1,7 +1,6 @@
 using System;
 using System.IO;
 using Xunit;
-using Canyala.Mercury.Runtime;
 using Canyala.Mercury.Storage;
 
 namespace Canyala.Mercury.Tests.Storage;

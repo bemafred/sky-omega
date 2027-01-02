@@ -1,4 +1,5 @@
 #:project ../../../src/Mercury/Mercury.csproj
+#:project ../../../src/Mercury.Serving/Mercury.Serving.csproj
 #:property TargetFramework=net10.0
 // Hypothesis (2026-11-16, after the fix of the Cognitive rebuild): on a copy of the live memory store, which differs
 // from GSPO in TGSP alone (ADR-061 M11: 204 entries open in TGSP and forgotten in GSPO, 47 that only TGSP holds), the
@@ -8,7 +9,7 @@
 // Run it on a copy of a copy: the rebuild changes the store it is given when it does not refuse.
 using System;
 using System.IO;
-using Canyala.Mercury.Runtime.IO;
+using Canyala.Mercury.Serving;
 using Canyala.Mercury.Storage;
 
 if (args.Length != 1 || !Directory.Exists(args[0]))

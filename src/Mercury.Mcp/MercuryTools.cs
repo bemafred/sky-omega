@@ -6,7 +6,7 @@ using System.Text;
 using ModelContextProtocol.Server;
 using Canyala.Mercury;
 using Canyala.Mercury.Abstractions;
-using Canyala.Mercury.Runtime;
+using Canyala.Mercury.Serving;
 using Canyala.Mercury.Sparql.Results;
 using Canyala.Mercury.Storage;
 

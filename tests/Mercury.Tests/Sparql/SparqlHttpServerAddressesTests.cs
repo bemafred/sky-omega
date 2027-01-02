@@ -2,8 +2,7 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.Net;
-using Canyala.Mercury.Runtime;
-using Canyala.Mercury.Runtime.IO;
+using Canyala.Mercury.Serving;
 using Canyala.Mercury.Sparql.Protocol;
 using Canyala.Mercury.Storage;
 using Canyala.Mercury.Tests.Fixtures;

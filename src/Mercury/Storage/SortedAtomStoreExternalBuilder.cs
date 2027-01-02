@@ -499,7 +499,7 @@ internal static class SortedAtomStoreExternalBuilder
         ChunkReadAheadDispatcher? readAheadDispatcher = null;
         if (readAheadEnabled && chunkFiles.Count > 0)
         {
-            long availableMemoryBytes = Canyala.Mercury.Runtime.ProcessMemoryProbe.AvailablePhysicalBytes();
+            long availableMemoryBytes = Canyala.Mercury.Diagnostics.ProcessMemoryProbe.AvailablePhysicalBytes();
             double budgetFraction = 0.25;
             var fracEnv = Environment.GetEnvironmentVariable("MERCURY_READAHEAD_BUDGET_FRACTION");
             if (!string.IsNullOrEmpty(fracEnv) &&
@@ -856,7 +856,7 @@ internal static class SortedAtomStoreExternalBuilder
             {
                 memoryFraction = parsedFrac;
             }
-            long availableBytes = Canyala.Mercury.Runtime.ProcessMemoryProbe.AvailablePhysicalBytes();
+            long availableBytes = Canyala.Mercury.Diagnostics.ProcessMemoryProbe.AvailablePhysicalBytes();
             long projectedPeakBytes = atomCount * 4L;
             long maxAllowedBytes = (long)(availableBytes * memoryFraction);
             bool withinBudget = projectedPeakBytes <= maxAllowedBytes;

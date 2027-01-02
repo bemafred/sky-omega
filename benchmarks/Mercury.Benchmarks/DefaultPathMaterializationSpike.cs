@@ -4,7 +4,6 @@ using BenchmarkDotNet.Attributes;
 using Canyala.Mercury;
 using Canyala.Mercury.Abstractions;
 using Canyala.Mercury.Storage;
-using Canyala.Mercury.Runtime;
 
 namespace Canyala.Mercury.Benchmarks;
 

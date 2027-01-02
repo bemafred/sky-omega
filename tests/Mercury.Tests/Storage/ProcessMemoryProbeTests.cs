@@ -1,4 +1,4 @@
-using Canyala.Mercury.Runtime;
+using Canyala.Mercury.Diagnostics;
 using Xunit;
 
 namespace Canyala.Mercury.Tests.Storage;

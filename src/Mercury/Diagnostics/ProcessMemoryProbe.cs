@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using System.Runtime.InteropServices;
 
-namespace Canyala.Mercury.Runtime;
+namespace Canyala.Mercury.Diagnostics;
 
 /// <summary>
 /// ADR-040 / ADR-042 Part 5: host-physical-memory probe used by Mercury's substrate
@@ -33,7 +33,7 @@ namespace Canyala.Mercury.Runtime;
 /// MergeAndWrite start), so per-call cost is irrelevant.
 /// </para>
 /// </remarks>
-public static class ProcessMemoryProbe
+internal static class ProcessMemoryProbe
 {
     /// <summary>
     /// Returns the substrate's best estimate of the bytes the kernel could currently

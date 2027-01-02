@@ -4,7 +4,7 @@
 using System.Net;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
-using Canyala.Mercury.Runtime;
+using Canyala.Mercury.Storage;
 
 namespace Canyala.Mercury.Tests.Fixtures;
 

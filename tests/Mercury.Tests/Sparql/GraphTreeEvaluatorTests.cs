@@ -5,7 +5,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Canyala.Mercury;
-using Canyala.Mercury.Runtime;
 using Canyala.Mercury.Sparql.Execution;
 using Canyala.Mercury.Sparql.Execution.Expressions;
 using Canyala.Mercury.Sparql.Execution.Federated;

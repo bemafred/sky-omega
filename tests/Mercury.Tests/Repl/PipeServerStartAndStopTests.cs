@@ -4,7 +4,7 @@
 using System.IO.Pipes;
 using System.Text;
 using Canyala.Mercury.Abstractions;
-using Canyala.Mercury.Runtime.IO;
+using Canyala.Mercury.Serving;
 using Xunit;
 
 namespace Canyala.Mercury.Tests.Repl;

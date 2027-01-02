@@ -5,7 +5,6 @@ using System.Diagnostics;
 using System.Text;
 using Canyala.Mercury;
 using Canyala.Mercury.Abstractions;
-using Canyala.Mercury.Runtime;
 using Canyala.Mercury.Serving;
 using Canyala.Mercury.NQuads;
 using Canyala.Mercury.NTriples;

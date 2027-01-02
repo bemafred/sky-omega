@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using Canyala.Mercury.Abstractions;
 
-namespace Canyala.Mercury.Runtime;
+namespace Canyala.Mercury.Storage;
 
 /// <summary>
 /// Provides disk space checking utilities to prevent filling up disks during tests and operations.
@@ -19,7 +19,7 @@ namespace Canyala.Mercury.Runtime;
 /// and throws if space falls below the minimum threshold.
 /// </para>
 /// </remarks>
-public static class DiskSpaceGuard
+internal static class DiskSpaceGuard
 {
     /// <summary>
     /// Default minimum free space: 1GB.
@@ -165,7 +165,7 @@ public static class DiskSpaceGuard
 /// <summary>
 /// A scope that tracks disk usage and can enforce limits during an operation.
 /// </summary>
-public sealed class SpaceLimitedScope : IDisposable
+internal sealed class SpaceLimitedScope : IDisposable
 {
     private readonly string _path;
     private readonly long _maxUsageBytes;
@@ -229,7 +229,7 @@ public sealed class SpaceLimitedScope : IDisposable
 /// <summary>
 /// Exception thrown when a disk space limit is exceeded during an operation.
 /// </summary>
-public sealed class DiskSpaceLimitExceededException : IOException
+internal sealed class DiskSpaceLimitExceededException : IOException
 {
     public string OperationName { get; }
     public long LimitBytes { get; }

@@ -11,7 +11,7 @@ using System.IO;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
-using Canyala.Mercury.Runtime.Buffers;
+using Canyala.Mercury.Buffers;
 using Canyala.Mercury.Sparql.Types;
 using Canyala.Mercury.Rdf;
 

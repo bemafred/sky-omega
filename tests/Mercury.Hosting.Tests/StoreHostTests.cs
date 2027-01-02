@@ -8,8 +8,6 @@ using System.Net.Sockets;
 using System.Text;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Canyala.Mercury.Runtime;
-using Canyala.Mercury.Runtime.IO;
 using Canyala.Mercury.Serving;
 using Canyala.Mercury.Storage;
 using Xunit;

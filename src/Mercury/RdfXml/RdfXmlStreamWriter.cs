@@ -12,7 +12,7 @@ using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Canyala.Mercury.Rdf;
-using Canyala.Mercury.Runtime.Buffers;
+using Canyala.Mercury.Buffers;
 
 namespace Canyala.Mercury.RdfXml;
 

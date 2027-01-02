@@ -9,8 +9,6 @@ using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Security.Principal;
 using System.Text;
-using Canyala.Mercury.Runtime;
-using Canyala.Mercury.Runtime.IO;
 using Canyala.Mercury.Serving;
 using Canyala.Mercury.Storage;
 using Canyala.Mercury.Tests.Fixtures;

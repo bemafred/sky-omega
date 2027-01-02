@@ -3,7 +3,7 @@
 
 using Canyala.Mercury.Abstractions;
 
-namespace Canyala.Mercury.Runtime.IO;
+namespace Canyala.Mercury.Serving;
 
 /// <summary>
 /// Result of executing a query or command in the REPL.

@@ -3,7 +3,6 @@
 
 using System.Net;
 using System.Text.Json;
-using Canyala.Mercury.Runtime;
 using Canyala.Mercury.Sparql.Protocol;
 using Canyala.Mercury.Storage;
 using Canyala.Mercury.Tests.Fixtures;

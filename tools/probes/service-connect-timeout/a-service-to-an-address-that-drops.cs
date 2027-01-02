@@ -14,7 +14,7 @@ using Canyala.Mercury.Storage;
 var dir = Directory.CreateTempSubdirectory("mercury-probe-connect-");
 try
 {
-    using var store = new QuadStore(Path.Combine(dir.FullName, "store"), null, null, StorageOptions.ForTesting);
+    using var store = new QuadStore(Path.Combine(dir.FullName, "store"), null, StorageOptions.ForTesting);
     foreach (var set in new TimeSpan?[] { null, TimeSpan.FromSeconds(2) })
     {
         if (set is { } timeout)

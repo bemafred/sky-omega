@@ -1,5 +1,5 @@
 using System.Runtime.CompilerServices;
-using Canyala.Mercury.Runtime;
+using Canyala.Mercury.Storage;
 
 namespace Canyala.Mercury.Benchmarks;
 

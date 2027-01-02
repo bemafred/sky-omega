@@ -7,7 +7,6 @@ using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Canyala.Mercury.Abstractions;
-using Canyala.Mercury.Runtime;
 using Canyala.Mercury.Sparql.Protocol;
 using Canyala.Mercury.Sparql.Tool;
 using Canyala.Mercury.Storage;

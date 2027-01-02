@@ -4,7 +4,6 @@ using System.Threading.Tasks;
 using Canyala.Mercury;
 using Canyala.Mercury.Rdf;
 using Canyala.Mercury.Rdf.Turtle;
-using Canyala.Mercury.Runtime;
 using Canyala.Mercury.Sparql.Types;
 using Canyala.Mercury.Sparql.Execution;
 using Canyala.Mercury.Sparql.Parsing;

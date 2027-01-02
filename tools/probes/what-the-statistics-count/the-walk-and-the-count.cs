@@ -22,7 +22,7 @@ foreach (var profile in new[] { StoreProfile.Graph, StoreProfile.Cognitive })
 {
     var dir = Path.Combine(root, profile.ToString());
     Directory.CreateDirectory(dir);
-    using var store = new QuadStore(dir, null, null, new StorageOptions { Profile = profile, MinimumFreeDiskSpace = 0 });
+    using var store = new QuadStore(dir, null, new StorageOptions { Profile = profile, MinimumFreeDiskSpace = 0 });
     var sw = Stopwatch.StartNew();
     for (var done = 0; done < quads;)
     {

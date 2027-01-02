@@ -8,13 +8,12 @@ using Canyala.Mercury.NTriples;
 using Canyala.Mercury.NQuads;
 using Canyala.Mercury.Rdf.Turtle;
 using Canyala.Mercury.RdfXml;
-using Canyala.Mercury.Runtime.Buffers;
+using Canyala.Mercury.Buffers;
 using Canyala.Mercury.Sparql.Results;
 using Canyala.Mercury.Storage;
 using Canyala.Mercury.TriG;
 using Canyala.Mercury.Abstractions;
 using Canyala.Mercury.Rdf;
-using Canyala.Mercury.Runtime;
 using Xunit;
 
 namespace Canyala.Mercury.Tests.Infrastructure;
@@ -23,7 +22,7 @@ namespace Canyala.Mercury.Tests.Infrastructure;
 /// A buffer manager that tracks allocations for testing.
 /// Verifies that all rented buffers are properly returned.
 /// </summary>
-public sealed class TrackingBufferManager : IBufferManager
+internal sealed class TrackingBufferManager : IBufferManager
 {
     private int _rentCount;
     private int _returnCount;
@@ -343,7 +342,7 @@ public class BufferManagerTests : IDisposable
         var tracker = new TrackingBufferManager();
         var storePath = Path.Combine(_tempDir, "quadstore");
 
-        using (var store = new QuadStore(storePath, null, tracker))
+        using (var store = new QuadStore(storePath, null, tracker, null))
         {
             store.AddCurrent(
                 "http://example.org/s".AsSpan(),

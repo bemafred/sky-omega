@@ -6,7 +6,7 @@
 using System;
 using System.Globalization;
 using System.IO;
-using Canyala.Mercury.Runtime.Buffers;
+using Canyala.Mercury.Buffers;
 using Canyala.Mercury.Sparql.Types;
 
 namespace Canyala.Mercury.Sparql.Results;

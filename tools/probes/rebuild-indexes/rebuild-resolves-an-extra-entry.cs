@@ -50,7 +50,7 @@ void Show(QuadStore store, string when)
 try
 {
     var options = new StorageOptions { IndexInitialSizeBytes = 1L << 20, AtomDataInitialSizeBytes = 1L << 20 };
-    using (var store = new QuadStore(dir, null, null, options))
+    using (var store = new QuadStore(dir, null, options))
     {
         store.AddCurrent(S, P, "\"a\"");
         store.AddCurrent(S, Q, "\"x\"");
@@ -64,7 +64,7 @@ try
         store.RebuildSecondaryIndexes();
         Show(store, "after the rebuild");
     }
-    using (var reopened = new QuadStore(dir, null, null, options))
+    using (var reopened = new QuadStore(dir, null, options))
         Show(reopened, "opened again");
 }
 finally

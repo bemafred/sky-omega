@@ -6,7 +6,7 @@ using System.IO.Pipes;
 using System.Text;
 using Canyala.Mercury.Abstractions;
 
-namespace Canyala.Mercury.Runtime.IO;
+namespace Canyala.Mercury.Serving;
 
 /// <summary>
 /// Named pipe server that accepts REPL connections.

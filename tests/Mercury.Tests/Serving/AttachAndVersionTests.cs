@@ -3,8 +3,6 @@
 
 using System.Reflection;
 using System.Reflection.Emit;
-using Canyala.Mercury.Runtime;
-using Canyala.Mercury.Runtime.IO;
 using Canyala.Mercury.Serving;
 using Xunit;
 

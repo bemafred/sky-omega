@@ -2,9 +2,11 @@
 #:project ../../../src/Mercury/Mercury.csproj
 #:property TargetFramework=net10.0
 #:property PublishAot=false
+#:property AssemblyName=Mercury.Benchmarks
 // What one store operation, and each file operation under it, costs on this machine, in the temporary directory it is
 // given (ADR-067 Q5 and Q6; the README beside this file). Each operation runs once untimed, then n times timed; the
 // median and the 90th percentile are printed in milliseconds, as a Markdown table. The argument names the condition.
+// The assembly is named Mercury.Benchmarks to see Mercury's internals: SparseFile and BTreeFile.
 //
 //   dotnet run tools/probes/runner-flush-cost/what-a-store-operation-costs.cs -- "as the runner is set up"
 using System.Diagnostics;
@@ -12,7 +14,6 @@ using System.Globalization;
 using System.IO.MemoryMappedFiles;
 using System.Runtime.InteropServices;
 using Canyala.Mercury;
-using Canyala.Mercury.Runtime;
 using Canyala.Mercury.Storage;
 
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;

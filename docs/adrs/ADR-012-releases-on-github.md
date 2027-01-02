@@ -113,11 +113,11 @@ internals (`Mercury.Solid`, `Mercury.Pruning`, the two tool libraries, `mercury-
 
 ### Decisions
 
-- **A1. The libraries a program needs to embed Mercury are part of a release:** `Canyala.Mercury`, and the two it
-  rests on, `Canyala.Mercury.Abstractions` and `Canyala.Mercury.Runtime`. `SkyOmega.Bcl` moves into Mercury and is not
-  published (ADR-013, D8), and whether the runtime library should be is open (ADR-013, Q1). They get these names before
-  they are first published. They are packed in the same job as the tools, with a version of their own (A9), and are in
-  `SHA256SUMS`. No other library is published until somebody needs it.
+- **A1. The libraries a program needs to embed Mercury are part of a release:** `Canyala.Mercury`, and the one it rests
+  on, `Canyala.Mercury.Abstractions`. `SkyOmega.Bcl` and `Mercury.Runtime` are not published: what Mercury used of them
+  is inside it (ADR-013, D8 and Q1). They get these names before they are first published. They are packed in the same
+  job as the tools, with a version of their own (A9), and are in `SHA256SUMS`. No other library is published until
+  somebody needs it.
 - **A2. Each of them depends on the others at exactly its own version.** They are one thing in more than one file. A mix
   of versions is not something we build or test.
 - **A3. One build, two places.** The release is published on GitHub as today, after every platform has tried the
@@ -180,9 +180,10 @@ internals (`Mercury.Solid`, `Mercury.Pruning`, the two tool libraries, `mercury-
 1. Martin's part, since it is his account: an account at nuget.org, the application for the prefixes, and the trusted
    publishing policy that names this repository and `release.yml`. *2027-01-01: the account and the organization Canyala
    are there, and the prefixes are applied for. The policy comes with step 3.*
-2. The libraries' new names (ADR-013, D6): *done 2027-01-01.* What becomes of `Canyala.Mercury.Runtime` (ADR-013, Q1),
-   before any version goes to nuget.org, since a name once used there stays used. Then A2 and A6 in the projects, and
-   A1, A4 and A9 in the workflow. A prerelease then has the libraries on GitHub, and nothing has gone to nuget.org yet.
+2. The libraries' new names (ADR-013, D6): *done 2027-01-01.* The end of `Mercury.Runtime` (ADR-013, Q1), before any
+   version goes to nuget.org, since a name once used there stays used: *done 2027-01-02.* Then A2 and A6 in the
+   projects, and A1, A4 and A9 in the workflow. A prerelease then has the libraries on GitHub, and nothing has gone to
+   nuget.org yet.
 3. A3 and A5 in the workflow. The first push is a prerelease.
 4. The README and the API document say how to reference Mercury from a program, with the `using` lines.
 

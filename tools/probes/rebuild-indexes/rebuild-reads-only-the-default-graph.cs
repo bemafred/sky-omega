@@ -19,7 +19,7 @@ Directory.CreateDirectory(dir);
 try
 {
     var options = new StorageOptions { BulkMode = true, IndexInitialSizeBytes = 1L << 20, AtomDataInitialSizeBytes = 1L << 20 };
-    using var store = new QuadStore(dir, null, null, options);
+    using var store = new QuadStore(dir, null, options);
     store.BeginBatch();
     store.AddCurrentBatched("<urn:probe:s1>", "<urn:probe:p>", "\"default one\"");
     store.AddCurrentBatched("<urn:probe:s2>", "<urn:probe:p>", "\"default two\"");

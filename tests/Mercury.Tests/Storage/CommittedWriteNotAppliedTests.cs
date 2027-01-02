@@ -5,8 +5,7 @@ using System.Linq;
 using Canyala.Mercury;
 using Canyala.Mercury.Abstractions;
 using Canyala.Mercury.Diagnostics;
-using Canyala.Mercury.Runtime;
-using Canyala.Mercury.Runtime.Buffers;
+using Canyala.Mercury.Buffers;
 using Canyala.Mercury.Storage;
 using Xunit;
 

@@ -1,5 +1,4 @@
 using Canyala.Mercury.Storage;
-using Canyala.Mercury.Runtime;
 
 namespace Canyala.Mercury.Examples;
 
@@ -36,12 +35,12 @@ public static class TemporalExamples
         Console.WriteLine("Example: Memorize and Forget");
         Console.WriteLine("----------------------------");
 
-        var dbPath = TempPath.Example("memory-basic").FullPath;
+        var dbPath = Path.Combine(Path.GetTempPath(), "mercury-example-memory-basic");
         if (Directory.Exists(dbPath))
             Directory.Delete(dbPath, true);
 
         var clock = new ExampleClock();
-        using var store = new QuadStore(dbPath, null, null, new StorageOptions { Clock = clock });
+        using var store = new QuadStore(dbPath, null, new StorageOptions { Clock = clock });
 
         // A SPARQL INSERT memorizes; a DELETE forgets, and the period stays in the store with both times
         store.AddCurrent("<http://ex.org/alice>", "<http://ex.org/status>", "\"on leave\"");
@@ -74,12 +73,12 @@ public static class TemporalExamples
         Console.WriteLine("Example: What Was Remembered at a Time");
         Console.WriteLine("--------------------------------------");
 
-        var dbPath = TempPath.Example("memory-at-a-time").FullPath;
+        var dbPath = Path.Combine(Path.GetTempPath(), "mercury-example-memory-at-a-time");
         if (Directory.Exists(dbPath))
             Directory.Delete(dbPath, true);
 
         var clock = new ExampleClock();
-        using var store = new QuadStore(dbPath, null, null, new StorageOptions { Clock = clock });
+        using var store = new QuadStore(dbPath, null, new StorageOptions { Clock = clock });
 
         var day0 = clock.Reading;
         store.AddCurrent("<http://ex.org/bob>", "<http://ex.org/project>", "<http://ex.org/Alpha>");
@@ -113,12 +112,12 @@ public static class TemporalExamples
         Console.WriteLine("Example: What Was Memorized Since a Time");
         Console.WriteLine("----------------------------------------");
 
-        var dbPath = TempPath.Example("memory-since").FullPath;
+        var dbPath = Path.Combine(Path.GetTempPath(), "mercury-example-memory-since");
         if (Directory.Exists(dbPath))
             Directory.Delete(dbPath, true);
 
         var clock = new ExampleClock();
-        using var store = new QuadStore(dbPath, null, null, new StorageOptions { Clock = clock });
+        using var store = new QuadStore(dbPath, null, new StorageOptions { Clock = clock });
 
         var day0 = clock.Reading;
         for (int day = 0; day < 5; day++)
@@ -143,12 +142,12 @@ public static class TemporalExamples
         Console.WriteLine("Example: A Fact Remembered Again");
         Console.WriteLine("--------------------------------");
 
-        var dbPath = TempPath.Example("memory-again").FullPath;
+        var dbPath = Path.Combine(Path.GetTempPath(), "mercury-example-memory-again");
         if (Directory.Exists(dbPath))
             Directory.Delete(dbPath, true);
 
         var clock = new ExampleClock();
-        using var store = new QuadStore(dbPath, null, null, new StorageOptions { Clock = clock });
+        using var store = new QuadStore(dbPath, null, new StorageOptions { Clock = clock });
 
         // Memorized, forgotten at a later reading and memorized again at a reading after that: two periods
         store.AddCurrent("<http://ex.org/carol>", "<http://ex.org/likes>", "<http://ex.org/tea>");
@@ -176,13 +175,13 @@ public static class TemporalExamples
         Console.WriteLine("Example: Memory Time Persistence");
         Console.WriteLine("--------------------------------");
 
-        var dbPath = TempPath.Example("memory-persist").FullPath;
+        var dbPath = Path.Combine(Path.GetTempPath(), "mercury-example-memory-persist");
         if (Directory.Exists(dbPath))
             Directory.Delete(dbPath, true);
 
         var clock = new ExampleClock();
         Console.WriteLine("Phase 1: Creating the store...");
-        using (var store = new QuadStore(dbPath, null, null, new StorageOptions { Clock = clock }))
+        using (var store = new QuadStore(dbPath, null, new StorageOptions { Clock = clock }))
         {
             for (int day = 0; day < 5; day++)
             {
@@ -194,7 +193,7 @@ public static class TemporalExamples
         Console.WriteLine("  Store closed");
 
         Console.WriteLine("\nPhase 2: Reopening...");
-        using (var store = new QuadStore(dbPath, null, null, new StorageOptions { Clock = clock }))
+        using (var store = new QuadStore(dbPath, null, new StorageOptions { Clock = clock }))
         {
             var first = store.QueryMemories("<http://ex.org/metric>", "<http://ex.org/value>", "\"0\"");
             if (first.MoveNext())

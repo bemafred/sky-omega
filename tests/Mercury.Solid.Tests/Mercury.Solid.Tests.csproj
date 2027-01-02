@@ -17,7 +17,6 @@
     <ItemGroup>
         <ProjectReference Include="..\..\src\Mercury.Solid\Mercury.Solid.csproj" />
         <ProjectReference Include="..\..\src\Mercury\Mercury.csproj" />
-        <ProjectReference Include="..\..\src\Mercury.Runtime\Mercury.Runtime.csproj" />
     </ItemGroup>
 
     <ItemGroup>

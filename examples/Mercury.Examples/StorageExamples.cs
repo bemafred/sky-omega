@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using Canyala.Mercury.Storage;
-using Canyala.Mercury.Runtime;
 
 namespace Canyala.Mercury.Examples;
 
@@ -25,7 +24,7 @@ public static class StorageExamples
         Console.WriteLine("Example: Basic File Storage");
         Console.WriteLine("---------------------------");
 
-        var dbPath = TempPath.Example("basic").FullPath;
+        var dbPath = Path.Combine(Path.GetTempPath(), "mercury-example-basic");
         if (Directory.Exists(dbPath))
             Directory.Delete(dbPath, true);
 
@@ -70,7 +69,7 @@ public static class StorageExamples
         Console.WriteLine("Example: Multi-Index Query Optimization");
         Console.WriteLine("---------------------------------------");
 
-        var dbPath = TempPath.Example("multiindex").FullPath;
+        var dbPath = Path.Combine(Path.GetTempPath(), "mercury-example-multiindex");
         if (Directory.Exists(dbPath))
             Directory.Delete(dbPath, true);
 
@@ -135,7 +134,7 @@ public static class StorageExamples
         Console.WriteLine("Example: Large Dataset Bulk Load");
         Console.WriteLine("--------------------------------");
 
-        var dbPath = TempPath.Example("bulk").FullPath;
+        var dbPath = Path.Combine(Path.GetTempPath(), "mercury-example-bulk");
         if (Directory.Exists(dbPath))
             Directory.Delete(dbPath, true);
 
@@ -179,7 +178,7 @@ public static class StorageExamples
         Console.WriteLine("Example: Persistence and Recovery");
         Console.WriteLine("---------------------------------");
 
-        var dbPath = TempPath.Example("persist").FullPath;
+        var dbPath = Path.Combine(Path.GetTempPath(), "mercury-example-persist");
         if (Directory.Exists(dbPath))
             Directory.Delete(dbPath, true);
 

@@ -4,7 +4,7 @@
 using System.Buffers;
 using System.Runtime.CompilerServices;
 
-namespace Canyala.Mercury.Runtime.Buffers;
+namespace Canyala.Mercury.Buffers;
 
 /// <summary>
 /// Abstraction for buffer allocation strategies.
@@ -22,7 +22,7 @@ namespace Canyala.Mercury.Runtime.Buffers;
 /// pooled buffers that are automatically returned when disposed.
 /// </para>
 /// </remarks>
-public interface IBufferManager
+internal interface IBufferManager
 {
     /// <summary>
     /// Rents a buffer of at least the specified length.
@@ -60,7 +60,7 @@ public interface IBufferManager
 /// </code>
 /// </para>
 /// </remarks>
-public ref struct BufferLease<T> where T : unmanaged
+internal ref struct BufferLease<T> where T : unmanaged
 {
     private readonly IBufferManager? _manager;
     private T[]? _array;
@@ -133,7 +133,7 @@ public ref struct BufferLease<T> where T : unmanaged
 /// Use <see cref="Shared"/> for the singleton instance.
 /// </para>
 /// </remarks>
-public sealed class PooledBufferManager : IBufferManager
+internal sealed class PooledBufferManager : IBufferManager
 {
     /// <summary>
     /// Shared singleton instance.
@@ -165,7 +165,7 @@ public sealed class PooledBufferManager : IBufferManager
 /// <summary>
 /// Extension methods for buffer management.
 /// </summary>
-public static class BufferManagerExtensions
+internal static class BufferManagerExtensions
 {
     /// <param name="manager">The buffer manager.</param>
     extension(IBufferManager manager)

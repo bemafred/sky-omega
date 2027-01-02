@@ -8,7 +8,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
 
-namespace Canyala.Mercury.Runtime;
+namespace Canyala.Mercury.Storage;
 
 /// <summary>
 /// Sets the length of a memory-mapped storage file so that disk is used only where data is written.
@@ -35,7 +35,7 @@ namespace Canyala.Mercury.Runtime;
 /// disk-full <see cref="IOException"/>, the true state of that disk.
 /// </para>
 /// </remarks>
-public static class SparseFile
+internal static class SparseFile
 {
     private const uint FSCTL_SET_SPARSE = 0x000900C4;
 

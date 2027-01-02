@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace Canyala.Mercury.Runtime.IO;
+namespace Canyala.Mercury.Serving;
 
 /// <summary>
 /// BCL-only readline-style line editor for interactive console input.

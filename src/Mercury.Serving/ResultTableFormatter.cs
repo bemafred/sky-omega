@@ -1,7 +1,7 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
-namespace Canyala.Mercury.Runtime.IO;
+namespace Canyala.Mercury.Serving;
 
 /// <summary>
 /// Formats query results as ASCII tables for terminal display.

@@ -5,7 +5,6 @@ using System.Net.Http;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using Canyala.Mercury.Runtime;
 using Canyala.Mercury.Sparql.Execution;
 using Canyala.Mercury.Sparql.Execution.Federated;
 using Canyala.Mercury.Storage;

@@ -2,7 +2,6 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.Globalization;
-using Canyala.Mercury.Runtime.IO;
 using Canyala.Mercury.Serving;
 
 namespace Canyala.Mercury.Hosting;

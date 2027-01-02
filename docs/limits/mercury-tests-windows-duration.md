@@ -111,5 +111,5 @@ The measurement is done (above, 2026-11-22): the cost is the disk under the temp
 ## References
 
 - The CI runs above, and `.github/workflows/test.yml`.
-- [SparseFile](../../src/Mercury.Runtime/SparseFile.cs), and the measurement on omega-windows it records.
+- [SparseFile](../../src/Mercury/Storage/SparseFile.cs), and the measurement on omega-windows it records.
 - `05a2d8e`, the tests shrunk after a timeout.

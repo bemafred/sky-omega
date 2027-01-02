@@ -3,7 +3,6 @@
 
 using System.Globalization;
 using Canyala.Mercury.Abstractions;
-using Canyala.Mercury.Runtime.IO;
 
 namespace Canyala.Mercury.Serving;
 

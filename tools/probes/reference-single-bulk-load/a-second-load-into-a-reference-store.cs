@@ -24,7 +24,7 @@ string Load(string name, AtomStoreImplementation atoms)
     var dir = Path.Combine(root, name);
     Directory.CreateDirectory(dir);
     (StoreSchema.ForProfile(StoreProfile.Reference) with { AtomStore = atoms }).WriteTo(dir);
-    using var store = new QuadStore(dir, null, null, new StorageOptions { BulkMode = true, IndexInitialSizeBytes = 1L << 20, AtomDataInitialSizeBytes = 1L << 20 });
+    using var store = new QuadStore(dir, null, new StorageOptions { BulkMode = true, IndexInitialSizeBytes = 1L << 20, AtomDataInitialSizeBytes = 1L << 20 });
     store.BeginBatch();
     store.AddCurrentBatched("<urn:probe:s1>", P, "\"one\"");
     store.AddCurrentBatched("<urn:probe:s2>", P, "\"two\"");
@@ -51,7 +51,7 @@ void SecondLoad(string dir, bool bulkMode)
 {
     try
     {
-        using var store = new QuadStore(dir, null, null, new StorageOptions { BulkMode = bulkMode });
+        using var store = new QuadStore(dir, null, new StorageOptions { BulkMode = bulkMode });
         store.BeginBatch();
         store.AddCurrentBatched("<urn:probe:s3>", P, "\"three\"");
         store.CommitBatch();

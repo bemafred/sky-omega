@@ -21,7 +21,7 @@ using Canyala.Mercury.Storage;
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 var root = Directory.CreateTempSubdirectory("lockshare");
 const int Subjects = 20_000;
-using var store = new QuadStore(root.FullName, null, null, StorageOptions.ForTesting);
+using var store = new QuadStore(root.FullName, null, StorageOptions.ForTesting);
 store.BeginBatch();
 for (int i = 0; i < Subjects; i++)
 {

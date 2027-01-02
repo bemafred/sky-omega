@@ -1,7 +1,6 @@
 using System;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using Canyala.Mercury.Runtime;
 
 namespace Canyala.Mercury.Storage;
 
@@ -29,7 +28,7 @@ namespace Canyala.Mercury.Storage;
 /// are rejected at plan time.</para>
 ///
 /// <para><strong>Backing file:</strong> the FileStream + mmap + page-cache + metadata
-/// header are delegated to <see cref="BTreeFile"/> in <c>Mercury.Runtime</c>; this class
+/// header are delegated to <see cref="BTreeFile"/>; this class
 /// owns only the B+Tree algorithm and the 24-byte key layout.</para>
 /// </remarks>
 internal sealed unsafe class MinimalQuadIndex : IQuadIndex

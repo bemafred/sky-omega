@@ -8,8 +8,6 @@ using Canyala.Mercury;
 using Canyala.Mercury.Abstractions;
 using Canyala.Mercury.Hosting;
 using Canyala.Mercury.Mcp;
-using Canyala.Mercury.Runtime;
-using Canyala.Mercury.Runtime.IO;
 using Canyala.Mercury.Serving;
 
 // The host of mercury-mcp: its options, its words, and the MCP server. Opening the store, the HTTP endpoint, the

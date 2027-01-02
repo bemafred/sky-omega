@@ -1,6 +1,6 @@
 using System.Diagnostics;
 
-namespace Canyala.Mercury.Runtime;
+namespace Canyala.Mercury.Storage;
 
 /// <summary>
 /// Provides standardized temporary path generation for Mercury projects.
@@ -18,7 +18,7 @@ namespace Canyala.Mercury.Runtime;
 /// terminated processes are cleaned up, never active ones.
 /// </para>
 /// </remarks>
-public readonly record struct TempPath
+internal readonly record struct TempPath
 {
     private const string Prefix = "mercury";
     private const string LockFileName = ".mercury.lock";
