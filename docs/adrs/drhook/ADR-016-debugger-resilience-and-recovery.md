@@ -1607,16 +1607,29 @@ in the reply or as an anomaly at the moment it is met, the session stays truthfu
 silent. A test that meets such a fault ends as inconclusive with the cause named, and every other failure fails
 (decided 2027-01-01).
 
-**The unexplained are counted.** A failure whose cause is not known has a written record, and is on this list until its
-cause is known or it is named by DrHook. How many the bar accepts is not decided. On 2027-01-02:
+**What the bar is for.** DrHook is to be a debugging substrate that can be trusted in the work ahead. .NET and its
+support for debugging are not ours to develop, and a program, a runtime and a CI runner each fail in ways of their own:
+a bar that asks for no fault anywhere is never met. What is ours is DrHook's own code and the validity of its tests.
+Load is a tool for finding DrHook's own faults and for learning what DrHook must say when the layers under it fail. It
+is not the aim. A fault of .NET's for which there is a clean reproduction is reported, and the work goes on.
+(Martin, 2027-01-02.)
 
-1. A step on Windows arm64 with .NET 10 told no end in 20 s (proving run 53245722107).
-2. A target's end was not told within 20 s on Windows arm64 (Build and test 53264938184). The test says more since.
-3. The test host's exit 139 on Linux arm64 (Build and test 53130747648).
-4. `GcMonitorTest` met its limit on Windows arm64 (Build and test 53178101893).
-5. A step now and then passes its end on macOS ([finding 181](../../../poc/drhook-engine/findings/181-a-step-passes-its-end-on-macos.md)): written
-   down, and not named by DrHook when it happens.
-6. Two older ones, not looked at again: a step into that ended at no line on Linux x64, and a target held on Windows x64.
+**Three questions are asked of a fault that is met, in this order:**
+
+1. Does DrHook tell the truth when it happens?
+2. Does the session go on or end cleanly, and does the next one work?
+3. Is it met in an ordinary debugging session?
+
+DrHook's code changes when the answer to the first or the second is no. How the fault comes about inside .NET is looked
+for only as far as those two answers need it.
+
+**Two classes, and no count.** A fault met in an ordinary session to which DrHook gives a wrong answer, or at which it
+hangs and says nothing: none is accepted. A fault seen only under load or on a runner: it has a row in the register, and
+is not looked for again unless the ordinary suite or a session of ours meets it.
+
+**The register** is [DrHook: the faults met, where, and whose they are](../../limits/drhook-faults-met.md): for each
+fault its platform, whose it is and the issue it waits for, whether use, the suite or load met it, how often, what a
+session sees of it and what DrHook does. What DrHook is used for from here on gives it its real numbers.
 
 The development milestone of 10 green runs in a row is not met: among the last 30 runs on `develop` the longest row is
 6. That count does not tell a failure of DrHook's from one of another part of the repository, and the milestone should.
