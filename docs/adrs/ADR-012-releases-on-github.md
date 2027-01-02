@@ -186,8 +186,8 @@ internals (`Mercury.Solid`, `Mercury.Pruning`, the two tool libraries, `mercury-
 2. The libraries' new names (ADR-013, D6): *done 2027-01-01.* The end of `Mercury.Runtime` (ADR-013, Q1), before any
    version goes to nuget.org, since a name once used there stays used: *done 2027-01-02.* Then A2 and A6 in the
    projects, with the symbols inside the libraries (Q5): *done 2027-01-02, in `src/PublishedLibrary.props`.* Then A1,
-   A4, A9 and Q7 in the workflow, with `tools/try-library.cs`: *written 2027-01-02, and its steps run on zbook; no tag
-   has run it yet.* A prerelease then has the libraries on GitHub, and nothing has gone to nuget.org yet.
+   A4, A9 and Q7 in the workflow, with `tools/try-library.cs`: *done 2027-01-02.* `v1.14.0-preview.2` is the first
+   prerelease with the libraries, as `1.0.0-preview.2`, on GitHub. Nothing has gone to nuget.org yet.
 3. A3 and A5 in the workflow. The first push is a prerelease.
 4. The README and the API document say how to reference Mercury from a program, with the `using` lines.
 
