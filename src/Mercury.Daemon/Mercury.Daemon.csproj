@@ -13,7 +13,6 @@
         <PackAsTool>true</PackAsTool>
         <ToolCommandName>mercuryd</ToolCommandName>
         <PackageId>SkyOmega.Mercury.Daemon</PackageId>
-        <Authors>Sky Omega Team</Authors>
         <Description>mercuryd - one Mercury store served over HTTP and an attach socket, as a service on Linux, macOS and Windows.</Description>
     </PropertyGroup>
 

@@ -1,6 +1,6 @@
 # ADR-012: Releases on GitHub — One Version, One Build
 
-**Status:** Completed — 2026-12-28; an amendment is proposed, 2026-12-30 (the libraries as packages, and nuget.org)
+**Status:** Completed — 2026-12-28; amendment accepted — 2027-01-01, not built: the library on nuget.org
 
 **Revised 2026-12-24,** proposed and accepted by Martin the same day: the work goes to `develop`, main holds releases
 only, and a prerelease can be made from `develop` (decisions 2, 3, 4 and 6). Later that day Martin made `develop` the
@@ -92,14 +92,13 @@ What stands in the way today:
 The rest comes after ADR-011's revision, so the first release runs on .NET 11. C# 15 comes after elite has installed
 a release.
 
-## Amendment (proposed 2026-12-30): the libraries as packages, and nuget.org
+## Amendment (accepted 2027-01-01): the libraries as packages, and nuget.org
 
-**Proposed. Not in force until Martin accepts it.** The direction is Martin's, given on 2026-12-30: Mercury is to be
-had from nuget.org, for a program that embeds it. zbook wrote this down.
+**Accepted by Martin 2027-01-01,** with the proposals in its questions. Not built yet. The direction is his,
+given on 2026-12-30: Mercury is to be had from nuget.org, for a program that embeds it. zbook wrote this down.
 
-**Revised 2027-01-01,** still proposed: the names, the library's own version and the prefixes follow
-[ADR-013](ADR-013-products-and-sky-omega.md), which is proposed too. If ADR-013 is not accepted, A1, A2, A7 and A9 go
-back to one name, `SkyOmega`, and one version.
+**Revised 2027-01-01,** before that: the names, the library's own version and the prefixes follow
+[ADR-013](ADR-013-products-and-sky-omega.md).
 
 ### Why
 
@@ -112,7 +111,7 @@ a package today. Some projects here already use its public types alone, through 
 (`Mercury.Serving`, and through it `mercury` and `mercuryd`; `DrHook.Capture`; the examples). Others may see its
 internals (`Mercury.Solid`, `Mercury.Pruning`, the two tool libraries, `mercury-mcp`, the tests and benchmarks).
 
-### Decisions (proposed)
+### Decisions
 
 - **A1. The libraries a program needs to embed Mercury are part of a release:** `Canyala.Mercury`, and the two it
   rests on, `Canyala.Mercury.Abstractions` and `Canyala.Mercury.Runtime`. `SkyOmega.Bcl` moves into Mercury and is not
@@ -180,9 +179,10 @@ internals (`Mercury.Solid`, `Mercury.Pruning`, the two tool libraries, `mercury-
 
 1. Martin's part, since it is his account: an account at nuget.org, the application for the prefixes, and the trusted
    publishing policy that names this repository and `release.yml`. *2027-01-01: the account and the organization Canyala
-   are there. The policy waits for the acceptance of this.*
-2. The libraries' new names (ADR-013, D6). Then A2 and A6 in the projects, and A1, A4 and A9 in the workflow. A
-   prerelease then has the libraries on GitHub, and nothing has gone to nuget.org yet.
+   are there, and the prefixes are applied for. The policy comes with step 3.*
+2. The libraries' new names (ADR-013, D6): *done 2027-01-01.* What becomes of `Canyala.Mercury.Runtime` (ADR-013, Q1),
+   before any version goes to nuget.org, since a name once used there stays used. Then A2 and A6 in the projects, and
+   A1, A4 and A9 in the workflow. A prerelease then has the libraries on GitHub, and nothing has gone to nuget.org yet.
 3. A3 and A5 in the workflow. The first push is a prerelease.
 4. The README and the API document say how to reference Mercury from a program, with the `using` lines.
 

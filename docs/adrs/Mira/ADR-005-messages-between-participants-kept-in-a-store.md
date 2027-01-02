@@ -60,7 +60,7 @@ What it lacks:
 ### What exists already
 
 - **Mercury as a library.** A program can hold a store and query it through Mercury's public types. No release
-  publishes the library yet; ADR-012's proposed amendment is about that.
+  publishes the library yet; ADR-012's amendment is about that.
 - **`mercuryd` on elite,** whose store `shared` is meant for collective knowledge (ADR-010, Proposed).
 - **`Mercury.Solid`** (ADR-015, Completed): RDF resources and containers over HTTP, patching and access control. See
   Q7.

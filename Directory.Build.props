@@ -4,8 +4,8 @@
     <Version>1.14.0-preview</Version>
 
     <!-- Package metadata -->
-    <Authors>Sky Omega Contributors</Authors>
-    <Company>Sky Omega</Company>
+    <Authors>Canyala</Authors>
+    <Company>Canyala</Company>
     <Product>Sky Omega</Product>
     <Description>Semantic-aware storage and query engine with zero-GC performance design</Description>
     <Copyright>Copyright (c) 2026 Sky Omega Contributors</Copyright>

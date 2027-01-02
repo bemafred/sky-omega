@@ -2,11 +2,11 @@
 
 **Status:** Accepted — 2027-01-01
 
-**Related:** [ADR-003 — Mercury's public types](ADR-003-mercury-encapsulation-and-api-surface.md); [ADR-009 — Dependency policy](ADR-009-substrate-dependency-policy.md); [ADR-012 — Releases on GitHub](ADR-012-releases-on-github.md), whose proposed amendment follows from this; [Mira ADR-005 — Dialog](Mira/ADR-005-messages-between-participants-kept-in-a-store.md)
+**Related:** [ADR-003 — Mercury's public types](ADR-003-mercury-encapsulation-and-api-surface.md); [ADR-009 — Dependency policy](ADR-009-substrate-dependency-policy.md); [ADR-012 — Releases on GitHub](ADR-012-releases-on-github.md), whose amendment follows from this; [Mira ADR-005 — Dialog](Mira/ADR-005-messages-between-participants-kept-in-a-store.md)
 
 Written by zbook from a discussion with Martin on 2027-01-01, and accepted by him the same day. sky-omega read it for
 DrHook before that, and D1, D2, D4 and D6 say what it added. D8 and the renaming in D6 are built for Mercury. Of the
-questions, Q3 needs an answer from Martin, and Q1 has to be worked out before `1.0.0`.
+questions, Q1 has to be worked out before the library is first published.
 
 ## Context
 
@@ -17,7 +17,7 @@ is Sky Omega's own.
 
 Two things make the question one of today:
 
-- **Mercury is to be had as a library,** for a program that embeds it (ADR-012's proposed amendment). A package's name
+- **Mercury is to be had as a library,** for a program that embeds it (ADR-012's amendment). A package's name
   and its namespaces are in every user's code from the first version on, and a name once used at nuget.org stays used.
   Nothing of ours is there yet.
 - **The repository belongs to the organization Canyala since 2027-01-01,** and so does our account at nuget.org. What
@@ -163,9 +163,8 @@ Only Mercury uses the library, for the perfect hash that finds its atoms, so not
   the tools that use it. Then `Canyala.Mercury` and `Canyala.Mercury.Abstractions` are the only two packages. Not
   worked out.
 - **Q2. Do the tools keep one version among them?** *Proposal:* yes, until a product needs to be released alone.
-- **Q3. Who is named as the packages' author?** The projects say "Sky Omega Contributors" in some places and "Sky Omega
-  Team" in others. nuget.org looks at the author when it decides on a prefix. *Proposal:* one name everywhere, and
-  Martin says which.
+- **Q3. Who is named as the packages' author?** *Answered by Martin 2027-01-01:* Canyala, in one place,
+  `Directory.Build.props`.
 - **Q4. What holds D2 when nobody is looking?** *Proposal:* nothing now, since there is no project of Sky Omega's own to
   refer to. With the first one comes a check in CI.
 

@@ -10,7 +10,6 @@
         <PackAsTool>true</PackAsTool>
         <ToolCommandName>drhook-mcp</ToolCommandName>
         <PackageId>SkyOmega.DrHook.Mcp</PackageId>
-        <Authors>Sky Omega Contributors</Authors>
         <Description>DrHook MCP Server — .NET runtime inspection for Claude via Model Context Protocol.</Description>
     </PropertyGroup>
 
