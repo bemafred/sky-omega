@@ -1,6 +1,12 @@
 // A step made of breakpoints alone (ADR-024), on every platform, though only Windows arm64 steps so. A step over and a step out
 // set breakpoints of DrHook's own and arm no step of .NET's. Where .NET's step ends is the right answer, so two of the tests walk
 // the same statements with both.
+//
+// The three tests whose target has other threads at work all the time meet two faults of .NET's now and then: a hit told after its thread has run
+// on (finding 179), which the session tells in the stop's detail, and on Windows arm64 a thread that runs where there is no instruction, so that
+// the target can neither halt nor end (finding 180), which the session reads when no stop comes. Told of one of them, such a test ends as
+// inconclusive with KnownCause.Words. Everything else fails, and the failure says what the session saw: where the thread stood, or where every
+// thread stands when no stop came, and the anomalies.
 
 using System;
 using System.Collections.Generic;
@@ -341,12 +347,18 @@ public sealed class BreakpointStepTest
             Assert.AreEqual(StopReason.EntryModuleLoaded, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The first stop is the entry-module hold.");
             int call = session.SetBreakpointAtLine(source, Line("CALLS_BRANCHES_HERE"));
             session.Resume();
-            Assert.AreEqual(StopReason.Breakpoint, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The main thread is at the call.");
+            StopInfo? atTheCall = session.WaitForStop(TimeSpan.FromSeconds(20)) ?? session.LookForAThreadAtNoInstruction();
+            if (atTheCall?.ThreadAtNoInstruction is { } beforeTheCall) Assert.Inconclusive($"{KnownCause.Words} (finding 180): the target can neither halt nor end. {beforeTheCall.Says}");
+            Assert.AreEqual(StopReason.Breakpoint, atTheCall?.Reason, $"The main thread is at the call. {atTheCall?.Detail}");
+            if (atTheCall!.Detail is not null) Assert.Inconclusive($"{KnownCause.Words} (finding 179): a hit was told after its thread had run on, so there is no place to step from: {atTheCall.Detail}");
             int main = session.StoppedThreadId ?? 0;
             session.RemoveBreakpoint(call);
             int first = session.SetBreakpointAtLine(source, Line("BRANCHES_1"), session.Compile(new BreakpointPolicySpec(Condition: "whose == 2")));
             session.Resume();
-            Assert.AreEqual(StopReason.Breakpoint, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, "The main thread is in the method.");
+            StopInfo? inTheMethod = session.WaitForStop(TimeSpan.FromSeconds(20)) ?? session.LookForAThreadAtNoInstruction();
+            if (inTheMethod?.ThreadAtNoInstruction is { } beforeTheMethod) Assert.Inconclusive($"{KnownCause.Words} (finding 180): the target can neither halt nor end. {beforeTheMethod.Says}");
+            Assert.AreEqual(StopReason.Breakpoint, inTheMethod?.Reason, $"The main thread is in the method. {inTheMethod?.Detail}");
+            if (inTheMethod!.Detail is not null) Assert.Inconclusive($"{KnownCause.Words} (finding 179): a hit was told after its thread had run on, so there is no place to step from: {inTheMethod.Detail}");
             session.RemoveBreakpoint(first);
 
             var lines = new List<int>();
@@ -354,13 +366,28 @@ public sealed class BreakpointStepTest
             for (int step = 0; step < 20; step++)
             {
                 session.StepOver();
-                StopInfo? stop = session.WaitForStop(TimeSpan.FromSeconds(20));
-                Assert.AreEqual(StopReason.Step, stop?.Reason, $"Step {step} ends; {counted.RunOnFrom} hits were run on from.");
+                StopInfo? stop = session.WaitForStop(TimeSpan.FromSeconds(20)) ?? session.LookForAThreadAtNoInstruction();
+                if (stop?.ThreadAtNoInstruction is { } atTheStep) Assert.Inconclusive($"{KnownCause.Words} (finding 180): the target can neither halt nor end. {atTheStep.Says}");
+                if (stop is { Reason: StopReason.Step or StopReason.Breakpoint, Detail: not null }) Assert.Inconclusive($"{KnownCause.Words} (finding 179): step {step}, a hit was told after its thread had run on: {stop.Detail}");
+                if (stop is null)
+                {
+                    session.Pause();
+                    // One look can come between two of the thread's exceptions, so a target that does not halt for the pause either is looked at once more.
+                    StopInfo? paused = session.WaitForStop(TimeSpan.FromSeconds(20)) ?? session.LookForAThreadAtNoInstruction();
+                    if (paused?.ThreadAtNoInstruction is { } afterThePause) Assert.Inconclusive($"{KnownCause.Words} (finding 180): the target can neither halt nor end. {afterThePause.Says}");
+                    string stands = paused is { Reason: StopReason.Pause }
+                        ? string.Join(" || ", session.GetThreads().Threads.Select(t => $"{t.Id} {t.Name}: {string.Join(" < ", t.Frames.Take(6).Select(f => f.Display))}"))
+                        : $"no halt for a pause in 20 s, and no thread read at no instruction: {paused?.Reason.ToString() ?? "no stop"} {paused?.Detail}";
+                    Assert.Fail($"step {step} told no end in 20 s, after the lines {string.Join(" ", lines)}; {counted.RunOnFrom} hits were run on from. Anomalies: {string.Join("; ", anomalies.Peek().Anomalies.Select(a => $"{a.Kind} at {a.Operation}: {a.Observed}"))}. The threads: {stands}");
+                }
+                if (stop.Reason != StopReason.Step)
+                    Assert.Fail($"step {step} ended as {stop.Reason} {stop.Detail} on thread {session.StoppedThreadId}, and the stepped thread is {main}, "
+                        + $"{(stop.EndsSession ? "and the session is over" : $"in {string.Join(" < ", session.GetStackFrames())}")}, after the lines {string.Join(" ", lines)}; {counted.RunOnFrom} hits were run on from. Anomalies: {string.Join("; ", anomalies.Peek().Anomalies.Select(a => $"{a.Kind} at {a.Operation}: {a.Observed}"))}");
                 Assert.AreEqual(main, session.StoppedThreadId, $"Step {step} ends on the thread it began on.");
                 // A step ends at a statement, which has a line. Where one did not (Linux x64, .NET 11, 2026-12-30) the test had only said "0": now it says where the thread stood.
                 int? line = session.GetStackFrameLocations()[0].Line;
                 Assert.IsNotNull(line, $"Step {step} ends at a statement with a line. It ended in {string.Join(" < ", session.GetStackFrames())}, after the lines {string.Join(" ", lines)}; "
-                    + $"{counted.Made} steps made of breakpoints, {counted.OfDotNet} of .NET's. Anomalies: {string.Join("; ", anomalies.Drain().Anomalies.Select(a => $"{a.Kind} at {a.Operation}: {a.Observed}"))}");
+                    + $"{counted.Made} steps made of breakpoints, {counted.OfDotNet} of .NET's. Anomalies: {string.Join("; ", anomalies.Peek().Anomalies.Select(a => $"{a.Kind} at {a.Operation}: {a.Observed}"))}");
                 lines.Add(line.Value);
                 runOnFrom += counted.RunOnFrom;
             }
@@ -397,19 +424,39 @@ public sealed class BreakpointStepTest
             for (int walk = 0; walk < 3; walk++)
             {
                 session.Resume();
-                Assert.AreEqual(StopReason.Breakpoint, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, $"Walk {walk}: the breakpoint at the first line is hit.");
+                StopInfo? atTheStart = session.WaitForStop(TimeSpan.FromSeconds(20)) ?? session.LookForAThreadAtNoInstruction();
+                if (atTheStart?.ThreadAtNoInstruction is { } beforeTheStart) Assert.Inconclusive($"{KnownCause.Words} (finding 180): the target can neither halt nor end. {beforeTheStart.Says}");
+                Assert.AreEqual(StopReason.Breakpoint, atTheStart?.Reason, $"Walk {walk}: the breakpoint at the first line is hit. {atTheStart?.Detail}");
+                if (atTheStart!.Detail is not null) Assert.Inconclusive($"{KnownCause.Words} (finding 179): a hit was told after its thread had run on, so there is no place to step from: {atTheStart.Detail}");
+                int thread = session.StoppedThreadId ?? 0;
                 var lines = new List<int>();
                 for (int step = 0; step < expected.Length; step++)
                 {
                     session.StepOver();
-                    Assert.AreEqual(StopReason.Step, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, $"Walk {walk}, step {step} ends.");
+                    StopInfo? stop = session.WaitForStop(TimeSpan.FromSeconds(20)) ?? session.LookForAThreadAtNoInstruction();
+                    if (stop?.ThreadAtNoInstruction is { } atTheStep) Assert.Inconclusive($"{KnownCause.Words} (finding 180): the target can neither halt nor end. {atTheStep.Says}");
+                    if (stop is { Reason: StopReason.Step or StopReason.Breakpoint, Detail: not null }) Assert.Inconclusive($"{KnownCause.Words} (finding 179): walk {walk}, step {step}, a hit was told after its thread had run on: {stop.Detail}");
+                    if (stop is null)
+                    {
+                        session.Pause();
+                        // One look can come between two of the thread's exceptions, so a target that does not halt for the pause either is looked at once more.
+                        StopInfo? paused = session.WaitForStop(TimeSpan.FromSeconds(20)) ?? session.LookForAThreadAtNoInstruction();
+                        if (paused?.ThreadAtNoInstruction is { } afterThePause) Assert.Inconclusive($"{KnownCause.Words} (finding 180): the target can neither halt nor end. {afterThePause.Says}");
+                        string stands = paused is { Reason: StopReason.Pause }
+                            ? string.Join(" || ", session.GetThreads().Threads.Select(t => $"{t.Id} {t.Name}: {string.Join(" < ", t.Frames.Take(6).Select(f => f.Display))}"))
+                            : $"no halt for a pause in 20 s, and no thread read at no instruction: {paused?.Reason.ToString() ?? "no stop"} {paused?.Detail}";
+                        Assert.Fail($"walk {walk}, step {step} told no end in 20 s, after the lines {string.Join(" ", lines)}; {counted.RunOnFrom} hits were run on from. Anomalies: {string.Join("; ", anomalies.Peek().Anomalies.Select(a => $"{a.Kind} at {a.Operation}: {a.Observed}"))}. The threads: {stands}");
+                    }
+                    if (stop.Reason != StopReason.Step)
+                        Assert.Fail($"walk {walk}, step {step} ended as {stop.Reason} {stop.Detail} on thread {session.StoppedThreadId}, and the stepped thread is {thread}, "
+                            + $"{(stop.EndsSession ? "and the session is over" : $"in {string.Join(" < ", session.GetStackFrames())}")}, after the lines {string.Join(" ", lines)}; {counted.RunOnFrom} hits were run on from. Anomalies: {string.Join("; ", anomalies.Peek().Anomalies.Select(a => $"{a.Kind} at {a.Operation}: {a.Observed}"))}");
                     // A step ends at a statement, which has a line. Where one did not (Linux x64, .NET 11, 2026-12-30) the test had only said "0": now it says where the thread stood.
                     int? line = session.GetStackFrameLocations()[0].Line;
                     Assert.IsNotNull(line, $"Walk {walk}, step {step} ends at a statement with a line. It ended in {string.Join(" < ", session.GetStackFrames())}, after the lines {string.Join(" ", lines)}; "
-                        + $"{counted.Made} steps made of breakpoints, {counted.OfDotNet} of .NET's. Anomalies: {string.Join("; ", anomalies.Drain().Anomalies.Select(a => $"{a.Kind} at {a.Operation}: {a.Observed}"))}");
+                        + $"{counted.Made} steps made of breakpoints, {counted.OfDotNet} of .NET's. Anomalies: {string.Join("; ", anomalies.Peek().Anomalies.Select(a => $"{a.Kind} at {a.Operation}: {a.Observed}"))}");
                     lines.Add(line.Value);
                 }
-                Assert.AreEqual(string.Join(" ", expected), string.Join(" ", lines), $"Walk {walk}: the steps go through every statement, in order.");
+                Assert.AreEqual(string.Join(" ", expected), string.Join(" ", lines), $"Walk {walk}: the steps go through every statement, in order. Anomalies: {string.Join("; ", anomalies.Peek().Anomalies.Select(a => $"{a.Kind} at {a.Operation}: {a.Observed}"))}");
             }
             Assert.AreEqual(0, counted.OfDotNet, "No step of .NET's was armed.");
             Assert.AreEqual("", string.Join("; ", anomalies.Drain().Anomalies.Where(a => a.Kind == AnomalyKind.HitAwayFromItsBreakpoint).Select(a => $"{a.Operation}: {a.Observed}")),
@@ -607,21 +654,40 @@ public sealed class BreakpointStepTest
             for (int walk = 0; walk < 2; walk++)
             {
                 session.Resume();
-                Assert.AreEqual(StopReason.Breakpoint, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, $"Walk {walk}: the breakpoint at the call is hit.");
+                StopInfo? atTheStart = session.WaitForStop(TimeSpan.FromSeconds(20)) ?? session.LookForAThreadAtNoInstruction();
+                if (atTheStart?.ThreadAtNoInstruction is { } beforeTheStart) Assert.Inconclusive($"{KnownCause.Words} (finding 180): the target can neither halt nor end. {beforeTheStart.Says}");
+                Assert.AreEqual(StopReason.Breakpoint, atTheStart?.Reason, $"Walk {walk}: the breakpoint at the call is hit. {atTheStart?.Detail}");
+                if (atTheStart!.Detail is not null) Assert.Inconclusive($"{KnownCause.Words} (finding 179): a hit was told after its thread had run on, so there is no place to step from: {atTheStart.Detail}");
                 int thread = session.StoppedThreadId ?? 0;
                 var lines = new List<int>();
                 for (int step = 0; step < expected.Length; step++)
                 {
                     session.StepInto();
-                    Assert.AreEqual(StopReason.Step, session.WaitForStop(TimeSpan.FromSeconds(20))?.Reason, $"Walk {walk}, step {step} ends.");
+                    StopInfo? stop = session.WaitForStop(TimeSpan.FromSeconds(20)) ?? session.LookForAThreadAtNoInstruction();
+                    if (stop?.ThreadAtNoInstruction is { } atTheStep) Assert.Inconclusive($"{KnownCause.Words} (finding 180): the target can neither halt nor end. {atTheStep.Says}");
+                    if (stop is { Reason: StopReason.Step or StopReason.Breakpoint, Detail: not null }) Assert.Inconclusive($"{KnownCause.Words} (finding 179): walk {walk}, step {step}, a hit was told after its thread had run on: {stop.Detail}");
+                    if (stop is null)
+                    {
+                        session.Pause();
+                        // One look can come between two of the thread's exceptions, so a target that does not halt for the pause either is looked at once more.
+                        StopInfo? paused = session.WaitForStop(TimeSpan.FromSeconds(20)) ?? session.LookForAThreadAtNoInstruction();
+                        if (paused?.ThreadAtNoInstruction is { } afterThePause) Assert.Inconclusive($"{KnownCause.Words} (finding 180): the target can neither halt nor end. {afterThePause.Says}");
+                        string stands = paused is { Reason: StopReason.Pause }
+                            ? string.Join(" || ", session.GetThreads().Threads.Select(t => $"{t.Id} {t.Name}: {string.Join(" < ", t.Frames.Take(6).Select(f => f.Display))}"))
+                            : $"no halt for a pause in 20 s, and no thread read at no instruction: {paused?.Reason.ToString() ?? "no stop"} {paused?.Detail}";
+                        Assert.Fail($"walk {walk}, step {step} told no end in 20 s, after the lines {string.Join(" ", lines)}; {counted.RunOnFrom} hits were run on from. Anomalies: {string.Join("; ", anomalies.Peek().Anomalies.Select(a => $"{a.Kind} at {a.Operation}: {a.Observed}"))}. The threads: {stands}");
+                    }
+                    if (stop.Reason != StopReason.Step)
+                        Assert.Fail($"walk {walk}, step {step} ended as {stop.Reason} {stop.Detail} on thread {session.StoppedThreadId}, and the stepped thread is {thread}, "
+                            + $"{(stop.EndsSession ? "and the session is over" : $"in {string.Join(" < ", session.GetStackFrames())}")}, after the lines {string.Join(" ", lines)}; {counted.RunOnFrom} hits were run on from. Anomalies: {string.Join("; ", anomalies.Peek().Anomalies.Select(a => $"{a.Kind} at {a.Operation}: {a.Observed}"))}");
                     Assert.AreEqual(thread, session.StoppedThreadId, $"Walk {walk}, step {step} ends on the thread it began on.");
                     // A step ends at a statement, which has a line. Where one did not (Linux x64, .NET 11, 2026-12-30) the test had only said "0": now it says where the thread stood.
                     int? line = session.GetStackFrameLocations()[0].Line;
                     Assert.IsNotNull(line, $"Walk {walk}, step {step} ends at a statement with a line. It ended in {string.Join(" < ", session.GetStackFrames())}, after the lines {string.Join(" ", lines)}; "
-                        + $"{counted.Made} steps made of breakpoints, {counted.OfDotNet} of .NET's. Anomalies: {string.Join("; ", anomalies.Drain().Anomalies.Select(a => $"{a.Kind} at {a.Operation}: {a.Observed}"))}");
+                        + $"{counted.Made} steps made of breakpoints, {counted.OfDotNet} of .NET's. Anomalies: {string.Join("; ", anomalies.Peek().Anomalies.Select(a => $"{a.Kind} at {a.Operation}: {a.Observed}"))}");
                     lines.Add(line.Value);
                 }
-                Assert.AreEqual(string.Join(" ", expected), string.Join(" ", lines), $"Walk {walk}: into Branches, through it, back, and into Countdown.");
+                Assert.AreEqual(string.Join(" ", expected), string.Join(" ", lines), $"Walk {walk}: into Branches, through it, back, and into Countdown. Anomalies: {string.Join("; ", anomalies.Peek().Anomalies.Select(a => $"{a.Kind} at {a.Operation}: {a.Observed}"))}");
             }
             Assert.AreEqual(0, counted.OfDotNet, "No step of .NET's was armed.");
             Assert.AreEqual("", string.Join("; ", anomalies.Drain().Anomalies.Where(a => a.Kind == AnomalyKind.HitAwayFromItsBreakpoint).Select(a => $"{a.Operation}: {a.Observed}")),
